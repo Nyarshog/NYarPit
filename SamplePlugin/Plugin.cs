@@ -21,11 +21,12 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static ITargetManager TargetManager { get; private set; } = null!;
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
     [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
+    [PluginService] internal static IJobGauges JobGauges { get; private set; } = null!;
 
     private const string CommandName = "/nyp";
 
     public Configuration Configuration { get; init; }
-    public ReaperRules ReaperRules { get; init; }
+    public RuleEngine RuleEngine { get; init; }
     public HotbarGlow HotbarGlow { get; init; }
 
     public readonly WindowSystem WindowSystem = new("SamplePlugin");
@@ -35,7 +36,8 @@ public sealed class Plugin : IDalamudPlugin
     public Plugin()
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
-        ReaperRules = new ReaperRules();
+        Configuration.EnsureDefaults();
+        RuleEngine = new RuleEngine();
         HotbarGlow = new HotbarGlow(this);
         PluginInterface.UiBuilder.Draw += HotbarGlow.Draw;
 

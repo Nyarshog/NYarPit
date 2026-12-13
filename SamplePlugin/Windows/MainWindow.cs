@@ -12,11 +12,11 @@ public class MainWindow : Window, IDisposable
     private readonly Plugin plugin;
 
     public MainWindow(Plugin plugin, string goatImagePath)
-        : base("N'yar'pit##MainWindow", ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)
+        : base("N'yar'pit##MainWindow", ImGuiWindowFlags.None)
     {
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = new Vector2(420, 300),
+            MinimumSize = new Vector2(460, 320),
             MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
         };
 
@@ -27,14 +27,12 @@ public class MainWindow : Window, IDisposable
 
     public override void Draw()
     {
-        var playerState = Plugin.PlayerState;
-        if (!playerState.IsLoaded || !playerState.ClassJob.IsValid)
+        var currentJob = RuleEngine.CurrentJob();
+        if (currentJob == "")
         {
             ImGui.Text("Log in to use this plugin.");
             return;
         }
-
-        var currentJob = playerState.ClassJob.Value.Abbreviation.ToString();
 
         using var tabBar = ImRaii.TabBar("JobTabs");
         if (!tabBar.Success)
@@ -43,67 +41,174 @@ public class MainWindow : Window, IDisposable
         using (var tab = ImRaii.TabItem("Reaper"))
         {
             if (tab.Success)
-                DrawReaperTab(currentJob);
+                DrawJobTab("RPR", currentJob);
         }
     }
 
-    private void DrawReaperTab(string currentJob)
+    private void DrawJobTab(string job, string currentJob)
     {
         var config = plugin.Configuration;
 
         ImGui.Spacing();
-        ImGui.Text("Shadow of Death");
-
-        var enabled = config.ReaperShadowOfDeathEnabled;
-        if (ImGui.Checkbox("Glow when Death's Design is missing or running out", ref enabled))
-        {
-            config.ReaperShadowOfDeathEnabled = enabled;
-            config.Save();
-        }
-
-        var threshold = config.ReaperRefreshThreshold;
-        ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
-        if (ImGui.SliderFloat("Seconds left", ref threshold, 1f, 60f, "%.0f"))
-            config.ReaperRefreshThreshold = threshold;
-        if (ImGui.IsItemDeactivatedAfterEdit())
-            config.Save();
-        ImGui.Separator();
-        ImGui.Text("Hotbar position (hotbar 1)");
-
-        var calibrating = plugin.HotbarGlow.CalibrationMode;
-        if (ImGui.Checkbox("Show hotbar node IDs (calibration)", ref calibrating))
-            plugin.HotbarGlow.CalibrationMode = calibrating;
-
-        var nodeId = config.ReaperGlowSlotNodeId;
-        ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
-        if (ImGui.InputInt("Slot node ID", ref nodeId))
-        {
-            config.ReaperGlowSlotNodeId = Math.Max(0, nodeId);
-            config.Save();
-        }
+        if (job != currentJob)
+            ImGui.TextDisabled("You are not on this job. These rules only run while you are.");
 
         var forceTest = plugin.HotbarGlow.ForceGlowTest;
-        if (ImGui.Checkbox("Test: glow always on", ref forceTest))
+        if (ImGui.Checkbox("Test: make every rule glow (for checking slots)", ref forceTest))
             plugin.HotbarGlow.ForceGlowTest = forceTest;
 
         ImGui.Separator();
-        ImGui.Text("Live check (for testing):");
 
-        if (!config.ReaperShadowOfDeathEnabled)
+        var removeIndex = -1;
+        for (var i = 0; i < config.Rules.Count; i++)
         {
-            ImGui.TextDisabled("This rule is turned off.");
-            return;
+            var rule = config.Rules[i];
+            if (rule.Job != job)
+                continue;
+
+            using var id = ImRaii.PushId(i);
+            if (DrawRule(rule, currentJob))
+                removeIndex = i;
         }
 
-        if (currentJob != "RPR")
+        if (removeIndex >= 0)
         {
-            ImGui.TextDisabled("Switch to Reaper to test this rule.");
-            return;
+            config.Rules.RemoveAt(removeIndex);
+            config.Save();
         }
 
-        var result = plugin.ReaperRules.Evaluate(config.ReaperRefreshThreshold);
-        var color = result.ShouldGlow ? new Vector4(0.4f, 1f, 0.4f, 1f) : new Vector4(0.7f, 0.7f, 0.7f, 1f);
-        ImGui.TextColored(color, result.ShouldGlow ? "Shadow of Death should GLOW" : "No glow");
-        ImGui.TextWrapped(result.Explanation);
+        ImGui.Spacing();
+        if (ImGui.Button("Add rule"))
+        {
+            config.Rules.Add(new GlowRule { Job = job });
+            config.Save();
+        }
     }
+
+    // Returns true if the user asked to delete this rule.
+    private bool DrawRule(GlowRule rule, string currentJob)
+    {
+        if (!ImGui.CollapsingHeader($"{rule.Name}###header"))
+            return false;
+
+        var config = plugin.Configuration;
+        var changed = false;
+        var delete = false;
+
+        var enabled = rule.Enabled;
+        if (ImGui.Checkbox("Enabled", ref enabled))
+        {
+            rule.Enabled = enabled;
+            changed = true;
+        }
+
+        var name = rule.Name;
+        if (ImGui.InputText("Name", ref name, 64))
+        {
+            rule.Name = name;
+            changed = true;
+        }
+
+        using (var combo = ImRaii.Combo("Condition", ConditionLabel(rule.Condition)))
+        {
+            if (combo.Success)
+            {
+                foreach (var type in Enum.GetValues<ConditionType>())
+                {
+                    if (ImGui.Selectable(ConditionLabel(type), type == rule.Condition))
+                    {
+                        rule.Condition = type;
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        switch (rule.Condition)
+        {
+            case ConditionType.TargetStatusMissingOrExpiring:
+                var statusName = rule.StatusName;
+                if (ImGui.InputText("Status name", ref statusName, 64))
+                {
+                    rule.StatusName = statusName;
+                    changed = true;
+                }
+
+                var seconds = rule.Threshold;
+                if (ImGui.InputFloat("Glow at or below (seconds)", ref seconds))
+                {
+                    rule.Threshold = seconds;
+                    changed = true;
+                }
+                break;
+
+            case ConditionType.ActionOffCooldown:
+                var actionName = rule.ActionName;
+                if (ImGui.InputText("Action name", ref actionName, 64))
+                {
+                    rule.ActionName = actionName;
+                    changed = true;
+                }
+                break;
+
+            case ConditionType.ReaperSoulAtLeast:
+                var soul = rule.Threshold;
+                if (ImGui.InputFloat("Soul gauge at least", ref soul))
+                {
+                    rule.Threshold = soul;
+                    changed = true;
+                }
+                break;
+        }
+
+        ImGui.Spacing();
+        ImGui.Text("Where to glow:");
+
+        var hotbar = rule.Hotbar;
+        ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+        if (ImGui.InputInt("Hotbar (1-10)", ref hotbar))
+        {
+            rule.Hotbar = Math.Clamp(hotbar, 1, 10);
+            changed = true;
+        }
+
+        var nodeId = rule.SlotNodeId;
+        ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+        if (ImGui.InputInt("Slot node ID", ref nodeId))
+        {
+            rule.SlotNodeId = Math.Max(0, nodeId);
+            changed = true;
+        }
+
+        var showing = plugin.HotbarGlow.CalibrationHotbar == rule.Hotbar;
+        if (ImGui.Button(showing ? "Hide node IDs" : "Show node IDs on this hotbar"))
+            plugin.HotbarGlow.CalibrationHotbar = showing ? 0 : rule.Hotbar;
+
+        ImGui.SameLine();
+        if (ImGui.Button("Delete rule"))
+            delete = true;
+
+        if (rule.Enabled && currentJob == rule.Job)
+        {
+            var result = plugin.RuleEngine.Evaluate(rule);
+            var color = result.ShouldGlow ? new Vector4(0.4f, 1f, 0.4f, 1f) : new Vector4(0.7f, 0.7f, 0.7f, 1f);
+            ImGui.TextColored(color, result.ShouldGlow ? "GLOW" : "No glow");
+            ImGui.SameLine();
+            ImGui.TextWrapped(result.Explanation);
+        }
+
+        if (changed)
+            config.Save();
+
+        ImGui.Spacing();
+        return delete;
+    }
+
+    private static string ConditionLabel(ConditionType type) => type switch
+    {
+        ConditionType.TargetStatusMissingOrExpiring => "Target status missing or about to expire",
+        ConditionType.ActionOffCooldown => "Action is off cooldown",
+        ConditionType.ReaperSoulAtLeast => "Reaper Soul gauge at least...",
+        _ => type.ToString(),
+    };
 }

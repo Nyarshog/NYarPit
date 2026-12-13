@@ -10,7 +10,7 @@ public unsafe class HotbarGlow
     private readonly Plugin plugin;
 
     // Not saved: these are only for setting things up.
-    public bool CalibrationMode { get; set; }
+    public int CalibrationHotbar { get; set; } // 0 = off
     public bool ForceGlowTest { get; set; }
 
     public HotbarGlow(Plugin plugin)
@@ -18,29 +18,29 @@ public unsafe class HotbarGlow
         this.plugin = plugin;
     }
 
+    // Hotbar 1 is "_ActionBar", hotbar 2 is "_ActionBar01", and so on.
+    public static string AddonName(int hotbar) => hotbar <= 1 ? "_ActionBar" : $"_ActionBar{hotbar - 1:00}";
+
     public void Draw()
     {
-        var config = plugin.Configuration;
+        if (CalibrationHotbar > 0)
+            DrawCalibration(AddonName(CalibrationHotbar));
 
-        if (CalibrationMode)
-            DrawCalibration(config.ReaperGlowAddonName);
-
-        if (!config.ReaperShadowOfDeathEnabled || config.ReaperGlowSlotNodeId <= 0)
+        var job = RuleEngine.CurrentJob();
+        if (job == "")
             return;
 
-        var playerState = Plugin.PlayerState;
-        if (!playerState.IsLoaded || !playerState.ClassJob.IsValid)
-            return;
+        foreach (var rule in plugin.Configuration.Rules)
+        {
+            if (!rule.Enabled || rule.SlotNodeId <= 0 || rule.Job != job)
+                continue;
 
-        if (playerState.ClassJob.Value.Abbreviation.ToString() != "RPR")
-            return;
+            if (!ForceGlowTest && !plugin.RuleEngine.Evaluate(rule).ShouldGlow)
+                continue;
 
-        var shouldGlow = ForceGlowTest || plugin.ReaperRules.Evaluate(config.ReaperRefreshThreshold).ShouldGlow;
-        if (!shouldGlow)
-            return;
-
-        if (TryGetSlotRect(config.ReaperGlowAddonName, (uint)config.ReaperGlowSlotNodeId, out var min, out var max))
-            DrawGlow(min, max);
+            if (TryGetSlotRect(AddonName(rule.Hotbar), (uint)rule.SlotNodeId, out var min, out var max))
+                DrawGlow(min, max);
+        }
     }
 
     private static AtkUnitBase* GetAddon(string name)
