@@ -10,6 +10,11 @@ public enum ConditionType
     ActionOffCooldown,
     ReaperSoulAtLeast,
 }
+public enum GlowMode
+{
+    Overlay,
+    GameHighlight,
+}
 
 [Serializable]
 public class GlowRule
@@ -23,6 +28,9 @@ public class GlowRule
     public float Threshold { get; set; } = 30f;
     public int Hotbar { get; set; } = 1;
     public int SlotNodeId { get; set; } = 0;
+    public GlowMode Mode { get; set; } = GlowMode.Overlay;
+    public string HighlightActionName { get; set; } = "";
+    public bool ReplaceGameHighlight { get; set; } = false;
 }
 
 [Serializable]

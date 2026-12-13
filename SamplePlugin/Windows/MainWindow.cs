@@ -161,6 +161,43 @@ public class MainWindow : Window, IDisposable
                 break;
         }
 
+        const string overlayLabel = "Overlay (my own glow)";
+        const string nativeLabel = "Game highlight (marching ants)";
+
+        using (var modeCombo = ImRaii.Combo("Glow mode", rule.Mode == GlowMode.Overlay ? overlayLabel : nativeLabel))
+        {
+            if (modeCombo.Success)
+            {
+                if (ImGui.Selectable(overlayLabel, rule.Mode == GlowMode.Overlay))
+                {
+                    rule.Mode = GlowMode.Overlay;
+                    changed = true;
+                }
+
+                if (ImGui.Selectable(nativeLabel, rule.Mode == GlowMode.GameHighlight))
+                {
+                    rule.Mode = GlowMode.GameHighlight;
+                    changed = true;
+                }
+            }
+        }
+
+        if (rule.Mode == GlowMode.GameHighlight)
+        {
+            var highlightName = rule.HighlightActionName;
+            if (ImGui.InputText("Actions (Comma separated)", ref highlightName, 256))
+
+            {
+                rule.HighlightActionName = highlightName;
+                changed = true;
+            }
+            var replace = rule.ReplaceGameHighlight;
+            if (ImGui.Checkbox("Replace the game's own ants for this action", ref replace))
+            {
+                rule.ReplaceGameHighlight = replace;
+                changed = true;
+            }
+        }
         ImGui.Spacing();
         ImGui.Text("Where to glow:");
 

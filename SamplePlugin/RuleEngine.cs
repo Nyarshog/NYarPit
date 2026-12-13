@@ -42,7 +42,7 @@ public unsafe class RuleEngine
         return ids;
     }
 
-    private HashSet<uint> GetActionIds(string name)
+    public HashSet<uint> GetActionIds(string name)
     {
         if (actionIds.TryGetValue(name, out var cached))
             return cached;
@@ -50,7 +50,7 @@ public unsafe class RuleEngine
         var ids = new HashSet<uint>();
         foreach (var row in Plugin.DataManager.GetExcelSheet<LuminaAction>())
         {
-            if (row.IsPlayerAction && !row.IsPvP &&
+            if (!row.IsPvP &&
                 string.Equals(row.Name.ToString(), name, StringComparison.OrdinalIgnoreCase))
                 ids.Add(row.RowId);
         }
