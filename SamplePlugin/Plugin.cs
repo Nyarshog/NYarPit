@@ -24,6 +24,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IJobGauges JobGauges { get; private set; } = null!;
     [PluginService] internal static IGameInteropProvider GameInterop { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
+    [PluginService] internal static IAddonLifecycle AddonLifecycle { get; private set; } = null!;
 
     private const string CommandName = "/nyp";
 
@@ -31,10 +32,12 @@ public sealed class Plugin : IDalamudPlugin
     public RuleEngine RuleEngine { get; init; }
     public HotbarGlow HotbarGlow { get; init; }
     public NativeHighlight NativeHighlight { get; init; }
+    public HotbarInspector HotbarInspector { get; init; }
 
     public readonly WindowSystem WindowSystem = new("SamplePlugin");
     private ConfigWindow ConfigWindow { get; init; }
     private MainWindow MainWindow { get; init; }
+    public NativeTint NativeTint { get; init; }
 
     public Plugin()
     {
@@ -43,6 +46,8 @@ public sealed class Plugin : IDalamudPlugin
         RuleEngine = new RuleEngine();
         HotbarGlow = new HotbarGlow(this);
         NativeHighlight = new NativeHighlight(this);
+        HotbarInspector = new HotbarInspector(this);
+        NativeTint = new NativeTint();
         PluginInterface.UiBuilder.Draw += HotbarGlow.Draw;
 
         // You might normally want to embed resources and load them from the manifest stream
@@ -79,6 +84,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         // Unregister all actions to not leak anything during disposal of plugin
         NativeHighlight.Dispose();
+        NativeTint.Dispose();
 
         PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;

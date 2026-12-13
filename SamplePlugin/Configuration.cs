@@ -1,6 +1,7 @@
 using Dalamud.Configuration;
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 
 namespace SamplePlugin;
 
@@ -31,6 +32,8 @@ public class GlowRule
     public GlowMode Mode { get; set; } = GlowMode.Overlay;
     public string HighlightActionName { get; set; } = "";
     public bool ReplaceGameHighlight { get; set; } = false;
+    public string PresetId { get; set; } = "";
+    public int Priority { get; set; } = 0;
 }
 
 [Serializable]
@@ -48,9 +51,16 @@ public class Configuration : IPluginConfiguration
     public int ReaperGlowSlotNodeId { get; set; } = 0;
 
     public List<GlowRule> Rules { get; set; } = new();
+    public List<AppearancePreset> Presets { get; set; } = new();
 
     public void EnsureDefaults()
     {
+        if (Presets.Count == 0)
+        {
+            Presets.Add(new AppearancePreset { Name = "Ready (soft green)", Color = new Vector4(0.35f, 1f, 0.5f, 1f), Intensity = 0.55f });
+            Presets.Add(new AppearancePreset { Name = "Cap warning (strong yellow)", Color = new Vector4(1f, 0.85f, 0.1f, 1f), Intensity = 1f });
+            Save();
+        }
         if (Rules.Count > 0)
             return;
 
@@ -87,4 +97,12 @@ public class Configuration : IPluginConfiguration
     {
         Plugin.PluginInterface.SavePluginConfig(this);
     }
+}
+[Serializable]
+public class AppearancePreset
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public string Name { get; set; } = "New preset";
+    public Vector4 Color { get; set; } = new Vector4(1f, 0.85f, 0.1f, 1f);
+    public float Intensity { get; set; } = 1f;
 }

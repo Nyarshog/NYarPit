@@ -69,6 +69,8 @@ public unsafe class NativeHighlight : IDisposable
     }
 
     private readonly HashSet<string> loggedMissing = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTime> missingSince = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> seenThisFrame = new(StringComparer.OrdinalIgnoreCase);
 
     // Accepts one or several action names separated by commas or semicolons.
     private List<uint> ResolveIds(string names)
@@ -79,18 +81,31 @@ public unsafe class NativeHighlight : IDisposable
         foreach (var name in parts)
         {
             var ids = plugin.RuleEngine.GetActionIds(name);
-            if (ids.Count == 0 && loggedMissing.Add(name))
-                Plugin.Log.Warning($"No action named \"{name}\" found for native highlight.");
+            seenThisFrame.Add(name);
 
-            result.AddRange(ids);
+            if (ids.Count > 0)
+            {
+                missingSince.Remove(name);
+                result.AddRange(ids);
+                continue;
+            }
+
+            // Only complain if the name stays unresolved for a few seconds (not while typing).
+            if (!missingSince.TryGetValue(name, out var since))
+                missingSince[name] = DateTime.UtcNow;
+            else if (DateTime.UtcNow - since > TimeSpan.FromSeconds(5) && loggedMissing.Add(name))
+                Plugin.Log.Warning($"No action named \"{name}\" found for native highlight.");
         }
 
         return result;
     }
     private void OnUpdate(IFramework framework)
     {
+        seenThisFrame.Clear();
+
         var nextForced = new HashSet<uint>();
         var nextSuppressed = new HashSet<uint>();
+        var tint = new Dictionary<(int Hotbar, int Slot), (int Priority, AppearancePreset Preset)>();
         var job = RuleEngine.CurrentJob();
 
         if (job != "")
@@ -109,6 +124,18 @@ public unsafe class NativeHighlight : IDisposable
                 {
                     foreach (var id in ResolveIds(rule.HighlightActionName))
                         nextForced.Add(id);
+
+                    // Ask for a tint on this rule's slot, if it has a preset and a slot.
+                    if (rule.SlotNodeId > 0 && rule.PresetId != "")
+                    {
+                        var preset = plugin.Configuration.Presets.Find(p => p.Id == rule.PresetId);
+                        if (preset != null)
+                        {
+                            var key = (rule.Hotbar, rule.SlotNodeId);
+                            if (!tint.TryGetValue(key, out var existing) || rule.Priority > existing.Priority)
+                                tint[key] = (rule.Priority, preset);
+                        }
+                    }
                 }
                 else if (rule.ReplaceGameHighlight)
                 {
@@ -121,6 +148,18 @@ public unsafe class NativeHighlight : IDisposable
         // If any rule wants the ants on, that wins over a rule that wants them off.
         foreach (var id in nextForced)
             nextSuppressed.Remove(id);
+
+        // Forget names that are no longer typed in any rule (half-typed leftovers).
+        foreach (var name in new List<string>(missingSince.Keys))
+        {
+            if (!seenThisFrame.Contains(name))
+                missingSince.Remove(name);
+        }
+
+        var requests = new Dictionary<(int Hotbar, int Slot), AppearancePreset>();
+        foreach (var (key, value) in tint)
+            requests[key] = value.Preset;
+        plugin.NativeTint.SetRequests(requests);
 
         forced = nextForced;
         suppressed = nextSuppressed;

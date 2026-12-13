@@ -43,8 +43,84 @@ public class MainWindow : Window, IDisposable
             if (tab.Success)
                 DrawJobTab("RPR", currentJob);
         }
+        using (var tab = ImRaii.TabItem("Inspector"))
+        {
+            if (tab.Success)
+            {
+                plugin.HotbarInspector.Draw();
+            }
+        }
+        using (var tab = ImRaii.TabItem("Presets"))
+        {
+            if (tab.Success)
+                DrawPresetsTab();
+        }
     }
+    private void DrawPresetsTab()
+    {
+        var config = plugin.Configuration;
 
+        ImGui.Spacing();
+        ImGui.TextWrapped("Appearance presets for the game's own ants. A rule in Game highlight mode picks one. Ants that don't belong to a rule are never changed.");
+        ImGui.Separator();
+
+        var removeIndex = -1;
+        for (var i = 0; i < config.Presets.Count; i++)
+        {
+            var preset = config.Presets[i];
+            using var id = ImRaii.PushId(i);
+            var changed = false;
+
+            var name = preset.Name;
+            ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
+            if (ImGui.InputText("Name", ref name, 64))
+            {
+                preset.Name = name;
+                changed = true;
+            }
+
+            var color = new Vector3(preset.Color.X, preset.Color.Y, preset.Color.Z);
+            if (ImGui.ColorEdit3("Color", ref color))
+            {
+                preset.Color = new Vector4(color, 1f);
+                changed = true;
+            }
+
+            var intensity = preset.Intensity;
+            ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
+            if (ImGui.SliderFloat("Intensity", ref intensity, 0.1f, 1f, "%.2f"))
+            {
+                preset.Intensity = intensity;
+                changed = true;
+            }
+
+            if (ImGui.Button("Delete preset"))
+                removeIndex = i;
+
+            if (changed)
+                config.Save();
+
+            ImGui.Separator();
+        }
+
+        if (removeIndex >= 0)
+        {
+            var removedId = config.Presets[removeIndex].Id;
+            config.Presets.RemoveAt(removeIndex);
+            foreach (var rule in config.Rules)
+            {
+                if (rule.PresetId == removedId)
+                    rule.PresetId = "";
+            }
+            config.Save();
+        }
+
+        if (ImGui.Button("Add preset"))
+        {
+            config.Presets.Add(new AppearancePreset());
+            config.Save();
+        }
+    }
     private void DrawJobTab(string job, string currentJob)
     {
         var config = plugin.Configuration;
@@ -197,6 +273,38 @@ public class MainWindow : Window, IDisposable
                 rule.ReplaceGameHighlight = replace;
                 changed = true;
             }
+            var currentPreset = config.Presets.Find(p => p.Id == rule.PresetId);
+            using (var presetCombo = ImRaii.Combo("Appearance preset", currentPreset?.Name ?? "None (game default)"))
+            {
+                if (presetCombo.Success)
+                {
+                    if (ImGui.Selectable("None (game default)", currentPreset == null))
+                    {
+                        rule.PresetId = "";
+                        changed = true;
+                    }
+
+                    foreach (var preset in config.Presets)
+                    {
+                        if (ImGui.Selectable($"{preset.Name}##{preset.Id}", preset.Id == rule.PresetId))
+                        {
+                            rule.PresetId = preset.Id;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+
+            var priority = rule.Priority;
+            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+            if (ImGui.InputInt("Priority (if two rules share a slot)", ref priority))
+            {
+                rule.Priority = priority;
+                changed = true;
+            }
+
+            if (rule.PresetId != "" && rule.SlotNodeId <= 0)
+                ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), "Set the Slot node ID below: the tint needs it.");
         }
         ImGui.Spacing();
         ImGui.Text("Where to glow:");
