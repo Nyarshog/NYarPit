@@ -94,12 +94,19 @@ public partial class MainWindow : Window, IDisposable
             plugin.HotbarInspector.Draw();
             ImGui.Separator();
             plugin.SlotLocator.DrawDebug();
+            ImGui.Separator();
+            if (ImGui.CollapsingHeader("Action tooltip (read-only)"))
+                plugin.TooltipInspector.Draw();
+            if (ImGui.CollapsingHeader("Nameplates (read-only)"))
+                plugin.NameplateInspector.Draw();
             ImGui.EndTabItem();
         }
 
         if (ImGui.BeginTabItem("Lab"))
         {
-            if (ImGui.CollapsingHeader("Own glow piece (step 2)", ImGuiTreeNodeFlags.DefaultOpen))
+            if (ImGui.CollapsingHeader("Nameplate bar (nameplates step 2)", ImGuiTreeNodeFlags.DefaultOpen))
+                plugin.NameplateLab.Draw();
+            if (ImGui.CollapsingHeader("Own glow piece (hotbars)"))
                 plugin.GlowPieceLab.Draw();
             if (ImGui.CollapsingHeader("Existing pieces (old lab)"))
                 plugin.NodeLab.Draw();
@@ -188,6 +195,17 @@ public partial class MainWindow : Window, IDisposable
         }
         ImGui.Indent();
         ImGui.TextDisabled("Hides the cost number in the bottom-left of hotbar buttons (e.g. 50 Soul on Blood Stalk).");
+        ImGui.Unindent();
+
+        ImGui.Spacing();
+        var showId = config.ShowActionIdInTooltip;
+        if (ImGui.Checkbox("Show action ID in tooltips", ref showId))
+        {
+            config.ShowActionIdInTooltip = showId;
+            config.Save();
+        }
+        ImGui.Indent();
+        ImGui.TextDisabled("Adds the ID after the action's name, e.g. \"Gluttony [ID:24'393]\".");
         ImGui.Unindent();
     }
 

@@ -130,6 +130,9 @@ public class Configuration : IPluginConfiguration
     // Hotbars > Misc.: hide the cost number in the bottom-left of hotbar slots (CostHider).
     public bool HideResourceCost { get; set; } = false;
 
+    // Hotbars > Misc.: show the action ID after the name in action tooltips (TooltipActionId).
+    public bool ShowActionIdInTooltip { get; set; } = false;
+
     public void EnsureDefaults()
     {
         MoveOldConditions();

@@ -28,6 +28,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IGameInteropProvider GameInterop { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IAddonLifecycle AddonLifecycle { get; private set; } = null!;
+    [PluginService] internal static INamePlateGui NamePlateGui { get; private set; } = null!;
 
     private const string CommandName = "/nyp";
 
@@ -43,6 +44,10 @@ public sealed class Plugin : IDalamudPlugin
 
     public NativeTint NativeTint { get; init; }
     public CostHider CostHider { get; init; }
+    public TooltipInspector TooltipInspector { get; init; }
+    public TooltipActionId TooltipActionId { get; init; }
+    public NameplateInspector NameplateInspector { get; init; }
+    public NameplateLab NameplateLab { get; init; }
     public SlotLocator SlotLocator { get; init; }
     public NodeLab NodeLab { get; init; }
     public GlowPieceLab GlowPieceLab { get; init; }
@@ -64,6 +69,10 @@ public sealed class Plugin : IDalamudPlugin
         SlotLocator = new SlotLocator();
         NativeTint = new NativeTint();
         CostHider = new CostHider(this);
+        TooltipInspector = new TooltipInspector();
+        TooltipActionId = new TooltipActionId(this);
+        NameplateInspector = new NameplateInspector();
+        NameplateLab = new NameplateLab(this);
         NodeLab = new NodeLab(this);
         GlowPieceLab = new GlowPieceLab();
 
@@ -121,16 +130,20 @@ public sealed class Plugin : IDalamudPlugin
 
         // Put the cost numbers back (writes to game memory: main thread, early).
         RunOnMainThread(() => CostHider.Dispose(), "hidden resource costs");
+        RunOnMainThread(() => TooltipActionId.Dispose(), "tooltip action ID");
 
         // Our own native pieces next: remove them, then shut KamiToolKit down. Both must run on the game's main thread.
         RunOnMainThread(() =>
         {
             GlowPieces.Dispose();
             GlowPieceLab.Dispose();
+            NameplateLab.Dispose();
             if (KamiReady)
                 KamiToolKitLibrary.Dispose();
         }, "own glow pieces");
 
+        TooltipInspector.Dispose();
+        NameplateInspector.Dispose();
         NodeLab.Dispose();
         NativeTint.Dispose();
 
