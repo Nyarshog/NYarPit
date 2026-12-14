@@ -59,6 +59,10 @@ public unsafe class NativeHighlight : IDisposable
                     return 0;
                 }
             }
+
+            // Hotbars > Misc. "Disable the game's ants": anything our rules did not force stays off.
+            if (plugin.Configuration.DisableGameAnts)
+                return 0;
         }
         catch (Exception ex)
         {
@@ -124,7 +128,7 @@ public unsafe class NativeHighlight : IDisposable
                 if (shouldGlow)
                 {
                     var preset = rule.PresetId != "" ? plugin.Configuration.Presets.Find(p => p.Id == rule.PresetId) : null;
-                    var ownImage = preset is { ImageMode: GlowImageMode.MyImage };
+                    var ownImage = preset is { UsesOwnPiece: true };
 
                     // "My image": our own piece shows instead, so the game's ants are turned off for these actions.
                     foreach (var id in ResolveIds(rule.HighlightActionName))

@@ -42,6 +42,7 @@ public sealed class Plugin : IDalamudPlugin
     private MainWindow MainWindow { get; init; }
 
     public NativeTint NativeTint { get; init; }
+    public CostHider CostHider { get; init; }
     public SlotLocator SlotLocator { get; init; }
     public NodeLab NodeLab { get; init; }
     public GlowPieceLab GlowPieceLab { get; init; }
@@ -62,6 +63,7 @@ public sealed class Plugin : IDalamudPlugin
         HotbarInspector = new HotbarInspector(this);
         SlotLocator = new SlotLocator();
         NativeTint = new NativeTint();
+        CostHider = new CostHider(this);
         NodeLab = new NodeLab(this);
         GlowPieceLab = new GlowPieceLab();
 
@@ -116,6 +118,9 @@ public sealed class Plugin : IDalamudPlugin
     {
         // Unregister all actions to not leak anything during disposal of plugin
         NativeHighlight.Dispose();
+
+        // Put the cost numbers back (writes to game memory: main thread, early).
+        RunOnMainThread(() => CostHider.Dispose(), "hidden resource costs");
 
         // Our own native pieces next: remove them, then shut KamiToolKit down. Both must run on the game's main thread.
         RunOnMainThread(() =>

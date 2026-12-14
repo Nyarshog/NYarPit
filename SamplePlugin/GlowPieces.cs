@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
+using Dalamud.Interface.Textures;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.UI.Nodes;
 
@@ -27,7 +28,14 @@ public unsafe class GlowPieces : IDisposable
         public OwnPiece Node = null!;
         public nint Holder;
         public string Source = "";
+        public AntSheet.Sheet? Sheet; // only for built-in ants
+
+        // A changed setting (path, thickness...) only rebuilds the piece once it has stopped changing for a moment.
+        public string PendingSource = "";
+        public DateTime PendingSince;
     }
+
+    private static readonly TimeSpan RebuildDelay = TimeSpan.FromSeconds(0.3);
 
     private readonly Dictionary<(int Hotbar, int Slot), Entry> pieces = new();
     private readonly HashSet<string> loggedErrors = new();
@@ -67,11 +75,25 @@ public unsafe class GlowPieces : IDisposable
 
                 if (pieces.TryGetValue(key, out var entry))
                 {
-                    // Rebuilt by the game, moved, or a different image chosen: start over with a fresh piece.
-                    if (entry.Node.Gone || entry.Holder != (nint)holder || entry.Source != source)
+                    // Rebuilt by the game or moved: start over right away with a fresh piece.
+                    if (entry.Node.Gone || entry.Holder != (nint)holder)
                     {
                         Remove(key);
                         entry = null;
+                    }
+                    // A different image or ants shape: rebuild once the setting has stopped changing.
+                    else if (entry.Source != source)
+                    {
+                        if (entry.PendingSource != source)
+                        {
+                            entry.PendingSource = source;
+                            entry.PendingSince = DateTime.UtcNow;
+                        }
+                        else if (DateTime.UtcNow - entry.PendingSince >= RebuildDelay)
+                        {
+                            Remove(key);
+                            entry = null;
+                        }
                     }
                 }
                 else
@@ -81,7 +103,7 @@ public unsafe class GlowPieces : IDisposable
 
                 entry ??= Create(key, holder, preset, source);
                 if (entry != null)
-                    ApplyLook(entry.Node, preset);
+                    ApplyLook(entry, preset);
             }
             catch (Exception ex)
             {
@@ -100,41 +122,65 @@ public unsafe class GlowPieces : IDisposable
 
     private Entry? Create((int Hotbar, int Slot) key, AtkResNode* holder, AppearancePreset preset, string source)
     {
-        var path = preset.ImagePath.Trim();
-        var isFile = Path.IsPathRooted(path);
-
-        // Not logged (it would spam while typing a path): the Presets tab shows "found / not found" instead.
-        if (!ImageExists(path))
-            return null;
-
         var node = new OwnPiece();
+        AntSheet.Sheet? sheet = null;
+        string what;
+
         try
         {
-            if (isFile)
+            if (preset.ImageMode == GlowImageMode.BuiltInAnts)
             {
-                node.FitTexture = true;
-                node.TexturePath = path;
+                // Draw the frame sheet (cached) and hand it to our node as a texture.
+                sheet = AntSheet.Get(AntSheet.KeyOf(preset));
+                var texture = Plugin.TextureProvider.CreateFromRaw(
+                    RawImageSpecification.Rgba32(sheet.SheetWidth, sheet.SheetHeight), sheet.Pixels, "N'yar'pit ants");
+
+                // Stretch ONE frame (the part) to the piece size. "FitTexture" would squeeze the whole sheet in.
+                node.WrapMode = KamiToolKit.Core.Enums.WrapMode.Stretch;
+                node.LoadTexture(texture);
+                node.TextureSize = new Vector2(sheet.FrameW, sheet.FrameH);
+                node.TextureCoordinates = Vector2.Zero;
+                what = $"built-in ants {AntSheet.KeyOf(preset)}";
             }
             else
             {
-                node.TexturePath = path;
-                node.TextureCoordinates = new Vector2(preset.U, preset.V);
-                node.TextureSize = new Vector2(preset.TexWidth, preset.TexHeight);
+                var path = preset.ImagePath.Trim();
+
+                // Not logged (it would spam while typing a path): the Presets tab shows "found / not found" instead.
+                if (!ImageExists(path))
+                {
+                    node.Dispose();
+                    return null;
+                }
+
+                if (Path.IsPathRooted(path))
+                {
+                    node.FitTexture = true;
+                    node.TexturePath = path;
+                }
+                else
+                {
+                    node.TexturePath = path;
+                    node.TextureCoordinates = new Vector2(preset.U, preset.V);
+                    node.TextureSize = new Vector2(preset.TexWidth, preset.TexHeight);
+                }
+
+                what = path;
             }
 
-            ApplyLook(node, preset);
+            var entry = new Entry { Node = node, Holder = (nint)holder, Source = source, Sheet = sheet };
+            ApplyLook(entry, preset);
             node.AttachNode(holder);
+
+            pieces[key] = entry;
+            Plugin.Log.Verbose($"GlowPieces: added on hotbar {key.Hotbar} slot node {key.Slot} ({what}).");
+            return entry;
         }
         catch
         {
             node.Dispose();
             throw;
         }
-
-        var entry = new Entry { Node = node, Holder = (nint)holder, Source = source };
-        pieces[key] = entry;
-        Plugin.Log.Verbose($"GlowPieces: added on hotbar {key.Hotbar} slot node {key.Slot} ({path}).");
-        return entry;
     }
 
     private void Remove((int Hotbar, int Slot) key)
@@ -155,8 +201,19 @@ public unsafe class GlowPieces : IDisposable
     }
 
     // Only ever changes OUR piece.
-    private static void ApplyLook(OwnPiece node, AppearancePreset preset)
+    private static void ApplyLook(Entry entry, AppearancePreset preset)
     {
+        var node = entry.Node;
+
+        // Built-in ants: show the frame for this moment (flicking through frames makes them march).
+        if (entry.Sheet != null)
+        {
+            var frame = AntSheet.CurrentFrame(preset.AntSpeed, preset.AntClockwise);
+            var (u, v) = AntSheet.FrameOrigin(entry.Sheet, frame);
+            if ((int)node.U != u || (int)node.V != v)
+                node.TextureCoordinates = new Vector2(u, v);
+        }
+
         var c = preset.Color;
         node.MultiplyColor = Vector3.Zero;
         node.AddColor = new Vector3(Math.Clamp(c.X, 0f, 1f), Math.Clamp(c.Y, 0f, 1f), Math.Clamp(c.Z, 0f, 1f));
@@ -189,7 +246,9 @@ public unsafe class GlowPieces : IDisposable
 
     // What the piece is made from. If this changes, the piece is rebuilt.
     private static string SourceOf(AppearancePreset p)
-        => $"{p.ImagePath.Trim()}|{p.U},{p.V},{p.TexWidth},{p.TexHeight}";
+        => p.ImageMode == GlowImageMode.BuiltInAnts
+            ? $"ants|{AntSheet.KeyOf(p)}"
+            : $"image|{p.ImagePath.Trim()}|{p.U},{p.V},{p.TexWidth},{p.TexHeight}";
 
     private static AtkResNode* FindHolder(int hotbar, uint slotNodeId)
     {

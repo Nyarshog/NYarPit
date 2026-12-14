@@ -12,17 +12,18 @@ The owner is NOT a programmer. Explain changes in plain language, work in small 
 
 ## Files and what they do
 - `Plugin.cs`: entry point, Dalamud services, creates and disposes everything. Dispose order matters (hooks first).
-- `Configuration.cs`: saved settings. `GlowRule` (condition, glow mode, action names, preset, priority, slot), `AppearancePreset` (color, intensity, glow image mode + image path, picture, on-screen size and nudge), `ConditionType`, `GlowMode`.
-- `RuleEngine.cs`: evaluates a rule's condition. Looks up status/action IDs BY NAME from Lumina (no hard-coded IDs; assumes an English client).
+- `Configuration.cs`: saved settings. `GlowRule` (`Conditions` list, all must be true = AND; the old single-condition fields are moved into the list once by `MoveOldConditions`, flag `OldConditionMoved`; `RuleCondition` = Aura (status name/ID, target or player, hostile/friendly/any, only mine, present/missing, time compare) | Cooldown (action name/ID, follow form changes, off/on cooldown, time-left and fractional charges compares) | Gauge (`GaugeField` = property name of Dalamud's `{JOB}Gauge`, read by reflection for every job; ms timers shown in seconds; old `GaugeType` moved once by `FillGaugeFields`). Each has a Join (AND/OR, AND binds first). Old conditions are upgraded once by `UpgradeConditions` (flag `Upgraded`); enum numbers are saved, never reorder; glow mode, action names, preset, priority, slot), `AppearancePreset` (color, intensity, glow image mode + image path, picture, on-screen size and nudge), `ConditionType`, `GlowMode`.
+- `RuleEngine.cs`: evaluates a rule's conditions (groups split at OR). Charges come from the recast timer: GetRecastTime is for all charges together (not yet verified in game). Looks up status/action IDs BY NAME from Lumina (no hard-coded IDs; assumes an English client).
 - `HotbarGlow.cs`: Overlay mode. Draws a pulsing outline with ImGui over a hotbar slot node.
 - `NativeHighlight.cs`: hooks the game's `ActionManager.IsActionHighlighted`. Rules in "Game highlight" mode force the game's marching ants on, or (with "Replace") force them off. Also builds tint requests.
 - `NativeTint.cs`: recolors the game's own ants on slots requested by rules. Only touches slots from rules; restores originals on release and on Dispose.
 - `SlotLocator.cs`: finds which hotbar slots hold given actions (RaptureHotbarModule) and which UI node each slot is. Has a debug "slot map".
 - `HotbarInspector.cs`: read-only inspector of the nodes inside one hotbar slot (Inspector tab), including each image piece's file and pictures.
 - `GlowPieces.cs`: "My image" presets. One own KamiToolKit image node (`OwnPiece`) per glowing slot, inside the ants holder (slot -> #3 -> #2 -> Res #12). Fed every frame by NativeHighlight. Rebuilds a piece if the game destroyed it or the holder changed.
+- `CostHider.cs`: Hotbars > Misc. "Hide resource cost". Sets ONLY the text-color and edge-color alpha of slot -> #3 -> #2 -> Text #8 to 0 on every keyboard hotbar slot, remembers originals per piece (re-remembers if the game rewrites them), writes them back on untick and in Dispose (main thread, right after the highlight hook). Runs in each hotbar's PreDraw: in Framework.Update it blinked, because the game rewrites the colors when the hotbar refreshes (every frame during a cooldown). Only writes to pieces found this frame, never to remembered old addresses.
 - `GlowPieceLab.cs`: Lab tab "Own glow piece": add/remove one test piece by hand (size, nudge, color).
 - `NodeLab.cs`: Lab tab "old lab" (tint existing pieces; Force show removed because it broke slots). Its node-path helpers are reused.
-- `Windows\MainWindow.cs`: tabs: Reaper (rules), Inspector, Lab, Presets. `Windows\ConfigWindow.cs` is unused template leftover.
+- `Windows\MainWindow.cs`: the tab structure. Top: Hotbars | Unit Frames | Auras | Nameplates (placeholders) ... Inspector | Lab (right side). Hotbars: Ants & Glows | Texts | Bars | Misc. Ants & Glows (and Texts/Bars, placeholders): role tabs Tank | Healer | Melee | Ranged | Caster | Limited Job | Presets, each with its jobs in the owner's order (`RoleOrder`; names from the ClassJob sheet, any other JobIndex > 0 job goes to Limited Job). Inspector | Lab are pushed to the right edge by an invisible spacer tab (ImGui has no right-align for tabs). Misc.: "Disable the game's own ants" (`DisableGameAnts`, the highlight hook returns 0 for anything our rules did not force). Tab contents in `Windows\Tabs\AntsJobTab.cs` (rules) and `Windows\Tabs\AntsPresetsTab.cs` (presets), as partial MainWindow. `Windows\ConfigWindow.cs` is unused template leftover.
 
 ## Hard-won facts (verified in game)
 - Hotbar addon names: hotbar 1 = `_ActionBar`, hotbar N>1 = `_ActionBar{N-1:00}` (checked for 1 and 2 and others). Keyboard hotbars only, no crossbars.
@@ -43,9 +44,11 @@ The owner is NOT a programmer. Explain changes in plain language, work in small 
 
 ## Current state
 Working: three Reaper rules (Shadow of Death when Death's Design is missing or <= 30s, Gluttony off cooldown, Blood Stalk + Unveiled Gibbet/Gallows at Soul >= 90), overlay glow, native ants forced/suppressed, appearance presets (color + intensity) tinting the native ants, automatic slot finding per action on any keyboard hotbar. Presets have a "Glow image": Game ants (tint) or My image (own native image piece from a PNG/JPG on disk or a game texture, size/nudge/color/intensity; the game's ants are turned off for that action while it shows). Owner verified in game on 2026-12-14.
+Also verified 2026-12-14: built-in ants (Dashes / Dots / Soft glow, per-style defaults), tab layout (Hotbars > Ants & Glows > roles > jobs, Inspector/Lab on the right), conditions Aura / Cooldown (fractional charges) / Resource (every job gauge + MP) with AND/OR, "Disable the game's own ants" and "Hide resource cost" (cooldown countdown kept) in Hotbars > Misc.
+Next planned: action ID in tooltips (read-only tooltip inspector first, then a Misc. toggle; it is a new kind of write).
 
 ## Ideas, in rough priority
-1. Combined conditions (AND list), e.g. Gluttony off cooldown AND Soul >= 50; Blood Stalk not while Enshrouded.
+1. Combined conditions: AND list done (2026-12-14, per-condition fold in the rules tab). Still to do: a "NOT" option per condition and a self-buff condition, e.g. Gluttony off cooldown AND Soul >= 50; Blood Stalk not while Enshrouded.
 2. Presets and automatic slot finding for Overlay mode too.
 3. Settings window cleanup (hide manual hotbar/node fields, Inspector behind a Developer toggle).
 4. More condition types (self buff, in combat, enemy count, target HP), then more jobs.
@@ -76,7 +79,14 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
 - Not fixed by: using the spell, cooldowns ending, zone change, plugin reload. Fixed by: reloading the game UI (restart game, or visit the Aesthetician).
 - Dump of broken slot (Gluttony on cooldown) vs healthy slot (Arcane Circle on cooldown): #19, #17 and #11 were vis=False on the broken one, vis=True on the healthy one. #19 and #11 are always visible on a healthy slot (alpha-animated); #17 is legitimately hidden off cooldown, but was wrongly hidden during cooldown on the broken slot. Why the game stopped showing #17 is unknown (maybe linked to #19/#11 being hidden).
 - A Lab "Repair slot" button switches #19 and #11 back on. Untested on a really broken slot (no broken slot left after the UI reload). Force show is removed from the Lab so slots cannot be broken again.
-- Lesson: never leave a game piece with a different visibility than it had. Prefer alpha over visibility. If visibility must be forced, it must be set back exactly, and checked against a healthy slot.
+- Lesson: never leave a game piece with a different visibility than it had.
+- CRASH (2026-12-14, crash report): the Inspector read each image's FILE NAME every frame (picture -> asset -> texture resource -> file handle). When the game swapped an icon (Blood Stalk), that memory was freed mid-read: access violation, game crash (try/catch cannot catch it). Never follow texture resource pointers every frame; the live view shows pictures only, the one-time dump reads files. Prefer alpha over visibility. If visibility must be forced, it must be set back exactly, and checked against a healthy slot.
+
+### Slot text pieces (Inspector dumps, verified in game 2026-12-14)
+- Resource cost number (bottom-left, e.g. "50" Soul on Blood Stalk): slot -> #3 -> #2 -> Text #8 (48x12). Visible with the cost text on actions with a cost; hidden with empty text otherwise. Its node alpha is changed by the game (128 seen), so do not use node alpha to hide it.
+- Text #8 is REUSED for the cooldown countdown: then 40x35, textColor (255,255,255), edge (0,0,0), big centered number. Cost form is 48x12. CostHider only hides the small form (Height <= 20).
+- Text #8 colors: textColor=(220,255,255,255), edge=(48,64,236,255), the SAME with Soul under and over 50, on hotbar 1 and 2. Only the node alpha changes (128 = cannot afford, 255 = can). So the text/edge color alpha is free to use for hiding it.
+- Text #9 (40x12, slot -> #3 -> #2): hidden and empty on both slots checked. Text #2 (50x20, directly under the slot): visible, empty (probably the keybind label).
 
 ### Texture facts (Inspector "image:" lines, verified in game)
 - The Inspector shows each image piece's file. Files replaced by Penumbra show their real disk path instead of the game path.
@@ -94,3 +104,8 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
 - With the piece showing, the game's cooldown sweep, hover/press corners and ants all keep working (owner verified). Reloading the plugin with a piece showing removes it cleanly (owner verified).
 - Size/position (Lab sliders, centered on the 48x48 ants box, then nudged): owner's 42x42 PNG frame sits perfectly at 44x44 on screen, nudge (0,-1). Use as the default for presets.
 - KamiToolKit is started fire-and-forget in the Plugin constructor (`Plugin.KamiInit`, `Plugin.KamiReady`); own pieces and `KamiToolKitLibrary.Dispose()` are handled on the framework thread in `Plugin.Dispose`, right after the highlight hook.
+
+### Built-in ants (`AntSheet.cs`, preset Glow image "Built-in ants", verified in game)
+- The plugin draws a dashed rounded square as a sheet of 24 frames (white + alpha), loads it with `TextureProvider.CreateFromRaw`, and animates by moving the part's U/V each frame (shared clock, so all slots march in step).
+- Must use `WrapMode.Stretch` WITHOUT `FitTexture`: FitTexture (AutoFit) squeezes the whole sheet into the slot.
+- Speed is "dashes passing a point per second"; about 4 matches the game's ants (owner's estimate). Frame count only changes smoothness, not speed. The game's own ants use 8 frames (in `icona_frame`).

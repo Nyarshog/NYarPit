@@ -1,22 +1,45 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
-using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using ClassJob = Lumina.Excel.Sheets.ClassJob;
 
 namespace SamplePlugin.Windows;
 
-public class MainWindow : Window, IDisposable
+// The main window: the tab structure. Each tab's content lives in Windows\Tabs\.
+//   Hotbars | Unit Frames | Auras | Nameplates  ............  Inspector | Lab   (tools on the right edge)
+//     Hotbars: Ants & Glows | Texts | Bars | Misc.
+//       Ants & Glows, Texts, Bars: Tank | Healer | Melee | Ranged | Caster | Limited Job | Presets
+//         each role: one tab per job.
+public partial class MainWindow : Window, IDisposable
 {
     private readonly Plugin plugin;
+
+    // Role tabs and their jobs, in the owner's order (job abbreviations; names come from the game's data).
+    // "Limited Job" gets every other combat job the game has (Blue Mage, and any future one).
+    private static readonly (string Role, string[] Jobs)[] RoleOrder =
+    {
+        ("Tank", new[] { "PLD", "WAR", "DRK", "GNB" }),
+        ("Healer", new[] { "WHM", "SCH", "AST", "SGE" }),
+        ("Melee", new[] { "DRG", "RPR", "MNK", "SAM", "NIN", "VPR" }),
+        ("Ranged", new[] { "BRD", "MCH", "DNC" }),
+        ("Caster", new[] { "BLM", "SMN", "RDM", "PCT" }),
+    };
+
+    private List<(string Role, List<(string Abbreviation, string Name)> Jobs)>? roles;
+
+    // When the window opens, jump to the role and job you are playing (once per job-tab group).
+    private readonly HashSet<string> jumpedToCurrentJob = new();
 
     public MainWindow(Plugin plugin, string goatImagePath)
         : base("N'yar'pit##MainWindow", ImGuiWindowFlags.None)
     {
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = new Vector2(460, 320),
+            MinimumSize = new Vector2(560, 420),
             MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
         };
 
@@ -24,6 +47,11 @@ public class MainWindow : Window, IDisposable
     }
 
     public void Dispose() { }
+
+    public override void OnOpen()
+    {
+        jumpedToCurrentJob.Clear();
+    }
 
     public override void Draw()
     {
@@ -34,428 +62,231 @@ public class MainWindow : Window, IDisposable
             return;
         }
 
-        using var tabBar = ImRaii.TabBar("JobTabs");
-        if (!tabBar.Success)
+        string[] mainTabs = { "Hotbars", "Unit Frames", "Auras", "Nameplates" };
+        string[] toolTabs = { "Inspector", "Lab" };
+        var spacerLabel = RightEdgeSpacer(mainTabs, toolTabs);
+
+        if (!ImGui.BeginTabBar("TopTabs"))
             return;
 
-        using (var tab = ImRaii.TabItem("Reaper"))
+        if (ImGui.BeginTabItem("Hotbars"))
         {
-            if (tab.Success)
-                DrawJobTab("RPR", currentJob);
-        }
-        using (var tab = ImRaii.TabItem("Inspector"))
-        {
-            if (tab.Success)
-            {
-                plugin.HotbarInspector.Draw();
-                ImGui.Separator();
-                plugin.SlotLocator.DrawDebug();
-            }
-        }
-        using (var tab = ImRaii.TabItem("Lab"))
-        {
-            if (tab.Success)
-            {
-                if (ImGui.CollapsingHeader("Own glow piece (step 2)", ImGuiTreeNodeFlags.DefaultOpen))
-                    plugin.GlowPieceLab.Draw();
-                if (ImGui.CollapsingHeader("Existing pieces (old lab)"))
-                    plugin.NodeLab.Draw();
-            }
-        }
-        using (var tab = ImRaii.TabItem("Presets"))
-        {
-            if (tab.Success)
-                DrawPresetsTab();
-        }
-    }
-    // The "Glow image" part of a preset. Returns true if something changed.
-    private static bool DrawPresetImage(AppearancePreset preset)
-    {
-        var changed = false;
-        const string antsLabel = "Game ants (recolor the game's ants)";
-        const string imageLabel = "My image (own piece, ants off while it shows)";
-
-        ImGui.SetNextItemWidth(320 * ImGuiHelpers.GlobalScale);
-        using (var combo = ImRaii.Combo("Glow image", preset.ImageMode == GlowImageMode.MyImage ? imageLabel : antsLabel))
-        {
-            if (combo.Success)
-            {
-                if (ImGui.Selectable(antsLabel, preset.ImageMode == GlowImageMode.GameAnts))
-                {
-                    preset.ImageMode = GlowImageMode.GameAnts;
-                    changed = true;
-                }
-
-                if (ImGui.Selectable(imageLabel, preset.ImageMode == GlowImageMode.MyImage))
-                {
-                    preset.ImageMode = GlowImageMode.MyImage;
-                    changed = true;
-                }
-            }
+            DrawHotbars(currentJob);
+            ImGui.EndTabItem();
         }
 
-        if (preset.ImageMode != GlowImageMode.MyImage)
-            return changed;
+        DrawComingLater("Unit Frames");
+        DrawComingLater("Auras");
+        DrawComingLater("Nameplates");
 
-        using var indent = ImRaii.PushIndent();
-
-        var path = preset.ImagePath;
-        ImGui.SetNextItemWidth(420 * ImGuiHelpers.GlobalScale);
-        if (ImGui.InputText("Image (PNG path or game path)", ref path, 512))
+        // An invisible, do-nothing tab that fills the gap, so the tools sit on the right edge.
+        if (spacerLabel != null)
         {
-            preset.ImagePath = path;
-            changed = true;
+            ImGui.PushStyleColor(ImGuiCol.Tab, Vector4.Zero);
+            ImGui.PushStyleColor(ImGuiCol.TabHovered, Vector4.Zero);
+            ImGui.PushStyleColor(ImGuiCol.TabActive, Vector4.Zero);
+            ImGui.TabItemButton(spacerLabel, ImGuiTabItemFlags.NoTooltip);
+            ImGui.PopStyleColor(3);
         }
 
-        if (GlowPieces.ImageExists(preset.ImagePath))
-            ImGui.TextColored(new Vector4(0.4f, 1f, 0.4f, 1f), "Image found.");
-        else
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), "Image not found: nothing will show.");
-
-        if (!System.IO.Path.IsPathRooted(preset.ImagePath.Trim()))
+        if (ImGui.BeginTabItem("Inspector"))
         {
-            ImGui.TextDisabled("Picture inside the game file (normal-size units):");
-            changed |= IntField("U", preset.U, v => preset.U = v);
-            changed |= IntField("V", preset.V, v => preset.V = v);
-            changed |= IntField("Picture width", preset.TexWidth, v => preset.TexWidth = v);
-            changed |= IntField("Picture height", preset.TexHeight, v => preset.TexHeight = v);
-        }
-
-        ImGui.TextDisabled("On screen (centered on the 48x48 ants box, then nudged):");
-        changed |= SliderField("Width (on screen)", preset.PieceWidth, 8, 96, v => preset.PieceWidth = v);
-        changed |= SliderField("Height (on screen)", preset.PieceHeight, 8, 96, v => preset.PieceHeight = v);
-        changed |= SliderField("Nudge (+ right, - left)", preset.OffsetX, -24, 24, v => preset.OffsetX = v);
-        changed |= SliderField("Nudge (+ down, - up)", preset.OffsetY, -24, 24, v => preset.OffsetY = v);
-
-        return changed;
-    }
-
-    private static bool IntField(string label, int value, Action<int> set)
-    {
-        ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-        if (!ImGui.InputInt(label, ref value))
-            return false;
-        set(Math.Max(0, value));
-        return true;
-    }
-
-    private static bool SliderField(string label, int value, int min, int max, Action<int> set)
-    {
-        ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-        if (!ImGui.SliderInt(label, ref value, min, max))
-            return false;
-        set(value);
-        return true;
-    }
-
-    private void DrawPresetsTab()
-    {
-        var config = plugin.Configuration;
-
-        ImGui.Spacing();
-        ImGui.TextWrapped("Appearance presets. A rule in Game highlight mode picks one. Glow image: recolor the game's ants, or show your own image instead. Slots that don't belong to a rule are never changed.");
-        ImGui.Separator();
-
-        var removeIndex = -1;
-        for (var i = 0; i < config.Presets.Count; i++)
-        {
-            var preset = config.Presets[i];
-            using var id = ImRaii.PushId(i);
-            var changed = false;
-
-            var name = preset.Name;
-            ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-            if (ImGui.InputText("Name", ref name, 64))
-            {
-                preset.Name = name;
-                changed = true;
-            }
-
-            var color = new Vector3(preset.Color.X, preset.Color.Y, preset.Color.Z);
-            if (ImGui.ColorEdit3("Color", ref color))
-            {
-                preset.Color = new Vector4(color, 1f);
-                changed = true;
-            }
-
-            var intensity = preset.Intensity;
-            ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-            if (ImGui.SliderFloat("Intensity", ref intensity, 0.1f, 1f, "%.2f"))
-            {
-                preset.Intensity = intensity;
-                changed = true;
-            }
-
-            if (DrawPresetImage(preset))
-                changed = true;
-
-            if (ImGui.Button("Delete preset"))
-                removeIndex = i;
-
-            if (changed)
-                config.Save();
-
+            plugin.HotbarInspector.Draw();
             ImGui.Separator();
+            plugin.SlotLocator.DrawDebug();
+            ImGui.EndTabItem();
         }
 
-        if (removeIndex >= 0)
+        if (ImGui.BeginTabItem("Lab"))
         {
-            var removedId = config.Presets[removeIndex].Id;
-            config.Presets.RemoveAt(removeIndex);
-            foreach (var rule in config.Rules)
-            {
-                if (rule.PresetId == removedId)
-                    rule.PresetId = "";
-            }
-            config.Save();
+            if (ImGui.CollapsingHeader("Own glow piece (step 2)", ImGuiTreeNodeFlags.DefaultOpen))
+                plugin.GlowPieceLab.Draw();
+            if (ImGui.CollapsingHeader("Existing pieces (old lab)"))
+                plugin.NodeLab.Draw();
+            ImGui.EndTabItem();
         }
 
-        if (ImGui.Button("Add preset"))
-        {
-            config.Presets.Add(new AppearancePreset());
-            config.Save();
-        }
+        ImGui.EndTabBar();
     }
-    private void DrawJobTab(string job, string currentJob)
+
+    // Builds the label of the gap-filling tab: as many spaces as fit between the main tabs and the tools.
+    // (A tab is as wide as its label plus padding, so spaces give it the width we want.)
+    private static string? RightEdgeSpacer(string[] mainTabs, string[] toolTabs)
+    {
+        var style = ImGui.GetStyle();
+        var tabPadding = style.FramePadding.X * 2f;
+        var used = 0f;
+        foreach (var label in mainTabs.Concat(toolTabs))
+            used += ImGui.CalcTextSize(label).X + tabPadding;
+
+        var tabCount = mainTabs.Length + toolTabs.Length + 1;
+        used += style.ItemInnerSpacing.X * (tabCount - 1) + tabPadding + 2f; // + the spacer's own padding, + a small margin
+
+        var gap = ImGui.GetContentRegionAvail().X - used;
+        var spaceWidth = ImGui.CalcTextSize(" ").X;
+        if (gap < spaceWidth || spaceWidth <= 0f)
+            return null;
+
+        return new string(' ', (int)(gap / spaceWidth)) + "###RightEdgeSpacer";
+    }
+
+    private void DrawHotbars(string currentJob)
+    {
+        if (!ImGui.BeginTabBar("HotbarTabs"))
+            return;
+
+        if (ImGui.BeginTabItem("Ants & Glows"))
+        {
+            DrawRolesAndPresets("Ants", currentJob, DrawJobTab, DrawPresetsTab);
+            ImGui.EndTabItem();
+        }
+
+        if (ImGui.BeginTabItem("Texts"))
+        {
+            DrawRolesAndPresets("Texts", currentJob, (_, _) => ComingLaterText(), ComingLaterText);
+            ImGui.EndTabItem();
+        }
+
+        if (ImGui.BeginTabItem("Bars"))
+        {
+            DrawRolesAndPresets("Bars", currentJob, (_, _) => ComingLaterText(), ComingLaterText);
+            ImGui.EndTabItem();
+        }
+
+        if (ImGui.BeginTabItem("Misc."))
+        {
+            DrawHotbarMisc();
+            ImGui.EndTabItem();
+        }
+
+        ImGui.EndTabBar();
+    }
+
+    // Hotbars > Misc.: tweaks that don't belong to a job.
+    private void DrawHotbarMisc()
     {
         var config = plugin.Configuration;
+        ImGui.Spacing();
+
+        var disable = config.DisableGameAnts;
+        if (ImGui.Checkbox("Disable the game's own ants", ref disable))
+        {
+            config.DisableGameAnts = disable;
+            config.Save();
+        }
+        ImGui.Indent();
+        ImGui.TextDisabled("No action shows the game's marching ants anymore.");
+        ImGui.TextDisabled("Your own rules still show their ants or glows.");
+        ImGui.Unindent();
 
         ImGui.Spacing();
-        if (job != currentJob)
-            ImGui.TextDisabled("You are not on this job. These rules only run while you are.");
-
-        var forceTest = plugin.HotbarGlow.ForceGlowTest;
-        if (ImGui.Checkbox("Test: make every rule glow (for checking slots)", ref forceTest))
-            plugin.HotbarGlow.ForceGlowTest = forceTest;
-
-        ImGui.Separator();
-
-        var removeIndex = -1;
-        for (var i = 0; i < config.Rules.Count; i++)
+        var hideCost = config.HideResourceCost;
+        if (ImGui.Checkbox("Hide resource cost", ref hideCost))
         {
-            var rule = config.Rules[i];
-            if (rule.Job != job)
+            config.HideResourceCost = hideCost;
+            config.Save();
+        }
+        ImGui.Indent();
+        ImGui.TextDisabled("Hides the cost number in the bottom-left of hotbar buttons (e.g. 50 Soul on Blood Stalk).");
+        ImGui.Unindent();
+    }
+
+    // Role tabs (each with one tab per job), then Presets at the end.
+    private void DrawRolesAndPresets(string id, string currentJob, Action<string, string> drawJob, Action drawPresets)
+    {
+        if (!ImGui.BeginTabBar($"{id}RoleTabs"))
+            return;
+
+        var jump = !jumpedToCurrentJob.Contains(id);
+
+        foreach (var (role, jobs) in Roles())
+        {
+            var isCurrentRole = jobs.Exists(j => j.Abbreviation == currentJob);
+            var roleFlags = jump && isCurrentRole ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+
+            if (!ImGui.BeginTabItem($"{role}###{id}{role}", roleFlags))
                 continue;
 
-            using var id = ImRaii.PushId(i);
-            if (DrawRule(rule, currentJob))
-                removeIndex = i;
+            if (ImGui.BeginTabBar($"{id}{role}Jobs"))
+            {
+                foreach (var (abbreviation, name) in jobs)
+                {
+                    var jobFlags = jump && abbreviation == currentJob ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+                    var label = abbreviation == currentJob ? $"{name} (current)###{id}{abbreviation}" : $"{name}###{id}{abbreviation}";
+                    if (ImGui.BeginTabItem(label, jobFlags))
+                    {
+                        drawJob(abbreviation, currentJob);
+                        ImGui.EndTabItem();
+                    }
+                }
+                ImGui.EndTabBar();
+            }
+
+            ImGui.EndTabItem();
         }
 
-        if (removeIndex >= 0)
+        if (ImGui.BeginTabItem($"Presets###{id}Presets"))
         {
-            config.Rules.RemoveAt(removeIndex);
-            config.Save();
+            drawPresets();
+            ImGui.EndTabItem();
         }
 
-        ImGui.Spacing();
-        if (ImGui.Button("Add rule"))
+        ImGui.EndTabBar();
+        jumpedToCurrentJob.Add(id);
+    }
+
+    private static void DrawComingLater(string name)
+    {
+        if (ImGui.BeginTabItem(name))
         {
-            config.Rules.Add(new GlowRule { Job = job });
-            config.Save();
+            ImGui.Spacing();
+            ImGui.TextWrapped($"{name}: coming later. Hotbars come first.");
+            ImGui.EndTabItem();
         }
     }
 
-    // Returns true if the user asked to delete this rule.
-    private bool DrawRule(GlowRule rule, string currentJob)
+    private static void ComingLaterText()
     {
-        if (!ImGui.CollapsingHeader($"{rule.Name}###header"))
-            return false;
-
-        var config = plugin.Configuration;
-        var changed = false;
-        var delete = false;
-
-        var enabled = rule.Enabled;
-        if (ImGui.Checkbox("Enabled", ref enabled))
-        {
-            rule.Enabled = enabled;
-            changed = true;
-        }
-
-        var name = rule.Name;
-        if (ImGui.InputText("Name", ref name, 64))
-        {
-            rule.Name = name;
-            changed = true;
-        }
-
-        using (var combo = ImRaii.Combo("Condition", ConditionLabel(rule.Condition)))
-        {
-            if (combo.Success)
-            {
-                foreach (var type in Enum.GetValues<ConditionType>())
-                {
-                    if (ImGui.Selectable(ConditionLabel(type), type == rule.Condition))
-                    {
-                        rule.Condition = type;
-                        changed = true;
-                    }
-                }
-            }
-        }
-
-        switch (rule.Condition)
-        {
-            case ConditionType.TargetStatusMissingOrExpiring:
-                var statusName = rule.StatusName;
-                if (ImGui.InputText("Status name", ref statusName, 64))
-                {
-                    rule.StatusName = statusName;
-                    changed = true;
-                }
-
-                var seconds = rule.Threshold;
-                if (ImGui.InputFloat("Glow at or below (seconds)", ref seconds))
-                {
-                    rule.Threshold = seconds;
-                    changed = true;
-                }
-                break;
-
-            case ConditionType.ActionOffCooldown:
-                var actionName = rule.ActionName;
-                if (ImGui.InputText("Action name", ref actionName, 64))
-                {
-                    rule.ActionName = actionName;
-                    changed = true;
-                }
-                break;
-
-            case ConditionType.ReaperSoulAtLeast:
-                var soul = rule.Threshold;
-                if (ImGui.InputFloat("Soul gauge at least", ref soul))
-                {
-                    rule.Threshold = soul;
-                    changed = true;
-                }
-                break;
-        }
-
-        const string overlayLabel = "Overlay (my own glow)";
-        const string nativeLabel = "Game highlight (marching ants)";
-
-        using (var modeCombo = ImRaii.Combo("Glow mode", rule.Mode == GlowMode.Overlay ? overlayLabel : nativeLabel))
-        {
-            if (modeCombo.Success)
-            {
-                if (ImGui.Selectable(overlayLabel, rule.Mode == GlowMode.Overlay))
-                {
-                    rule.Mode = GlowMode.Overlay;
-                    changed = true;
-                }
-
-                if (ImGui.Selectable(nativeLabel, rule.Mode == GlowMode.GameHighlight))
-                {
-                    rule.Mode = GlowMode.GameHighlight;
-                    changed = true;
-                }
-            }
-        }
-
-        if (rule.Mode == GlowMode.GameHighlight)
-        {
-            var highlightName = rule.HighlightActionName;
-            if (ImGui.InputText("Actions (Comma separated)", ref highlightName, 256))
-
-            {
-                rule.HighlightActionName = highlightName;
-                changed = true;
-            }
-            var replace = rule.ReplaceGameHighlight;
-            if (ImGui.Checkbox("Replace the game's own ants for this action", ref replace))
-            {
-                rule.ReplaceGameHighlight = replace;
-                changed = true;
-            }
-            var currentPreset = config.Presets.Find(p => p.Id == rule.PresetId);
-            using (var presetCombo = ImRaii.Combo("Appearance preset", currentPreset?.Name ?? "None (game default)"))
-            {
-                if (presetCombo.Success)
-                {
-                    if (ImGui.Selectable("None (game default)", currentPreset == null))
-                    {
-                        rule.PresetId = "";
-                        changed = true;
-                    }
-
-                    foreach (var preset in config.Presets)
-                    {
-                        if (ImGui.Selectable($"{preset.Name}##{preset.Id}", preset.Id == rule.PresetId))
-                        {
-                            rule.PresetId = preset.Id;
-                            changed = true;
-                        }
-                    }
-                }
-            }
-
-            var priority = rule.Priority;
-            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
-            if (ImGui.InputInt("Priority (if two rules share a slot)", ref priority))
-            {
-                rule.Priority = priority;
-                changed = true;
-            }
-
-            var autoFind = rule.AutoFindSlot;
-            if (ImGui.Checkbox("Find the slot automatically (ignores Hotbar and Slot node ID below)", ref autoFind))
-            {
-                rule.AutoFindSlot = autoFind;
-                changed = true;
-            }
-
-            if (rule.PresetId != "" && !rule.AutoFindSlot && rule.SlotNodeId <= 0)
-                ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), "Set the Slot node ID below: the tint needs it.");
-        }
         ImGui.Spacing();
-        ImGui.Text("Where to glow:");
-
-        var hotbar = rule.Hotbar;
-        ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
-        if (ImGui.InputInt("Hotbar (1-10)", ref hotbar))
-        {
-            rule.Hotbar = Math.Clamp(hotbar, 1, 10);
-            changed = true;
-        }
-
-        var nodeId = rule.SlotNodeId;
-        ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
-        if (ImGui.InputInt("Slot node ID", ref nodeId))
-        {
-            rule.SlotNodeId = Math.Max(0, nodeId);
-            changed = true;
-        }
-
-        var showing = plugin.HotbarGlow.CalibrationHotbar == rule.Hotbar;
-        if (ImGui.Button(showing ? "Hide node IDs" : "Show node IDs on this hotbar"))
-            plugin.HotbarGlow.CalibrationHotbar = showing ? 0 : rule.Hotbar;
-
-        ImGui.SameLine();
-        if (ImGui.Button("Delete rule"))
-            delete = true;
-
-        if (rule.Enabled && currentJob == rule.Job)
-        {
-            var result = plugin.RuleEngine.Evaluate(rule);
-            var color = result.ShouldGlow ? new Vector4(0.4f, 1f, 0.4f, 1f) : new Vector4(0.7f, 0.7f, 0.7f, 1f);
-            ImGui.TextColored(color, result.ShouldGlow ? "GLOW" : "No glow");
-            ImGui.SameLine();
-            ImGui.TextWrapped(result.Explanation);
-        }
-
-        if (changed)
-            config.Save();
-
-        ImGui.Spacing();
-        return delete;
+        ImGui.TextWrapped("Coming later.");
     }
 
-    private static string ConditionLabel(ConditionType type) => type switch
+    private List<(string Role, List<(string Abbreviation, string Name)> Jobs)> Roles()
     {
-        ConditionType.TargetStatusMissingOrExpiring => "Target status missing or about to expire",
-        ConditionType.ActionOffCooldown => "Action is off cooldown",
-        ConditionType.ReaperSoulAtLeast => "Reaper Soul gauge at least...",
-        _ => type.ToString(),
-    };
+        if (roles != null)
+            return roles;
+
+        // All combat jobs the game knows: JobIndex > 0 (not base classes like Marauder, not crafters/gatherers).
+        var all = new List<(int Index, string Abbreviation, string Name)>();
+        foreach (var row in Plugin.DataManager.GetExcelSheet<ClassJob>())
+        {
+            if (row.JobIndex <= 0)
+                continue;
+            var name = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(row.NameEnglish.ToString());
+            all.Add((row.JobIndex, row.Abbreviation.ToString(), name));
+        }
+        all.Sort((a, b) => a.Index.CompareTo(b.Index));
+
+        var result = new List<(string Role, List<(string Abbreviation, string Name)> Jobs)>();
+        var placed = new HashSet<string>();
+        foreach (var (role, abbreviations) in RoleOrder)
+        {
+            var list = new List<(string Abbreviation, string Name)>();
+            foreach (var abbreviation in abbreviations)
+            {
+                var found = all.Find(j => j.Abbreviation == abbreviation);
+                if (found.Abbreviation == null)
+                    continue; // not in this game version
+                list.Add((found.Abbreviation, found.Name));
+                placed.Add(abbreviation);
+            }
+            result.Add((role, list));
+        }
+
+        var limited = all.Where(j => !placed.Contains(j.Abbreviation)).Select(j => (j.Abbreviation, j.Name)).ToList();
+        result.Add(("Limited Job", limited));
+
+        roles = result;
+        return roles;
+    }
 }

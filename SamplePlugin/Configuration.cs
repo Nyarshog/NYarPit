@@ -1,15 +1,34 @@
 using Dalamud.Configuration;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 
 namespace SamplePlugin;
 
+// Condition kinds. The numbers are saved in the settings file: never reorder, only add at the end.
 public enum ConditionType
 {
-    TargetStatusMissingOrExpiring,
-    ActionOffCooldown,
-    ReaperSoulAtLeast,
+    Aura = 0,      // was "target status missing or about to expire"
+    Cooldown = 1,  // was "action off cooldown"
+    Gauge = 2,     // was "Reaper Soul gauge at least"
+}
+
+public enum ConditionJoin { And, Or }
+public enum Compare { Less, LessOrEqual, Equal, GreaterOrEqual, Greater }
+public enum AuraOwner { Target, Player }
+public enum TargetKind { Hostile, Friendly, Any }
+public enum AuraState { Present, Missing }
+public enum CooldownState { OffCooldown, OnCooldown }
+
+// Job gauge values. Saved as numbers: only add at the end.
+public enum GaugeType
+{
+    ReaperSoul = 0,
+    ReaperShroud = 1,
+    ReaperLemureShroud = 2,
+    ReaperVoidShroud = 3,
+    ReaperEnshroudSecondsLeft = 4,
 }
 public enum GlowMode
 {
@@ -18,15 +37,65 @@ public enum GlowMode
 }
 
 [Serializable]
+public class RuleCondition
+{
+    public ConditionType Type { get; set; } = ConditionType.Cooldown;
+
+    // How this condition joins the one before it. AND binds first: "A and B or C" = (A and B) or C.
+    public ConditionJoin Join { get; set; } = ConditionJoin.And;
+
+    // Aura
+    public string StatusName { get; set; } = "";
+    public uint StatusId { get; set; } = 0;                 // 0 = find by name
+    public AuraOwner AuraOn { get; set; } = AuraOwner.Target;
+    public TargetKind TargetKind { get; set; } = TargetKind.Hostile;
+    public bool OnlyMine { get; set; } = true;              // only count the aura if I applied it
+    public AuraState AuraState { get; set; } = AuraState.Present;
+    public bool CheckAuraTime { get; set; } = false;
+    public Compare AuraTimeCompare { get; set; } = Compare.LessOrEqual;
+    public float AuraSeconds { get; set; } = 30f;
+    public bool MissingCountsAsTrue { get; set; } = false;  // with a time check: a missing aura also counts as true
+
+    // Cooldown
+    public string ActionName { get; set; } = "";
+    public uint ActionId { get; set; } = 0;                 // 0 = find by name
+    public bool FollowActionChanges { get; set; } = false;  // check the form the action currently has (Blood Stalk -> Unveiled Gibbet)
+    public CooldownState CooldownState { get; set; } = CooldownState.OffCooldown;
+    public bool CheckRemaining { get; set; } = false;
+    public Compare RemainingCompare { get; set; } = Compare.LessOrEqual;
+    public float RemainingSeconds { get; set; } = 5f;
+    public bool CheckCharges { get; set; } = false;
+    public Compare ChargesCompare { get; set; } = Compare.GreaterOrEqual;
+    public float Charges { get; set; } = 1f;               // can be fractional: 0.5 = half a charge recovered
+
+    // Gauge
+    public string GaugeField { get; set; } = "";            // name of the gauge value in Dalamud's job gauge (e.g. "Soul"), any job
+    public GaugeType Gauge { get; set; } = GaugeType.ReaperSoul;    // old: Reaper-only list, moved to GaugeField once
+    public Compare GaugeCompare { get; set; } = Compare.GreaterOrEqual;
+    public float GaugeAmount { get; set; } = 50f;
+
+    // Old fields (before the Aura/Cooldown/Gauge rework): only read once by Configuration.UpgradeConditions.
+    public float Threshold { get; set; } = 30f;
+    public bool Upgraded { get; set; } = false;             // new conditions are created with true
+
+    public static RuleCondition New() => new() { Upgraded = true };
+}
+
+[Serializable]
 public class GlowRule
 {
     public string Name { get; set; } = "New rule";
     public bool Enabled { get; set; } = true;
     public string Job { get; set; } = "RPR";
-    public ConditionType Condition { get; set; } = ConditionType.ActionOffCooldown;
+    // All of these must be true for the rule to glow (AND).
+    public List<RuleCondition> Conditions { get; set; } = new();
+
+    // Old single condition (before the Conditions list). Only read once, to fill Conditions.
+    public ConditionType Condition { get; set; } = ConditionType.Cooldown;
     public string StatusName { get; set; } = "";
     public string ActionName { get; set; } = "";
     public float Threshold { get; set; } = 30f;
+    public bool OldConditionMoved { get; set; } = false;
     public int Hotbar { get; set; } = 1;
     public int SlotNodeId { get; set; } = 0;
     public GlowMode Mode { get; set; } = GlowMode.Overlay;
@@ -53,15 +122,53 @@ public class Configuration : IPluginConfiguration
 
     public List<GlowRule> Rules { get; set; } = new();
     public List<AppearancePreset> Presets { get; set; } = new();
+    public bool BuiltInAntPresetsAdded { get; set; } = false;
+
+    // Hotbars > Misc.: hide the game's own marching ants everywhere (rules that force ants still show them).
+    public bool DisableGameAnts { get; set; } = false;
+
+    // Hotbars > Misc.: hide the cost number in the bottom-left of hotbar slots (CostHider).
+    public bool HideResourceCost { get; set; } = false;
 
     public void EnsureDefaults()
     {
+        MoveOldConditions();
+
+        UpgradeConditions();
+        FillGaugeFields();
+
         if (Presets.Count == 0)
         {
             Presets.Add(new AppearancePreset { Name = "Ready (soft green)", Color = new Vector4(0.35f, 1f, 0.5f, 1f), Intensity = 0.55f });
             Presets.Add(new AppearancePreset { Name = "Cap warning (strong yellow)", Color = new Vector4(1f, 0.85f, 0.1f, 1f), Intensity = 1f });
             Save();
         }
+
+        // Two ready-made built-in ants presets, added once (deleting them later is respected).
+        if (!BuiltInAntPresetsAdded)
+        {
+            Presets.Add(new AppearancePreset
+            {
+                Name = "Marching ants (game-like)",
+                ImageMode = GlowImageMode.BuiltInAnts,
+                Color = new Vector4(1f, 0.85f, 0.1f, 1f),
+                AntThickness = 2f,
+                AntSegments = 16,
+                AntSpeed = 4f,
+            });
+            Presets.Add(new AppearancePreset
+            {
+                Name = "Bold ants",
+                ImageMode = GlowImageMode.BuiltInAnts,
+                Color = new Vector4(1f, 0.85f, 0.1f, 1f),
+                AntThickness = 4f,
+                AntSegments = 8,
+                AntSpeed = 2f,
+            });
+            BuiltInAntPresetsAdded = true;
+            Save();
+        }
+
         if (Rules.Count > 0)
             return;
 
@@ -69,7 +176,7 @@ public class Configuration : IPluginConfiguration
         {
             Name = "Shadow of Death",
             Enabled = ReaperShadowOfDeathEnabled,
-            Condition = ConditionType.TargetStatusMissingOrExpiring,
+            Condition = ConditionType.Aura,
             StatusName = "Death's Design",
             Threshold = ReaperRefreshThreshold,
             Hotbar = 1,
@@ -79,18 +186,112 @@ public class Configuration : IPluginConfiguration
         Rules.Add(new GlowRule
         {
             Name = "Gluttony",
-            Condition = ConditionType.ActionOffCooldown,
+            Condition = ConditionType.Cooldown,
             ActionName = "Gluttony",
         });
 
         Rules.Add(new GlowRule
         {
             Name = "Blood Stalk",
-            Condition = ConditionType.ReaperSoulAtLeast,
+            Condition = ConditionType.Gauge,
             Threshold = 90f,
         });
 
+        MoveOldConditions();
+        UpgradeConditions();
         Save();
+    }
+
+    // Gauge conditions saved with the old Reaper-only list: name the gauge value instead (works for every job).
+    private void FillGaugeFields()
+    {
+        var filled = false;
+        foreach (var condition in Rules.SelectMany(r => r.Conditions))
+        {
+            if (condition.Type != ConditionType.Gauge || condition.GaugeField != "")
+                continue;
+            condition.GaugeField = condition.Gauge switch
+            {
+                GaugeType.ReaperSoul => "Soul",
+                GaugeType.ReaperShroud => "Shroud",
+                GaugeType.ReaperLemureShroud => "LemureShroud",
+                GaugeType.ReaperVoidShroud => "VoidShroud",
+                GaugeType.ReaperEnshroudSecondsLeft => "EnshroudedTimeRemaining",
+                _ => "",
+            };
+            filled = true;
+        }
+
+        if (filled)
+            Save();
+    }
+
+    // Conditions saved before the Aura/Cooldown/Gauge rework: fill the new fields so they behave exactly as before. Once.
+    private void UpgradeConditions()
+    {
+        var upgraded = false;
+        foreach (var condition in Rules.SelectMany(r => r.Conditions))
+        {
+            if (condition.Upgraded)
+                continue;
+
+            switch (condition.Type)
+            {
+                case ConditionType.Aura: // was: our status on a hostile target is missing or has <= Threshold seconds left
+                    condition.AuraOn = AuraOwner.Target;
+                    condition.TargetKind = TargetKind.Hostile;
+                    condition.OnlyMine = true;
+                    condition.AuraState = AuraState.Present;
+                    condition.CheckAuraTime = true;
+                    condition.AuraTimeCompare = Compare.LessOrEqual;
+                    condition.AuraSeconds = condition.Threshold;
+                    condition.MissingCountsAsTrue = true;
+                    break;
+
+                case ConditionType.Cooldown:
+                    condition.CooldownState = CooldownState.OffCooldown;
+                    break;
+
+                case ConditionType.Gauge: // was: Reaper Soul >= Threshold
+                    condition.Gauge = GaugeType.ReaperSoul;
+                    condition.GaugeCompare = Compare.GreaterOrEqual;
+                    condition.GaugeAmount = condition.Threshold;
+                    break;
+            }
+
+            condition.Upgraded = true;
+            upgraded = true;
+        }
+
+        if (upgraded)
+            Save();
+    }
+
+    // Rules saved before the Conditions list had one condition in their own fields: move it into the list, once.
+    private void MoveOldConditions()
+    {
+        var moved = false;
+        foreach (var rule in Rules)
+        {
+            if (rule.OldConditionMoved)
+                continue;
+
+            if (rule.Conditions.Count == 0)
+            {
+                rule.Conditions.Add(new RuleCondition
+                {
+                    Type = rule.Condition,
+                    StatusName = rule.StatusName,
+                    ActionName = rule.ActionName,
+                    Threshold = rule.Threshold,
+                });
+            }
+            rule.OldConditionMoved = true;
+            moved = true;
+        }
+
+        if (moved)
+            Save();
     }
 
     // The below exists just to make saving less cumbersome
@@ -104,7 +305,7 @@ public class AppearancePreset
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Name { get; set; } = "New preset";
-    public Vector4 Color { get; set; } = new Vector4(1f, 0.85f, 0.1f, 1f);
+    public Vector4 Color { get; set; } = new Vector4(1f, 1f, 0f, 1f);
     public float Intensity { get; set; } = 1f;
 
     // "Game ants" recolors the game's ants. "My image" shows our own image piece instead (ants turned off while it shows).
@@ -122,10 +323,69 @@ public class AppearancePreset
     public int PieceHeight { get; set; } = 44;
     public int OffsetX { get; set; } = 0;
     public int OffsetY { get; set; } = -1;
+
+    // For "Built-in ants": drawn by the plugin (AntSheet) and animated frame by frame.
+    public float AntThickness { get; set; } = 2f;   // on-screen pixels (at the piece's size)
+    public int AntSegments { get; set; } = 16;      // dashes around the slot
+    public bool AntClockwise { get; set; } = false; // the game's ants go counter-clockwise
+    public float AntSpeed { get; set; } = 4f;       // dashes passing a point per second (about 4 matches the game)
+    public AntStyle AntStyle { get; set; } = AntStyle.Dashes;
+    public float AntCornerRadius { get; set; } = 6f;  // on-screen pixels; 0 = perfectly square
+    public float AntDashLength { get; set; } = 0.5f;  // share of each step that is dash (dashes) or glowing tail (glow)
+    public float AntGlowBase { get; set; } = 0.55f;   // soft glow only: brightness between the sparks (0 = sparks only)
+
+    // Owner's chosen starting values per built-in style (Presets tab screenshots, 2026-12-14).
+    // Applied when a style is picked; color and intensity are left as they are.
+    public void ApplyStyleDefaults(AntStyle style)
+    {
+        AntStyle = style;
+        AntCornerRadius = 0f;
+        AntClockwise = false;
+        OffsetX = 0;
+        OffsetY = -1;
+
+        switch (style)
+        {
+            case AntStyle.Glow:
+                AntThickness = 3f;
+                AntSegments = 4;
+                AntDashLength = 0.5f;
+                AntGlowBase = 0.5f;
+                AntSpeed = 2f;
+                PieceWidth = PieceHeight = 50;
+                break;
+
+            case AntStyle.Dots:
+                AntThickness = 3f;
+                AntSegments = 16;
+                AntSpeed = 4f;
+                PieceWidth = PieceHeight = 42;
+                break;
+
+            default:
+                AntThickness = 2f;
+                AntSegments = 16;
+                AntDashLength = 0.5f;
+                AntSpeed = 4f;
+                PieceWidth = PieceHeight = 42;
+                break;
+        }
+    }
+
+    [Newtonsoft.Json.JsonIgnore]
+    public bool UsesOwnPiece => ImageMode is GlowImageMode.MyImage or GlowImageMode.BuiltInAnts;
+}
+
+public enum AntStyle
+{
+    Dashes,
+    Dots,
+    Glow,
 }
 
 public enum GlowImageMode
 {
     GameAnts,
     MyImage,
+    BuiltInAnts,
 }

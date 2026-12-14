@@ -156,7 +156,9 @@ public unsafe class HotbarInspector
                 if (changed)
                     ImGui.TextColored(color, $"    was: {old}");
                 if (node->Type == NodeType.Image)
-                    ImGui.TextDisabled($"    image: {TextureInfo((AtkImageNode*)node)}");
+                    ImGui.TextDisabled($"    image: {TextureInfo((AtkImageNode*)node, false)} (file: in the copied dump)");
+                if (node->Type == NodeType.Text)
+                    ImGui.TextDisabled($"    text: \"{TextOf((AtkTextNode*)node)}\"");
             }
         }
     }
@@ -188,12 +190,33 @@ public unsafe class HotbarInspector
 
         if (n->Type == NodeType.Image)
             s += $" part={((AtkImageNode*)n)->PartId}";
+        if (n->Type == NodeType.Text)
+        {
+            var t = (AtkTextNode*)n;
+            s += $" textColor=({t->TextColor.R},{t->TextColor.G},{t->TextColor.B},{t->TextColor.A}) edge=({t->EdgeColor.R},{t->EdgeColor.G},{t->EdgeColor.B},{t->EdgeColor.A})";
+        }
 
         return s;
     }
 
+    // Read-only: the text a text piece shows (like the cost number in the bottom-left of a slot).
+    private static string TextOf(AtkTextNode* text)
+    {
+        try
+        {
+            return text->NodeText.ToString();
+        }
+        catch (Exception ex)
+        {
+            return $"could not read ({ex.GetType().Name})";
+        }
+    }
+
     // Read-only: which image file this piece draws from, and where its current picture sits in that file.
-    private static string TextureInfo(AtkImageNode* image)
+    // withFile: also follow the picture to its file name. NOT safe every frame: when the game swaps an icon
+    // (e.g. Blood Stalk changing form) the file can be freed while we read it, which crashed the game (2026-12-14).
+    // So only the one-time dump reads files; the live view shows pictures only.
+    private static string TextureInfo(AtkImageNode* image, bool withFile)
     {
         try
         {
@@ -206,6 +229,9 @@ public unsafe class HotbarInspector
 
             var part = &list->Parts[image->PartId];
             var s = $"picture {image->PartId} of {list->PartCount}, at ({part->U},{part->V}) size {part->Width}x{part->Height}";
+
+            if (!withFile)
+                return s;
 
             var asset = part->UldAsset;
             if (asset == null)
@@ -269,9 +295,12 @@ public unsafe class HotbarInspector
             if (node->Type == NodeType.Image)
             {
                 var pad = new string(' ', depth * 2 + 4);
-                sb.AppendLine($"{pad}image: {TextureInfo((AtkImageNode*)node)}");
+                sb.AppendLine($"{pad}image: {TextureInfo((AtkImageNode*)node, true)}");
                 sb.AppendLine($"{pad}all pictures: {AllParts((AtkImageNode*)node)}");
             }
+
+            if (node->Type == NodeType.Text)
+                sb.AppendLine($"{new string(' ', depth * 2 + 4)}text: \"{TextOf((AtkTextNode*)node)}\"");
 
             if ((ushort)node->Type >= 1000 && depth < 3)
             {

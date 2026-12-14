@@ -26,7 +26,7 @@ public unsafe class RuleEngine
         return playerState.ClassJob.Value.Abbreviation.ToString();
     }
 
-    private HashSet<uint> GetStatusIds(string name)
+    public HashSet<uint> GetStatusIds(string name)
     {
         if (statusIds.TryGetValue(name, out var cached))
             return cached;
@@ -59,6 +59,13 @@ public unsafe class RuleEngine
         return ids;
     }
 
+    // Name of a status / action by its ID ("" if there is none). Used by the settings window.
+    public static string StatusNameOf(uint id) =>
+        Plugin.DataManager.GetExcelSheet<LuminaStatus>().GetRowOrDefault(id)?.Name.ToString() ?? "";
+
+    public static string ActionNameOf(uint id) =>
+        Plugin.DataManager.GetExcelSheet<LuminaAction>().GetRowOrDefault(id)?.Name.ToString() ?? "";
+
     public GlowResult Evaluate(GlowRule rule)
     {
         if (Plugin.ObjectTable.LocalPlayer == null)
@@ -67,78 +74,343 @@ public unsafe class RuleEngine
         if (CurrentJob() != rule.Job)
             return new GlowResult(false, $"Not on {rule.Job}.");
 
-        return rule.Condition switch
+        if (rule.Conditions.Count == 0)
+            return new GlowResult(false, "No conditions: add one.");
+
+        // Split into groups at each OR. The rule glows if every condition of at least one group is true.
+        // ("A and B or C and D" = (A and B) or (C and D).)
+        var failures = new List<string>();
+        var groupOk = true;
+        var groupFailure = "";
+        var groupReasons = new List<string>();
+        var multiple = rule.Conditions.Count > 1;
+
+        for (var i = 0; i <= rule.Conditions.Count; i++)
         {
-            ConditionType.TargetStatusMissingOrExpiring => EvaluateTargetStatus(rule),
-            ConditionType.ActionOffCooldown => EvaluateCooldown(rule),
-            ConditionType.ReaperSoulAtLeast => EvaluateSoul(rule),
+            var endOfGroup = i == rule.Conditions.Count || (i > 0 && rule.Conditions[i].Join == ConditionJoin.Or);
+            if (endOfGroup)
+            {
+                if (groupOk)
+                    return new GlowResult(true, string.Join(" ", groupReasons));
+                failures.Add(groupFailure);
+                groupOk = true;
+                groupFailure = "";
+                groupReasons.Clear();
+                if (i == rule.Conditions.Count)
+                    break;
+            }
+
+            if (!groupOk)
+                continue; // this group already failed, skip to the next OR
+
+            var result = EvaluateCondition(rule.Conditions[i]);
+            var text = (multiple ? $"({i + 1}) " : "") + result.Explanation;
+            if (result.ShouldGlow)
+            {
+                groupReasons.Add(text);
+            }
+            else
+            {
+                groupOk = false;
+                groupFailure = text;
+            }
+        }
+
+        return new GlowResult(false, string.Join(" | ", failures));
+    }
+
+    // One condition on its own (also used by the settings window to show each condition live).
+    public GlowResult EvaluateCondition(RuleCondition condition)
+    {
+        if (Plugin.ObjectTable.LocalPlayer == null)
+            return new GlowResult(false, "Not logged in.");
+
+        return condition.Type switch
+        {
+            ConditionType.Aura => EvaluateAura(condition),
+            ConditionType.Cooldown => EvaluateCooldown(condition),
+            ConditionType.Gauge => EvaluateGauge(condition),
             _ => new GlowResult(false, "Unknown condition."),
         };
     }
 
-    private GlowResult EvaluateTargetStatus(GlowRule rule)
+    public static bool Matches(float value, Compare compare, float wanted) => compare switch
+    {
+        Compare.Less => value < wanted,
+        Compare.LessOrEqual => value <= wanted,
+        Compare.Equal => MathF.Abs(value - wanted) < 0.05f,
+        Compare.GreaterOrEqual => value >= wanted,
+        Compare.Greater => value > wanted,
+        _ => false,
+    };
+
+    public static string Symbol(Compare compare) => compare switch
+    {
+        Compare.Less => "<",
+        Compare.LessOrEqual => "<=",
+        Compare.Equal => "=",
+        Compare.GreaterOrEqual => ">=",
+        Compare.Greater => ">",
+        _ => "?",
+    };
+
+    // ---------- Aura ----------
+
+    private GlowResult EvaluateAura(RuleCondition c)
     {
         var player = Plugin.ObjectTable.LocalPlayer!;
 
-        var ids = GetStatusIds(rule.StatusName);
+        HashSet<uint> ids = c.StatusId > 0 ? new HashSet<uint> { c.StatusId } : GetStatusIds(c.StatusName);
         if (ids.Count == 0)
-            return new GlowResult(false, $"No status named \"{rule.StatusName}\" found (is the client in English?).");
+            return new GlowResult(false, $"No status named \"{c.StatusName}\" found (type an ID, or check the name).");
+        var label = c.StatusName != "" ? c.StatusName : $"status {c.StatusId}";
 
-        var target = Plugin.TargetManager.Target;
-        if (target == null)
-            return new GlowResult(false, "No target.");
-
-        if (target is not IBattleChara enemy || enemy.ObjectKind != ObjectKind.BattleNpc || enemy.IsDead)
-            return new GlowResult(false, "Target is not a living enemy.");
+        IBattleChara? who;
+        if (c.AuraOn == AuraOwner.Player)
+        {
+            who = player;
+        }
+        else
+        {
+            if (Plugin.TargetManager.Target is not IBattleChara target || target.IsDead)
+                return new GlowResult(false, "No living target.");
+            if (!TargetKindMatches(target, c.TargetKind))
+                return new GlowResult(false, c.TargetKind == TargetKind.Hostile ? "Target is not hostile." : "Target is not friendly.");
+            who = target;
+        }
 
         float? remaining = null;
-        foreach (var status in enemy.StatusList)
+        foreach (var status in who.StatusList)
         {
             if (!ids.Contains(status.StatusId))
                 continue;
-
-            // Only count the one applied by us.
-            if (status.SourceId != player.EntityId)
+            if (c.OnlyMine && status.SourceId != player.EntityId)
                 continue;
-
             remaining = status.RemainingTime;
             break;
         }
 
+        var on = c.AuraOn == AuraOwner.Player ? "you" : "the target";
+
+        if (c.AuraState == AuraState.Missing)
+            return remaining == null
+                ? new GlowResult(true, $"{label} is missing on {on}.")
+                : new GlowResult(false, $"{label} is on {on}.");
+
+        // Present
         if (remaining == null)
-            return new GlowResult(true, $"{rule.StatusName} is missing on the target.");
+        {
+            if (c.CheckAuraTime && c.MissingCountsAsTrue)
+                return new GlowResult(true, $"{label} is missing on {on} (counts as true).");
+            return new GlowResult(false, $"{label} is missing on {on}.");
+        }
 
-        if (remaining <= rule.Threshold)
-            return new GlowResult(true, $"{rule.StatusName} has {remaining:0.0}s left (threshold {rule.Threshold:0}s).");
+        if (!c.CheckAuraTime)
+            return new GlowResult(true, $"{label} is on {on}.");
 
-        return new GlowResult(false, $"{rule.StatusName} has {remaining:0.0}s left, fine for now.");
+        // Auras without a duration report 0 seconds.
+        var ok = Matches(remaining.Value, c.AuraTimeCompare, c.AuraSeconds);
+        return new GlowResult(ok, $"{label} has {remaining:0.0}s left (wanted {Symbol(c.AuraTimeCompare)} {c.AuraSeconds:0.#}s).");
     }
 
-    private GlowResult EvaluateCooldown(GlowRule rule)
+    private static bool TargetKindMatches(IBattleChara target, TargetKind kind)
     {
-        var ids = GetActionIds(rule.ActionName);
-        if (ids.Count == 0)
-            return new GlowResult(false, $"No action named \"{rule.ActionName}\" found (is the client in English?).");
+        if (kind == TargetKind.Any)
+            return true;
+
+        // Hostile = an enemy-type battle NPC. Friendly = players, pets, chocobos and NPC party members.
+        var hostile = target is IBattleNpc npc &&
+                      npc.BattleNpcKind is not (BattleNpcSubKind.Pet or BattleNpcSubKind.Buddy or BattleNpcSubKind.NpcPartyMember);
+        return kind == TargetKind.Hostile ? hostile : !hostile;
+    }
+
+    // ---------- Cooldown ----------
+
+    public uint ResolveActionId(RuleCondition c)
+    {
+        if (c.ActionId > 0)
+            return c.ActionId;
+        foreach (var id in GetActionIds(c.ActionName))
+            return id;
+        return 0;
+    }
+
+    private GlowResult EvaluateCooldown(RuleCondition c)
+    {
+        var id = ResolveActionId(c);
+        if (id == 0)
+            return new GlowResult(false, $"No action named \"{c.ActionName}\" found (type an ID, or check the name).");
 
         var manager = ActionManager.Instance();
         if (manager == null)
             return new GlowResult(false, "Action manager not available.");
 
-        foreach (var id in ids)
-        {
-            if (manager->IsActionOffCooldown(ActionType.Action, id))
-                return new GlowResult(true, $"{rule.ActionName} is off cooldown.");
-        }
+        if (c.FollowActionChanges)
+            id = manager->GetAdjustedActionId(id);
+        var label = ActionNameOf(id);
+        if (label == "")
+            label = $"action {id}";
 
-        return new GlowResult(false, $"{rule.ActionName} is on cooldown.");
+        // Charges, counted with fractions: 2 charges of 20s, 10s into the recharge = 0.5.
+        var maxCharges = Math.Max(1, (int)ActionManager.GetMaxCharges(id, 0));
+        var total = manager->GetRecastTime(ActionType.Action, id);         // all charges together
+        var elapsed = manager->GetRecastTimeElapsed(ActionType.Action, id);
+        var recharging = total > 0f && elapsed < total;
+        var charges = recharging ? maxCharges * elapsed / total : maxCharges;
+        var perCharge = total / maxCharges;
+        var remaining = recharging ? perCharge - (elapsed % perCharge) : 0f; // time until the next charge (or until ready)
+
+        var ready = charges >= 0.999f;
+        var stateOk = c.CooldownState == CooldownState.OffCooldown ? ready : !ready;
+        var text = ready ? $"{label} is off cooldown" : $"{label} is on cooldown ({remaining:0.0}s left)";
+        if (maxCharges > 1)
+            text += $", {charges:0.00}/{maxCharges} charges";
+
+        if (!stateOk)
+            return new GlowResult(false, text + ".");
+
+        if (c.CheckRemaining && !Matches(remaining, c.RemainingCompare, c.RemainingSeconds))
+            return new GlowResult(false, $"{text}; wanted time left {Symbol(c.RemainingCompare)} {c.RemainingSeconds:0.#}s.");
+
+        if (c.CheckCharges && !Matches(charges, c.ChargesCompare, c.Charges))
+            return new GlowResult(false, $"{text}; wanted charges {Symbol(c.ChargesCompare)} {c.Charges:0.##}.");
+
+        return new GlowResult(true, text + ".");
     }
 
-    private static GlowResult EvaluateSoul(GlowRule rule)
-    {
-        var soul = Plugin.JobGauges.Get<RPRGauge>().Soul;
-        if (soul >= rule.Threshold)
-            return new GlowResult(true, $"Soul gauge is {soul} (needs {rule.Threshold:0}).");
+    // ---------- Gauge ----------
+    // Every job's gauge comes from Dalamud's own gauge classes (named like "RPRGauge"), read by their
+    // property names, so no job needs hand-written code. Numbers, yes/no values (1/0) and named states count.
+    // Timers that Dalamud gives in milliseconds (names with "Time"/"Timer") are shown in seconds.
 
-        return new GlowResult(false, $"Soul gauge is {soul} (needs {rule.Threshold:0}).");
+    public sealed record GaugeValue(string Field, string Label, bool IsMilliseconds, bool IsYesNo, Type ValueType);
+
+    private static readonly Dictionary<string, (Type? GaugeType, List<GaugeValue> Values)> gaugeCache = new();
+    private const string ManaField = "@MP";
+    private const string ManaPercentField = "@MP%";
+
+    public static List<GaugeValue> GaugeValuesFor(string job)
+    {
+        if (gaugeCache.TryGetValue(job, out var cached))
+            return cached.Values;
+
+        var gaugeType = typeof(RPRGauge).Assembly.GetType($"Dalamud.Game.ClientState.JobGauge.Types.{job}Gauge");
+        var values = new List<GaugeValue>();
+        if (gaugeType != null)
+        {
+            foreach (var property in gaugeType.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
+            {
+                var t = property.PropertyType;
+                var usable = t == typeof(bool) || t.IsEnum || t == typeof(byte) || t == typeof(sbyte) || t == typeof(short) ||
+                             t == typeof(ushort) || t == typeof(int) || t == typeof(uint) || t == typeof(float);
+                if (!usable || property.Name == "Address" || property.GetIndexParameters().Length > 0 ||
+                    property.IsDefined(typeof(ObsoleteAttribute), true)) // outdated duplicates (Summoner has a misspelled one)
+                    continue;
+
+                var isTimer = !t.IsEnum && t != typeof(bool) && t != typeof(float) &&
+                              (property.Name.Contains("Time") || property.Name.Contains("Timer"));
+                var label = SplitWords(property.Name) + (isTimer ? " (seconds)" : t == typeof(bool) ? " (1 = yes, 0 = no)" : "");
+                values.Add(new GaugeValue(property.Name, label, isTimer, t == typeof(bool), t));
+            }
+        }
+
+        // Mana, for every job (not part of the job gauge).
+        values.Add(new GaugeValue(ManaField, "MP", false, false, typeof(float)));
+        values.Add(new GaugeValue(ManaPercentField, "MP (%)", false, false, typeof(float)));
+
+        gaugeCache[job] = (gaugeType, values);
+        return values;
+    }
+
+    public static string GaugeLabel(string job, string field)
+    {
+        foreach (var v in GaugeValuesFor(job))
+            if (v.Field == field)
+                return v.Label;
+        return field == "" ? "(gauge?)" : SplitWords(field);
+    }
+
+    private static string SplitWords(string name)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (var i = 0; i < name.Length; i++)
+        {
+            if (i > 0 && char.IsUpper(name[i]) && !char.IsUpper(name[i - 1]))
+                sb.Append(' ');
+            sb.Append(name[i]);
+        }
+        return sb.ToString();
+    }
+
+    // Reads the current value of a gauge field for the job you are on. Null if it cannot be read.
+    private static float? ReadGauge(string job, string field, out string shown)
+    {
+        shown = "";
+        GaugeValuesFor(job);
+        var (gaugeType, values) = gaugeCache[job];
+        var info = values.Find(v => v.Field == field);
+        if (info == null)
+            return null;
+
+        if (field is ManaField or ManaPercentField)
+        {
+            var player = Plugin.ObjectTable.LocalPlayer;
+            if (player == null)
+                return null;
+            var mp = field == ManaField ? player.CurrentMp : player.MaxMp > 0 ? player.CurrentMp * 100f / player.MaxMp : 0f;
+            shown = $"{mp:0.#}";
+            return mp;
+        }
+
+        if (gaugeType == null)
+            return null;
+
+        var get = typeof(Dalamud.Plugin.Services.IJobGauges).GetMethod("Get")!.MakeGenericMethod(gaugeType);
+        var gauge = get.Invoke(Plugin.JobGauges, null);
+        var raw = gaugeType.GetProperty(field)!.GetValue(gauge);
+        if (raw == null)
+            return null;
+
+        if (info.IsYesNo)
+        {
+            var yes = (bool)raw;
+            shown = yes ? "yes" : "no";
+            return yes ? 1f : 0f;
+        }
+
+        if (info.ValueType.IsEnum)
+        {
+            var number = Convert.ToSingle(Convert.ChangeType(raw, Enum.GetUnderlyingType(info.ValueType)));
+            shown = $"{raw} ({number:0})";
+            return number;
+        }
+
+        var value = Convert.ToSingle(raw);
+        if (info.IsMilliseconds)
+            value /= 1000f;
+        shown = $"{value:0.#}";
+        return value;
+    }
+
+    private static GlowResult EvaluateGauge(RuleCondition c)
+    {
+        var job = CurrentJob();
+        float? value;
+        string shown;
+        try
+        {
+            value = ReadGauge(job, c.GaugeField, out shown);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, $"Could not read gauge {job}.{c.GaugeField}.");
+            return new GlowResult(false, "Could not read this gauge (see /xllog).");
+        }
+
+        if (value == null)
+            return new GlowResult(false, c.GaugeField == "" ? "Pick a gauge value." : $"No gauge value \"{c.GaugeField}\" for {job}.");
+
+        var ok = Matches(value.Value, c.GaugeCompare, c.GaugeAmount);
+        return new GlowResult(ok, $"{GaugeLabel(job, c.GaugeField)} is {shown} (wanted {Symbol(c.GaugeCompare)} {c.GaugeAmount:0.#}).");
     }
 }
