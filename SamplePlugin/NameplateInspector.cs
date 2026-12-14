@@ -15,7 +15,7 @@ namespace SamplePlugin;
 // It never follows image/texture pointers (that crashed the hotbar Inspector, 2026-12-14).
 public unsafe class NameplateInspector : IDisposable
 {
-    private readonly record struct PlateInfo(ulong ObjectId, string Name, string Kind, nint PlateAddress);
+    private readonly record struct PlateInfo(ulong ObjectId, string Name, string Kind, nint PlateAddress, int IconId);
 
     // Plate address -> who it belongs to. Refreshed by the nameplate service.
     private Dictionary<nint, PlateInfo> plates = new();
@@ -39,7 +39,7 @@ public unsafe class NameplateInspector : IDisposable
             foreach (var h in handlers)
             {
                 var name = h.GameObject?.Name.TextValue ?? "(no object)";
-                next[h.NamePlateObjectAddress] = new PlateInfo(h.GameObjectId, name, h.NamePlateKind.ToString(), h.NamePlateObjectAddress);
+                next[h.NamePlateObjectAddress] = new PlateInfo(h.GameObjectId, name, h.NamePlateKind.ToString(), h.NamePlateObjectAddress, h.NameIconId);
             }
             plates = next;
         }
@@ -62,6 +62,9 @@ public unsafe class NameplateInspector : IDisposable
 
     // Who a plate belongs to right now (0 = nobody known).
     public ulong OwnerOf(nint plate) => plates.TryGetValue(plate, out var info) ? info.ObjectId : 0;
+
+    // The icon the game shows left of the name on that plate (0 = none known).
+    public int IconOf(nint plate) => plates.TryGetValue(plate, out var info) ? info.IconId : 0;
 
     public void Draw()
     {
@@ -178,7 +181,7 @@ public unsafe class NameplateInspector : IDisposable
 
     private static string Describe(AtkResNode* n)
     {
-        var s = $"vis={n->IsVisible()} pos=({n->X:0.#},{n->Y:0.#}) size={n->Width}x{n->Height} scale=({n->ScaleX:0.##},{n->ScaleY:0.##}) " +
+        var s = $"vis={n->IsVisible()} pos=({n->X:0.#},{n->Y:0.#}) screen=({n->ScreenX:0.#},{n->ScreenY:0.#}) size={n->Width}x{n->Height} scale=({n->ScaleX:0.##},{n->ScaleY:0.##}) " +
                 $"rgba=({n->Color.R},{n->Color.G},{n->Color.B},{n->Color.A}) add=({n->AddRed},{n->AddGreen},{n->AddBlue}) mul=({n->MultiplyRed},{n->MultiplyGreen},{n->MultiplyBlue}) flags=[{n->NodeFlags}]";
 
         if (n->Type == NodeType.Image)

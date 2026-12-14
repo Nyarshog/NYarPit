@@ -133,6 +133,34 @@ public class Configuration : IPluginConfiguration
     // Hotbars > Misc.: show the action ID after the name in action tooltips (TooltipActionId).
     public bool ShowActionIdInTooltip { get; set; } = false;
 
+    // Nameplates: our own HP bar (NameplateBars). Positions and sizes in plate units (a plate is 288x112; the game's
+    // bar background is at (78,96) 132x16, its fill inset by 4).
+    public bool NameplateBarEnabled { get; set; } = false;
+    public bool NameplateHideGameBar { get; set; } = false;
+    public int NameplateBarX { get; set; } = 78;
+    public int NameplateBarY { get; set; } = 96;
+    public int NameplateBarWidth { get; set; } = 132;
+    public int NameplateBarHeight { get; set; } = 16;
+    public int NameplateBarPadding { get; set; } = 2;
+    public System.Numerics.Vector4 NameplateBarBackColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.85f);
+    public System.Numerics.Vector4 NameplateBarFillColor { get; set; } = new(0.35f, 1f, 0.5f, 1f);
+
+    // Nameplates: "Simple nameplate" (our bar as a rectangle + name left + level right inside, icon left of it,
+    // game name/icon/bar hidden, click zone fitted to the rectangle).
+    public bool NameplateSimple { get; set; } = false;
+    public int NameplateTextSize { get; set; } = 14;
+    public int NameplateTextInset { get; set; } = 4;
+    public int NameplateIconGap { get; set; } = 2;
+    // Test switches for the click zone problem (2026-12-14): fit the click zone to the rectangle, hide the game's name and icon.
+    public bool NameplateFitClickZone { get; set; } = true;
+    public bool NameplateHideGameName { get; set; } = true;
+    // Simple nameplate: shorten names longer than this many letters: first word kept, the others become initials
+    // ("Molten Phoebad" -> "Molten P.", "A B C" -> "A B.C.").
+    public bool NameplateShortenNames { get; set; } = false;
+    public int NameplateShortenOver { get; set; } = 12;
+    public System.Numerics.Vector4 NameplateTextColor { get; set; } = new(1f, 1f, 1f, 1f);
+    public System.Numerics.Vector4 NameplateTextOutlineColor { get; set; } = new(0f, 0f, 0f, 1f);
+
     public void EnsureDefaults()
     {
         MoveOldConditions();

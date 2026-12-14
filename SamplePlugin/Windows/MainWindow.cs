@@ -77,7 +77,11 @@ public partial class MainWindow : Window, IDisposable
 
         DrawComingLater("Unit Frames");
         DrawComingLater("Auras");
-        DrawComingLater("Nameplates");
+        if (ImGui.BeginTabItem("Nameplates"))
+        {
+            DrawNameplates();
+            ImGui.EndTabItem();
+        }
 
         // An invisible, do-nothing tab that fills the gap, so the tools sit on the right edge.
         if (spacerLabel != null)
