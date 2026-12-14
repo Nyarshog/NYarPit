@@ -48,6 +48,8 @@ public class MainWindow : Window, IDisposable
             if (tab.Success)
             {
                 plugin.HotbarInspector.Draw();
+                ImGui.Separator();
+                plugin.SlotLocator.DrawDebug();
             }
         }
         using (var tab = ImRaii.TabItem("Presets"))
@@ -303,7 +305,14 @@ public class MainWindow : Window, IDisposable
                 changed = true;
             }
 
-            if (rule.PresetId != "" && rule.SlotNodeId <= 0)
+            var autoFind = rule.AutoFindSlot;
+            if (ImGui.Checkbox("Find the slot automatically (ignores Hotbar and Slot node ID below)", ref autoFind))
+            {
+                rule.AutoFindSlot = autoFind;
+                changed = true;
+            }
+
+            if (rule.PresetId != "" && !rule.AutoFindSlot && rule.SlotNodeId <= 0)
                 ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), "Set the Slot node ID below: the tint needs it.");
         }
         ImGui.Spacing();

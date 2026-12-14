@@ -34,6 +34,7 @@ public class GlowRule
     public bool ReplaceGameHighlight { get; set; } = false;
     public string PresetId { get; set; } = "";
     public int Priority { get; set; } = 0;
+    public bool AutoFindSlot { get; set; } = true;
 }
 
 [Serializable]

@@ -37,7 +37,9 @@ public sealed class Plugin : IDalamudPlugin
     public readonly WindowSystem WindowSystem = new("SamplePlugin");
     private ConfigWindow ConfigWindow { get; init; }
     private MainWindow MainWindow { get; init; }
+
     public NativeTint NativeTint { get; init; }
+    public SlotLocator SlotLocator { get; init; }
 
     public Plugin()
     {
@@ -47,6 +49,7 @@ public sealed class Plugin : IDalamudPlugin
         HotbarGlow = new HotbarGlow(this);
         NativeHighlight = new NativeHighlight(this);
         HotbarInspector = new HotbarInspector(this);
+        SlotLocator = new SlotLocator();
         NativeTint = new NativeTint();
         PluginInterface.UiBuilder.Draw += HotbarGlow.Draw;
 

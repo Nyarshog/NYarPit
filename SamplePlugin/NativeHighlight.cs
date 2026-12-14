@@ -125,15 +125,22 @@ public unsafe class NativeHighlight : IDisposable
                     foreach (var id in ResolveIds(rule.HighlightActionName))
                         nextForced.Add(id);
 
-                    // Ask for a tint on this rule's slot, if it has a preset and a slot.
-                    if (rule.SlotNodeId > 0 && rule.PresetId != "")
+                    // Ask for a tint on this rule's slot(s), if it has a preset.
+                    if (rule.PresetId != "")
                     {
                         var preset = plugin.Configuration.Presets.Find(p => p.Id == rule.PresetId);
                         if (preset != null)
                         {
-                            var key = (rule.Hotbar, rule.SlotNodeId);
-                            if (!tint.TryGetValue(key, out var existing) || rule.Priority > existing.Priority)
-                                tint[key] = (rule.Priority, preset);
+                            if (rule.AutoFindSlot)
+                            {
+                                var wanted = new HashSet<uint>(ResolveIds(rule.HighlightActionName));
+                                foreach (var (hotbar, nodeId) in plugin.SlotLocator.Find(wanted))
+                                    AddTint(tint, (hotbar, (int)nodeId), rule.Priority, preset);
+                            }
+                            else if (rule.SlotNodeId > 0)
+                            {
+                                AddTint(tint, (rule.Hotbar, rule.SlotNodeId), rule.Priority, preset);
+                            }
                         }
                     }
                 }
@@ -163,6 +170,12 @@ public unsafe class NativeHighlight : IDisposable
 
         forced = nextForced;
         suppressed = nextSuppressed;
+    }
+    private static void AddTint(Dictionary<(int Hotbar, int Slot), (int Priority, AppearancePreset Preset)> tint,
+    (int Hotbar, int Slot) key, int priority, AppearancePreset preset)
+    {
+        if (!tint.TryGetValue(key, out var existing) || priority > existing.Priority)
+            tint[key] = (priority, preset);
     }
 
     public void Dispose()
