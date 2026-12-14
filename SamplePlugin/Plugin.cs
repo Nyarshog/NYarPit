@@ -29,6 +29,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IAddonLifecycle AddonLifecycle { get; private set; } = null!;
     [PluginService] internal static INamePlateGui NamePlateGui { get; private set; } = null!;
+    [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
 
     private const string CommandName = "/nyp";
 
@@ -123,6 +124,20 @@ public sealed class Plugin : IDalamudPlugin
         // Use /xllog to open the log window in-game
         // Example Output: 00:57:54.959 | INF | [SamplePlugin] ===A cool log message from Sample Plugin===
         Log.Information($"===A cool log message from {PluginInterface.Manifest.Name}===");
+
+        // A line in the game chat (system messages) so the owner sees the plugin is loaded.
+        try
+        {
+            ChatGui.Print(new Dalamud.Game.Text.XivChatEntry
+            {
+                Type = Dalamud.Game.Text.XivChatType.SystemMessage,
+                Message = $"N'yar'pit loaded (v{PluginInterface.Manifest.AssemblyVersion}). Open it with /nyp.",
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not print the loaded message in chat.");
+        }
     }
 
     public void Dispose()

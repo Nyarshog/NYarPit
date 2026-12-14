@@ -124,6 +124,9 @@ public class Configuration : IPluginConfiguration
     public List<AppearancePreset> Presets { get; set; } = new();
     public bool BuiltInAntPresetsAdded { get; set; } = false;
 
+    // Hotbars tab on/off as a whole module (off = no rules, no ants changes, no cost hiding, no tooltip IDs).
+    public bool HotbarsEnabled { get; set; } = true;
+
     // Hotbars > Misc.: hide the game's own marching ants everywhere (rules that force ants still show them).
     public bool DisableGameAnts { get; set; } = false;
 
@@ -151,13 +154,14 @@ public class Configuration : IPluginConfiguration
     public int NameplateTextSize { get; set; } = 14;
     public int NameplateTextInset { get; set; } = 4;
     public int NameplateIconGap { get; set; } = 2;
-    // Test switches for the click zone problem (2026-12-14): fit the click zone to the rectangle, hide the game's name and icon.
-    public bool NameplateFitClickZone { get; set; } = true;
-    public bool NameplateHideGameName { get; set; } = true;
     // Simple nameplate: shorten names longer than this many letters: first word kept, the others become initials
     // ("Molten Phoebad" -> "Molten P.", "A B C" -> "A B.C.").
     public bool NameplateShortenNames { get; set; } = false;
     public int NameplateShortenOver { get; set; } = 12;
+    // Nameplates: keep our nameplate the same size at any distance (the game shrinks plates far away).
+    public bool NameplateFixedSize { get; set; } = true;
+    // Nameplates: draw ours in front of walls and obstacles (the game hides untargeted plates behind them).
+    public bool NameplateAlwaysInFront { get; set; } = true;
     public System.Numerics.Vector4 NameplateTextColor { get; set; } = new(1f, 1f, 1f, 1f);
     public System.Numerics.Vector4 NameplateTextOutlineColor { get; set; } = new(0f, 0f, 0f, 1f);
 

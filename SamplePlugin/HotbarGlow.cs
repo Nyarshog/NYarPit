@@ -27,7 +27,7 @@ public unsafe class HotbarGlow
             DrawCalibration(AddonName(CalibrationHotbar));
 
         var job = RuleEngine.CurrentJob();
-        if (job == "")
+        if (job == "" || !plugin.Configuration.HotbarsEnabled)
             return;
 
         foreach (var rule in plugin.Configuration.Rules)

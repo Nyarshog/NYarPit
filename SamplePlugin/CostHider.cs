@@ -44,7 +44,7 @@ public unsafe class CostHider : IDisposable
             if (hotbar == 0 || addon == null)
                 return;
 
-            if (plugin.Configuration.HideResourceCost)
+            if (plugin.Configuration.HideResourceCost && plugin.Configuration.HotbarsEnabled)
                 Hide(hotbar, addon);
             else
                 Restore(hotbar, addon);

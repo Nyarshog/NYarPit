@@ -24,6 +24,7 @@ namespace SamplePlugin;
 // the game writes new values) and written back when switched off and in Dispose (main thread):
 // - "Hide the game's HP bar" and Simple nameplate: ONLY the color alpha of the bar background (#8), fill (#6), container (#7).
 // - Simple nameplate: ONLY the color alpha of the name text (#3) and name icon (#4).
+// - No distance fade: only OUR pieces' drawn alpha (Alpha_2), in PostUpdate.
 // - Simple nameplate: position, size and on-screen spot (ScreenX/Y) of the click zone (Collision #11), set to our rectangle, in the NamePlate PostUpdate.
 // Our own text and icon pieces, with a way to see if the game already destroyed them (like OwnPiece).
 public class OwnText : TextNode
@@ -50,6 +51,10 @@ public unsafe class NameplateBars : IDisposable
         public string ShownName = "";
         public string ShownLevel = "";
         public bool SimpleShown;
+
+        // Our size correction for this plate (1 / plate scale) and the rectangle's center, in plate units.
+        public float K = 1f;
+        public Vector2 Center;
     }
 
     private readonly record struct SavedZone(float X, float Y, ushort W, ushort H);
@@ -74,7 +79,11 @@ public unsafe class NameplateBars : IDisposable
     }
 
     private Configuration Config => plugin.Configuration;
-    private bool BarOn => Config.NameplateBarEnabled || Config.NameplateSimple;
+    // Nameplates tab "Replace the game's nameplates" (the whole Nameplates module).
+    private bool BarOn => Config.NameplateSimple;
+
+    // Smallest plate scale of the game's normal distance scaling (measured in game, 2026-12-14).
+    private const float NormalMinScale = 0.70f;
 
     // ---------- Our own pieces (Framework.Update, main thread) ----------
 
@@ -149,9 +158,21 @@ public unsafe class NameplateBars : IDisposable
         var pad = Math.Clamp(Config.NameplateBarPadding, 0, Math.Min(w, h) / 2);
         var hp = Math.Clamp(owner!.CurrentHp / (float)owner.MaxHp, 0f, 1f);
 
-        Look(bar.Back!, new Vector2(x, y), new Vector2(w, h), Config.NameplateBarBackColor);
+        // The game scales the whole plate with distance (seen 0.77 to 1.26). To keep ours the same size, each of our
+        // pieces gets scale k = 1 / plate scale, and is placed around the rectangle's center c (which still follows the
+        // plate). On screen: plate scale x k = 1, so sizes stay as set.
+        var plateScale = plate->RootComponentNode != null ? ((AtkResNode*)plate->RootComponentNode)->ScaleX : 1f;
+        // Only within the game's normal distance range (1.40 close to 0.70 far, measured 2026-12-14). Below 0.70 the game
+        // plays a fast shrink (about 0.028 per frame) as the plate disappears or appears: we follow it instead of
+        // correcting, because our correction is one frame late and jittered there.
+        var k = Config.NameplateFixedSize ? 1f / MathF.Max(NormalMinScale, plateScale) : 1f;
+        var c = new Vector2(x + w / 2f, y + h / 2f);
+        bar.K = k;
+        bar.Center = c;
+
+        Look(bar.Back!, Place(c, k, -w / 2f, -h / 2f), new Vector2(w, h), k, Config.NameplateBarBackColor);
         var fillWidth = (w - 2 * pad) * hp;
-        Look(bar.Fill!, new Vector2(x + pad, y + pad), new Vector2(MathF.Max(0f, fillWidth), h - 2 * pad), Config.NameplateBarFillColor);
+        Look(bar.Fill!, Place(c, k, -w / 2f + pad, -h / 2f + pad), new Vector2(MathF.Max(0f, fillWidth), h - 2 * pad), k, Config.NameplateBarFillColor);
         bar.Back!.IsVisible = true;
         bar.Fill!.IsVisible = fillWidth >= 0.5f;
 
@@ -164,10 +185,10 @@ public unsafe class NameplateBars : IDisposable
 
         // Text inside the rectangle: name on the left, level on the right.
         var inset = Config.NameplateTextInset;
-        var textPos = new Vector2(x + inset, y);
+        var textPos = Place(c, k, -w / 2f + inset, -h / 2f);
         var textSize = new Vector2(Math.Max(1, w - 2 * inset), h);
-        UpdateText(bar.Name!, textPos, textSize, AlignmentType.Left, ShortName(owner.Name.TextValue), ref bar.ShownName);
-        UpdateText(bar.Level!, textPos, textSize, AlignmentType.Right, $"Lv{owner.Level}", ref bar.ShownLevel);
+        UpdateText(bar.Name!, textPos, textSize, k, AlignmentType.Left, ShortName(owner.Name.TextValue), ref bar.ShownName);
+        UpdateText(bar.Level!, textPos, textSize, k, AlignmentType.Right, $"Lv{owner.Level}", ref bar.ShownLevel);
 
         // Icon: just left of the rectangle, square, as tall as the rectangle.
         var iconId = plugin.NameplateInspector.IconOf(key);
@@ -175,11 +196,13 @@ public unsafe class NameplateBars : IDisposable
         {
             if (bar.Icon!.IconId != (uint)iconId)
                 bar.Icon.IconId = (uint)iconId;
-            var iconPos = new Vector2(x - h - Config.NameplateIconGap, y);
+            var iconPos = Place(c, k, -w / 2f - h - Config.NameplateIconGap, -h / 2f);
             if (bar.Icon.Position != iconPos)
                 bar.Icon.Position = iconPos;
             if (bar.Icon.Size != new Vector2(h, h))
                 bar.Icon.Size = new Vector2(h, h);
+            if (bar.Icon.Scale != new Vector2(k, k))
+                bar.Icon.Scale = new Vector2(k, k);
             bar.Icon.IsVisible = true;
         }
         else
@@ -204,12 +227,17 @@ public unsafe class NameplateBars : IDisposable
         return sb.ToString();
     }
 
-    private void UpdateText(TextNode node, Vector2 position, Vector2 size, AlignmentType alignment, string text, ref string shown)
+    // Where a piece goes (plate units): offset from the center c, shrunk/grown by k like the piece itself.
+    private static Vector2 Place(Vector2 c, float k, float dx, float dy) => new(c.X + dx * k, c.Y + dy * k);
+
+    private void UpdateText(TextNode node, Vector2 position, Vector2 size, float k, AlignmentType alignment, string text, ref string shown)
     {
         if (node.Position != position)
             node.Position = position;
         if (node.Size != size)
             node.Size = size;
+        if (node.Scale != new Vector2(k, k))
+            node.Scale = new Vector2(k, k);
         if (node.AlignmentType != alignment)
             node.AlignmentType = alignment;
         var fontSize = (uint)Math.Clamp(Config.NameplateTextSize, 6, 64);
@@ -225,12 +253,14 @@ public unsafe class NameplateBars : IDisposable
         node.IsVisible = true;
     }
 
-    private static void Look(OwnPiece piece, Vector2 position, Vector2 size, Vector4 color)
+    private static void Look(OwnPiece piece, Vector2 position, Vector2 size, float k, Vector4 color)
     {
         if (piece.Position != position)
             piece.Position = position;
         if (piece.Size != size)
             piece.Size = size;
+        if (piece.Scale != new Vector2(k, k))
+            piece.Scale = new Vector2(k, k);
         piece.MultiplyColor = Vector3.Zero;
         piece.AddColor = new Vector3(color.X, color.Y, color.Z);
         piece.Alpha = Math.Clamp(color.W, 0f, 1f);
@@ -352,13 +382,13 @@ public unsafe class NameplateBars : IDisposable
                 // Simple nameplate only where ours is really showing, so a plate never ends up with nothing.
                 var simple = Config.NameplateSimple && Plugin.KamiReady &&
                              bars.TryGetValue((nint)plate, out var bar) && bar.SimpleShown && bar.Back is { Gone: false, IsVisible: true };
-                var hideBar = Config.NameplateHideGameBar || simple;
+                var hideBar = simple;
 
                 HideOrRestore((AtkResNode*)plate->GaugeBackground, hideBar);
                 HideOrRestore((AtkResNode*)plate->GaugeFill, hideBar);
                 HideOrRestore((AtkResNode*)plate->GaugeContainer, hideBar);
-                HideOrRestore((AtkResNode*)plate->NameText, simple && Config.NameplateHideGameName);
-                HideOrRestore((AtkResNode*)plate->NameIcon, simple && Config.NameplateHideGameName);
+                HideOrRestore((AtkResNode*)plate->NameText, simple);
+                HideOrRestore((AtkResNode*)plate->NameIcon, simple);
             }
         }
         catch (Exception ex)
@@ -385,9 +415,13 @@ public unsafe class NameplateBars : IDisposable
             for (var i = 0; i < AddonNamePlate.NumNamePlateObjects; i++)
             {
                 var plate = &addon->NamePlateObjectArray[i];
-                var simple = Config.NameplateSimple && Config.NameplateFitClickZone && Plugin.KamiReady &&
+                var simple = Config.NameplateSimple && Plugin.KamiReady &&
                              bars.TryGetValue((nint)plate, out var bar) && bar.SimpleShown && bar.Back is { Gone: false, IsVisible: true };
-                FitOrRestoreZone((AtkResNode*)plate->NameplateCollision, (AtkResNode*)plate->RootComponentNode, simple);
+                if (simple && Config.NameplateFixedSize)
+                    FixDrawnSize(bars[(nint)plate], (AtkResNode*)plate->RootComponentNode);
+                FitOrRestoreZone((AtkResNode*)plate->NameplateCollision, (AtkResNode*)plate->RootComponentNode, simple ? bars[(nint)plate] : null);
+                if (simple)
+                    NoDistanceFade(bars[(nint)plate], Config.NameplateAlwaysInFront);
             }
         }
         catch (Exception ex)
@@ -398,6 +432,71 @@ public unsafe class NameplateBars : IDisposable
                 Plugin.Log.Error(ex, "NameplateBars: changing the click zone failed.");
             }
         }
+    }
+
+    // Same size at any distance, without a one-frame delay. During its update the game changes the plate scale and then
+    // works out every piece's drawn size (Transform) and place (ScreenX/Y), using our pieces' scale from BEFORE the
+    // update (set in Framework.Update from last frame's plate scale). When the plate scale steps, that showed for one
+    // frame as a small jump. Right after the update, redo OUR pieces' drawn size and place with the new plate scale.
+    // Only our own nodes are written.
+    private static void FixDrawnSize(PlateBar bar, AtkResNode* root)
+    {
+        if (root == null)
+            return;
+
+        var kNow = 1f / MathF.Max(NormalMinScale, root->ScaleX);
+        var kOld = bar.K;
+        if (MathF.Abs(kNow - kOld) < 0.0001f)
+            return;
+
+        if (bar.Back is { Gone: false }) Redraw((AtkResNode*)bar.Back.Node, root, bar.Center, kOld, kNow);
+        if (bar.Fill is { Gone: false }) Redraw((AtkResNode*)bar.Fill.Node, root, bar.Center, kOld, kNow);
+        if (bar.Icon is { Gone: false }) Redraw((AtkResNode*)bar.Icon.Node, root, bar.Center, kOld, kNow);
+        if (bar.Name is { Gone: false }) Redraw((AtkResNode*)bar.Name.Node, root, bar.Center, kOld, kNow);
+        if (bar.Level is { Gone: false }) Redraw((AtkResNode*)bar.Level.Node, root, bar.Center, kOld, kNow);
+
+        // The click zone (fitted right after this) uses the new value too.
+        bar.K = kNow;
+    }
+
+    private static void Redraw(AtkResNode* node, AtkResNode* root, Vector2 c, float kOld, float kNow)
+    {
+        if (node == null)
+            return;
+
+        // Offset from the center as placed with the old k, then placed again with the new k (plate units).
+        var x = c.X + (node->X - c.X) / kOld * kNow;
+        var y = c.Y + (node->Y - c.Y) / kOld * kNow;
+        node->ScreenX = root->ScreenX + x * root->Transform.M11;
+        node->ScreenY = root->ScreenY + y * root->Transform.M22;
+        node->Transform.M11 = root->Transform.M11 * kNow;
+        node->Transform.M22 = root->Transform.M22 * kNow;
+        node->Transform.M12 = 0;
+        node->Transform.M21 = 0;
+    }
+
+    // The game fades plates with distance: during its update it works out each piece's drawn alpha (Alpha_2) from the
+    // plate's fade (dump 2026-12-14: alpha2=140 on every piece, ours included). Right after the update, set OUR pieces'
+    // drawn alpha back to their own alpha, so they never fade. Only our own nodes are written here.
+    private static void NoDistanceFade(PlateBar bar, bool inFront)
+    {
+        if (bar.Back is { Gone: false }) Unfade((AtkResNode*)bar.Back.Node, inFront);
+        if (bar.Fill is { Gone: false }) Unfade((AtkResNode*)bar.Fill.Node, inFront);
+        if (bar.Icon is { Gone: false }) Unfade((AtkResNode*)bar.Icon.Node, inFront);
+        if (bar.Name is { Gone: false }) Unfade((AtkResNode*)bar.Name.Node, inFront);
+        if (bar.Level is { Gone: false }) Unfade((AtkResNode*)bar.Level.Node, inFront);
+    }
+
+    // inFront: the game marks every piece of an untargeted plate "UseDepthBasedPriority" (drawn in the 3D world, so walls
+    // and gates hide it; dump 2026-12-14) and clears it on the target's plate. Clearing it on OUR pieces keeps our
+    // nameplate in front of obstacles. Only our own nodes are written.
+    private static void Unfade(AtkResNode* node, bool inFront)
+    {
+        if (node == null)
+            return;
+        node->Alpha_2 = node->Color.A;
+        if (inFront)
+            node->NodeFlags &= ~NodeFlags.UseDepthBasedPriority;
     }
 
     private void HideOrRestore(AtkResNode* node, bool hide)
@@ -420,7 +519,8 @@ public unsafe class NameplateBars : IDisposable
         }
     }
 
-    private void FitOrRestoreZone(AtkResNode* node, AtkResNode* plateRoot, bool fit)
+    // fitTo = our pieces on that plate (fit the zone to our rectangle), or null (give the game its zone back).
+    private void FitOrRestoreZone(AtkResNode* node, AtkResNode* plateRoot, PlateBar? fitTo)
     {
         if (node == null)
             return;
@@ -428,10 +528,13 @@ public unsafe class NameplateBars : IDisposable
         var key = (nint)node;
         var now = new SavedZone(node->X, node->Y, node->Width, node->Height);
 
-        if (fit)
+        if (fitTo != null)
         {
-            var ours = new SavedZone(Config.NameplateBarX, Config.NameplateBarY,
-                                     (ushort)Math.Max(1, Config.NameplateBarWidth), (ushort)Math.Max(1, Config.NameplateBarHeight));
+            // Our rectangle as drawn: centered on fitTo.Center, size x k (k = our size correction, 1 when off).
+            var w = Math.Max(1, Config.NameplateBarWidth) * fitTo.K;
+            var h = Math.Max(1, Config.NameplateBarHeight) * fitTo.K;
+            var ours = new SavedZone(fitTo.Center.X - w / 2f, fitTo.Center.Y - h / 2f,
+                                     (ushort)Math.Max(1, MathF.Round(w)), (ushort)Math.Max(1, MathF.Round(h)));
 
             // Remember the game's values (again, if the game wrote new ones since our last change).
             if (!movedZones.TryGetValue(key, out var saved) || now != saved.Ours)
@@ -487,7 +590,7 @@ public unsafe class NameplateBars : IDisposable
                 HideOrRestore((AtkResNode*)plate->GaugeContainer, false);
                 HideOrRestore((AtkResNode*)plate->NameText, false);
                 HideOrRestore((AtkResNode*)plate->NameIcon, false);
-                FitOrRestoreZone((AtkResNode*)plate->NameplateCollision, (AtkResNode*)plate->RootComponentNode, false);
+                FitOrRestoreZone((AtkResNode*)plate->NameplateCollision, (AtkResNode*)plate->RootComponentNode, null);
             }
         }
 

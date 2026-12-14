@@ -181,7 +181,7 @@ public unsafe class NameplateInspector : IDisposable
 
     private static string Describe(AtkResNode* n)
     {
-        var s = $"vis={n->IsVisible()} pos=({n->X:0.#},{n->Y:0.#}) screen=({n->ScreenX:0.#},{n->ScreenY:0.#}) size={n->Width}x{n->Height} scale=({n->ScaleX:0.##},{n->ScaleY:0.##}) " +
+        var s = $"vis={n->IsVisible()} alpha2={n->Alpha_2} pos=({n->X:0.#},{n->Y:0.#}) screen=({n->ScreenX:0.#},{n->ScreenY:0.#}) size={n->Width}x{n->Height} scale=({n->ScaleX:0.##},{n->ScaleY:0.##}) " +
                 $"rgba=({n->Color.R},{n->Color.G},{n->Color.B},{n->Color.A}) add=({n->AddRed},{n->AddGreen},{n->AddBlue}) mul=({n->MultiplyRed},{n->MultiplyGreen},{n->MultiplyBlue}) flags=[{n->NodeFlags}]";
 
         if (n->Type == NodeType.Image)

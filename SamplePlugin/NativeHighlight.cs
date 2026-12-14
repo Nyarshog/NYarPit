@@ -61,7 +61,7 @@ public unsafe class NativeHighlight : IDisposable
             }
 
             // Hotbars > Misc. "Disable the game's ants": anything our rules did not force stays off.
-            if (plugin.Configuration.DisableGameAnts)
+            if (plugin.Configuration.DisableGameAnts && plugin.Configuration.HotbarsEnabled)
                 return 0;
         }
         catch (Exception ex)
@@ -113,7 +113,7 @@ public unsafe class NativeHighlight : IDisposable
         var images = new Dictionary<(int Hotbar, int Slot), (int Priority, AppearancePreset Preset)>();
         var job = RuleEngine.CurrentJob();
 
-        if (job != "")
+        if (job != "" && plugin.Configuration.HotbarsEnabled)
         {
             foreach (var rule in plugin.Configuration.Rules)
             {

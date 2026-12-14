@@ -143,6 +143,19 @@ public partial class MainWindow : Window, IDisposable
 
     private void DrawHotbars(string currentJob)
     {
+        // Each main tab is a module: its first option switches the whole module on or off.
+        var config = plugin.Configuration;
+        var enabled = config.HotbarsEnabled;
+        if (ImGui.Checkbox("Enable the Hotbars module", ref enabled))
+        {
+            config.HotbarsEnabled = enabled;
+            config.Save();
+        }
+        ImGui.SameLine();
+        ImGui.TextDisabled("(off: no glow rules, the game's ants, cost numbers and tooltips are left alone)");
+        ImGui.Separator();
+
+        using var disabled = Dalamud.Interface.Utility.Raii.ImRaii.Disabled(!enabled);
         if (!ImGui.BeginTabBar("HotbarTabs"))
             return;
 
