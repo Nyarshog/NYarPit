@@ -4,7 +4,10 @@ using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using SamplePlugin.Windows;
+using System;
 using System.IO;
+using System.Threading.Tasks;
+using KamiToolKit;
 using static FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule;
 
 namespace SamplePlugin;
@@ -41,6 +44,12 @@ public sealed class Plugin : IDalamudPlugin
     public NativeTint NativeTint { get; init; }
     public SlotLocator SlotLocator { get; init; }
     public NodeLab NodeLab { get; init; }
+    public GlowPieceLab GlowPieceLab { get; init; }
+    public GlowPieces GlowPieces { get; init; }
+
+    // KamiToolKit (own native pieces) starts in the background. Nothing may use it before this task has finished.
+    public static Task? KamiInit { get; private set; }
+    public static bool KamiReady => KamiInit is { IsCompletedSuccessfully: true };
 
     public Plugin()
     {
@@ -48,11 +57,29 @@ public sealed class Plugin : IDalamudPlugin
         Configuration.EnsureDefaults();
         RuleEngine = new RuleEngine();
         HotbarGlow = new HotbarGlow(this);
+        GlowPieces = new GlowPieces();
         NativeHighlight = new NativeHighlight(this);
         HotbarInspector = new HotbarInspector(this);
         SlotLocator = new SlotLocator();
         NativeTint = new NativeTint();
         NodeLab = new NodeLab(this);
+        GlowPieceLab = new GlowPieceLab();
+
+        try
+        {
+            KamiInit = KamiToolKitLibrary.InitializeAsync(PluginInterface, "N'yar'pit");
+            KamiInit.ContinueWith(t =>
+            {
+                if (t.IsCompletedSuccessfully)
+                    Log.Information("KamiToolKit ready.");
+                else
+                    Log.Error(t.Exception, "KamiToolKit failed to start. Own glow pieces are disabled.");
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "KamiToolKit failed to start. Own glow pieces are disabled.");
+        }
         PluginInterface.UiBuilder.Draw += HotbarGlow.Draw;
 
         // You might normally want to embed resources and load them from the manifest stream
@@ -89,6 +116,16 @@ public sealed class Plugin : IDalamudPlugin
     {
         // Unregister all actions to not leak anything during disposal of plugin
         NativeHighlight.Dispose();
+
+        // Our own native pieces next: remove them, then shut KamiToolKit down. Both must run on the game's main thread.
+        RunOnMainThread(() =>
+        {
+            GlowPieces.Dispose();
+            GlowPieceLab.Dispose();
+            if (KamiReady)
+                KamiToolKitLibrary.Dispose();
+        }, "own glow pieces");
+
         NodeLab.Dispose();
         NativeTint.Dispose();
 
@@ -104,6 +141,21 @@ public sealed class Plugin : IDalamudPlugin
         MainWindow.Dispose();
 
         CommandManager.RemoveHandler(CommandName);
+    }
+
+    private static void RunOnMainThread(Action action, string what)
+    {
+        try
+        {
+            if (Framework.IsInFrameworkUpdateThread)
+                action();
+            else if (!Framework.RunOnFrameworkThread(action).Wait(TimeSpan.FromSeconds(5)))
+                Log.Error($"Timed out while cleaning up {what}.");
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, $"Failed while cleaning up {what}.");
+        }
     }
 
     private void OnCommand(string command, string args)

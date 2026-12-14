@@ -106,6 +106,7 @@ public unsafe class NativeHighlight : IDisposable
         var nextForced = new HashSet<uint>();
         var nextSuppressed = new HashSet<uint>();
         var tint = new Dictionary<(int Hotbar, int Slot), (int Priority, AppearancePreset Preset)>();
+        var images = new Dictionary<(int Hotbar, int Slot), (int Priority, AppearancePreset Preset)>();
         var job = RuleEngine.CurrentJob();
 
         if (job != "")
@@ -122,25 +123,32 @@ public unsafe class NativeHighlight : IDisposable
 
                 if (shouldGlow)
                 {
-                    foreach (var id in ResolveIds(rule.HighlightActionName))
-                        nextForced.Add(id);
+                    var preset = rule.PresetId != "" ? plugin.Configuration.Presets.Find(p => p.Id == rule.PresetId) : null;
+                    var ownImage = preset is { ImageMode: GlowImageMode.MyImage };
 
-                    // Ask for a tint on this rule's slot(s), if it has a preset.
-                    if (rule.PresetId != "")
+                    // "My image": our own piece shows instead, so the game's ants are turned off for these actions.
+                    foreach (var id in ResolveIds(rule.HighlightActionName))
                     {
-                        var preset = plugin.Configuration.Presets.Find(p => p.Id == rule.PresetId);
-                        if (preset != null)
+                        if (ownImage)
+                            nextSuppressed.Add(id);
+                        else
+                            nextForced.Add(id);
+                    }
+
+                    // Ask for a tint (game ants) or our own image on this rule's slot(s), if it has a preset.
+                    if (preset != null)
+                    {
+                        var target = ownImage ? images : tint;
+
+                        if (rule.AutoFindSlot)
                         {
-                            if (rule.AutoFindSlot)
-                            {
-                                var wanted = new HashSet<uint>(ResolveIds(rule.HighlightActionName));
-                                foreach (var (hotbar, nodeId) in plugin.SlotLocator.Find(wanted))
-                                    AddTint(tint, (hotbar, (int)nodeId), rule.Priority, preset);
-                            }
-                            else if (rule.SlotNodeId > 0)
-                            {
-                                AddTint(tint, (rule.Hotbar, rule.SlotNodeId), rule.Priority, preset);
-                            }
+                            var wanted = new HashSet<uint>(ResolveIds(rule.HighlightActionName));
+                            foreach (var (hotbar, nodeId) in plugin.SlotLocator.Find(wanted))
+                                AddTint(target, (hotbar, (int)nodeId), rule.Priority, preset);
+                        }
+                        else if (rule.SlotNodeId > 0)
+                        {
+                            AddTint(target, (rule.Hotbar, rule.SlotNodeId), rule.Priority, preset);
                         }
                     }
                 }
@@ -166,7 +174,26 @@ public unsafe class NativeHighlight : IDisposable
         var requests = new Dictionary<(int Hotbar, int Slot), AppearancePreset>();
         foreach (var (key, value) in tint)
             requests[key] = value.Preset;
+        // If a slot has both, the higher priority wins: drop the loser from the other list.
+        var imageRequests = new Dictionary<(int Hotbar, int Slot), AppearancePreset>();
+        foreach (var (key, value) in images)
+        {
+            if (tint.TryGetValue(key, out var other) && other.Priority > value.Priority)
+                continue;
+            imageRequests[key] = value.Preset;
+            requests.Remove(key);
+        }
+
         plugin.NativeTint.SetRequests(requests);
+
+        try
+        {
+            plugin.GlowPieces.Update(imageRequests);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "GlowPieces update failed.");
+        }
 
         forced = nextForced;
         suppressed = nextSuppressed;

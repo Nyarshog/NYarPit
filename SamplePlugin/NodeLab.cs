@@ -415,7 +415,7 @@ public unsafe class NodeLab : IDisposable
         }
     }
 
-    private static AtkResNode* FindByPath(AtkComponentBase* slotComponent, string path)
+    internal static AtkResNode* FindByPath(AtkComponentBase* slotComponent, string path)
     {
         var parts = path.Split('/');
         var component = slotComponent;
@@ -439,14 +439,14 @@ public unsafe class NodeLab : IDisposable
 
     private static short ToByte(float v) => (short)Math.Round(Math.Clamp(v, 0f, 1f) * 255f);
 
-    private static AtkComponentBase* ComponentOf(AtkResNode* node)
+    internal static AtkComponentBase* ComponentOf(AtkResNode* node)
     {
         if (node == null || (ushort)node->Type < 1000)
             return null;
         return ((AtkComponentNode*)node)->Component;
     }
 
-    private static AtkResNode* FindNode(AtkUldManager* uld, uint id)
+    internal static AtkResNode* FindNode(AtkUldManager* uld, uint id)
     {
         for (var i = 0; i < uld->NodeListCount; i++)
         {

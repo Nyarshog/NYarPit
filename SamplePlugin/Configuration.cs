@@ -106,4 +106,26 @@ public class AppearancePreset
     public string Name { get; set; } = "New preset";
     public Vector4 Color { get; set; } = new Vector4(1f, 0.85f, 0.1f, 1f);
     public float Intensity { get; set; } = 1f;
+
+    // "Game ants" recolors the game's ants. "My image" shows our own image piece instead (ants turned off while it shows).
+    public GlowImageMode ImageMode { get; set; } = GlowImageMode.GameAnts;
+
+    // For "My image": a full path to a PNG/JPG on disk, or a game path (then U/V/TexWidth/TexHeight pick the picture).
+    public string ImagePath { get; set; } = "ui/uld/IconA_Frame.tex";
+    public int U { get; set; } = 96;
+    public int V { get; set; } = 96;
+    public int TexWidth { get; set; } = 48;
+    public int TexHeight { get; set; } = 48;
+
+    // On-screen size, centered on the 48x48 ants box, then nudged. 44x44 nudge (0,-1) fits a 42x42 frame PNG.
+    public int PieceWidth { get; set; } = 44;
+    public int PieceHeight { get; set; } = 44;
+    public int OffsetX { get; set; } = 0;
+    public int OffsetY { get; set; } = -1;
+}
+
+public enum GlowImageMode
+{
+    GameAnts,
+    MyImage,
 }

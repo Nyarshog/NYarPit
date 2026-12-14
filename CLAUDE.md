@@ -12,14 +12,17 @@ The owner is NOT a programmer. Explain changes in plain language, work in small 
 
 ## Files and what they do
 - `Plugin.cs`: entry point, Dalamud services, creates and disposes everything. Dispose order matters (hooks first).
-- `Configuration.cs`: saved settings. `GlowRule` (condition, glow mode, action names, preset, priority, slot), `AppearancePreset` (color, intensity), `ConditionType`, `GlowMode`.
+- `Configuration.cs`: saved settings. `GlowRule` (condition, glow mode, action names, preset, priority, slot), `AppearancePreset` (color, intensity, glow image mode + image path, picture, on-screen size and nudge), `ConditionType`, `GlowMode`.
 - `RuleEngine.cs`: evaluates a rule's condition. Looks up status/action IDs BY NAME from Lumina (no hard-coded IDs; assumes an English client).
 - `HotbarGlow.cs`: Overlay mode. Draws a pulsing outline with ImGui over a hotbar slot node.
 - `NativeHighlight.cs`: hooks the game's `ActionManager.IsActionHighlighted`. Rules in "Game highlight" mode force the game's marching ants on, or (with "Replace") force them off. Also builds tint requests.
 - `NativeTint.cs`: recolors the game's own ants on slots requested by rules. Only touches slots from rules; restores originals on release and on Dispose.
 - `SlotLocator.cs`: finds which hotbar slots hold given actions (RaptureHotbarModule) and which UI node each slot is. Has a debug "slot map".
-- `HotbarInspector.cs`: read-only inspector of the nodes inside one hotbar slot (Inspector tab).
-- `Windows\MainWindow.cs`: tabs: Reaper (rules), Inspector, Presets. `Windows\ConfigWindow.cs` is unused template leftover.
+- `HotbarInspector.cs`: read-only inspector of the nodes inside one hotbar slot (Inspector tab), including each image piece's file and pictures.
+- `GlowPieces.cs`: "My image" presets. One own KamiToolKit image node (`OwnPiece`) per glowing slot, inside the ants holder (slot -> #3 -> #2 -> Res #12). Fed every frame by NativeHighlight. Rebuilds a piece if the game destroyed it or the holder changed.
+- `GlowPieceLab.cs`: Lab tab "Own glow piece": add/remove one test piece by hand (size, nudge, color).
+- `NodeLab.cs`: Lab tab "old lab" (tint existing pieces; Force show removed because it broke slots). Its node-path helpers are reused.
+- `Windows\MainWindow.cs`: tabs: Reaper (rules), Inspector, Lab, Presets. `Windows\ConfigWindow.cs` is unused template leftover.
 
 ## Hard-won facts (verified in game)
 - Hotbar addon names: hotbar 1 = `_ActionBar`, hotbar N>1 = `_ActionBar{N-1:00}` (checked for 1 and 2 and others). Keyboard hotbars only, no crossbars.
@@ -39,20 +42,21 @@ The owner is NOT a programmer. Explain changes in plain language, work in small 
 - If unsure about a game structure, say so and add a read-only debug view first (like the Inspector) instead of guessing.
 
 ## Current state
-Working: three Reaper rules (Shadow of Death when Death's Design is missing or <= 30s, Gluttony off cooldown, Blood Stalk + Unveiled Gibbet/Gallows at Soul >= 90), overlay glow, native ants forced/suppressed, appearance presets (color + intensity) tinting the native ants, automatic slot finding per action on any keyboard hotbar.
+Working: three Reaper rules (Shadow of Death when Death's Design is missing or <= 30s, Gluttony off cooldown, Blood Stalk + Unveiled Gibbet/Gallows at Soul >= 90), overlay glow, native ants forced/suppressed, appearance presets (color + intensity) tinting the native ants, automatic slot finding per action on any keyboard hotbar. Presets have a "Glow image": Game ants (tint) or My image (own native image piece from a PNG/JPG on disk or a game texture, size/nudge/color/intensity; the game's ants are turned off for that action while it shows). Owner verified in game on 2026-12-14.
 
 ## Ideas, in rough priority
 1. Combined conditions (AND list), e.g. Gluttony off cooldown AND Soul >= 50; Blood Stalk not while Enshrouded.
 2. Presets and automatic slot finding for Overlay mode too.
 3. Settings window cleanup (hide manual hotbar/node fields, Inspector behind a Developer toggle).
 4. More condition types (self buff, in combat, enemy count, target HP), then more jobs.
+5. "My image" follow-ups: "keep original colors" option (no tint), animation (pulse, or a multi-picture sheet like the ants).
 
-## Open question being discussed: a different glow IMAGE
+## Resolved: a different glow IMAGE (done with option 2, own KamiToolKit pieces)
 The owner wants to replace the game's glow image on specific spells and choose it per preset. The owner prefers native in-game elements over overlays. Options:
 1. Other images already inside the slot: hidden/transparent image nodes (#17 and #15 part 80 44x46 hidden; #11 part 16 72x72 alpha 0; #7 part 17 64x64 hidden). Purpose unknown. Plan: a lab that force-shows each one and tints it (must restore the originals, including when an override is switched off).
 2. Own image loaded by the game: texture mod (Penumbra/Aetherment, which the owner uses) plus `AtkImageNode.LoadTexture(path)` on a node. Unverified.
 3. Own PNG drawn by ImGui overlay (`TextureProvider.GetFromFile`), positioned with SlotLocator. Safe, but not native.
-Plan: do the lab first, then add a "glow image" choice to presets.
+Outcome: option 1 failed (every piece is game-driven, see below). Option 2 done with KamiToolKit own nodes; no Penumbra needed for PNGs.
 
 ### Lab results (Lab tab, `NodeLab.cs`, hotbar 2 slot 11, force show + yellow tint, plus Inspector dumps)
 All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
@@ -73,3 +77,20 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
 - Dump of broken slot (Gluttony on cooldown) vs healthy slot (Arcane Circle on cooldown): #19, #17 and #11 were vis=False on the broken one, vis=True on the healthy one. #19 and #11 are always visible on a healthy slot (alpha-animated); #17 is legitimately hidden off cooldown, but was wrongly hidden during cooldown on the broken slot. Why the game stopped showing #17 is unknown (maybe linked to #19/#11 being hidden).
 - A Lab "Repair slot" button switches #19 and #11 back on. Untested on a really broken slot (no broken slot left after the UI reload). Force show is removed from the Lab so slots cannot be broken again.
 - Lesson: never leave a game piece with a different visibility than it had. Prefer alpha over visibility. If visibility must be forced, it must be set back exactly, and checked against a healthy slot.
+
+### Texture facts (Inspector "image:" lines, verified in game)
+- The Inspector shows each image piece's file. Files replaced by Penumbra show their real disk path instead of the game path.
+- Ants #13 use `ui/uld/icona_frame_hr1.tex` (the owner's own Penumbra mod "CornerHotbarFrame" replaces it). 32 pictures. The ants animate by switching between 48x48 pictures of this sheet (seen 9, 11, 12). The same sheet holds: #18 slot frame (picture 0), #11 hover/press corners (picture 16, 72x72), #7 (picture 17, 64x64), #5/#3 small 18x18 marks.
+- #17 cooldown sweep: its own sheet, 81 pictures of 44x46. #15 charge ring: its own sheet, 162 pictures of 44x46.
+- #20 icon: `ui/icon/003000/003621_hr1.tex` (Gluttony). #10: `ui/uld/IconA_ChargeIcon_hr1.tex`. #19: no file (plain colored layer).
+- Picture positions are in normal-size units; `_hr1` files are the double-size versions.
+
+### Option 2: KamiToolKit own pieces (added, step 2 verified in game)
+- NuGet package `KamiToolKit` (v3.0.59 when checked, built with `Dalamud.NET.Sdk/15.0.0`, net10.0-windows): same SDK as this plugin.
+- Makes the plugin's OWN native nodes: `ImageNode` (game texture path, several pictures), `ImGuiImageNode` (loads a PNG from disk into a native node, no Penumbra needed). `AttachNode(...)` / `DetachNode()` / `Dispose()`.
+- Needs `KamiToolKitLibrary.InitializeAsync(PluginInterface, "N'yar'pit")` at load and `DisposeAsync()` / `Dispose()` (main thread) at unload.
+- Step 2 verified in game (Lab > "Own glow piece", `GlowPieceLab.cs`): our own `ImGuiImageNode` attached as last child of slot -> #3 -> #2 -> Res #12 (the ants holder, 48x48). Many add/remove cycles, no crash.
+- Works with: game path `ui/uld/IconA_Frame.tex` and `ui/uld/icona_frame_hr1.tex` with U/V/size in normal units (shows the Penumbra-modded ants picture correctly), a PNG from disk, and even a JPG from disk.
+- With the piece showing, the game's cooldown sweep, hover/press corners and ants all keep working (owner verified). Reloading the plugin with a piece showing removes it cleanly (owner verified).
+- Size/position (Lab sliders, centered on the 48x48 ants box, then nudged): owner's 42x42 PNG frame sits perfectly at 44x44 on screen, nudge (0,-1). Use as the default for presets.
+- KamiToolKit is started fire-and-forget in the Plugin constructor (`Plugin.KamiInit`, `Plugin.KamiReady`); own pieces and `KamiToolKitLibrary.Dispose()` are handled on the framework thread in `Plugin.Dispose`, right after the highlight hook.

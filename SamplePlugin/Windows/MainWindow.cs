@@ -55,7 +55,12 @@ public class MainWindow : Window, IDisposable
         using (var tab = ImRaii.TabItem("Lab"))
         {
             if (tab.Success)
-                plugin.NodeLab.Draw();
+            {
+                if (ImGui.CollapsingHeader("Own glow piece (step 2)", ImGuiTreeNodeFlags.DefaultOpen))
+                    plugin.GlowPieceLab.Draw();
+                if (ImGui.CollapsingHeader("Existing pieces (old lab)"))
+                    plugin.NodeLab.Draw();
+            }
         }
         using (var tab = ImRaii.TabItem("Presets"))
         {
@@ -63,12 +68,92 @@ public class MainWindow : Window, IDisposable
                 DrawPresetsTab();
         }
     }
+    // The "Glow image" part of a preset. Returns true if something changed.
+    private static bool DrawPresetImage(AppearancePreset preset)
+    {
+        var changed = false;
+        const string antsLabel = "Game ants (recolor the game's ants)";
+        const string imageLabel = "My image (own piece, ants off while it shows)";
+
+        ImGui.SetNextItemWidth(320 * ImGuiHelpers.GlobalScale);
+        using (var combo = ImRaii.Combo("Glow image", preset.ImageMode == GlowImageMode.MyImage ? imageLabel : antsLabel))
+        {
+            if (combo.Success)
+            {
+                if (ImGui.Selectable(antsLabel, preset.ImageMode == GlowImageMode.GameAnts))
+                {
+                    preset.ImageMode = GlowImageMode.GameAnts;
+                    changed = true;
+                }
+
+                if (ImGui.Selectable(imageLabel, preset.ImageMode == GlowImageMode.MyImage))
+                {
+                    preset.ImageMode = GlowImageMode.MyImage;
+                    changed = true;
+                }
+            }
+        }
+
+        if (preset.ImageMode != GlowImageMode.MyImage)
+            return changed;
+
+        using var indent = ImRaii.PushIndent();
+
+        var path = preset.ImagePath;
+        ImGui.SetNextItemWidth(420 * ImGuiHelpers.GlobalScale);
+        if (ImGui.InputText("Image (PNG path or game path)", ref path, 512))
+        {
+            preset.ImagePath = path;
+            changed = true;
+        }
+
+        if (GlowPieces.ImageExists(preset.ImagePath))
+            ImGui.TextColored(new Vector4(0.4f, 1f, 0.4f, 1f), "Image found.");
+        else
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), "Image not found: nothing will show.");
+
+        if (!System.IO.Path.IsPathRooted(preset.ImagePath.Trim()))
+        {
+            ImGui.TextDisabled("Picture inside the game file (normal-size units):");
+            changed |= IntField("U", preset.U, v => preset.U = v);
+            changed |= IntField("V", preset.V, v => preset.V = v);
+            changed |= IntField("Picture width", preset.TexWidth, v => preset.TexWidth = v);
+            changed |= IntField("Picture height", preset.TexHeight, v => preset.TexHeight = v);
+        }
+
+        ImGui.TextDisabled("On screen (centered on the 48x48 ants box, then nudged):");
+        changed |= SliderField("Width (on screen)", preset.PieceWidth, 8, 96, v => preset.PieceWidth = v);
+        changed |= SliderField("Height (on screen)", preset.PieceHeight, 8, 96, v => preset.PieceHeight = v);
+        changed |= SliderField("Nudge (+ right, - left)", preset.OffsetX, -24, 24, v => preset.OffsetX = v);
+        changed |= SliderField("Nudge (+ down, - up)", preset.OffsetY, -24, 24, v => preset.OffsetY = v);
+
+        return changed;
+    }
+
+    private static bool IntField(string label, int value, Action<int> set)
+    {
+        ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
+        if (!ImGui.InputInt(label, ref value))
+            return false;
+        set(Math.Max(0, value));
+        return true;
+    }
+
+    private static bool SliderField(string label, int value, int min, int max, Action<int> set)
+    {
+        ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
+        if (!ImGui.SliderInt(label, ref value, min, max))
+            return false;
+        set(value);
+        return true;
+    }
+
     private void DrawPresetsTab()
     {
         var config = plugin.Configuration;
 
         ImGui.Spacing();
-        ImGui.TextWrapped("Appearance presets for the game's own ants. A rule in Game highlight mode picks one. Ants that don't belong to a rule are never changed.");
+        ImGui.TextWrapped("Appearance presets. A rule in Game highlight mode picks one. Glow image: recolor the game's ants, or show your own image instead. Slots that don't belong to a rule are never changed.");
         ImGui.Separator();
 
         var removeIndex = -1;
@@ -100,6 +185,9 @@ public class MainWindow : Window, IDisposable
                 preset.Intensity = intensity;
                 changed = true;
             }
+
+            if (DrawPresetImage(preset))
+                changed = true;
 
             if (ImGui.Button("Delete preset"))
                 removeIndex = i;

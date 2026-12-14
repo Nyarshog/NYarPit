@@ -155,6 +155,8 @@ public unsafe class HotbarInspector
                 ImGui.TextColored(color, $"{label}  {info}");
                 if (changed)
                     ImGui.TextColored(color, $"    was: {old}");
+                if (node->Type == NodeType.Image)
+                    ImGui.TextDisabled($"    image: {TextureInfo((AtkImageNode*)node)}");
             }
         }
     }
@@ -190,6 +192,58 @@ public unsafe class HotbarInspector
         return s;
     }
 
+    // Read-only: which image file this piece draws from, and where its current picture sits in that file.
+    private static string TextureInfo(AtkImageNode* image)
+    {
+        try
+        {
+            var list = image->PartsList;
+            if (list == null)
+                return "no picture list";
+
+            if (image->PartId >= list->PartCount)
+                return $"picture {image->PartId} is outside the list ({list->PartCount} pictures)";
+
+            var part = &list->Parts[image->PartId];
+            var s = $"picture {image->PartId} of {list->PartCount}, at ({part->U},{part->V}) size {part->Width}x{part->Height}";
+
+            var asset = part->UldAsset;
+            if (asset == null)
+                return s + ", no file";
+
+            var resource = asset->AtkTexture.Resource;
+            if (resource == null)
+                return s + $", texture type {asset->AtkTexture.TextureType} (no file)";
+
+            var handle = resource->TexFileResourceHandle;
+            if (handle == null)
+                return s + ", no file handle";
+
+            return s + $", file {handle->ResourceHandle.FileName}";
+        }
+        catch (Exception ex)
+        {
+            return $"could not read ({ex.GetType().Name})";
+        }
+    }
+
+    // Read-only: every picture in this piece's list as (U,V size), to see how frames are laid out.
+    private static string AllParts(AtkImageNode* image)
+    {
+        var list = image->PartsList;
+        if (list == null)
+            return "none";
+
+        var sb = new StringBuilder();
+        for (var i = 0; i < list->PartCount; i++)
+        {
+            var p = &list->Parts[i];
+            sb.Append($"[{i}] ({p->U},{p->V} {p->Width}x{p->Height}) ");
+        }
+
+        return sb.ToString();
+    }
+
     private string BuildDump(AtkResNode* slot)
     {
         var sb = new StringBuilder();
@@ -211,6 +265,13 @@ public unsafe class HotbarInspector
                 continue;
 
             sb.AppendLine($"{new string(' ', depth * 2)}{node->Type} #{node->NodeId} {Describe(node)}");
+
+            if (node->Type == NodeType.Image)
+            {
+                var pad = new string(' ', depth * 2 + 4);
+                sb.AppendLine($"{pad}image: {TextureInfo((AtkImageNode*)node)}");
+                sb.AppendLine($"{pad}all pictures: {AllParts((AtkImageNode*)node)}");
+            }
 
             if ((ushort)node->Type >= 1000 && depth < 3)
             {
