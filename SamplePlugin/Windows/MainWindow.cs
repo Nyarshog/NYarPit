@@ -52,6 +52,11 @@ public class MainWindow : Window, IDisposable
                 plugin.SlotLocator.DrawDebug();
             }
         }
+        using (var tab = ImRaii.TabItem("Lab"))
+        {
+            if (tab.Success)
+                plugin.NodeLab.Draw();
+        }
         using (var tab = ImRaii.TabItem("Presets"))
         {
             if (tab.Success)

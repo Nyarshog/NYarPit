@@ -40,6 +40,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public NativeTint NativeTint { get; init; }
     public SlotLocator SlotLocator { get; init; }
+    public NodeLab NodeLab { get; init; }
 
     public Plugin()
     {
@@ -51,6 +52,7 @@ public sealed class Plugin : IDalamudPlugin
         HotbarInspector = new HotbarInspector(this);
         SlotLocator = new SlotLocator();
         NativeTint = new NativeTint();
+        NodeLab = new NodeLab(this);
         PluginInterface.UiBuilder.Draw += HotbarGlow.Draw;
 
         // You might normally want to embed resources and load them from the manifest stream
@@ -87,6 +89,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         // Unregister all actions to not leak anything during disposal of plugin
         NativeHighlight.Dispose();
+        NodeLab.Dispose();
         NativeTint.Dispose();
 
         PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
