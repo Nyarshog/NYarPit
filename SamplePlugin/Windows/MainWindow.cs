@@ -178,7 +178,7 @@ public partial class MainWindow : Window, IDisposable
 
         if (ImGui.BeginTabItem("Texts"))
         {
-            DrawRolesAndPresets("Texts", currentJob, (_, _) => ComingLaterText(), ComingLaterText);
+            DrawRolesAndPresets("Texts", currentJob, DrawTextsJobTab, DrawTextPresetsTab);
             ImGui.EndTabItem();
         }
 

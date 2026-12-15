@@ -7,7 +7,7 @@ using static SamplePlugin.OwnPieces;
 
 namespace SamplePlugin;
 
-// Hotbars > Bars: progress bars (background, fill, text) inside hotbar slots, made of our own pieces.
+// Hotbars > Bars and > Texts: progress bars (background, fill, text) and texts inside hotbar slots, made of our own pieces.
 // They sit where our own glow sits (GlowPieces): in the slot's ants holder, slot -> #3 -> #2 -> Res #12.
 // Only ever adds, changes and removes OUR pieces, on the game's main thread (Framework.Update).
 public sealed unsafe class HotbarBars : IDisposable
@@ -19,13 +19,17 @@ public sealed unsafe class HotbarBars : IDisposable
 
     private sealed class Entry
     {
-        public required OwnPiece Back;
-        public required OwnPiece Fill;
+        // Bars only.
+        public OwnPiece? Back;
+        public OwnPiece? Fill;
         public required OwnText Text;
         public nint Holder;
         public long GlowStamp;
+        // Counts up with each new entry. Texts remember the newest bar below them.
+        public long Stamp;
+        public long BarStamp;
 
-        public bool AnyGone => Back.Gone || Fill.Gone || Text.AnyGone;
+        public bool AnyGone => Back is { Gone: true } || Fill is { Gone: true } || Text.AnyGone;
     }
 
     private readonly Plugin plugin;
@@ -33,8 +37,11 @@ public sealed unsafe class HotbarBars : IDisposable
     private readonly Dictionary<(BarRule Rule, int Hotbar, uint Slot), Entry> shown = new();
     private readonly HashSet<string> loggedErrors = new();
 
-    // Not a setting: every bar of the current job runs on a made-up 20 seconds.
+    private long stamps;
+
+    // Not settings: every bar (or text) of the current job runs on a made-up 20 seconds.
     public bool Test;
+    public bool TestTexts;
 
     public HotbarBars(Plugin plugin)
     {
@@ -65,20 +72,14 @@ public sealed unsafe class HotbarBars : IDisposable
             {
                 foreach (var rule in config.Bars)
                 {
-                    if (!rule.Enabled || rule.Job != job || rule.Actions == "")
-                        continue;
-
-                    var value = Test ? TestValue() : plugin.RuleEngine.Measure(rule);
-                    if (!value.Show)
-                        continue;
-
                     var look = config.BarPresets.Find(p => p.Id == rule.PresetId) ?? (config.BarPresets.Count > 0 ? config.BarPresets[0] : new BarPreset());
-                    foreach (var (hotbar, slot) in plugin.SlotLocator.Find(plugin.RuleEngine.ActionIdsOf(rule.Actions), true))
-                    {
-                        var key = (rule, hotbar, slot);
-                        if (Show(key, value, look))
-                            wanted.Add(key);
-                    }
+                    ShowRule(rule, job, Test, wanted, look, null);
+                }
+                // After the bars, so texts are in front of them.
+                foreach (var rule in config.Texts)
+                {
+                    var look = config.TextPresets.Find(p => p.Id == rule.PresetId) ?? (config.TextPresets.Count > 0 ? config.TextPresets[0] : new TextPreset());
+                    ShowRule(rule, job, TestTexts, wanted, null, look);
                 }
             }
         }
@@ -97,13 +98,31 @@ public sealed unsafe class HotbarBars : IDisposable
             Remove(key);
     }
 
+    // On every button of one bar or text (one of the two looks is given).
+    private void ShowRule(BarRule rule, string job, bool test, HashSet<(BarRule Rule, int Hotbar, uint Slot)> wanted, BarPreset? barLook, TextPreset? textLook)
+    {
+        if (!rule.Enabled || rule.Job != job || rule.Actions == "")
+            return;
+
+        var value = test ? TestValue() : plugin.RuleEngine.Measure(rule);
+        if (!value.Show)
+            return;
+
+        foreach (var (hotbar, slot) in plugin.SlotLocator.Find(plugin.RuleEngine.ActionIdsOf(rule.Actions), true))
+        {
+            var key = (rule, hotbar, slot);
+            if (Show(key, value, barLook, textLook))
+                wanted.Add(key);
+        }
+    }
+
     private static BarValue TestValue()
     {
         const float Full = 20f;
         return new BarValue(true, Full - Environment.TickCount64 % 20_000 / 1000f, Full, true, "Test.");
     }
 
-    private bool Show((BarRule Rule, int Hotbar, uint Slot) key, BarValue value, BarPreset look)
+    private bool Show((BarRule Rule, int Hotbar, uint Slot) key, BarValue value, BarPreset? barLook, TextPreset? textLook)
     {
         try
         {
@@ -111,9 +130,10 @@ public sealed unsafe class HotbarBars : IDisposable
             if (holder == null)
                 return false;
 
-            // Start over if the game rebuilt the slot, or if a glow was added after us (it would cover the bar).
+            // Start over if the game rebuilt the slot, or if a glow was added after us (it would cover us), or a bar after a text.
             var glow = plugin.GlowPieces.StampOf(key.Hotbar, key.Slot);
-            if (shown.TryGetValue(key, out var entry) && (entry.AnyGone || entry.Holder != (nint)holder || glow > entry.GlowStamp))
+            var bar = textLook != null ? NewestBar(key.Hotbar, key.Slot) : 0;
+            if (shown.TryGetValue(key, out var entry) && (entry.AnyGone || entry.Holder != (nint)holder || glow > entry.GlowStamp || bar > entry.BarStamp))
             {
                 Remove(key);
                 entry = null;
@@ -121,15 +141,23 @@ public sealed unsafe class HotbarBars : IDisposable
 
             if (entry == null)
             {
-                entry = new Entry { Back = NewPiece(), Fill = NewPiece(), Text = NewText(), Holder = (nint)holder, GlowStamp = glow };
+                entry = new Entry { Text = NewText(), Holder = (nint)holder, GlowStamp = glow, BarStamp = bar, Stamp = ++stamps };
                 entry.Text.KeepsOld = true; // a timer: better the last number for a moment than nothing
                 shown[key] = entry;         // first, so it is cleaned up if attaching fails
-                entry.Back.AttachNode(holder);
-                entry.Fill.AttachNode(holder);
+                if (barLook != null)
+                {
+                    entry.Back = NewPiece();
+                    entry.Fill = NewPiece();
+                    entry.Back.AttachNode(holder);
+                    entry.Fill.AttachNode(holder);
+                }
                 entry.Text.AttachNode(holder);
             }
 
-            Layout(entry, value, look);
+            if (barLook != null)
+                LayoutBar(entry, value, barLook);
+            else if (textLook != null)
+                LayoutText(entry, value, textLook);
             return true;
         }
         catch (Exception ex)
@@ -139,53 +167,87 @@ public sealed unsafe class HotbarBars : IDisposable
         }
     }
 
-    private void Layout(Entry entry, BarValue value, BarPreset look)
+    private long NewestBar(int hotbar, uint slot)
     {
+        var newest = 0L;
+        foreach (var (key, entry) in shown)
+        {
+            if (key.Hotbar == hotbar && key.Slot == slot && entry.Back != null)
+                newest = Math.Max(newest, entry.Stamp);
+        }
+        return newest;
+    }
+
+    private void LayoutText(Entry entry, BarValue value, TextPreset look)
+    {
+        var text = TextOf(value, look.Tenths);
+        if (text == "")
+        {
+            entry.Text.Hide();
+            return;
+        }
+
+        // A line across the icon, about as high as the letters.
+        var h = MathF.Round(Math.Clamp(look.Size, 6, 64) * 1.2f);
+        var corner = new Vector2(IconMiddle.X - IconSize / 2f + look.X, MathF.Round(TopOf(look.Anchor, h) + look.Y));
+        var color = look.UseJobColor && Plugin.PlayerState.IsLoaded
+            ? JobColors.Of(Plugin.PlayerState.ClassJob.RowId, look.JobColorMode) ?? look.Color
+            : look.Color;
+        texts.Update(entry.Text, corner, new Vector2(IconSize, h), 1f, AlignmentOf(look.Place), text, look.Size, look.Font, look.Bold, color, look.OutlineColor);
+    }
+
+    private static float TopOf(BarAnchor anchor, float height) => anchor switch
+    {
+        BarAnchor.Top => IconMiddle.Y - IconSize / 2f,
+        BarAnchor.Bottom => IconMiddle.Y + IconSize / 2f - height,
+        _ => IconMiddle.Y - height / 2f,
+    };
+
+    private static AlignmentType AlignmentOf(BarTextPlace place) => place switch
+    {
+        BarTextPlace.Left => AlignmentType.Left,
+        BarTextPlace.Right => AlignmentType.Right,
+        _ => AlignmentType.Center,
+    };
+
+    private void LayoutBar(Entry entry, BarValue value, BarPreset look)
+    {
+        var back = entry.Back!;
+        var fillPiece = entry.Fill!;
         var w = Math.Clamp(look.Width, 2, 200);
         var h = Math.Clamp(look.Height, 2, 100);
         var pad = Math.Clamp(look.Padding, 0, (Math.Min(w, h) - 1) / 2);
-        var top = look.Anchor switch
-        {
-            BarAnchor.Top => IconMiddle.Y - IconSize / 2f,
-            BarAnchor.Bottom => IconMiddle.Y + IconSize / 2f - h,
-            _ => IconMiddle.Y - h / 2f,
-        };
-        var corner = new Vector2(MathF.Round(IconMiddle.X - w / 2f + look.X), MathF.Round(top + look.Y));
+        var corner = new Vector2(MathF.Round(IconMiddle.X - w / 2f + look.X), MathF.Round(TopOf(look.Anchor, h) + look.Y));
 
-        Look(entry.Back, corner, new Vector2(w, h), 1f, look.BackColor);
-        entry.Back.IsVisible = true;
+        Look(back, corner, new Vector2(w, h), 1f, look.BackColor);
+        back.IsVisible = true;
 
         var part = value.Full > 0f ? Math.Clamp(value.Value / value.Full, 0f, 1f) : 1f;
         if (look.FillUp && value.IsTime)
             part = 1f - part;
         var inner = w - 2 * pad;
         var fill = inner * part;
-        Look(entry.Fill, corner + new Vector2(pad + (look.FromRight ? inner - fill : 0f), pad), new Vector2(MathF.Max(fill, 0.1f), h - 2 * pad), 1f, look.FillColor);
-        entry.Fill.IsVisible = fill >= 0.1f;
+        Look(fillPiece, corner + new Vector2(pad + (look.FromRight ? inner - fill : 0f), pad), new Vector2(MathF.Max(fill, 0.1f), h - 2 * pad), 1f, look.FillColor);
+        fillPiece.IsVisible = fill >= 0.1f;
 
         var text = look.Text;
-        var shownText = TextOf(value, look);
+        var shownText = TextOf(value, look.Tenths);
         if (!text.Show || shownText == "")
         {
             entry.Text.Hide();
             return;
         }
 
-        var alignment = look.TextPlace switch
-        {
-            BarTextPlace.Left => AlignmentType.Left,
-            BarTextPlace.Right => AlignmentType.Right,
-            _ => AlignmentType.Center,
-        };
         var inset = look.TextPlace == BarTextPlace.Center ? 0 : Math.Clamp(text.Inset, 0, w / 2);
-        texts.Update(entry.Text, corner + new Vector2(inset + look.TextX, look.TextY), new Vector2(MathF.Max(1f, w - 2 * inset), h), 1f, alignment, shownText,
+        texts.Update(entry.Text, corner + new Vector2(inset + look.TextX, look.TextY), new Vector2(MathF.Max(1f, w - 2 * inset), h), 1f, AlignmentOf(look.TextPlace), shownText,
             text.Size, text.Font, text.Bold, text.Color, text.OutlineColor);
     }
 
-    private static string TextOf(BarValue value, BarPreset look)
+    // "" = nothing to count.
+    public static string TextOf(BarValue value, bool tenths)
     {
         if (value.IsTime)
-            return look.Tenths && value.Value < 10f
+            return tenths && value.Value < 10f
                 ? (MathF.Floor(value.Value * 10f) / 10f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
                 : DebuffReader.TimeText(value.Value);
         // An aura without a timer: nothing to count.
@@ -199,8 +261,8 @@ public sealed unsafe class HotbarBars : IDisposable
         try
         {
             entry.Text.DisposeAll();
-            if (!entry.Fill.Gone) entry.Fill.Dispose();
-            if (!entry.Back.Gone) entry.Back.Dispose();
+            if (entry.Fill is { Gone: false }) entry.Fill.Dispose();
+            if (entry.Back is { Gone: false }) entry.Back.Dispose();
         }
         catch (Exception ex)
         {

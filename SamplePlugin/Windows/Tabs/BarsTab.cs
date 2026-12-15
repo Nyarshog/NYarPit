@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
@@ -6,55 +8,73 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace SamplePlugin.Windows;
 
-// Hotbars > Bars: one tab per job (the bars), and Presets (their looks).
+// Hotbars > Bars and > Texts: one tab per job (the rules, same editor for both), and Presets (their looks).
 public partial class MainWindow
 {
     private static readonly string[] BarAnchorNames = ["Top of the icon", "Middle of the icon", "Bottom of the icon"];
     private static readonly string[] BarTextPlaceNames = ["Left", "Center", "Right"];
 
-    private void DrawBarsJobTab(string job, string currentJob)
+    private void DrawBarsJobTab(string job, string currentJob) => DrawValueRules(job, currentJob, false);
+    private void DrawTextsJobTab(string job, string currentJob) => DrawValueRules(job, currentJob, true);
+
+    private void DrawValueRules(string job, string currentJob, bool isText)
     {
         var config = plugin.Configuration;
+        var rules = isText ? config.Texts : config.Bars;
+        var what = isText ? "text" : "bar";
 
         ImGui.Spacing();
         if (job != currentJob)
-            ImGui.TextDisabled("You are not on this job. These bars only show while you are.");
-        // Not a setting: off again after a reload.
-        Checkbox("Test: show every bar (a 20 second countdown)", () => plugin.HotbarBars.Test, v => plugin.HotbarBars.Test = v);
+            ImGui.TextDisabled($"You are not on this job. These {what}s only show while you are.");
+        DrawValueTest(isText);
         ImGui.Separator();
 
         BarRule? remove = null;
-        for (var i = 0; i < config.Bars.Count; i++)
+        for (var i = 0; i < rules.Count; i++)
         {
-            var bar = config.Bars[i];
+            var bar = rules[i];
             if (bar.Job != job)
                 continue;
             using var id = ImRaii.PushId(i);
-            if (DrawBarRule(bar, currentJob))
+            if (DrawBarRule(bar, currentJob, isText))
                 remove = bar;
         }
 
         if (remove != null)
         {
-            config.Bars.Remove(remove);
+            rules.Remove(remove);
             config.Save();
         }
 
         ImGui.Spacing();
-        if (AddButton("Add bar"))
+        if (AddButton($"Add {what}"))
         {
-            config.Bars.Add(new BarRule { Job = job, PresetId = config.BarPresets.Count > 0 ? config.BarPresets[0].Id : "" });
+            rules.Add(new BarRule { Name = $"New {what}", Job = job, PresetId = LooksOf(isText).FirstOrDefault().Id ?? "" });
             config.Save();
         }
     }
 
-    // Returns true if the user asked to delete this bar.
-    private bool DrawBarRule(BarRule bar, string currentJob)
+    // Not a setting: off again after a reload.
+    private void DrawValueTest(bool isText)
+    {
+        if (isText)
+            Checkbox("Test: show every text of your job (a 20 second countdown)", () => plugin.HotbarBars.TestTexts, v => plugin.HotbarBars.TestTexts = v);
+        else
+            Checkbox("Test: show every bar of your job (a 20 second countdown)", () => plugin.HotbarBars.Test, v => plugin.HotbarBars.Test = v);
+    }
+
+    private List<(string Id, string Name)> LooksOf(bool isText)
+        => isText
+            ? plugin.Configuration.TextPresets.Select(p => (p.Id, p.Name)).ToList()
+            : plugin.Configuration.BarPresets.Select(p => (p.Id, p.Name)).ToList();
+
+    // Returns true if the user asked to delete this bar or text.
+    private bool DrawBarRule(BarRule bar, string currentJob, bool isText)
     {
         var delete = false;
         using (ImRaii.Disabled(!ImGui.GetIO().KeyCtrl))
             delete = RemoveButton("Delete###deleteBar");
-        Tip("Hold Ctrl and click to delete this bar.");
+        Tip(isText ? "Hold Ctrl and click to delete this text." : "Hold Ctrl and click to delete this bar.");
         ImGui.SameLine();
         if (!ImGui.CollapsingHeader($"{bar.Name}###header"))
             return delete;
@@ -79,14 +99,14 @@ public partial class MainWindow
             changed = true;
         }
         if (bar.Actions.Trim() == "")
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), "Type the name of the action whose button gets the bar.");
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), "Type the name of the action whose button gets it.");
         else if (plugin.RuleEngine.ActionIdsOf(bar.Actions).Count == 0)
             ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), "No action with this name (check the spelling).");
         else
             ImGui.TextDisabled($"Buttons found right now: {plugin.SlotLocator.Find(plugin.RuleEngine.ActionIdsOf(bar.Actions), true).Count}. An action that replaces another one counts while it shows.");
 
         ImGui.Spacing();
-        ImGui.Text("The bar follows:");
+        ImGui.Text(isText ? "The text shows:" : "The bar follows:");
         using (ImRaii.PushIndent())
         using (ImRaii.PushId("source"))
         {
@@ -109,31 +129,37 @@ public partial class MainWindow
                     break;
                 default:
                     DrawGaugePick(source, bar.Job, ref changed);
-                    changed |= Checkbox("Also show the empty bar at 0", () => bar.ShowEmpty, v => bar.ShowEmpty = v);
+                    changed |= Checkbox(isText ? "Also show 0" : "Also show the empty bar at 0", () => bar.ShowEmpty, v => bar.ShowEmpty = v);
                     break;
             }
 
-            var full = bar.Full;
-            ImGui.SetNextItemWidth(90 * scale);
-            if (ImGui.InputFloat(source.Type == ConditionType.Gauge ? "Amount of a full bar" : "Seconds of a full bar", ref full, 0, 0, "%.1f"))
+            if (!isText)
             {
-                bar.Full = Math.Max(0f, full);
-                changed = true;
+                var full = bar.Full;
+                ImGui.SetNextItemWidth(90 * scale);
+                if (ImGui.InputFloat(source.Type == ConditionType.Gauge ? "Amount of a full bar" : "Seconds of a full bar", ref full, 0, 0, "%.1f"))
+                {
+                    bar.Full = Math.Max(0f, full);
+                    changed = true;
+                }
+                ImGui.SameLine();
+                ImGui.TextDisabled(source.Type == ConditionType.Gauge ? "(0 = automatic: 100, or your maximum MP)" : "(0 = automatic)");
             }
-            ImGui.SameLine();
-            ImGui.TextDisabled(source.Type == ConditionType.Gauge ? "(0 = automatic: 100, or your maximum MP)" : "(0 = automatic)");
         }
 
         ImGui.Spacing();
-        var preset = config.BarPresets.Find(p => p.Id == bar.PresetId) ?? (config.BarPresets.Count > 0 ? config.BarPresets[0] : null);
+        var looks = LooksOf(isText);
+        var preset = looks.Find(p => p.Id == bar.PresetId);
+        if (preset.Id == null)
+            preset = looks.FirstOrDefault();
         ImGui.SetNextItemWidth(220 * scale);
-        using (var combo = ImRaii.Combo("Look (Presets tab)", preset?.Name ?? ""))
+        using (var combo = ImRaii.Combo("Look (Presets tab)", preset.Name ?? ""))
         {
             if (combo.Success)
             {
-                foreach (var p in config.BarPresets)
+                foreach (var p in looks)
                 {
-                    if (!ImGui.Selectable($"{p.Name}###{p.Id}", p == preset))
+                    if (!ImGui.Selectable($"{p.Name}###{p.Id}", p.Id == preset.Id))
                         continue;
                     bar.PresetId = p.Id;
                     changed = true;
@@ -153,8 +179,10 @@ public partial class MainWindow
         if (bar.Enabled && currentJob == bar.Job)
         {
             var value = plugin.RuleEngine.Measure(bar);
+            if (isText && value.Show && HotbarBars.TextOf(value, false) == "")
+                value = value with { Show = false };
             ImGui.Spacing();
-            ImGui.TextColored(value.Show ? new Vector4(0.4f, 1f, 0.4f, 1f) : new Vector4(0.7f, 0.7f, 0.7f, 1f), value.Show ? "BAR" : "No bar");
+            ImGui.TextColored(value.Show ? new Vector4(0.4f, 1f, 0.4f, 1f) : new Vector4(0.7f, 0.7f, 0.7f, 1f), isText ? (value.Show ? "TEXT" : "No text") : value.Show ? "BAR" : "No bar");
             ImGui.SameLine();
             ImGui.TextWrapped(value.Explanation);
         }
@@ -173,7 +201,7 @@ public partial class MainWindow
 
         ImGui.Spacing();
         ImGui.TextDisabled("How bars look. Each bar picks one of these. Sizes are in hotbar units: an icon is 40x40.");
-        Checkbox("Test: show every bar of your job (a 20 second countdown)", () => plugin.HotbarBars.Test, v => plugin.HotbarBars.Test = v);
+        DrawValueTest(false);
         ImGui.Separator();
 
         BarPreset? remove = null;
@@ -237,6 +265,72 @@ public partial class MainWindow
         if (AddButton("Add look"))
         {
             config.BarPresets.Add(new BarPreset());
+            config.Save();
+        }
+    }
+
+    private void DrawTextPresetsTab()
+    {
+        var config = plugin.Configuration;
+        var scale = ImGuiHelpers.GlobalScale;
+
+        ImGui.Spacing();
+        ImGui.TextDisabled("How texts look. Each text picks one of these. Positions are in hotbar units: an icon is 40x40.");
+        DrawValueTest(true);
+        ImGui.Separator();
+
+        TextPreset? remove = null;
+        for (var i = 0; i < config.TextPresets.Count; i++)
+        {
+            var look = config.TextPresets[i];
+            using var id = ImRaii.PushId(i);
+
+            // The last one stays: texts always need a look.
+            using (ImRaii.Disabled(!ImGui.GetIO().KeyCtrl || config.TextPresets.Count == 1))
+                if (RemoveButton("Delete###deleteLook"))
+                    remove = look;
+            Tip(config.TextPresets.Count == 1 ? "The last look cannot be deleted." : "Hold Ctrl and click to delete this look.");
+            ImGui.SameLine();
+            if (!ImGui.CollapsingHeader($"{look.Name}###lookHeader"))
+                continue;
+
+            using var indent = ImRaii.PushIndent();
+            var changed = false;
+            var name = look.Name;
+            ImGui.SetNextItemWidth(220 * scale);
+            if (ImGui.InputText("Name", ref name, 64))
+            {
+                look.Name = name;
+                changed = true;
+            }
+
+            changed |= Dropdown("Position", BarAnchorNames, () => look.Anchor, v => look.Anchor = v, scale);
+            changed |= Dropdown("Place", BarTextPlaceNames, () => look.Place, v => look.Place = v, scale);
+            changed |= SliderInt("X", () => look.X, v => look.X = v, -50, 50, scale);
+            changed |= SliderInt("Y", () => look.Y, v => look.Y = v, -50, 50, scale);
+            changed |= SliderInt("Text size", () => look.Size, v => look.Size = v, 6, 64, scale);
+            changed |= DrawFont(() => look.Font, v => look.Font = v, () => look.Bold, v => look.Bold = v);
+            using (ImRaii.Disabled(look.UseJobColor))
+                changed |= Color("Text", () => look.Color, v => look.Color = v);
+            ImGui.SameLine();
+            changed |= Color("Text outline", () => look.OutlineColor, v => look.OutlineColor = v);
+            changed |= DrawJobColor("(your current job, replaces the Text color)", () => look.UseJobColor, v => look.UseJobColor = v, () => look.JobColorMode, v => look.JobColorMode = v);
+            changed |= Checkbox("Tenths under 10 seconds (3.4)", () => look.Tenths, v => look.Tenths = v);
+
+            if (changed)
+                config.Save();
+        }
+
+        if (remove != null)
+        {
+            config.TextPresets.Remove(remove); // its texts fall back to the first look
+            config.Save();
+        }
+
+        ImGui.Spacing();
+        if (AddButton("Add look"))
+        {
+            config.TextPresets.Add(new TextPreset());
             config.Save();
         }
     }

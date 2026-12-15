@@ -74,7 +74,7 @@ public unsafe partial class RuleEngine
         if (!found)
             return BarValue.No($"{label} is missing on {(c.AuraOn == AuraOwner.Player ? "you" : "the target")}.");
         if (left <= 0f)
-            return new BarValue(true, 1f, 1f, false, $"{label} has no timer: full bar, no text.");
+            return new BarValue(true, 1f, 1f, false, $"{label} has no timer (a bar is full, a text stays empty).");
 
         var full = wantedFull > 0f ? wantedFull : DebuffReader.FullTimeOf(who.GameObjectId, statusId, source, left, watched);
         return new BarValue(true, left, full, true, $"{label}: {left:0.0}s of {full:0.#}s.");

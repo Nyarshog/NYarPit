@@ -8,7 +8,7 @@ namespace SamplePlugin;
 public enum BarAnchor { Top = 0, Middle = 1, Bottom = 2 }
 public enum BarTextPlace { Left = 0, Center = 1, Right = 2 }
 
-// Hotbars > Bars: a progress bar on the hotbar buttons of some actions.
+// Hotbars > Bars and Hotbars > Texts: a progress bar, or only its number, on the hotbar buttons of some actions.
 [Serializable]
 public class BarRule
 {
@@ -19,6 +19,7 @@ public class BarRule
     public string Actions { get; set; } = "";
     // What the bar follows. Only the "which aura / cooldown / resource" fields are used, not its comparisons.
     public RuleCondition Source { get; set; } = new() { Type = ConditionType.Aura, AuraOn = AuraOwner.Player, Upgraded = true };
+    // Bars only.
     // The value of a full bar (seconds or amount). 0 = automatic.
     public float Full { get; set; } = 0f;
     // Resources only: keep the empty bar at 0.
@@ -51,5 +52,26 @@ public class BarPreset
     public int TextX { get; set; } = 0;
     public int TextY { get; set; } = 0;
     // Times under 10 seconds as "3.4".
+    public bool Tenths { get; set; } = true;
+}
+
+// The look of texts (Hotbars > Texts).
+[Serializable]
+public class TextPreset
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public string Name { get; set; } = "New text look";
+    public BarAnchor Anchor { get; set; } = BarAnchor.Middle;
+    public BarTextPlace Place { get; set; } = BarTextPlace.Center;
+    public int X { get; set; } = 0;
+    public int Y { get; set; } = 0;
+    public int Size { get; set; } = 16;
+    public NameplateFont Font { get; set; } = NameplateFont.Overpass;
+    public bool Bold { get; set; } = false;
+    public Vector4 Color { get; set; } = new(1f, 1f, 1f, 1f);
+    public Vector4 OutlineColor { get; set; } = new(0f, 0f, 0f, 1f);
+    // The color of the job you are on, or its role, instead of Color.
+    public bool UseJobColor { get; set; } = true;
+    public JobColorMode JobColorMode { get; set; } = JobColorMode.Job;
     public bool Tenths { get; set; } = true;
 }

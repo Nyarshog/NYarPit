@@ -132,6 +132,9 @@ public class Configuration : IPluginConfiguration
     // Hotbars > Bars: progress bars on hotbar buttons (HotbarBars), and their looks.
     public List<BarRule> Bars { get; set; } = new();
     public List<BarPreset> BarPresets { get; set; } = new();
+    // Hotbars > Texts: the same rules, shown as a number only.
+    public List<BarRule> Texts { get; set; } = new();
+    public List<TextPreset> TextPresets { get; set; } = new();
 
     // Hotbars tab on/off as a whole module (off = no rules, no ants changes, no cost hiding, no tooltip IDs).
     public bool HotbarsEnabled { get; set; } = true;
@@ -308,6 +311,12 @@ public class Configuration : IPluginConfiguration
         if (BarPresets.Count == 0)
         {
             BarPresets.Add(new BarPreset { Id = "bar", Name = "Top Bar" }); // fixed ID: the same in every profile
+            Save();
+        }
+
+        if (TextPresets.Count == 0)
+        {
+            TextPresets.Add(new TextPreset { Id = "text", Name = "Generic Text" });
             Save();
         }
 

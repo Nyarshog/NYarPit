@@ -191,3 +191,5 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
 - Role colors and job icons in the Hotbars tabs were committed by the owner 2026-12-15.
 - Bars work in game (owner, 2026-12-15, "no problem so far"); the owner's look ("Top Bar") is the default.
 - Cooldown checks ignore the GCD (2026-12-15, not yet verified in game): actions with `CooldownGroup` 58 (Excavator, Goring Blade, all plain GCDs) never count as on cooldown. Before, a rule with "Follow the action when it changes form" lost its glow during every GCD while the replacement showed. Cooldown bars do not show the GCD either.
+- Bars and the GCD fix committed by the owner 2026-12-15.
+- Hotbars > Texts (2026-12-15, not yet verified in game): the same rules as Bars (`BarRule`, list `Configuration.Texts`), shown as a number only; look = `TextPreset` (`TextPresets`, starts with "Generic Text"), with role or job color of the job you are on. Same class `HotbarBars` draws both (an entry without Back/Fill is a text) and same tab file `BarsTab.cs` (`isText`). Order on one button: glow, bar, text (rebuilt when something below is newer). An aura without a timer shows no text.
