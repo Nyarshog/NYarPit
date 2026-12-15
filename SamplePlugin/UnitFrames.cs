@@ -24,7 +24,7 @@ namespace SamplePlugin;
 public readonly record struct UnitValues(string Name, int Level, uint Job, uint Hp, uint MaxHp, uint Mana, uint MaxMana, bool IsPlayer = true, bool Hostile = false);
 
 // Unit Frames tab: the player, the target, its target and the focus, made of our own native pieces, each with a castbar
-// (UnitCastbar), and the party and alliance (GroupReader). Hiding the game's bars is GameFramesHider.
+// (UnitCastbar), and the party, alliance and enemy list (GroupReader). Hiding the game's bars is GameFramesHider.
 // Everything runs on the game's main thread (Framework.Update).
 public sealed unsafe class UnitFrames : IDisposable
 {
@@ -34,7 +34,7 @@ public sealed unsafe class UnitFrames : IDisposable
     private const float FarAwayAlpha = 0.4f;
     private const int LetterSlot = 10_000; // + the block: a piece of its own, not a member
     private const uint FirstJobIcon = 62100; // + the job's row (checked for all 23 jobs, 2026-12-15)
-    private static readonly UnitKind[] Groups = [UnitKind.Party, UnitKind.Alliance];
+    private static readonly UnitKind[] Groups = [UnitKind.Party, UnitKind.Alliance, UnitKind.Enemies];
 
     private sealed class Entry
     {
@@ -192,15 +192,23 @@ public sealed unsafe class UnitFrames : IDisposable
             return;
 
         var test = Unlocked || TestGroups.Contains(kind);
-        var members = test ? GroupReader.Test(frame, kind == UnitKind.Alliance)
-            : kind == UnitKind.Party ? GroupReader.Party(frame, me)
-            : GroupReader.Alliance(frame, me);
+        var members = kind switch
+        {
+            UnitKind.Enemies => test ? GroupReader.TestEnemies(frame) : GroupReader.Enemies(frame, me),
+            _ when test => GroupReader.Test(frame, kind == UnitKind.Alliance),
+            UnitKind.Party => GroupReader.Party(frame, me),
+            _ => GroupReader.Alliance(frame, me),
+        };
         var used = new HashSet<int>();
         foreach (var member in members)
         {
             var slot = member.Block * 1000 + member.Line * 100 + member.Index;
             used.Add(slot);
-            Show((kind, slot), frame, frame.BlockPlace(member.Block) + frame.PlaceOf(member.Line, member.Index), member.Values, null, member.EntityId, member.Near);
+            ShownCast? cast = null;
+            if (kind == UnitKind.Enemies)
+                cast = Unlocked || TestCasts.Contains(kind) ? CastReader.ReadTest()
+                    : member.Near && Plugin.ObjectTable.SearchByEntityId(member.EntityId) is IBattleChara fighter ? CastReader.Read(fighter) : null;
+            Show((kind, slot), frame, frame.BlockPlace(member.Block) + frame.PlaceOf(member.Line, member.Index), member.Values, cast, member.EntityId, member.Near);
         }
         if (kind == UnitKind.Alliance && frame.LetterIcon.Show)
             foreach (var block in members.GroupBy(m => m.Block))

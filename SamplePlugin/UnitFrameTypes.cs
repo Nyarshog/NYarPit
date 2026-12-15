@@ -5,7 +5,7 @@ using Newtonsoft.Json;
 namespace SamplePlugin;
 
 // The frames, each with its own tab.
-public enum UnitKind { Player, Target, TargetOfTarget, Focus, Party, Alliance }
+public enum UnitKind { Player, Target, TargetOfTarget, Focus, Party, Alliance, Enemies }
 
 public enum GroupDirection { Down = 0, Right = 1 }
 
@@ -93,7 +93,7 @@ public class UnitFrame
         }
     }
 
-    private static NameplateCastbar CastbarOf(int width, int height) => new()
+    protected static NameplateCastbar CastbarOf(int width, int height) => new()
     {
         Width = width,
         Height = height,
@@ -197,7 +197,7 @@ public class UnitIcon
     }
 }
 
-// Unit Frames: the party, or the other alliances. All members share one look; X/Y is the middle of the first frame.
+// Unit Frames: the party, the other alliances, or the enemy list. All members share one look; X/Y is the middle of the first frame.
 [Serializable]
 public class GroupFrame : UnitFrame
 {
@@ -241,4 +241,21 @@ public class GroupFrame : UnitFrame
     public static GroupFrame StartParty() => new() { HideGameFrame = false, X = -800, Y = -150, Width = 150, Height = 34, ManaHeight = 4, Texts = [] };
 
     public static GroupFrame StartAlliance() => new() { HideGameFrame = false, X = 700, Y = -150, Width = 110, Height = 20, Gap = 3, ShowMana = false, Texts = [], JobIcon = new() { Size = 16 } };
+
+    // Room for a castbar under each one.
+    public static GroupFrame StartEnemies()
+    {
+        var frame = new GroupFrame
+        {
+            HideGameFrame = false, X = 500, Y = -260, Width = 160, Height = 28, Gap = 18, ShowMana = false,
+            Texts =
+            [
+                new() { Content = UnitTextContent.Name, Place = UnitTextPlace.Left },
+                new() { Content = UnitTextContent.HpPercent, Place = UnitTextPlace.Right },
+            ],
+            Castbar = CastbarOf(160, 14),
+        };
+        frame.Texts[0].Look.ShortenNames = true;
+        return frame;
+    }
 }

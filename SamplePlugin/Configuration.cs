@@ -161,6 +161,7 @@ public class Configuration : IPluginConfiguration
     public UnitFrame UnitFrameFocus { get; set; } = UnitFrame.StartFocus();
     public GroupFrame UnitFrameParty { get; set; } = GroupFrame.StartParty();
     public GroupFrame UnitFrameAlliance { get; set; } = GroupFrame.StartAlliance();
+    public GroupFrame UnitFrameEnemies { get; set; } = GroupFrame.StartEnemies();
 
     public UnitFrame UnitFrameOf(UnitKind kind) => kind switch
     {
@@ -169,6 +170,7 @@ public class Configuration : IPluginConfiguration
         UnitKind.Focus => UnitFrameFocus,
         UnitKind.Party => UnitFrameParty,
         UnitKind.Alliance => UnitFrameAlliance,
+        UnitKind.Enemies => UnitFrameEnemies,
         _ => UnitFramePlayer,
     };
 

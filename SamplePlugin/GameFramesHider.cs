@@ -12,7 +12,7 @@ namespace SamplePlugin;
 // TargetArrowHider. Originals are remembered, and written back when ours goes away and in Dispose.
 public sealed unsafe class GameFramesHider : IDisposable
 {
-    private enum Part { Keep, Player, PlayerCast, Target, TargetCast, TargetOfTarget, Focus, FocusCast, Party, Alliance }
+    private enum Part { Keep, Player, PlayerCast, Target, TargetCast, TargetOfTarget, Focus, FocusCast, Party, Alliance, Enemies }
 
     // Per window: what it shows, and which of its pieces (with everything under them) are something else.
     // Numbers from the game's own layout files (ui/uld/TargetInfo.uld and so on), read 2026-12-15.
@@ -28,6 +28,7 @@ public sealed unsafe class GameFramesHider : IDisposable
         ["_PartyList"] = (Part.Party, new()),
         ["_AllianceList1"] = (Part.Alliance, new()),
         ["_AllianceList2"] = (Part.Alliance, new()),
+        ["_EnemyList"] = (Part.Enemies, new()),
     };
     private const int DeepestLevel = 5;
 
@@ -111,6 +112,7 @@ public sealed unsafe class GameFramesHider : IDisposable
         if (frames.Replaces(UnitKind.Focus)) result.Add(Part.Focus);
         if (frames.Replaces(UnitKind.Party)) result.Add(Part.Party);
         if (frames.Replaces(UnitKind.Alliance)) result.Add(Part.Alliance);
+        if (frames.Replaces(UnitKind.Enemies)) result.Add(Part.Enemies);
         if (frames.ReplacesCastbar(UnitKind.Target)) result.Add(Part.TargetCast);
         if (frames.ReplacesCastbar(UnitKind.Focus)) result.Add(Part.FocusCast);
         var now = Environment.TickCount64;

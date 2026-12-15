@@ -26,6 +26,7 @@ public partial class MainWindow
         (UnitKind.Focus, "Focus", "Hide the game's focus bar (its buffs and debuffs stay)"),
         (UnitKind.Party, "Party", "Hide the game's party list (with everything on it: names, buffs, castbars)"),
         (UnitKind.Alliance, "Alliance", "Hide the game's alliance lists"),
+        (UnitKind.Enemies, "Enemy List", "Hide the game's enemy list (with its enmity signs)"),
     ];
 
     private void DrawUnitFrames()
@@ -39,7 +40,7 @@ public partial class MainWindow
 
         using var off = ImRaii.Disabled(!config.UnitFramesEnabled);
         Checkbox("Unlock positions", () => plugin.UnitFrames.Unlocked, v => plugin.UnitFrames.Unlocked = v);
-        Tip("Shows all frames and castbars, to drag with the mouse. Without a target, a frame shows you; party and alliance show made-up members. Locked again when this window closes.");
+        Tip("Shows all frames and castbars, to drag with the mouse. Without a target, a frame shows you; party, alliance and enemy list show made-up ones. Locked again when this window closes.");
         ImGui.Separator();
 
         if (!ImGui.BeginTabBar("UnitFrameTabs"))
@@ -68,7 +69,7 @@ public partial class MainWindow
         {
             // Not a setting: off again after a reload.
             var tests = plugin.UnitFrames.TestGroups;
-            Checkbox("Show test members", () => tests.Contains(kind), v => { if (v) tests.Add(kind); else tests.Remove(kind); });
+            Checkbox(kind == UnitKind.Enemies ? "Show test enemies" : "Show test members", () => tests.Contains(kind), v => { if (v) tests.Add(kind); else tests.Remove(kind); });
             changed |= ElementFold("Layout", null, null, () => DrawGroupLayout(kind, group, scale));
         }
         ImGui.Spacing();
@@ -94,6 +95,8 @@ public partial class MainWindow
         });
         changed |= ElementFold("Health", null, null, () =>
         {
+            if (kind == UnitKind.Enemies)
+                return Color("Enemies", () => frame.HostileColor, v => frame.HostileColor = v);
             var c = DrawJobColor(kind == UnitKind.Player ? "(replaces the color below)" : "(players only)", () => frame.UseJobColor, v => frame.UseJobColor = v, () => frame.JobColorMode, v => frame.JobColorMode = v);
             c |= Color(kind == UnitKind.Player ? "Health color" : group != null ? "Others" : "Friendly", () => frame.HealthColor, v => frame.HealthColor = v);
             if (kind != UnitKind.Player && group == null)
@@ -103,24 +106,25 @@ public partial class MainWindow
             }
             return c;
         });
-        changed |= ElementFold("Mana (GP and CP too)", () => frame.ShowMana, v => frame.ShowMana = v, () =>
+        if (kind != UnitKind.Enemies)
+            changed |= ElementFold("Mana (GP and CP too)", () => frame.ShowMana, v => frame.ShowMana = v, () =>
         {
             var c = SliderInt("Mana height", () => frame.ManaHeight, v => frame.ManaHeight = Math.Clamp(v, 1, 200), 1, 50, scale);
             if (group != null)
                 c |= Checkbox("Only for healers", () => group.HealerManaOnly, v => group.HealerManaOnly = v);
             return c | Color("Mana color", () => frame.ManaColor, v => frame.ManaColor = v);
         });
-        if (group != null)
+        if (group != null && kind != UnitKind.Enemies)
         {
             changed |= ElementFold("Job icon", () => group.JobIcon.Show, v => group.JobIcon.Show = v, () => DrawUnitIcon(group.JobIcon, scale));
             if (kind == UnitKind.Alliance)
                 changed |= ElementFold("Alliance letter (A, B, C)", () => group.LetterIcon.Show, v => group.LetterIcon.Show = v, () => DrawUnitIcon(group.LetterIcon, scale));
         }
-        if (group == null)
+        if (group == null || kind == UnitKind.Enemies)
             changed |= ElementFold("Castbar", () => frame.ActiveCastbar.Show, v => frame.ActiveCastbar.Show = v, () =>
         {
-            // The game has no castbar for the target's target.
-            var c = kind != UnitKind.TargetOfTarget && Checkbox("Hide the game's castbar", () => frame.HideGameCastbar, v => frame.HideGameCastbar = v);
+            // The game has none for the target's target, and those in its enemy list go with the list.
+            var c = kind is not (UnitKind.TargetOfTarget or UnitKind.Enemies) && Checkbox("Hide the game's castbar", () => frame.HideGameCastbar, v => frame.HideGameCastbar = v);
             if (kind == UnitKind.Player)
             {
                 c |= Checkbox("Attach to unit frame", () => frame.CastbarAttached, v => frame.CastbarAttached = v);
@@ -171,10 +175,10 @@ public partial class MainWindow
         var changed = Choice("Downward", GroupDirection.Down, () => group.Direction, v => group.Direction = v);
         ImGui.SameLine();
         changed |= Choice("To the right", GroupDirection.Right, () => group.Direction, v => group.Direction = v);
-        changed |= SliderInt("Gap between members", () => group.Gap, v => group.Gap = Math.Clamp(v, -1, 200), -1, 50, scale);
+        changed |= SliderInt(kind == UnitKind.Enemies ? "Gap between enemies" : "Gap between members", () => group.Gap, v => group.Gap = Math.Clamp(v, -1, 200), -1, 50, scale);
         changed |= SliderInt("Gap between lines", () => group.LineGap, v => group.LineGap = Math.Clamp(v, -1, 1000), -1, 200, scale);
-        changed |= SliderInt("Members per line", () => group.PerLine, v => group.PerLine = Math.Clamp(v, 1, 8), 1, 8, scale);
-        if (kind == UnitKind.Alliance)
+        changed |= SliderInt(kind == UnitKind.Enemies ? "Enemies per line" : "Members per line", () => group.PerLine, v => group.PerLine = Math.Clamp(v, 1, 8), 1, 8, scale);
+        if (kind != UnitKind.Party)
             return changed;
         changed |= Checkbox("Show yourself", () => group.ShowMe, v => group.ShowMe = v);
         changed |= Checkbox("Show while alone", () => group.ShowAlone, v => group.ShowAlone = v);

@@ -5,6 +5,7 @@ using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game.Group;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.FFXIV.Client.UI.Arrays;
 using LuminaFieldMarker = Lumina.Excel.Sheets.FieldMarker;
 using LuminaClassJob = Lumina.Excel.Sheets.ClassJob;
 
@@ -14,7 +15,7 @@ namespace SamplePlugin;
 // Near = the game has this character loaded, so it can be targeted.
 public readonly record struct GroupMember(int Line, int Index, uint EntityId, UnitValues Values, bool Near, int Block = 0);
 
-// Who is in the party and the alliance, and their health. Only reads.
+// Who is in the party, the alliance and the enemy list, and their health. Only reads.
 public static unsafe class GroupReader
 {
     private const uint Nobody = 0xE0000000;
@@ -102,6 +103,32 @@ public static unsafe class GroupReader
             result.AddRange(Lines(block, frame.PerLine, number));
         return result;
     }
+
+    // The same enemies in the same order as the game's own enemy list: what the game gives that window to show.
+    public static List<GroupMember> Enemies(GroupFrame frame, IPlayerCharacter me)
+    {
+        var found = new List<(uint EntityId, UnitValues Values, bool Near)>();
+        var numbers = EnemyListNumberArray.Instance();
+        var names = EnemyListStringArray.Instance();
+        if (numbers == null)
+            return [];
+        for (var i = 0; i < Math.Min(numbers->EnemyCount, numbers->Enemies.Length); i++)
+        {
+            ref var enemy = ref numbers->Enemies[i];
+            var id = (uint)enemy.EntityId;
+            if (!IsSomeone(id))
+                continue;
+            if (Near(id, me) is { } near)
+                found.Add((id, near with { IsPlayer = false, Hostile = true }, true));
+            else
+                // Not loaded: the list only knows a name and a percentage.
+                found.Add((id, new UnitValues(names != null && i < names->Members.Length ? names->Members[i].EnemyName.ToString() : "", 0, 0, (uint)Math.Clamp(enemy.RemainingHPPercent, 0, 100), 100, 0, 0, false, true), false));
+        }
+        return Lines(found, frame.PerLine);
+    }
+
+    public static List<GroupMember> TestEnemies(GroupFrame frame)
+        => Lines(Enumerable.Range(0, 8).Select(i => (0u, new UnitValues($"Test Enemy {i + 1}", 100, 0, (uint)(100 - i * 23 % 70) * 1000, 100_000, 0, 0, false, true), true)).ToList(), frame.PerLine);
 
     // The icon with the letter of one of the other alliances, 0 if there is none. The game itself only writes these letters as
     // text, so these are its waymarks A, B, C and D.
