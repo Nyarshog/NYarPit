@@ -11,7 +11,9 @@ public enum TrackerShow { Active = 0, Inactive = 1, Always = 2 }
 public enum TrackerLayout { Free = 0, Row = 1 }
 public enum TrackerKind { Icon = 0, Bar = 1 }
 // The layers of a tracker.
-public enum TrackerPart { Icon = 0, Bar = 1, Swipe = 2, Text = 3, Glow = 4 }
+public enum TrackerPart { Icon = 0, Bar = 1, Swipe = 2, Text = 3, Glow = 4, Tick = 5 }
+// Where a tick is: at a time left (or an amount), or at a part of the full bar.
+public enum TickUnit { Value = 0, Percent = 1 }
 
 // Trackers tab: a place on the screen for several trackers.
 [Serializable]
@@ -29,6 +31,18 @@ public class TrackerGroup
     public TrackerLayout Layout { get; set; } = TrackerLayout.Row;
     public DebuffGrowth Growth { get; set; } = DebuffGrowth.CenteredRow;
     public int Gap { get; set; } = 4;
+}
+
+// A line on the bar, to see a moment coming. The end of the fill touches it when that much is left.
+[Serializable]
+public class TrackerTick
+{
+    public bool Show { get; set; } = true;
+    public TickUnit Unit { get; set; } = TickUnit.Value;
+    public float At { get; set; } = 5f;
+    public int Thickness { get; set; } = 2;
+    public int LengthPercent { get; set; } = 100; // of the bar's inside, centered
+    public Vector4 Color { get; set; } = new(1f, 1f, 1f, 1f);
 }
 
 // The progress bar of a tracker (kind Bar). Sizes in pixels.
@@ -58,6 +72,9 @@ public class TrackerBar
     public BarTextPlace TimePlace { get; set; } = BarTextPlace.Right;
     public int TimeX { get; set; } = 0;
     public int TimeY { get; set; } = 0;
+    // Off: "0" while nothing is left.
+    public bool TimeHideAtZero { get; set; } = false;
+    public List<TrackerTick> Ticks { get; set; } = new();
 }
 
 // One icon or progress bar on the screen that follows an aura, a cooldown or a resource.
@@ -73,17 +90,26 @@ public class Tracker
     public TrackerBar Bar { get; set; } = new();
     // Back to front. An array: a list would get the saved layers added to the default ones when loading.
     public TrackerPart[] Layers { get; set; } = [.. DefaultLayers];
-    private static readonly TrackerPart[] DefaultLayers = [TrackerPart.Icon, TrackerPart.Bar, TrackerPart.Swipe, TrackerPart.Text, TrackerPart.Glow];
+    private static readonly TrackerPart[] DefaultLayers = [TrackerPart.Icon, TrackerPart.Bar, TrackerPart.Tick, TrackerPart.Swipe, TrackerPart.Text, TrackerPart.Glow];
 
     // On the screen, in pixels.
     public Vector2 ScreenSize() => Kind == TrackerKind.Bar ? new Vector2(Math.Clamp(Bar.Width, 8, 1000), Math.Clamp(Bar.Height, 4, 200)) : new Vector2(Look.Size);
 
     // Each layer exactly once, whatever was saved.
     public TrackerPart[] LayerOrder()
-        => Layers is { Length: 5 } && DefaultLayers.All(Layers.Contains) ? Layers : [.. (Layers ?? []).Where(DefaultLayers.Contains).Distinct(), .. DefaultLayers.Where(p => !(Layers ?? []).Contains(p))];
+    {
+        if (Layers != null && Layers.Length == DefaultLayers.Length && DefaultLayers.All(Layers.Contains))
+            return Layers;
+        var order = (Layers ?? []).Where(DefaultLayers.Contains).Distinct().ToList();
+        // A layer added in a later version goes right in front of the one it follows by default.
+        for (var i = 0; i < DefaultLayers.Length; i++)
+            if (!order.Contains(DefaultLayers[i]))
+                order.Insert(i == 0 ? 0 : order.IndexOf(DefaultLayers[i - 1]) + 1, DefaultLayers[i]);
+        return [.. order];
+    }
 
-    // An icon has no bar.
-    public bool HasLayer(TrackerPart part) => part != TrackerPart.Bar || Kind == TrackerKind.Bar;
+    // An icon has no bar, and no ticks.
+    public bool HasLayer(TrackerPart part) => part is not (TrackerPart.Bar or TrackerPart.Tick) || Kind == TrackerKind.Bar;
 
     // One step to the front (1) or the back (-1), past layers it does not have. False: already at the end.
     public bool MoveLayer(TrackerPart part, int step, bool really)

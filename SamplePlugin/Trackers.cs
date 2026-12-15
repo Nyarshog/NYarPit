@@ -43,12 +43,13 @@ public sealed unsafe class Trackers : IDisposable
         public long GlowMadeAt;
         public OwnPiece? Back, Fill; // bars only, like the name
         public OwnText? Name;
+        public readonly List<OwnPiece> Ticks = [];
         // One see-through holder per layer, attached back to front.
         public readonly Dictionary<TrackerPart, ResNode> Holders = [];
         // What cannot change on existing pieces: made again if any of it does.
         public (bool ClickThrough, OverlayLayer Layer, TrackerKind Kind, int Order) Made;
 
-        public bool AnyGone => Slot is { AnyGone: true } || Glow is { Gone: true } || Back is { Gone: true } || Fill is { Gone: true } || Name is { AnyGone: true };
+        public bool AnyGone => Slot is { AnyGone: true } || Glow is { Gone: true } || Back is { Gone: true } || Fill is { Gone: true } || Name is { AnyGone: true } || Ticks.Exists(t => t.Gone);
     }
 
     // What a tracker shows this frame.
@@ -208,9 +209,10 @@ public sealed unsafe class Trackers : IDisposable
             return null;
 
         var picture = PictureOf(tracker);
+        var value = BarValue.No("");
         if (runs)
         {
-            var value = plugin.RuleEngine.Measure(tracker, job);
+            value = plugin.RuleEngine.Measure(tracker, job);
             if (IsWanted(tracker, value) && (tracker.Conditions.Count == 0 || plugin.RuleEngine.EvaluateAll(tracker.Conditions).ShouldGlow))
             {
                 var glow = tracker.Glow && (tracker.GlowConditions.Count == 0 || plugin.RuleEngine.EvaluateAll(tracker.GlowConditions).ShouldGlow);
@@ -218,8 +220,25 @@ public sealed unsafe class Trackers : IDisposable
             }
         }
 
-        // Being set up: a made-up 20 seconds.
-        return open ? new Shown(tracker, HotbarBars.TestValue() with { Stacks = 2 }, picture, true, tracker.Glow, true) : null;
+        // Being set up: a made-up value.
+        return open ? new Shown(tracker, Example(tracker, value), picture, true, tracker.Glow, true) : null;
+    }
+
+    // Runs over the real full time or amount if that is known, so ticks are where they will be.
+    public static BarValue Example(Tracker tracker, BarValue measured)
+    {
+        var isAmount = tracker.Source.Type == ConditionType.Gauge && !measured.IsTime;
+        var full = tracker.Full > 0f ? tracker.Full : measured.Full > 0f ? measured.Full : isAmount ? 100f : 20f;
+        var seconds = isAmount ? 20f : full;
+        var left = 1f - (float)(Environment.TickCount64 / 1000.0 % seconds / seconds);
+        return new BarValue(true, full * left, full, !isAmount, "Example.", Stacks: isAmount ? (int)(full * left) : 2);
+    }
+
+    // The time or amount on a bar: "0" while nothing is there, unless that is switched off.
+    public static string BarTextOf(BarValue value, bool tenths, bool hideAtZero)
+    {
+        var isZero = !value.Show || (!value.IsTime && (int)value.Value == 0);
+        return !isZero ? HotbarBars.TextOf(value, tenths) : hideAtZero ? "" : "0";
     }
 
     public static bool JobFits(Tracker tracker, TrackerGroup? group, string job)
@@ -354,6 +373,62 @@ public sealed unsafe class Trackers : IDisposable
         return fillUp && value.IsTime ? 1f - part : part;
     }
 
+    // Where a tick is from the left of the bar's inside, 0 to 1, following the end of the fill. Null: not on this bar.
+    public static float? TickPlace(TrackerTick tick, Tracker tracker, BarValue value)
+    {
+        var bar = tracker.Bar;
+        float part;
+        if (tick.Unit == TickUnit.Percent)
+        {
+            part = tick.At / 100f;
+        }
+        else
+        {
+            // An aura without a timer has no seconds.
+            if (value.Show && !value.IsTime && tracker.Source.Type == ConditionType.Aura)
+                return null;
+            var full = value.Full > 0f ? value.Full : tracker.Full;
+            if (full <= 0f)
+                return null;
+            part = tick.At / full;
+        }
+        if (part is < 0f or > 1f)
+            return null;
+        if (bar.FillUp && value.IsTime)
+            part = 1f - part;
+        return bar.FromRight ? 1f - part : part;
+    }
+
+    private static void LayoutTicks(Entry entry, Tracker tracker, BarValue value, Vector2 corner, Vector2 inside)
+    {
+        var ticks = tracker.Bar.Ticks;
+        for (var i = 0; i < Math.Max(ticks.Count, entry.Ticks.Count); i++)
+        {
+            var place = i < ticks.Count && ticks[i].Show ? TickPlace(ticks[i], tracker, value) : null;
+            if (place == null)
+            {
+                if (i < entry.Ticks.Count)
+                    entry.Ticks[i].IsVisible = false;
+                continue;
+            }
+
+            while (entry.Ticks.Count <= i)
+            {
+                var piece = NewPiece();
+                entry.Ticks.Add(piece); // first, so it is cleaned up if attaching fails
+                piece.IsVisible = false;
+                piece.AttachNode(HolderOf(entry, TrackerPart.Tick), NodePosition.AsLastChild);
+            }
+            var tick = ticks[i];
+            var wide = Math.Clamp(tick.Thickness, 1, Math.Max(1, (int)inside.X));
+            var tall = MathF.Max(1f, MathF.Round(inside.Y * Math.Clamp(tick.LengthPercent, 1, 100) / 100f));
+            // Whole pixels, and never sticking out of the bar.
+            var x = Math.Clamp(MathF.Round(inside.X * place.Value - wide / 2f), 0f, MathF.Max(0f, inside.X - wide));
+            Look(entry.Ticks[i], corner + new Vector2(x, MathF.Floor((inside.Y - tall) / 2f)), new Vector2(wide, tall), 1f, tick.Color);
+            entry.Ticks[i].IsVisible = true;
+        }
+    }
+
     private void LayoutBar(Entry entry, Shown shown, Vector2 size)
     {
         var (tracker, bar, look, value, slot) = (shown.Tracker, shown.Tracker.Bar, shown.Tracker.Look, shown.Value, entry.Slot!);
@@ -380,9 +455,10 @@ public sealed unsafe class Trackers : IDisposable
         var fill = inner * PartFilled(value, bar.FillUp);
         Look(entry.Fill!, new Vector2(barX + pad + (bar.FromRight ? inner - fill : 0f), pad), new Vector2(MathF.Max(fill, 0.1f), size.Y - 2 * pad), 1f, bar.FillColor);
         entry.Fill!.IsVisible = fill >= 0.1f;
+        LayoutTicks(entry, tracker, value, new Vector2(barX + pad, pad), new Vector2(inner, size.Y - 2 * pad));
 
         BarText(entry.Name!, bar.NameText, bar.NamePlace, bar.NameX, bar.NameY, tracker.Name);
-        BarText(slot.Time, bar.TimeText, bar.TimePlace, bar.TimeX, bar.TimeY, value.Show ? HotbarBars.TextOf(value, tracker.Tenths) : "");
+        BarText(slot.Time, bar.TimeText, bar.TimePlace, bar.TimeX, bar.TimeY, BarTextOf(value, tracker.Tenths, bar.TimeHideAtZero));
 
         void BarText(OwnText node, NameplateText text, BarTextPlace place, int x, int y, string words)
         {
@@ -485,6 +561,9 @@ public sealed unsafe class Trackers : IDisposable
     {
         entry.Slot?.Hide();
         entry.Name?.Hide();
+        foreach (var tick in entry.Ticks)
+            if (!tick.Gone)
+                tick.IsVisible = false;
         if (entry.Back is { Gone: false })
             entry.Back.IsVisible = false;
         if (entry.Fill is { Gone: false })
@@ -512,6 +591,9 @@ public sealed unsafe class Trackers : IDisposable
                 entry.Glow.Dispose();
             entry.Slot?.DisposeAll();
             entry.Name?.DisposeAll();
+            foreach (var tick in entry.Ticks)
+                if (!tick.Gone)
+                    tick.Dispose();
             if (entry.Fill is { Gone: false })
                 entry.Fill.Dispose();
             if (entry.Back is { Gone: false })

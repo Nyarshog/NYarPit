@@ -157,6 +157,8 @@ public partial class MainWindow
         var changed = Choice("Icon", TrackerKind.Icon, () => tracker.Kind, v => tracker.Kind = v);
         ImGui.SameLine();
         changed |= Choice("Progress bar", TrackerKind.Bar, () => tracker.Kind, v => tracker.Kind = v);
+        if (changed)
+            ShowEmptyAmounts(tracker);
         changed |= NameField(() => tracker.Name, v => tracker.Name = v);
 
         var group = config.TrackerGroups.Find(g => g.Id == tracker.GroupId);
@@ -208,6 +210,8 @@ public partial class MainWindow
             changed |= TrackerPage("Rules", () => DrawTrackerRules(tracker, group, currentJob));
             changed |= TrackerPage("Text", () => DrawTrackerText(tracker));
             changed |= TrackerPage("Swipe", () => DrawTrackerSwipe(tracker));
+            if (tracker.Kind == TrackerKind.Bar)
+                changed |= TrackerPage("Ticks", () => DrawTrackerTicks(tracker));
             changed |= TrackerPage("Glow", () => DrawTrackerGlow(tracker, group, currentJob));
             ImGui.EndTabBar();
         }
@@ -364,6 +368,7 @@ public partial class MainWindow
             if (ImGui.Combo("Type", ref type, "Aura (buff / debuff)\0Cooldown\0Resource (gauge, MP)\0"))
             {
                 source.Type = (ConditionType)type;
+                ShowEmptyAmounts(tracker);
                 changed = true;
             }
 
@@ -401,6 +406,13 @@ public partial class MainWindow
         return changed;
     }
 
+    // The bar of a resource starts as always there, also at 0. "Show when" can still be changed afterwards.
+    private static void ShowEmptyAmounts(Tracker tracker)
+    {
+        if (tracker is { Kind: TrackerKind.Bar, Source.Type: ConditionType.Gauge, ShowWhen: TrackerShow.Active })
+            tracker.ShowWhen = TrackerShow.Always;
+    }
+
     private bool DrawTrackerText(Tracker tracker)
     {
         var changed = false;
@@ -408,7 +420,8 @@ public partial class MainWindow
         if (tracker.Kind == TrackerKind.Bar)
         {
             changed |= BarTextFold("Name", bar.NameText, () => bar.NamePlace, v => bar.NamePlace = v, () => bar.NameX, v => bar.NameX = v, () => bar.NameY, v => bar.NameY = v);
-            changed |= BarTextFold("Time left, or amount", bar.TimeText, () => bar.TimePlace, v => bar.TimePlace = v, () => bar.TimeX, v => bar.TimeX = v, () => bar.TimeY, v => bar.TimeY = v);
+            changed |= BarTextFold("Time left, or amount", bar.TimeText, () => bar.TimePlace, v => bar.TimePlace = v, () => bar.TimeX, v => bar.TimeX = v, () => bar.TimeY, v => bar.TimeY = v,
+                () => Checkbox("Hide at 0", () => bar.TimeHideAtZero, v => bar.TimeHideAtZero = v));
         }
         else
             changed |= TimeLook(tracker.Look, ImGuiHelpers.GlobalScale);
@@ -419,14 +432,15 @@ public partial class MainWindow
         return changed;
     }
 
-    private bool BarTextFold(string label, NameplateText text, Func<BarTextPlace> getPlace, Action<BarTextPlace> setPlace, Func<int> getX, Action<int> setX, Func<int> getY, Action<int> setY)
+    private bool BarTextFold(string label, NameplateText text, Func<BarTextPlace> getPlace, Action<BarTextPlace> setPlace, Func<int> getX, Action<int> setX, Func<int> getY, Action<int> setY, Func<bool>? more = null)
         => ElementFold(label, () => text.Show, v => text.Show = v, () =>
         {
             var scale = ImGuiHelpers.GlobalScale;
             var c = Dropdown("Place", BarTextPlaceNames, getPlace, setPlace, scale);
             c |= SliderInt("X", getX, setX, -100, 100, scale);
             c |= SliderInt("Y", getY, setY, -50, 50, scale);
-            return c | DrawTextLook(text);
+            c |= DrawTextLook(text);
+            return c | (more != null && more());
         });
 
     private static bool DrawTrackerSwipe(Tracker tracker)
@@ -446,6 +460,55 @@ public partial class MainWindow
         }
         ImGui.SameLine();
         ImGui.TextDisabled(isAmount ? "(0 = automatic: 100, or your maximum MP)" : "(0 = automatic)");
+        return changed;
+    }
+
+    private static bool DrawTrackerTicks(Tracker tracker)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var isAmount = tracker.Source.Type == ConditionType.Gauge;
+        var ticks = tracker.Bar.Ticks;
+        var changed = false;
+        ImGui.TextDisabled(isAmount ? "Lines on the bar. The end of the fill touches a line at that amount." : "Lines on the bar. The end of the fill touches a line when that much time is left.");
+
+        TrackerTick? remove = null;
+        for (var i = 0; i < ticks.Count; i++)
+        {
+            var tick = ticks[i];
+            using var id = ImRaii.PushId(i);
+            changed |= ElementFold($"Tick {i + 1}", () => tick.Show, v => tick.Show = v, () =>
+            {
+                var c = Choice(isAmount ? "Amount" : "Seconds left", TickUnit.Value, () => tick.Unit, v => tick.Unit = v);
+                ImGui.SameLine();
+                c |= Choice("% of the bar", TickUnit.Percent, () => tick.Unit, v => tick.Unit = v);
+                var at = tick.At;
+                ImGui.SetNextItemWidth(90 * scale);
+                if (ImGui.InputFloat("At", ref at, 0, 0, "%.1f"))
+                {
+                    tick.At = Math.Max(0f, at);
+                    c = true;
+                }
+                c |= SliderInt("Thickness", () => tick.Thickness, v => tick.Thickness = Math.Clamp(v, 1, 50), 1, 10, scale);
+                c |= SliderInt("Length (%)", () => tick.LengthPercent, v => tick.LengthPercent = Math.Clamp(v, 1, 100), 10, 100, scale);
+                return c | Color("Color", () => tick.Color, v => tick.Color = v);
+            });
+            using (ImRaii.PushIndent())
+                if (RemoveButton("Remove tick"))
+                    remove = tick;
+        }
+
+        if (remove != null)
+        {
+            ticks.Remove(remove);
+            changed = true;
+        }
+        ImGui.Spacing();
+        if (AddButton("Add tick"))
+        {
+            ticks.Add(new TrackerTick { At = isAmount ? 50f : 5f });
+            changed = true;
+        }
+        ImGui.TextDisabled("A tick beyond the end of the bar is not shown.");
         return changed;
     }
 

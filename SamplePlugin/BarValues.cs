@@ -8,11 +8,12 @@ namespace SamplePlugin;
 
 // What a bar shows right now. Show = false: nothing to show, Explanation says why.
 // Icon, Stacks: for trackers (an aura's first picture, charges of an action, amount of a resource).
+// Full and IsTime are also filled in while nothing is there, as far as known: ticks need them on an empty bar.
 // Known: what it follows was found in the game data. Absent: known, and really not there / not on cooldown / at 0.
 public readonly record struct BarValue(bool Show, float Value, float Full, bool IsTime, string Explanation, uint Icon = 0, int Stacks = 0, int MaxStacks = 0, bool Known = false, bool Absent = false)
 {
     public static BarValue No(string why) => new(false, 0f, 0f, false, why);
-    public static BarValue NotThere(string why, int stacks = 0) => new(false, 0f, 0f, false, why, Stacks: stacks, Known: true, Absent: true);
+    public static BarValue NotThere(string why, int stacks = 0, float full = 0f, bool isTime = true) => new(false, 0f, full, isTime, why, Stacks: stacks, Known: true, Absent: true);
 }
 
 // Hotbars > Bars: reads the value a bar follows. Only reads.
@@ -74,6 +75,8 @@ public unsafe partial class RuleEngine
     private static uint StatusPicture(uint id) => Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>().GetRowOrDefault(id)?.Icon ?? 0;
     private static uint ActionPicture(uint id) => Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault(id)?.Icon ?? 0;
 
+    private readonly Dictionary<string, float> lastFull = [];
+
     private BarValue MeasureAura(RuleCondition c, float wantedFull)
     {
         HashSet<uint> ids = c.StatusId > 0 ? [c.StatusId] : GetStatusIds(c.StatusName);
@@ -82,17 +85,20 @@ public unsafe partial class RuleEngine
         var label = c.StatusName != "" ? c.StatusName : $"status {c.StatusId}";
 
         var player = Plugin.ObjectTable.LocalPlayer!;
+        // How long it usually lasts, for while it is not there: the last time it was seen, or its fixed maximum.
+        var key = $"{c.StatusId}|{c.StatusName}|{c.OnlyMine}";
+        var usual = wantedFull > 0f ? wantedFull : lastFull.TryGetValue(key, out var seen) ? seen : ids.Max(LongestDurations.Of);
         IBattleChara who = player;
         if (c.AuraOn == AuraOwner.Target)
         {
             if (Plugin.TargetManager.Target is not IBattleChara target || target.IsDead)
-                return BarValue.No("No living target.") with { Known = true };
+                return BarValue.No("No living target.") with { Known = true, Full = usual, IsTime = true };
             if (!TargetKindMatches(target, c.TargetKind))
-                return BarValue.No("The target is not of the chosen kind.") with { Known = true };
+                return BarValue.No("The target is not of the chosen kind.") with { Known = true, Full = usual, IsTime = true };
             who = target;
         }
 
-        var watched = DebuffReader.Watch(who.GameObjectId, $"{c.StatusId}|{c.StatusName}|{c.OnlyMine}");
+        var watched = DebuffReader.Watch(who.GameObjectId, key);
 
         // The one that lasts longest, if there are several.
         var found = false;
@@ -114,11 +120,13 @@ public unsafe partial class RuleEngine
         }
 
         if (!found)
-            return BarValue.NotThere($"{label} is missing on {(c.AuraOn == AuraOwner.Player ? "you" : "the target")}.");
+            return BarValue.NotThere($"{label} is missing on {(c.AuraOn == AuraOwner.Player ? "you" : "the target")}.", full: usual);
         if (left <= 0f)
             return new BarValue(true, 1f, 1f, false, $"{label} has no timer (a bar is full, a text stays empty).", icon, stacks, maxStacks, true);
 
         var full = wantedFull > 0f ? wantedFull : DebuffReader.FullTimeOf(who.GameObjectId, statusId, source, left, watched);
+        if (wantedFull <= 0f)
+            lastFull[key] = full;
         return new BarValue(true, left, full, true, $"{label}: {left:0.0}s of {full:0.#}s.", icon, stacks, maxStacks, true);
     }
 
@@ -136,7 +144,7 @@ public unsafe partial class RuleEngine
         var (maxCharges, charges, remaining, perCharge) = ReadCooldown(manager, id);
         var stacks = maxCharges > 1 ? (int)MathF.Floor(charges + 0.001f) : 0;
         if (remaining <= 0f)
-            return BarValue.NotThere($"{ActionNameOf(id)} is not on cooldown.", stacks);
+            return BarValue.NotThere($"{ActionNameOf(id)} is not on cooldown.", stacks, wantedFull > 0f ? wantedFull : ActionManager.GetAdjustedRecastTime(ActionType.Action, id, true) / 1000f);
         var full = wantedFull > 0f ? wantedFull : perCharge;
         return new BarValue(true, remaining, full, true, $"{ActionNameOf(id)}: {remaining:0.0}s of {full:0.#}s.", Stacks: stacks, Known: true);
     }
@@ -146,11 +154,10 @@ public unsafe partial class RuleEngine
         var field = source.GaugeField;
         if (ReadGauge(job, field, out _) is not { } value)
             return BarValue.No("This resource cannot be read right now.");
-        if (value <= 0f && !showEmpty)
-            return BarValue.NotThere("The resource is at 0.");
-
         var full = wantedFull > 0f ? wantedFull : AutomaticFull(field);
         var isTime = GaugeValuesFor(job).Find(v => v.Field == field) is { IsMilliseconds: true };
+        if (value <= 0f && !showEmpty)
+            return BarValue.NotThere("The resource is at 0.", full: full, isTime: isTime);
         return new BarValue(true, value, full, isTime, $"{GaugeLabel(job, field)}: {value:0.#} of {full:0.#}.", Stacks: isTime ? 0 : (int)value, Known: true);
     }
 
