@@ -81,43 +81,6 @@ public unsafe class NameplateBars : IDisposable
 {
     private readonly Plugin plugin;
 
-    // One debuff: the game's icon, or our square (border behind, picture, stack number). Time left under it.
-    private sealed class DebuffSlot
-    {
-        public OwnIcon? Icon;
-        public OwnPiece? Border;
-        public OwnPiece? Square;
-        public (uint Icon, int MaxStacks) SquareShows;
-        public bool HasPicture;
-        public OwnPiece? Swipe;
-        public int SwipeSheetShown = -1;
-        public int SwipeFrame = -1;
-        public OwnText? Stacks;
-        public required OwnText Time;
-
-        public bool AnyGone => Icon is { Gone: true } || Border is { Gone: true } || Square is { Gone: true } || Swipe is { Gone: true } || Stacks is { AnyGone: true } || Time.AnyGone;
-
-        public void Hide()
-        {
-            if (Icon is { Gone: false }) Icon.IsVisible = false;
-            if (Border is { Gone: false }) Border.IsVisible = false;
-            if (Square is { Gone: false }) Square.IsVisible = false;
-            if (Swipe is { Gone: false }) Swipe.IsVisible = false;
-            Stacks?.Hide();
-            Time.Hide();
-        }
-
-        public void DisposeAll()
-        {
-            if (Icon is { Gone: false }) Icon.Dispose();
-            if (Border is { Gone: false }) Border.Dispose();
-            if (Square is { Gone: false }) Square.Dispose();
-            if (Swipe is { Gone: false }) Swipe.Dispose();
-            Stacks?.DisposeAll();
-            Time.DisposeAll();
-        }
-    }
-
     private sealed class CastPieces
     {
         public required OwnPiece Back;
@@ -164,6 +127,8 @@ public unsafe class NameplateBars : IDisposable
         public long DebuffsReadAt;
         public bool SquareDebuffs;
         public CastPieces? Cast;
+        // Around the targeted or hovered nameplate; made when first needed.
+        public CornerPieces? Corners;
 
         // From the center to the point that is kept on a whole screen pixel: the bar's top left corner.
         public Vector2 Corner;
@@ -208,12 +173,11 @@ public unsafe class NameplateBars : IDisposable
     private readonly OwnTexts texts = new();
 
     // Straight from the game's own files, so texture mods do not change where the frame is.
-    private readonly Dalamud.Interface.Textures.TextureWraps.IDalamudTextureWrap?[] swipeSheets = new Dalamud.Interface.Textures.TextureWraps.IDalamudTextureWrap?[2]; // 0: grows clockwise, 1: the other way
 
     // Tabs whose "Show test debuffs" is on (not saved).
     public readonly HashSet<NameplateType> TestDebuffs = [];
     public readonly HashSet<NameplateType> TestCasts = [];
-    private readonly SquareIcons squareIcons = new(icon => Plugin.DataManager.GetFile<Lumina.Data.Files.TexFile>($"ui/icon/{icon / 1000 * 1000:D6}/{icon:D6}_hr1.tex")?.ImageData);
+    private readonly AuraIcons auraIcons;
     private const int PicturesPerFrame = 2;
 
     public bool IsFontInstalled(NameplateFont font) => texts.IsFontInstalled(font);
@@ -222,6 +186,7 @@ public unsafe class NameplateBars : IDisposable
 
     public NameplateBars(Plugin plugin)
     {
+        auraIcons = new AuraIcons(texts);
         this.plugin = plugin;
         Plugin.Framework.Update += OnUpdate;
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, "NamePlate", OnPreDraw);
@@ -351,6 +316,31 @@ public unsafe class NameplateBars : IDisposable
             LayoutNameplate(key, bar, owner!, style);
         LayoutDebuffs(plate, bar, owner!, kind!.Value, style.Debuffs);
         LayoutCastbar(plate, bar, owner!, kind!.Value, style.Castbar);
+        LayoutCorners(plate, bar, owner!);
+    }
+
+    // Corners around the healthbar, or around everything shown in Text only. Targeted wins over hovered.
+    private void LayoutCorners(AddonNamePlate.NamePlateObject* plate, PlateBar bar, ICharacter owner)
+    {
+        // Hovered: the mouse is on the nameplate, or on the character itself.
+        var targets = Plugin.TargetManager;
+        var style = IsOwner(targets.Target) && Config.NameplateTargeted.Show ? Config.NameplateTargeted
+            : (IsOwner(targets.MouseOverNameplateTarget) || IsOwner(targets.MouseOverTarget)) && Config.NameplateHovered.Show ? Config.NameplateHovered
+            : null;
+        if (style == null)
+        {
+            bar.Corners?.Hide();
+            return;
+        }
+
+        bar.Corners ??= new CornerPieces(plate->RootComponentNode->Component->UldManager.RootNode);
+        // Whole steps from the point that is kept on a whole pixel (see FixDrawnSize).
+        var min = Whole(bar.ZoneOffset - bar.ZoneSize / 2f);
+        var max = Whole(bar.ZoneOffset + bar.ZoneSize / 2f);
+        bar.Corners.Layout(bar.Center, bar.K, min, max, style == Config.NameplateTargeted, style);
+
+        bool IsOwner(IGameObject? target) => target != null && target.GameObjectId == owner.GameObjectId;
+        Vector2 Whole(Vector2 v) => new(MathF.Round(v.X - bar.Corner.X) + bar.Corner.X, MathF.Round(v.Y - bar.Corner.Y) + bar.Corner.Y);
     }
 
     // The game's own scaling point of the plate. Dumps: (144,112), the bottom middle (root screen = pos + origin x (1 - scale)).
@@ -527,16 +517,18 @@ public unsafe class NameplateBars : IDisposable
         var count = bar.ShownDebuffs.Count;
         var root = plate->RootComponentNode;
         while (bar.Debuffs.Count < count && root != null)
-            bar.Debuffs.Add(NewDebuffSlot(root->Component->UldManager.RootNode, style.Square));
+            bar.Debuffs.Add(AuraIcons.NewSlot(root->Component->UldManager.RootNode, NodePosition.AfterAllSiblings, style.Square));
 
         var k = bar.K;
         var size = new Vector2(style.Square ? style.Size : MathF.Round(style.Size * 0.75f), style.Size);
 
         // Time above or below the icon: each debuff takes that much more room.
-        var timeHeight = TextHeight(style.TimeSize);
+        var timeHeight = AuraIcons.TextHeight(style.TimeSize);
         var above = style.ShowTime && style.TimeAnchor == DebuffTextAnchor.Above ? timeHeight : 0f;
         var below = style.ShowTime && style.TimeAnchor == DebuffTextAnchor.Below ? timeHeight : 0f;
         var cell = new Vector2(size.X, size.Y + above + below);
+        // Enemies: my own damage effects (Dia, Higanbana) are marked as dispellable too, which means nothing there.
+        var hostile = kind is NameplateType.HostileNpc or NameplateType.HostilePlayer;
         var (start, step) = DebuffPlaces(bar, style, cell, count);
         for (var i = 0; i < bar.Debuffs.Count; i++)
         {
@@ -550,12 +542,12 @@ public unsafe class NameplateBars : IDisposable
             var debuff = bar.ShownDebuffs[i];
             var at = start + i * step + new Vector2(0f, above);
             if (style.Square)
-                LayoutSquare(slot, debuff, bar.Center, k, at.X, at.Y, style);
+                auraIcons.LayoutSquare(slot, debuff, bar.Center, k, at.X, at.Y, style, !hostile);
             else
                 UpdateIcon(slot.Icon!, (int)debuff.IconId, Place(bar.Center, k, at.X, at.Y), size, k);
 
             var time = style.ShowTime ? DebuffReader.TimeText(debuff.SecondsLeft) : "";
-            IconText(slot.Time, time, bar.Center, k, at, size, style.TimeAnchor, style.TimeX, style.TimeY, style.TimeSize, style.TimeFont, style.TimeBold);
+            auraIcons.IconText(slot.Time, time, bar.Center, k, at, size, style.TimeAnchor, style.TimeX, style.TimeY, style.TimeSize, style.TimeFont, style.TimeBold);
         }
     }
 
@@ -595,135 +587,6 @@ public unsafe class NameplateBars : IDisposable
 
         // Whole steps from the bar's corner, so every edge falls on a whole pixel (see FixDrawnSize).
         return (new Vector2(MathF.Round(x + style.X - bar.Corner.X) + bar.Corner.X, MathF.Round(y + style.Y - bar.Corner.Y) + bar.Corner.Y), step);
-    }
-
-    private static float TextHeight(int textSize) => MathF.Round(textSize * 1.4f);
-
-    // A short text on or around an icon.
-    private void IconText(OwnText node, string text, Vector2 c, float k, Vector2 icon, Vector2 size, DebuffTextAnchor anchor, int moveX, int moveY, int textSize, NameplateFont font, bool bold)
-    {
-        if (text == "")
-        {
-            node.Hide();
-            return;
-        }
-
-        const float Box = 60f; // wider than the text, which is lined up inside it
-        var height = TextHeight(textSize);
-        var (x, alignment) = anchor switch
-        {
-            DebuffTextAnchor.TopLeft or DebuffTextAnchor.Left or DebuffTextAnchor.BottomLeft => (0f, AlignmentType.Left),
-            DebuffTextAnchor.TopRight or DebuffTextAnchor.Right or DebuffTextAnchor.BottomRight => (size.X + 1f - Box, AlignmentType.Right),
-            _ => ((size.X - Box) / 2f, AlignmentType.Center),
-        };
-        var y = anchor switch
-        {
-            DebuffTextAnchor.Above => -height,
-            DebuffTextAnchor.Below => size.Y,
-            DebuffTextAnchor.TopLeft or DebuffTextAnchor.Top or DebuffTextAnchor.TopRight => -3f,
-            DebuffTextAnchor.BottomLeft or DebuffTextAnchor.Bottom or DebuffTextAnchor.BottomRight => size.Y - height + 3f,
-            _ => (size.Y - height) / 2f,
-        };
-        texts.Update(node, Place(c, k, icon.X + x + moveX, icon.Y + y + moveY), new Vector2(Box, height), k, alignment, text, textSize, font, bold, White, Black);
-    }
-
-    private static DebuffSlot NewDebuffSlot(AtkResNode* first, bool square)
-    {
-        var slot = new DebuffSlot { Time = NewText() };
-        slot.Time.KeepsOld = true;
-        // Back to front.
-        if (square)
-        {
-            slot.Border = NewPiece();
-            slot.Square = NewPiece();
-            slot.Swipe = NewPiece();
-            slot.Stacks = NewText();
-            slot.Border.IsVisible = slot.Square.IsVisible = slot.Swipe.IsVisible = false;
-            slot.Border.AttachNode(first, NodePosition.AfterAllSiblings);
-            slot.Square.AttachNode(first, NodePosition.AfterAllSiblings);
-            slot.Swipe.AttachNode(first, NodePosition.AfterAllSiblings);
-            slot.Stacks.AttachNode(first, NodePosition.AfterAllSiblings);
-        }
-        else
-        {
-            slot.Icon = new OwnIcon { IsVisible = false, TextureSize = new Vector2(24, 32), FitTexture = true };
-            slot.Icon.AttachNode(first, NodePosition.AfterAllSiblings);
-        }
-        slot.Time.AttachNode(first, NodePosition.AfterAllSiblings);
-        return slot;
-    }
-
-    private void LayoutSquare(DebuffSlot slot, ShownDebuff debuff, Vector2 c, float k, float x, float y, NameplateDebuffs style)
-    {
-        var side = style.Size;
-        var border = Math.Clamp(style.Border, 0, side / 2 - 1);
-        Look(slot.Border!, Place(c, k, x, y), new Vector2(side, side), k, style.BorderColor);
-        slot.Border!.IsVisible = border > 0;
-
-        var square = slot.Square!;
-        var wanted = (debuff.FirstIcon, debuff.MaxStacks);
-        if (slot.SquareShows != wanted)
-        {
-            slot.SquareShows = wanted;
-            // A fresh texture each time: the piece takes it over, and frees the one it had.
-            slot.HasPicture = false;
-            if (squareIcons.Get(debuff.FirstIcon, debuff.MaxStacks) is { } pixels)
-            {
-                square.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Bgra32(SquareIcons.Side, SquareIcons.Side), pixels, "N'yar'pit debuff"));
-                square.TextureSize = new Vector2(SquareIcons.Side, SquareIcons.Side);
-                slot.HasPicture = true;
-            }
-        }
-
-        var place = Place(c, k, x + border, y + border);
-        var inside = new Vector2(side - 2 * border, side - 2 * border);
-        if (square.Position != place)
-            square.Position = place;
-        if (square.Size != inside)
-            square.Size = inside;
-        if (square.Scale != new Vector2(k, k))
-            square.Scale = new Vector2(k, k);
-        square.IsVisible = slot.HasPicture;
-
-        LayoutSwipe(slot, debuff, place, inside, k, style);
-
-        IconText(slot.Stacks!, debuff.Stacks == 0 || !style.ShowStacks ? "" : debuff.Stacks.ToString(), c, k, new Vector2(x, y), new Vector2(side, side), style.StackAnchor, style.StackX, style.StackY, style.StackSize, style.StackFont, style.StackBold);
-    }
-
-    private void LayoutSwipe(DebuffSlot slot, ShownDebuff debuff, Vector2 place, Vector2 size, float k, NameplateDebuffs style)
-    {
-        var swipe = slot.Swipe!;
-        if (!style.Swipe || debuff.FullSeconds <= 0f)
-        {
-            swipe.IsVisible = false;
-            return;
-        }
-
-        // The edge always moves in the chosen direction. Reversed covers the time still LEFT, so there the covered part lies
-        // on the other side of the edge: the sheet that grows the other way, played backwards.
-        var sheet = style.SwipeCounterClockwise != style.SwipeReversed ? 1 : 0;
-        if (slot.SwipeSheetShown != sheet)
-        {
-            // One sheet for all icons: each piece only gets (and frees) its own reference to it.
-            var shared = swipeSheets[sheet] ??= Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(SwipeSheet.Width, SwipeSheet.Height), SwipeSheet.Draw(sheet == 0), "N'yar'pit swipe");
-            swipe.LoadTexture(shared.CreateWrapSharingLowLevelResource());
-            swipe.TextureSize = new Vector2(SwipeSheet.Side, SwipeSheet.Side);
-            slot.SwipeSheetShown = sheet;
-            slot.SwipeFrame = -1;
-        }
-
-        var gone = 1f - Math.Clamp(debuff.SecondsLeft / debuff.FullSeconds, 0f, 1f);
-        var frame = SwipeSheet.FrameOf(gone);
-        if (style.SwipeReversed)
-            frame = SwipeSheet.Frames - 1 - frame;
-        if (slot.SwipeFrame != frame)
-        {
-            var (u, v) = SwipeSheet.Place(frame);
-            swipe.TextureCoordinates = new Vector2(u, v);
-            slot.SwipeFrame = frame;
-        }
-        Look(swipe, place, size, k, style.SwipeColor);
-        swipe.IsVisible = true;
     }
 
     // Castbar: like the healthbar, centered right under everything else (the click zone).
@@ -882,7 +745,7 @@ public unsafe class NameplateBars : IDisposable
     private static Vector2 Place(Vector2 c, float k, float dx, float dy) => new(c.X + dx * k, c.Y + dy * k);
 
     private static bool IsBroken(PlateBar bar)
-        => bar.Glow == null || bar.Glow.Gone || bar.Cast is { AnyGone: true } || bar.Back == null || bar.Back.Gone || bar.Fill == null || bar.Fill.Gone ||
+        => bar.Glow == null || bar.Glow.Gone || bar.Cast is { AnyGone: true } || bar.Corners is { AnyGone: true } || bar.Back == null || bar.Back.Gone || bar.Fill == null || bar.Fill.Gone ||
            bar.Icon == null || bar.Icon.Gone || bar.Service == null || bar.Service.Gone || bar.TextA == null || bar.TextA.AnyGone || bar.TextB == null || bar.TextB.AnyGone ||
            bar.Debuffs.Exists(d => d.AnyGone);
 
@@ -921,6 +784,7 @@ public unsafe class NameplateBars : IDisposable
         bar.SimpleShown = false;
         if (bar.Glow is { Gone: false })
             bar.Glow.IsVisible = false;
+        bar.Corners?.Hide();
         bar.Cast?.Hide();
         if (bar.Back is { Gone: false })
             bar.Back.IsVisible = false;
@@ -940,6 +804,8 @@ public unsafe class NameplateBars : IDisposable
     {
         if (bar.Glow is { Gone: false })
             bar.Glow.Dispose();
+        bar.Corners?.DisposeAll();
+        bar.Corners = null;
         bar.Cast?.DisposeAll();
         bar.Cast = null;
         if (bar.Back is { Gone: false })
@@ -1077,6 +943,9 @@ public unsafe class NameplateBars : IDisposable
             RedrawText(cast.Time, root, bar.Pivot, kOld, kNow, shift);
             RedrawText(cast.Total, root, bar.Pivot, kOld, kNow, shift);
         }
+        if (bar.Corners is { } corners)
+            foreach (var piece in corners.All)
+                if (!piece.Gone) Redraw((AtkResNode*)piece.Node, root, bar.Pivot, kOld, kNow, shift);
         if (bar.Fill is { Gone: false }) Redraw((AtkResNode*)bar.Fill.Node, root, bar.Pivot, kOld, kNow, shift);
         if (bar.Icon is { Gone: false }) Redraw((AtkResNode*)bar.Icon.Node, root, bar.Pivot, kOld, kNow, shift);
         if (bar.Service is { Gone: false }) Redraw((AtkResNode*)bar.Service.Node, root, bar.Pivot, kOld, kNow, shift);
@@ -1138,6 +1007,9 @@ public unsafe class NameplateBars : IDisposable
             UnfadeText(cast.Time, inFront);
             UnfadeText(cast.Total, inFront);
         }
+        if (bar.Corners is { } corners)
+            foreach (var piece in corners.All)
+                if (!piece.Gone) Unfade((AtkResNode*)piece.Node, inFront);
         if (bar.Fill is { Gone: false }) Unfade((AtkResNode*)bar.Fill.Node, inFront);
         if (bar.Icon is { Gone: false }) Unfade((AtkResNode*)bar.Icon.Node, inFront);
         if (bar.Service is { Gone: false }) Unfade((AtkResNode*)bar.Service.Node, inFront);
@@ -1311,8 +1183,6 @@ public unsafe class NameplateBars : IDisposable
 
         RemoveAll("plugin unload");
         texts.Dispose();
-        foreach (var sheet in swipeSheets)
-            sheet?.Dispose();
-        Array.Clear(swipeSheets);
+        auraIcons.Dispose();
     }
 }

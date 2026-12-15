@@ -7,7 +7,7 @@ namespace SamplePlugin;
 
 // One debuff to show: its picture (already the one for its number of stacks), the picture of one stack,
 // the stacks (0 = does not stack), the seconds left (0 = no timer) and how long it lasts in all.
-public readonly record struct ShownDebuff(uint IconId, uint FirstIcon, int Stacks, int MaxStacks, float SecondsLeft, float FullSeconds);
+public readonly record struct ShownDebuff(uint IconId, uint FirstIcon, int Stacks, int MaxStacks, float SecondsLeft, float FullSeconds, bool CanDispel = false);
 
 // Reads the debuffs on a character. Only reads.
 public static class DebuffReader
@@ -51,7 +51,7 @@ public static class DebuffReader
             var stacks = data.MaxStacks > 1 ? Math.Clamp((int)status.Param, 1, data.MaxStacks) : 1;
             var left = data.IsPermanent ? 0f : MathF.Max(0f, status.RemainingTime);
             found.Add((mine ? 0 : data.CanDispel ? 1 : 2, new ShownDebuff(data.Icon + (uint)(stacks - 1), data.Icon, data.MaxStacks > 1 ? stacks : 0, data.MaxStacks, left,
-                FullTime((owner.GameObjectId, status.StatusId, status.SourceId), left, watched, now))));
+                FullTime((owner.GameObjectId, status.StatusId, status.SourceId), left, watched, now), data.CanDispel)));
         }
 
         result.AddRange(found.OrderBy(f => f.Rank).Take(max).Select(f => f.Debuff));
@@ -111,7 +111,7 @@ public static class DebuffReader
     // Made-up debuffs for setting up the look: real pictures, timers that start over, some with stacks.
     private static readonly (string Name, float Seconds)[] TestNames =
         [("Death's Design", 60f), ("Vulnerability Up", 45f), ("Bind", 10f), ("Feint", 15f), ("Weakness", 100f), ("Reprisal", 15f), ("Doom", 12f), ("Slow", 20f)];
-    private static List<(uint Icon, int MaxStacks, float Seconds)>? tests;
+    private static List<(uint Icon, int MaxStacks, float Seconds, bool CanDispel)>? tests;
 
     public static void ReadTest(int max, List<ShownDebuff> result)
     {
@@ -123,18 +123,18 @@ public static class DebuffReader
             foreach (var (name, seconds) in TestNames)
             {
                 // Several statuses share a name: the one with the most stacks.
-                var rows = statuses.Where(s => s.StatusCategory == Detrimental && s.Icon != 0 && s.Name.ExtractText() == name).OrderByDescending(s => s.MaxStacks).ToList();
+                var rows = statuses.Where(s => s.StatusCategory == Detrimental && s.Icon != 0 && s.Name.ExtractText() == name).OrderByDescending(s => s.MaxStacks).ThenByDescending(s => s.CanDispel).ToList();
                 if (rows.Count > 0)
-                    tests.Add((rows[0].Icon, rows[0].MaxStacks, seconds));
+                    tests.Add((rows[0].Icon, rows[0].MaxStacks, seconds, rows[0].CanDispel));
             }
         }
 
         for (var i = 0; i < max && tests.Count > 0; i++)
         {
-            var (icon, maxStacks, full) = tests[i % tests.Count];
+            var (icon, maxStacks, full, canDispel) = tests[i % tests.Count];
             var left = full - (Environment.TickCount64 / 1000f + i * 3.7f) % full;
             var stacks = maxStacks > 1 ? 1 + (i + 2) % maxStacks : 0;
-            result.Add(new ShownDebuff(icon + (uint)Math.Max(0, stacks - 1), icon, stacks, maxStacks, left, full));
+            result.Add(new ShownDebuff(icon + (uint)Math.Max(0, stacks - 1), icon, stacks, maxStacks, left, full, canDispel));
         }
     }
 

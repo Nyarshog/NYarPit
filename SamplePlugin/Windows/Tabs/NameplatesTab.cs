@@ -33,12 +33,38 @@ public partial class MainWindow
                 changed |= DrawNameplateType(NameplateType.HostilePlayer, "Players you can fight (PvP).");
                 changed |= DrawNameplateType(NameplateType.FriendlyPlayer, "You, your party and every other player.");
                 changed |= DrawNameplateType(NameplateType.Companion, "Pets, chocobos, and NPCs fighting on your side.");
+                if (ImGui.BeginTabItem("Targeted/Hovered"))
+                {
+                    changed |= DrawTargetedHovered();
+                    ImGui.EndTabItem();
+                }
                 ImGui.EndTabBar();
             }
         }
 
         if (changed)
             config.Save();
+    }
+
+    // Corners around the nameplate of the target and of the character under the mouse, the same for every kind.
+    private bool DrawTargetedHovered()
+    {
+        var config = plugin.Configuration;
+        ImGui.Spacing();
+        ImGui.TextDisabled("Corners around our nameplates (kinds that keep the game's own nameplate do not get them).");
+        var changed = ElementFold("Targeted (half inside, half outside)", () => config.NameplateTargeted.Show, v => config.NameplateTargeted.Show = v, () => DrawCorners(config.NameplateTargeted));
+        changed |= ElementFold("Hovered (just outside)", () => config.NameplateHovered.Show, v => config.NameplateHovered.Show = v, () => DrawCorners(config.NameplateHovered));
+        return changed;
+    }
+
+    private static bool DrawCorners(NameplateCorners corners)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var changed = Color("Color", () => corners.Color, v => corners.Color = v);
+        changed |= SliderInt("Size", () => corners.Size, v => corners.Size = Math.Clamp(v, 4, 64), 6, 32, scale);
+        changed |= SliderInt("Thickness", () => corners.Thickness, v => corners.Thickness = Math.Clamp(v, 1, 20), 1, 8, scale);
+        changed |= SliderInt("Distance", () => corners.Distance, v => corners.Distance = Math.Clamp(v, -50, 50), -10, 20, scale);
+        return changed;
     }
 
     private bool DrawNameplateType(NameplateType type, string description)
@@ -170,7 +196,23 @@ public partial class MainWindow
         ImGui.SameLine();
         ImGui.TextDisabled("(off = from anyone)");
         changed |= SliderInt("Most shown", () => debuffs.Max, v => debuffs.Max = Math.Clamp(v, 1, 20), 1, 20, scale);
-        changed |= SliderInt("Icon size", () => debuffs.Size, v => debuffs.Size = Math.Clamp(v, 4, 128), 12, 64, scale);
+        changed |= DrawAuraLook(debuffs, type is not (NameplateType.HostileNpc or NameplateType.HostilePlayer), 64, () =>
+        {
+            var c = Dropdown("Anchor", DebuffAnchorNames, () => debuffs.Anchor, v => debuffs.Anchor = v, scale);
+            c |= Dropdown("Grow direction", DebuffGrowthNames, () => debuffs.Growth, v => debuffs.Growth = v, scale);
+            c |= SliderInt("Gap", () => debuffs.Gap, v => debuffs.Gap = v, 0, 20, scale);
+            c |= SliderInt("X", () => debuffs.X, v => debuffs.X = v, -200, 200, scale);
+            c |= SliderInt("Y", () => debuffs.Y, v => debuffs.Y = v, -100, 100, scale);
+            return c;
+        });
+        return changed;
+    }
+
+    // The look of our aura icons: nameplate debuffs and Auras > Misc. place: the options for where the icons go.
+    private bool DrawAuraLook(NameplateDebuffs debuffs, bool canMark, int mostSize, Func<bool> place)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var changed = SliderInt("Icon size", () => debuffs.Size, v => debuffs.Size = Math.Clamp(v, 4, 128), 12, mostSize, scale);
         changed |= Checkbox("Square icons", () => debuffs.Square, v => debuffs.Square = v);
         ImGui.SameLine();
         ImGui.TextDisabled("(off = the game's own look, or your texture mod's)");
@@ -179,6 +221,13 @@ public partial class MainWindow
         {
             changed |= SliderInt("Border", () => debuffs.Border, v => debuffs.Border = Math.Clamp(v, 0, 20), 0, 6, scale);
             changed |= Color("Border color", () => debuffs.BorderColor, v => debuffs.BorderColor = v);
+            if (canMark)
+            {
+                changed |= Checkbox("Other border for dispellable debuffs", () => debuffs.MarkDispellable, v => debuffs.MarkDispellable = v);
+                ImGui.SameLine();
+                using (ImRaii.Disabled(!debuffs.MarkDispellable))
+                    changed |= Color("##dispellable", () => debuffs.DispellableColor, v => debuffs.DispellableColor = v);
+            }
             changed |= Checkbox("Swipe for the time left", () => debuffs.Swipe, v => debuffs.Swipe = v);
             using (ImRaii.Disabled(!debuffs.Swipe))
             using (ImRaii.PushIndent())
@@ -190,11 +239,7 @@ public partial class MainWindow
                 changed |= Checkbox("Reversed (starts covered)", () => debuffs.SwipeReversed, v => debuffs.SwipeReversed = v);
             }
         }
-        changed |= Dropdown("Anchor", DebuffAnchorNames, () => debuffs.Anchor, v => debuffs.Anchor = v, scale);
-        changed |= Dropdown("Grow direction", DebuffGrowthNames, () => debuffs.Growth, v => debuffs.Growth = v, scale);
-        changed |= SliderInt("Gap", () => debuffs.Gap, v => debuffs.Gap = v, 0, 20, scale);
-        changed |= SliderInt("X", () => debuffs.X, v => debuffs.X = v, -200, 200, scale);
-        changed |= SliderInt("Y", () => debuffs.Y, v => debuffs.Y = v, -100, 100, scale);
+        changed |= place();
         changed |= ElementFold("Time left", () => debuffs.ShowTime, v => debuffs.ShowTime = v, () =>
         {
             var c = SliderInt("Text size", () => debuffs.TimeSize, v => debuffs.TimeSize = Math.Clamp(v, 6, 64), 8, 32, scale);

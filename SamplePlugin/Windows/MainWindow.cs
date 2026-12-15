@@ -77,7 +77,11 @@ public partial class MainWindow : Window, IDisposable
         }
 
         DrawComingLater("Unit Frames");
-        DrawComingLater("Auras");
+        if (ImGui.BeginTabItem("Auras"))
+        {
+            DrawAuras();
+            ImGui.EndTabItem();
+        }
         if (ImGui.BeginTabItem("Nameplates"))
         {
             DrawNameplates();
@@ -114,6 +118,8 @@ public partial class MainWindow : Window, IDisposable
                 plugin.TooltipInspector.Draw();
             if (ImGui.CollapsingHeader("Nameplates (read-only)"))
                 plugin.NameplateInspector.Draw();
+            if (ImGui.CollapsingHeader("Status info (read-only)"))
+                plugin.StatusInfoInspector.Draw();
             ImGui.EndTabItem();
         }
 

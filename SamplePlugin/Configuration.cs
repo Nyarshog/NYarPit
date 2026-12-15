@@ -147,8 +147,11 @@ public class Configuration : IPluginConfiguration
 
     // Hotbars > Misc.: our own cooldown swipe, cooldown text and charges text instead of the game's (HotbarCooldowns).
     public CooldownSwipeLook CooldownSwipe { get; set; } = new();
-    public SlotTextLook CooldownText { get; set; } = new();
-    public SlotTextLook ChargesText { get; set; } = new() { Anchor = BarAnchor.Bottom, Place = BarTextPlace.Right, Size = 14 };
+    public SlotTextLook CooldownText { get; set; } = new() { Enabled = true, Size = 12, Y = 1 };
+    public SlotTextLook ChargesText { get; set; } = new() { Enabled = true, Anchor = BarAnchor.Bottom, Place = BarTextPlace.Right, X = -3, Y = -1, Size = 12 };
+
+    // Auras tab on/off as a whole module.
+    public bool AurasEnabled { get; set; } = true;
 
     // Hotbars > Misc.: show the action ID after the name in action tooltips (TooltipActionId).
     public bool ShowActionIdInTooltip { get; set; } = false;
@@ -159,6 +162,9 @@ public class Configuration : IPluginConfiguration
     public NameplateStyle NameplateHostilePlayer { get; set; } = new();
     public NameplateStyle NameplateFriendlyPlayer { get; set; } = new();
     public NameplateStyle NameplateCompanion { get; set; } = new();
+    // Nameplates > Targeted/Hovered: corners around the nameplate (CornerPieces).
+    public NameplateCorners NameplateTargeted { get; set; } = new();
+    public NameplateCorners NameplateHovered { get; set; } = new();
     public bool CompanionsSplit { get; set; } = false;
     public bool NameplateStylesMade { get; set; } = false;
 

@@ -55,6 +55,8 @@ public sealed class Plugin : IDalamudPlugin
     public GlowPieceLab GlowPieceLab { get; init; }
     public GlowPieces GlowPieces { get; init; }
     public HotbarBars HotbarBars { get; init; }
+    public AuraTest AuraTest { get; init; }
+    public StatusInfoInspector StatusInfoInspector { get; init; }
     public HotbarCooldowns HotbarCooldowns { get; init; }
 
     // KamiToolKit (own native pieces) starts in the background. Nothing may use it before this task has finished.
@@ -75,6 +77,8 @@ public sealed class Plugin : IDalamudPlugin
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
         NativeTint = new NativeTint();
         CostHider = new CostHider(this);
+        AuraTest = new AuraTest(this);
+        StatusInfoInspector = new StatusInfoInspector();
         TooltipInspector = new TooltipInspector();
         TooltipActionId = new TooltipActionId(this);
         NameplateInspector = new NameplateInspector();
@@ -158,6 +162,7 @@ public sealed class Plugin : IDalamudPlugin
         // Our own native pieces next: remove them, then shut KamiToolKit down. Both must run on the game's main thread.
         RunOnMainThread(() =>
         {
+            AuraTest.Dispose();
             HotbarBars.Dispose();
             GlowPieces.Dispose();
             GlowPieceLab.Dispose();

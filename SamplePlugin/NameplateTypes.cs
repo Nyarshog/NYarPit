@@ -170,6 +170,9 @@ public class NameplateDebuffs
     public bool Square { get; set; } = true;
     public int Border { get; set; } = 1;
     public Vector4 BorderColor { get; set; } = new(0f, 0f, 0f, 1f);
+    // Debuffs that can be removed (Esuna). Not used on enemies.
+    public bool MarkDispellable { get; set; } = true;
+    public Vector4 DispellableColor { get; set; } = new(0f, 1f, 1f, 1f);
     public int StackSize { get; set; } = 11;
     public DebuffAnchor Anchor { get; set; } = DebuffAnchor.TopLeft;
     public DebuffGrowth Growth { get; set; } = DebuffGrowth.Right;

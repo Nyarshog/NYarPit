@@ -7,7 +7,7 @@ namespace SamplePlugin;
 [Serializable]
 public class CooldownSwipeLook
 {
-    public bool Enabled { get; set; } = false;
+    public bool Enabled { get; set; } = true;
     public Vector4 Color { get; set; } = new(0f, 0f, 0f, 0.8f);
     // Off: covered at first, then cleared. On: the other way round, like the debuffs.
     public bool FillUp { get; set; } = false;

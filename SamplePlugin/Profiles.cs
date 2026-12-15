@@ -103,13 +103,13 @@ public sealed class Profiles
     }
 
     // Puts a profile's settings into the running ones, and keeps a backup of what was there.
-    public void Load(Profile profile, Configuration config, bool nameplates, bool hotbars)
+    public void Load(Profile profile, Configuration config, bool nameplates, bool hotbars, bool auras = true)
     {
         // First read everything, so a damaged profile changes nothing.
         var values = new List<(PropertyInfo Property, object Value)>();
         foreach (var property in typeof(Configuration).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (!property.CanWrite || property.Name == nameof(Configuration.Version) || !(IsNameplates(property.Name) ? nameplates : hotbars))
+            if (!property.CanWrite || property.Name == nameof(Configuration.Version) || !(IsNameplates(property.Name) ? nameplates : IsAuras(property.Name) ? auras : hotbars))
                 continue;
             if (profile.Settings[property.Name]?.ToObject(property.PropertyType) is { } value)
                 values.Add((property, value));
@@ -126,6 +126,8 @@ public sealed class Profiles
     }
 
     private static bool IsNameplates(string setting) => setting.StartsWith("Nameplate", StringComparison.Ordinal) || setting == nameof(Configuration.CompanionsSplit);
+
+    private static bool IsAuras(string setting) => setting.StartsWith("Aura", StringComparison.Ordinal);
 
     // ---------- Sharing: the whole profile as one line of text ----------
 
