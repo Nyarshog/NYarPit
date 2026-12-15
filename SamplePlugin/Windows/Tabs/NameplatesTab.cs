@@ -29,7 +29,7 @@ public partial class MainWindow
             if (ImGui.BeginTabBar("NameplateTypes"))
             {
                 changed |= DrawNameplateType(NameplateType.HostileNpc, "Enemies, including the ones that do not attack first.");
-                changed |= DrawNameplateType(NameplateType.FriendlyNpc, "Quest NPCs, vendors, retainers... They have no level, HP or small icon: the bar is always full, and those texts stay empty.");
+                changed |= DrawNameplateType(NameplateType.FriendlyNpc, "Quest NPCs, vendors, retainers... Text only: they have no HP or level.");
                 changed |= DrawNameplateType(NameplateType.HostilePlayer, "Players you can fight (PvP).");
                 changed |= DrawNameplateType(NameplateType.FriendlyPlayer, "You, your party and every other player.");
                 changed |= DrawNameplateType(NameplateType.Companion, "Pets, chocobos, and NPCs fighting on your side.");
@@ -57,7 +57,12 @@ public partial class MainWindow
         ImGui.Separator();
 
         using (ImRaii.Disabled(!style.Enabled))
-            changed |= DrawNameplateStyle(style, type is NameplateType.HostilePlayer or NameplateType.FriendlyPlayer, type != NameplateType.FriendlyNpc);
+        {
+            // Friendly NPCs have no HP or level: only the text choice.
+            changed |= type == NameplateType.FriendlyNpc
+                ? DrawTextOnlyMode(style.TextOnly, false, true)
+                : DrawNameplateStyle(style, type is NameplateType.HostilePlayer or NameplateType.FriendlyPlayer);
+        }
 
         ImGui.PopID();
         ImGui.EndTabItem();
@@ -66,14 +71,14 @@ public partial class MainWindow
 
     // Two choices, each a fold with its choice button before the label: Nameplate (HP bar) or Text only.
     // Picking one opens its fold and closes the other; the one not picked is greyed out.
-    private bool DrawNameplateStyle(NameplateStyle style, bool isPlayer, bool hasIcon)
+    private bool DrawNameplateStyle(NameplateStyle style, bool isPlayer)
     {
         var changed = false;
         NameplateMode? picked = null;
 
         ImGui.Spacing();
-        changed |= ModeFold("Nameplate", NameplateMode.Nameplate, style, ref picked, () => DrawBarMode(style, isPlayer, hasIcon));
-        changed |= ModeFold("Text only", NameplateMode.TextOnly, style, ref picked, () => DrawTextOnlyMode(style.TextOnly, isPlayer, hasIcon));
+        changed |= ModeFold("Nameplate", NameplateMode.Nameplate, style, ref picked, () => DrawBarMode(style, isPlayer));
+        changed |= ModeFold("Text only", NameplateMode.TextOnly, style, ref picked, () => DrawTextOnlyMode(style.TextOnly, isPlayer, false));
 
         if (picked is { } mode)
         {
@@ -140,14 +145,13 @@ public partial class MainWindow
 
     // ---------- Nameplate ----------
 
-    private bool DrawBarMode(NameplateStyle style, bool isPlayer, bool hasIcon)
+    private bool DrawBarMode(NameplateStyle style, bool isPlayer)
     {
         var changed = false;
         changed |= ElementFold("Healthbar", null, null, () => DrawHealthbar(style, isPlayer));
         changed |= ElementFold("Left text", () => style.LeftText.Show, v => style.LeftText.Show = v, () => DrawBarText(style.LeftText));
         changed |= ElementFold("Right text", () => style.RightText.Show, v => style.RightText.Show = v, () => DrawBarText(style.RightText));
-        if (hasIcon)
-            changed |= ElementFold("Icon", () => style.Icon.Show, v => style.Icon.Show = v, () => DrawBarIcon(style.Icon));
+        changed |= ElementFold("Icon", () => style.Icon.Show, v => style.Icon.Show = v, () => DrawBarIcon(style.Icon));
         return changed;
     }
 
@@ -232,17 +236,23 @@ public partial class MainWindow
 
     // ---------- Text only ----------
 
-    private bool DrawTextOnlyMode(NameplateTextOnly style, bool isPlayer, bool hasIcon)
+    private bool DrawTextOnlyMode(NameplateTextOnly style, bool isPlayer, bool isFriendlyNpc)
     {
         var changed = false;
         changed |= ElementFold("Name", null, null, () => DrawTextOnlyName(style, isPlayer));
-        changed |= Checkbox("Title", () => style.ShowTitle, v => style.ShowTitle = v);
-        if (hasIcon)
-            changed |= ElementFold("Icon", () => style.ShowIcon, v => style.ShowIcon = v, () =>
+        if (!isFriendlyNpc) // NPCs have no title
+            changed |= Checkbox("Title", () => style.ShowTitle, v => style.ShowTitle = v);
+        changed |= ElementFold(isFriendlyNpc ? "Head Marker" : "Icon", () => style.ShowIcon, v => style.ShowIcon = v, () =>
         {
             var c = Choice("Before the name", false, () => style.IconAfter, v => style.IconAfter = v);
             ImGui.SameLine();
-            return c | Choice("After the name", true, () => style.IconAfter, v => style.IconAfter = v);
+            c |= Choice("After the name", true, () => style.IconAfter, v => style.IconAfter = v);
+            var scale = ImGuiHelpers.GlobalScale;
+            c |= SliderInt("Scale (%)", () => style.IconScalePercent, v => style.IconScalePercent = Math.Max(1, v), 10, 400, scale);
+            c |= SliderInt("X", () => style.IconX, v => style.IconX = v, -200, 200, scale);
+            c |= SliderInt("Y", () => style.IconY, v => style.IconY = v, -100, 100, scale);
+            ImGui.TextDisabled("100% = as tall as the name. X and Y move it from its place beside the name.");
+            return c;
         });
         return changed;
     }

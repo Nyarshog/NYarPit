@@ -220,7 +220,7 @@ public class Configuration : IPluginConfiguration
     }
 
     // Once (2026-12-15): what was "Friendly NPC" (pets, chocobos...) is now "Companions" and keeps its settings. The new
-    // Friendly NPC (quest NPCs, vendors) starts with the same look, as text with the title.
+    // Friendly NPC (quest NPCs, vendors) starts with the same look, as text.
     private bool SplitCompanions()
     {
         if (CompanionsSplit)
@@ -231,7 +231,12 @@ public class Configuration : IPluginConfiguration
         NameplateFriendlyNpc = Newtonsoft.Json.JsonConvert.DeserializeObject<NameplateStyle>(json) ?? new NameplateStyle();
         NameplateFriendlyNpc.Enabled = true;
         NameplateFriendlyNpc.Mode = NameplateMode.TextOnly;
-        NameplateFriendlyNpc.TextOnly.ShowTitle = true;
+        // Head Marker defaults (the owner's values).
+        NameplateFriendlyNpc.TextOnly.ShowIcon = true;
+        NameplateFriendlyNpc.TextOnly.IconAfter = false;
+        NameplateFriendlyNpc.TextOnly.IconScalePercent = 250;
+        NameplateFriendlyNpc.TextOnly.IconX = 5;
+        NameplateFriendlyNpc.TextOnly.IconY = 0;
         CompanionsSplit = true;
         return true;
     }
@@ -247,6 +252,9 @@ public class Configuration : IPluginConfiguration
         foreach (var type in Enum.GetValues<NameplateType>())
             moved |= NameplateStyleOf(type).MakeElements();
         moved |= SplitCompanions();
+        // Friendly NPCs have no HP, level or title: text only, their tab has neither choice.
+        NameplateFriendlyNpc.Mode = NameplateMode.TextOnly;
+        NameplateFriendlyNpc.TextOnly.ShowTitle = false;
         if (moved)
             Save();
 

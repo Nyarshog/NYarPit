@@ -103,8 +103,9 @@ public unsafe class NameplateBars : IDisposable
         // The settings of the kind of character that owns the plate right now.
         public NameplateStyle Style = new();
 
-        // The small icon the game shows for that character (0 = none).
+        // The icon beside the name or bar (0 = none), and whether it is the game's big marker (then the game's is hidden).
         public int IconId;
+        public bool MarkerMoved;
     }
 
     private readonly record struct SavedZone(float X, float Y, ushort W, ushort H);
@@ -204,7 +205,7 @@ public unsafe class NameplateBars : IDisposable
         {
             style = Config.NameplateStyleOf(kind!.Value);
             // Nameplate only where the game shows an HP bar; Text only also where it shows just a name. Friendly NPCs
-            // (quest NPCs, vendors) never have an HP bar in the game: both modes need only their name.
+            // (quest NPCs, vendors) never have an HP bar in the game: they need only their name.
             show = style.Enabled && (kind == NameplateType.FriendlyNpc
                 ? hasName && owner!.Name.TextValue != ""
                 : hasBar || style.Mode == NameplateMode.TextOnly);
@@ -230,10 +231,14 @@ public unsafe class NameplateBars : IDisposable
 
         bar.Style = style!;
 
-        // The icon number of a plate can be left over from the character that had the plate before (owner, 2026-12-15: quest
-        // NPCs with the job icons of players nearby). Friendly NPCs have none; for the others, only when the game shows it.
-        var gameIcon = (AtkResNode*)plate->NameIcon;
-        bar.IconId = kind != NameplateType.FriendlyNpc && gameIcon != null && gameIcon->IsVisible() ? plugin.NameplateInspector.IconOf(key) : 0;
+        // Icon numbers can be left over from the character that had the plate before (owner, 2026-12-15: quest NPCs with the
+        // job icons of players nearby), so only while the game shows that piece. Friendly NPCs have no small icon: theirs is
+        // the quest marker, moved from above the head.
+        var isNpc = kind == NameplateType.FriendlyNpc;
+        var gameIcon = isNpc ? (AtkResNode*)plate->MarkerIcon : (AtkResNode*)plate->NameIcon;
+        var iconShown = gameIcon != null && gameIcon->IsVisible();
+        bar.IconId = !iconShown ? 0 : isNpc ? plugin.NameplateInspector.MarkerOf(key) : plugin.NameplateInspector.IconOf(key);
+        bar.MarkerMoved = isNpc && style!.TextOnly.ShowIcon && bar.IconId > 0;
         bar.SimpleShown = true;
 
         // The game scales the whole plate with distance (seen 0.77 to 1.26). To keep ours the same size, each of our
@@ -260,8 +265,7 @@ public unsafe class NameplateBars : IDisposable
         var w = Math.Max(1, style.Width);
         var h = Math.Max(1, style.Height);
         var pad = Math.Clamp(style.Padding, 0, Math.Min(w, h) / 2);
-        // Friendly NPCs have no HP: full bar.
-        var hp = owner is IBattleChara && owner.MaxHp > 0 ? Math.Clamp(owner.CurrentHp / (float)owner.MaxHp, 0f, 1f) : 1f;
+        var hp = Math.Clamp(owner.CurrentHp / (float)owner.MaxHp, 0f, 1f);
         var k = bar.K;
         var c = Place(bar.Pivot, k, style.X + w / 2f - bar.Pivot.X, style.Y + h / 2f - bar.Pivot.Y);
         bar.Center = c;
@@ -337,12 +341,14 @@ public unsafe class NameplateBars : IDisposable
         }
 
         var iconId = style.ShowIcon ? bar.IconId : 0;
-        var iconX = style.IconAfter ? nameWidth / 2f + NameplateStyle.BaseIconGap : -nameWidth / 2f - NameplateStyle.BaseIconGap - line;
-        UpdateIcon(bar.Icon!, iconId, Place(c, k, iconX, -line / 2f), line, k);
+        var iconSize = MathF.Max(1f, MathF.Round(line * style.IconScalePercent / 100f));
+        var iconX = (style.IconAfter ? nameWidth / 2f + NameplateStyle.BaseIconGap : -nameWidth / 2f - NameplateStyle.BaseIconGap - iconSize) + style.IconX;
+        var iconY = -iconSize / 2f + style.IconY;
+        UpdateIcon(bar.Icon!, iconId, Place(c, k, iconX, iconY), iconSize, k);
         if (iconId > 0)
         {
-            min.X = MathF.Min(min.X, iconX);
-            max.X = MathF.Max(max.X, iconX + line);
+            min = Vector2.Min(min, new Vector2(iconX, iconY));
+            max = Vector2.Max(max, new Vector2(iconX + iconSize, iconY + iconSize));
         }
 
         bar.ZoneOffset = (min + max) / 2f;
@@ -379,16 +385,15 @@ public unsafe class NameplateBars : IDisposable
 
         var shown = text.Content switch
         {
-            // Friendly NPCs have no level or HP: nothing shown.
-            NameplateTextContent.Level => owner is IBattleChara ? $"Lv{owner.Level}" : "",
-            NameplateTextContent.HpPercent => owner is IBattleChara battle ? HpPercent(battle) : "",
+            NameplateTextContent.Level => $"Lv{owner.Level}",
+            NameplateTextContent.HpPercent => HpPercent(owner),
             _ => ShortName(owner.Name.TextValue, text.ShortenNames, text.ShortenOver),
         };
         return UpdateText(node, position, size, k, alignment, shown, text.Size, text.Font, text.Bold, text.Color, text.OutlineColor);
     }
 
     // 100% only when really full, 0% only when really at 0.
-    private static string HpPercent(IBattleChara owner)
+    private static string HpPercent(ICharacter owner)
     {
         if (owner.CurrentHp == 0)
             return "0%";
@@ -656,7 +661,7 @@ public unsafe class NameplateBars : IDisposable
                 // Simple nameplate only where ours is really showing, so a plate never ends up with nothing.
                 var simple = Config.NameplateSimple && Plugin.KamiReady &&
                              bars.TryGetValue((nint)plate, out var bar) && bar.SimpleShown && !IsBroken(bar);
-                HideGamePieces(plate, simple);
+                HideGamePieces(plate, simple, simple && bars[(nint)plate].MarkerMoved);
             }
         }
         catch (Exception ex)
@@ -686,10 +691,12 @@ public unsafe class NameplateBars : IDisposable
                 var simple = Config.NameplateSimple && Plugin.KamiReady &&
                              bars.TryGetValue((nint)plate, out var bar) && bar.SimpleShown && !IsBroken(bar);
                 if (simple)
-                    HideGamePieces(plate, true);
+                    HideGamePieces(plate, true, bars[(nint)plate].MarkerMoved);
                 if (simple && bars[(nint)plate].Style.IsFixedSize())
                     FixDrawnSize(bars[(nint)plate], (AtkResNode*)plate->RootComponentNode);
                 FitOrRestoreZone((AtkResNode*)plate->NameplateCollision, (AtkResNode*)plate->RootComponentNode, simple ? bars[(nint)plate] : null);
+                // The marker has its own click zone above the head: when the marker moves, so does the zone.
+                FitOrRestoreZone((AtkResNode*)plate->MarkerCollision, (AtkResNode*)plate->RootComponentNode, simple && bars[(nint)plate].MarkerMoved ? bars[(nint)plate] : null);
                 if (simple)
                     NoDistanceFade(bars[(nint)plate], bars[(nint)plate].Style.IsInFront());
             }
@@ -790,11 +797,12 @@ public unsafe class NameplateBars : IDisposable
             node->NodeFlags &= ~NodeFlags.UseDepthBasedPriority;
     }
 
-    // The game's HP bar, name and icon. Done in PreDraw and also right after the game's update: at low HP the game seems to
+    // The game's HP bar, name and icon (and the marker above the head when ours shows it). Done in PreDraw and also right after the game's update: at low HP the game seems to
     // rewrite the bar's transparency every frame (pulse), and works out the drawn alpha (Alpha_2) before PreDraw, so its
     // bar came back (owner, 2026-12-15).
-    private void HideGamePieces(AddonNamePlate.NamePlateObject* plate, bool hide)
+    private void HideGamePieces(AddonNamePlate.NamePlateObject* plate, bool hide, bool hideMarker)
     {
+        HideOrRestore((AtkResNode*)plate->MarkerIcon, hideMarker);
         HideOrRestore((AtkResNode*)plate->GaugeBackground, hide);
         HideOrRestore((AtkResNode*)plate->GaugeFill, hide);
         HideOrRestore((AtkResNode*)plate->GaugeContainer, hide);
@@ -896,8 +904,9 @@ public unsafe class NameplateBars : IDisposable
             for (var i = 0; i < AddonNamePlate.NumNamePlateObjects; i++)
             {
                 var plate = &addon->NamePlateObjectArray[i];
-                HideGamePieces(plate, false);
+                HideGamePieces(plate, false, false);
                 FitOrRestoreZone((AtkResNode*)plate->NameplateCollision, (AtkResNode*)plate->RootComponentNode, null);
+                FitOrRestoreZone((AtkResNode*)plate->MarkerCollision, (AtkResNode*)plate->RootComponentNode, null);
             }
         }
 

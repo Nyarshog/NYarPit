@@ -98,8 +98,13 @@ public class NameplateTextOnly
     public bool ShowTag { get; set; } = false;
     public bool TagBefore { get; set; } = false;
     public bool ShowTitle { get; set; } = false;
+    // Friendly NPC: the icon is the quest marker, taken from above the head (off = the game's marker stays there).
     public bool ShowIcon { get; set; } = true;
     public bool IconAfter { get; set; } = false;
+    // 100% = as tall as the name. X/Y move it from its place beside the name.
+    public int IconScalePercent { get; set; } = 100;
+    public int IconX { get; set; } = 0;
+    public int IconY { get; set; } = 0;
 }
 
 // Everything one kind of nameplate can look like (one Nameplates sub-tab).
