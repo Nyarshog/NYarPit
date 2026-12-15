@@ -52,6 +52,7 @@ public partial class MainWindow
         var config = plugin.Configuration;
         ImGui.Spacing();
         ImGui.TextDisabled("Corners around our nameplates (kinds that keep the game's own nameplate do not get them).");
+        ImGui.TextDisabled("While the Targeted corners show, the game's arrow above the target is hidden.");
         var changed = ElementFold("Targeted (half inside, half outside)", () => config.NameplateTargeted.Show, v => config.NameplateTargeted.Show = v, () => DrawCorners(config.NameplateTargeted));
         changed |= ElementFold("Hovered (just outside)", () => config.NameplateHovered.Show, v => config.NameplateHovered.Show = v, () => DrawCorners(config.NameplateHovered));
         return changed;

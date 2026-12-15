@@ -203,8 +203,12 @@ public unsafe class NameplateBars : IDisposable
 
     // ---------- Our own pieces (Framework.Update, main thread) ----------
 
+    // Our Targeted corners are on the target's nameplate right now (TargetArrowHider).
+    public bool TargetCornersShown { get; private set; }
+
     private void OnUpdate(IFramework framework)
     {
+        TargetCornersShown = false;
         try
         {
             texts.NewFrame(PicturesPerFrame);
@@ -338,6 +342,8 @@ public unsafe class NameplateBars : IDisposable
         var min = Whole(bar.ZoneOffset - bar.ZoneSize / 2f);
         var max = Whole(bar.ZoneOffset + bar.ZoneSize / 2f);
         bar.Corners.Layout(bar.Center, bar.K, min, max, style == Config.NameplateTargeted, style);
+        if (style == Config.NameplateTargeted)
+            TargetCornersShown = true;
 
         bool IsOwner(IGameObject? target) => target != null && target.GameObjectId == owner.GameObjectId;
         Vector2 Whole(Vector2 v) => new(MathF.Round(v.X - bar.Corner.X) + bar.Corner.X, MathF.Round(v.Y - bar.Corner.Y) + bar.Corner.Y);

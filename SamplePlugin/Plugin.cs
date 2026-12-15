@@ -50,6 +50,7 @@ public sealed class Plugin : IDalamudPlugin
     public NameplateInspector NameplateInspector { get; init; }
     public NameplateLab NameplateLab { get; init; }
     public NameplateBars NameplateBars { get; init; }
+    public TargetArrowHider TargetArrowHider { get; init; }
     public SlotLocator SlotLocator { get; init; }
     public NodeLab NodeLab { get; init; }
     public GlowPieceLab GlowPieceLab { get; init; }
@@ -84,6 +85,7 @@ public sealed class Plugin : IDalamudPlugin
         NameplateInspector = new NameplateInspector();
         NameplateLab = new NameplateLab(this);
         NameplateBars = new NameplateBars(this);
+        TargetArrowHider = new TargetArrowHider(this);
         NodeLab = new NodeLab(this);
         GlowPieceLab = new GlowPieceLab();
 
@@ -157,6 +159,7 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => CostHider.Dispose(), "hidden resource costs");
         RunOnMainThread(() => HotbarCooldowns.Dispose(), "hotbar cooldowns");
         RunOnMainThread(() => TooltipActionId.Dispose(), "tooltip action ID");
+        RunOnMainThread(() => TargetArrowHider.Dispose(), "target arrow");
         RunOnMainThread(() => NameplateBars.Dispose(), "nameplate bars");
 
         // Our own native pieces next: remove them, then shut KamiToolKit down. Both must run on the game's main thread.
