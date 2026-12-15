@@ -189,3 +189,5 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
 - Full time of an aura: `DebuffReader.FullTimeOf` (fixed maximum, or the time when it was applied). "Seconds of a full bar" overrides it. Gauges have no maximum in the game data: 100 unless set.
 - `OwnTexts.cs`: text and piece helpers shared by nameplates and bars (moved out of NameplateBars; nameplates must look the same).
 - Role colors and job icons in the Hotbars tabs were committed by the owner 2026-12-15.
+- Bars work in game (owner, 2026-12-15, "no problem so far"); the owner's look ("Top Bar") is the default.
+- Cooldown checks ignore the GCD (2026-12-15, not yet verified in game): actions with `CooldownGroup` 58 (Excavator, Goring Blade, all plain GCDs) never count as on cooldown. Before, a rule with "Follow the action when it changes form" lost its glow during every GCD while the replacement showed. Cooldown bars do not show the GCD either.

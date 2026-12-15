@@ -252,9 +252,17 @@ public unsafe partial class RuleEngine
         return 0;
     }
 
+    // The cooldown group every GCD action shares. Actions with a cooldown of their own (Chain Saw) have another group, and
+    // this one only as their extra group. Checked in the game's Action sheet, 2026-12-15.
+    private const byte GlobalCooldownGroup = 58;
+
     // Charges, counted with fractions: 2 charges of 20s, 10s into the recharge = 0.5.
     private static (int MaxCharges, float Charges, float Remaining, float PerCharge) ReadCooldown(ActionManager* manager, uint id)
     {
+        // Only the GCD (Excavator, Goring Blade): never "on cooldown", or rules would switch off during every GCD.
+        if (Plugin.DataManager.GetExcelSheet<LuminaAction>().GetRowOrDefault(id) is { CooldownGroup: GlobalCooldownGroup })
+            return (1, 1f, 0f, 0f);
+
         var maxCharges = Math.Max(1, (int)ActionManager.GetMaxCharges(id, 0));
         var total = manager->GetRecastTime(ActionType.Action, id);         // all charges together
         var elapsed = manager->GetRecastTimeElapsed(ActionType.Action, id);

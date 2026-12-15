@@ -35,21 +35,21 @@ public class BarPreset
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Name { get; set; } = "New bar look";
     public int Width { get; set; } = 40;
-    public int Height { get; set; } = 13;
+    public int Height { get; set; } = 10;
     public int Padding { get; set; } = 1;
     public BarAnchor Anchor { get; set; } = BarAnchor.Top;
     public int X { get; set; } = 0;
     public int Y { get; set; } = 0;
-    public Vector4 BackColor { get; set; } = new(0.08f, 0.08f, 0.08f, 1f);
-    public Vector4 FillColor { get; set; } = new(0.8f, 0.2f, 0.25f, 1f);
+    public Vector4 BackColor { get; set; } = new(0f, 0f, 0f, 1f);
+    public Vector4 FillColor { get; set; } = new(0xE9 / 255f, 0x72 / 255f, 0x72 / 255f, 1f);
     public bool FromRight { get; set; } = false;
     // Off: empties as the time runs out. On: fills up instead.
     public bool FillUp { get; set; } = false;
     // Content and shortening are not used here.
-    public NameplateText Text { get; set; } = new() { Size = 9, Font = NameplateFont.Overpass, Inset = 3 };
+    public NameplateText Text { get; set; } = new() { Size = 10, Font = NameplateFont.Overpass, Inset = 3 };
     public BarTextPlace TextPlace { get; set; } = BarTextPlace.Center;
     public int TextX { get; set; } = 0;
     public int TextY { get; set; } = 0;
     // Times under 10 seconds as "3.4".
-    public bool Tenths { get; set; } = false;
+    public bool Tenths { get; set; } = true;
 }

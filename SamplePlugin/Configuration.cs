@@ -307,7 +307,7 @@ public class Configuration : IPluginConfiguration
 
         if (BarPresets.Count == 0)
         {
-            BarPresets.Add(new BarPreset { Id = "bar", Name = "Bar" }); // fixed ID: the same in every profile
+            BarPresets.Add(new BarPreset { Id = "bar", Name = "Top Bar" }); // fixed ID: the same in every profile
             Save();
         }
 
