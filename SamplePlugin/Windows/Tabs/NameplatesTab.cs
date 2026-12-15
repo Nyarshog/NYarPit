@@ -81,6 +81,7 @@ public partial class MainWindow
         changed |= ModeFold("Text only", NameplateMode.TextOnly, style, ref picked, () => DrawTextOnlyMode(style.TextOnly, isPlayer, false));
 
         ImGui.Separator();
+        changed |= ElementFold("Castbar", () => style.Castbar.Show, v => style.Castbar.Show = v, () => DrawCastbar(type, style.Castbar));
         changed |= ElementFold("Debuffs", () => style.Debuffs.Show, v => style.Debuffs.Show = v, () => DrawDebuffs(type, style.Debuffs));
 
         if (picked is { } mode)
@@ -91,6 +92,51 @@ public partial class MainWindow
 
         ImGui.Spacing();
         ImGui.TextDisabled("Tip: Ctrl+click a slider to type an exact number.");
+        return changed;
+    }
+
+    private bool DrawCastbar(NameplateType type, NameplateCastbar bar)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+
+        // Not a setting: off again after a reload.
+        var tests = plugin.NameplateBars.TestCasts;
+        Checkbox("Show test castbar", () => tests.Contains(type), v => { if (v) tests.Add(type); else tests.Remove(type); });
+        ImGui.SameLine();
+        ImGui.TextDisabled("(on every nameplate of this tab: a normal cast, then an interruptible one)");
+
+        var changed = SliderInt("X", () => bar.X, v => bar.X = v, -200, 200, scale);
+        changed |= SliderInt("Y", () => bar.Y, v => bar.Y = v, -100, 100, scale);
+        changed |= SliderInt("Width", () => bar.Width, v => bar.Width = Math.Clamp(v, 4, 600), 4, 400, scale);
+        changed |= SliderInt("Height", () => bar.Height, v => bar.Height = Math.Clamp(v, 2, 200), 2, 100, scale);
+        changed |= SliderInt("Border (inner gap)", () => bar.Padding, v => bar.Padding = v, 0, 20, scale);
+        changed |= Color("Background", () => bar.BackColor, v => bar.BackColor = v);
+        ImGui.SameLine();
+        changed |= Color("Fill", () => bar.FillColor, v => bar.FillColor = v);
+
+        changed |= ElementFold("Interruptible casts", null, null, () =>
+        {
+            var c = Checkbox("Own colors", () => bar.UseInterruptColors, v => bar.UseInterruptColors = v);
+            using (ImRaii.Disabled(!bar.UseInterruptColors))
+            using (ImRaii.PushIndent())
+            {
+                c |= Color("Background", () => bar.InterruptBackColor, v => bar.InterruptBackColor = v);
+                ImGui.SameLine();
+                c |= Color("Fill", () => bar.InterruptFillColor, v => bar.InterruptFillColor = v);
+            }
+            c |= Checkbox("Glow", () => bar.Glow, v => bar.Glow = v);
+            using (ImRaii.Disabled(!bar.Glow))
+            using (ImRaii.PushIndent())
+            {
+                c |= Color("Glow color", () => bar.GlowColor, v => bar.GlowColor = v);
+                c |= SliderInt("Glow size", () => bar.GlowSize, v => bar.GlowSize = Math.Clamp(v, 1, 64), 1, 32, scale);
+                c |= SliderInt("Pulse speed (0 = steady)", () => bar.GlowPulse, v => bar.GlowPulse = Math.Clamp(v, 0, 50), 0, 30, scale);
+            }
+            return c;
+        });
+        changed |= ElementFold("Cast name (left)", () => bar.NameText.Show, v => bar.NameText.Show = v, () =>
+            DrawTextLook(bar.NameText) | DrawShorten(() => bar.NameText.ShortenNames, v => bar.NameText.ShortenNames = v, () => bar.NameText.ShortenOver, v => bar.NameText.ShortenOver = v));
+        changed |= ElementFold("Cast time (right)", () => bar.TimeText.Show, v => bar.TimeText.Show = v, () => DrawTextLook(bar.TimeText));
         return changed;
     }
 
@@ -263,7 +309,6 @@ public partial class MainWindow
 
     private bool DrawBarText(NameplateText text)
     {
-        var scale = ImGuiHelpers.GlobalScale;
         var changed = false;
         changed |= Choice("Name", NameplateTextContent.Name, () => text.Content, v => text.Content = v);
         ImGui.SameLine();
@@ -271,14 +316,21 @@ public partial class MainWindow
         ImGui.SameLine();
         changed |= Choice("HP %", NameplateTextContent.HpPercent, () => text.Content, v => text.Content = v);
 
-        changed |= SliderInt("Text size", () => text.Size, v => text.Size = v, 6, 64, scale);
+        changed |= DrawTextLook(text);
+        if (text.Content == NameplateTextContent.Name)
+            changed |= DrawShorten(() => text.ShortenNames, v => text.ShortenNames = v, () => text.ShortenOver, v => text.ShortenOver = v);
+        return changed;
+    }
+
+    private bool DrawTextLook(NameplateText text)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var changed = SliderInt("Text size", () => text.Size, v => text.Size = v, 6, 64, scale);
         changed |= DrawFont(() => text.Font, v => text.Font = v, () => text.Bold, v => text.Bold = v);
         changed |= SliderInt("Gap from the edge", () => text.Inset, v => text.Inset = v, 0, 100, scale);
         changed |= Color("Text", () => text.Color, v => text.Color = v);
         ImGui.SameLine();
         changed |= Color("Text outline", () => text.OutlineColor, v => text.OutlineColor = v);
-        if (text.Content == NameplateTextContent.Name)
-            changed |= DrawShorten(() => text.ShortenNames, v => text.ShortenNames = v, () => text.ShortenOver, v => text.ShortenOver = v);
         return changed;
     }
 

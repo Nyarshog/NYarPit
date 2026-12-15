@@ -116,6 +116,33 @@ public class NameplateTextOnly
 
 // Everything one kind of nameplate can look like (one Nameplates sub-tab).
 // Positions and sizes in plate units (a plate is 288x112; the game's bar background is at (78,96) 132x16).
+// Castbar under the healthbar (or under the text in Text only). Starts with the healthbar's look (MakeCastbar).
+public class NameplateCastbar
+{
+    public bool Show { get; set; } = true;
+    public int Width { get; set; } = 200;
+    public int Height { get; set; } = 24;
+    public int Padding { get; set; } = 2;
+    // From its place: centered, right under everything else.
+    public int X { get; set; } = 0;
+    public int Y { get; set; } = 0;
+    public Vector4 BackColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.85f);
+    public Vector4 FillColor { get; set; } = new(1f, 0.7f, 0.2f, 1f);
+    // The name of the cast and its time ("1.2 / 2.5"). Content is not used.
+    public NameplateText NameText { get; set; } = new();
+    public NameplateText TimeText { get; set; } = new();
+
+    // Casts that can be interrupted.
+    public bool UseInterruptColors { get; set; } = true;
+    public Vector4 InterruptFillColor { get; set; } = new(0.75f, 0.35f, 1f, 1f);
+    public Vector4 InterruptBackColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.85f);
+    public bool Glow { get; set; } = true;
+    public Vector4 GlowColor { get; set; } = new(0.85f, 0.5f, 1f, 1f);
+    public int GlowSize { get; set; } = 8;
+    // Pulses per second x 10; 0 = steady.
+    public int GlowPulse { get; set; } = 10;
+}
+
 // Where the debuffs sit around the healthbar (or the text). Saved as numbers: only add at the end.
 public enum DebuffAnchor { Top, TopLeft, TopRight, Bottom, BottomLeft, BottomRight, Left, Right }
 
@@ -131,32 +158,32 @@ public class NameplateDebuffs
     public bool Show { get; set; } = true;
     // Off = everyone's. On for enemies, off for allies (MakeDebuffs).
     public bool OnlyMine { get; set; } = true;
-    public int Max { get; set; } = 8;
+    public int Max { get; set; } = 6;
     // Height of an icon, border included; the game's own debuff icons are 3 wide for 4 high.
-    public int Size { get; set; } = 28;
+    public int Size { get; set; } = 32;
     public int Gap { get; set; } = 2;
     public int X { get; set; } = 0;
     public int Y { get; set; } = 0;
     public bool ShowTime { get; set; } = true;
-    public int TimeSize { get; set; } = 12;
+    public int TimeSize { get; set; } = 11;
     // Square pictures without the game's frame (SquareIcons), with our own border and stack number.
     public bool Square { get; set; } = true;
     public int Border { get; set; } = 1;
     public Vector4 BorderColor { get; set; } = new(0f, 0f, 0f, 1f);
-    public int StackSize { get; set; } = 12;
-    public DebuffAnchor Anchor { get; set; } = DebuffAnchor.Top;
-    public DebuffGrowth Growth { get; set; } = DebuffGrowth.CenteredRow;
-    public NameplateFont TimeFont { get; set; } = NameplateFont.Axis;
+    public int StackSize { get; set; } = 11;
+    public DebuffAnchor Anchor { get; set; } = DebuffAnchor.TopLeft;
+    public DebuffGrowth Growth { get; set; } = DebuffGrowth.Right;
+    public NameplateFont TimeFont { get; set; } = NameplateFont.Expressway;
     public bool TimeBold { get; set; } = false;
-    public DebuffTextAnchor TimeAnchor { get; set; } = DebuffTextAnchor.Below;
+    public DebuffTextAnchor TimeAnchor { get; set; } = DebuffTextAnchor.Center;
     public int TimeX { get; set; } = 0;
     public int TimeY { get; set; } = 0;
     public bool ShowStacks { get; set; } = true;
-    public NameplateFont StackFont { get; set; } = NameplateFont.Axis;
+    public NameplateFont StackFont { get; set; } = NameplateFont.Expressway;
     public bool StackBold { get; set; } = false;
-    public DebuffTextAnchor StackAnchor { get; set; } = DebuffTextAnchor.TopRight;
+    public DebuffTextAnchor StackAnchor { get; set; } = DebuffTextAnchor.Top;
     public int StackX { get; set; } = 0;
-    public int StackY { get; set; } = 0;
+    public int StackY { get; set; } = -3;
     // Swipe over the picture as the time runs out (square icons only). Reversed: covered first, then uncovered.
     public bool Swipe { get; set; } = true;
     public bool SwipeReversed { get; set; } = false;
@@ -202,6 +229,33 @@ public class NameplateStyle
     public NameplateIcon Icon { get; set; } = new();
     public NameplateTextOnly TextOnly { get; set; } = new();
     public NameplateDebuffs Debuffs { get; set; } = new();
+
+    public NameplateCastbar Castbar { get; set; } = new();
+
+    // Once: the castbar starts with the healthbar's size, colors and fonts; shown for enemies only. True = set.
+    public bool CastbarMade { get; set; } = false;
+
+    public bool MakeCastbar(NameplateType type)
+    {
+        if (CastbarMade)
+            return false;
+        Castbar.Show = type is NameplateType.HostileNpc or NameplateType.HostilePlayer;
+        Castbar.Width = Width;
+        Castbar.Height = Height;
+        Castbar.Padding = Padding;
+        Castbar.BackColor = Castbar.InterruptBackColor = BackColor;
+        foreach (var (to, from) in new[] { (Castbar.NameText, LeftText), (Castbar.TimeText, RightText) })
+        {
+            to.Size = from.Size;
+            to.Font = from.Font;
+            to.Bold = from.Bold;
+            to.Inset = from.Inset;
+            to.Color = from.Color;
+            to.OutlineColor = from.OutlineColor;
+        }
+        CastbarMade = true;
+        return true;
+    }
 
     // Once: whose debuffs to show depends on the kind of nameplate. True = set.
     public bool DebuffsMade { get; set; } = false;

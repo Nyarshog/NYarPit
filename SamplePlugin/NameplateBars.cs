@@ -41,6 +41,8 @@ public class OwnText : TextNode
     public OwnPiece? Picture;
     public PictureLook PictureLook;
     public FontPictures.Picture? Drawn;
+    // While a new picture waits for its turn: keep showing the last one (timers), instead of nothing (names).
+    public bool KeepsOld;
 
     public bool AnyGone => Gone || Picture is { Gone: true };
 
@@ -115,8 +117,40 @@ public unsafe class NameplateBars : IDisposable
         }
     }
 
+    private sealed class CastPieces
+    {
+        public required OwnPiece Back;
+        public required OwnPiece Fill;
+        public required OwnText Name;
+        public required OwnText Time;
+        public required OwnText Total;
+
+        public bool AnyGone => Back.Gone || Fill.Gone || Name.AnyGone || Time.AnyGone || Total.AnyGone;
+
+        public void Hide()
+        {
+            if (!Back.Gone) Back.IsVisible = false;
+            if (!Fill.Gone) Fill.IsVisible = false;
+            Name.Hide();
+            Time.Hide();
+            Total.Hide();
+        }
+
+        public void DisposeAll()
+        {
+            if (!Back.Gone) Back.Dispose();
+            if (!Fill.Gone) Fill.Dispose();
+            Name.DisposeAll();
+            Time.DisposeAll();
+            Total.DisposeAll();
+        }
+    }
+
     private sealed class PlateBar
     {
+        // Behind everything: the glow of an interruptible cast, and the size it was drawn for.
+        public OwnPiece? Glow;
+        public (int W, int H, int Size) GlowDrawn;
         public OwnPiece? Back;
         public OwnPiece? Fill;
         public OwnIcon? Icon;
@@ -128,6 +162,7 @@ public unsafe class NameplateBars : IDisposable
         public ulong DebuffsOf;
         public long DebuffsReadAt;
         public bool SquareDebuffs;
+        public CastPieces? Cast;
 
         // From the center to the point that is kept on a whole screen pixel: the bar's top left corner.
         public Vector2 Corner;
@@ -176,6 +211,7 @@ public unsafe class NameplateBars : IDisposable
 
     // Tabs whose "Show test debuffs" is on (not saved).
     public readonly HashSet<NameplateType> TestDebuffs = [];
+    public readonly HashSet<NameplateType> TestCasts = [];
     private readonly SquareIcons squareIcons = new(icon => Plugin.DataManager.GetFile<Lumina.Data.Files.TexFile>($"ui/icon/{icon / 1000 * 1000:D6}/{icon:D6}_hr1.tex")?.ImageData);
     private int picturesLeft;
     private const int PicturesPerFrame = 2;
@@ -315,6 +351,7 @@ public unsafe class NameplateBars : IDisposable
         else
             LayoutNameplate(key, bar, owner!, style);
         LayoutDebuffs(plate, bar, owner!, kind!.Value, style.Debuffs);
+        LayoutCastbar(plate, bar, owner!, kind!.Value, style.Castbar);
     }
 
     // The game's own scaling point of the plate. Dumps: (144,112), the bottom middle (root screen = pos + origin x (1 - scale)).
@@ -594,6 +631,7 @@ public unsafe class NameplateBars : IDisposable
     private static DebuffSlot NewDebuffSlot(AtkResNode* first, bool square)
     {
         var slot = new DebuffSlot { Time = NewText() };
+        slot.Time.KeepsOld = true;
         // Back to front.
         if (square)
         {
@@ -687,6 +725,108 @@ public unsafe class NameplateBars : IDisposable
         }
         Look(swipe, place, size, k, style.SwipeColor);
         swipe.IsVisible = true;
+    }
+
+    // Castbar: like the healthbar, centered right under everything else (the click zone).
+    private void LayoutCastbar(AddonNamePlate.NamePlateObject* plate, PlateBar bar, ICharacter owner, NameplateType kind, NameplateCastbar style)
+    {
+        ShownCast? casting = null;
+        if (style.Show && kind != NameplateType.FriendlyNpc && owner is IBattleChara fighter)
+            casting = TestCasts.Contains(kind) ? CastReader.ReadTest() : CastReader.Read(fighter);
+
+        var root = plate->RootComponentNode;
+        if (casting is not { } cast || root == null)
+        {
+            bar.Glow!.IsVisible = false;
+            bar.Cast?.Hide();
+            return;
+        }
+
+        if (bar.Cast == null)
+        {
+            // Made at the first cast, then kept on the plate. Back to front.
+            var first = root->Component->UldManager.RootNode;
+            var made = new CastPieces { Back = NewPiece(), Fill = NewPiece(), Name = NewText(), Time = NewText(), Total = NewText() };
+            made.Back.AttachNode(first, NodePosition.AfterAllSiblings);
+            made.Fill.AttachNode(first, NodePosition.AfterAllSiblings);
+            made.Name.AttachNode(first, NodePosition.AfterAllSiblings);
+            made.Time.AttachNode(first, NodePosition.AfterAllSiblings);
+            made.Total.AttachNode(first, NodePosition.AfterAllSiblings);
+            // The time changes ten times a second: better the last one for a moment than nothing.
+            made.Time.KeepsOld = true;
+            bar.Cast = made;
+        }
+
+        var pieces = bar.Cast;
+        var k = bar.K;
+        var c = bar.Center;
+        var w = Math.Max(1, style.Width);
+        var h = Math.Max(1, style.Height);
+        var pad = Math.Clamp(style.Padding, 0, Math.Min(w, h) / 2);
+        // Whole steps from the bar's corner, so every edge falls on a whole pixel (see FixDrawnSize).
+        var x = MathF.Round(-w / 2f + style.X - bar.Corner.X) + bar.Corner.X;
+        var y = MathF.Round(bar.ZoneOffset.Y + bar.ZoneSize.Y / 2f + NameplateStyle.BaseIconGap + style.Y - bar.Corner.Y) + bar.Corner.Y;
+
+        var special = cast.Interruptible && style.UseInterruptColors;
+        Look(pieces.Back, Place(c, k, x, y), new Vector2(w, h), k, special ? style.InterruptBackColor : style.BackColor);
+        pieces.Back.IsVisible = true;
+        var fillWidth = (w - 2 * pad) * Math.Clamp(cast.Current / cast.Total, 0f, 1f);
+        Look(pieces.Fill, Place(c, k, x + pad, y + pad), new Vector2(fillWidth, h - 2 * pad), k, special ? style.InterruptFillColor : style.FillColor);
+        pieces.Fill.IsVisible = fillWidth >= 0.5f;
+
+        LayoutGlow(bar, cast.Interruptible && style.Glow, new Vector2(x, y), w, h, style);
+
+        var name = style.NameText;
+        if (name.Show && cast.Name != "")
+            UpdateText(pieces.Name, Place(c, k, x + name.Inset, y), new Vector2(MathF.Max(1f, w - name.Inset), h), k, AlignmentType.Left,
+                ShortName(cast.Name, name.ShortenNames, name.ShortenOver), name.Size, name.Font, name.Bold, name.Color, name.OutlineColor);
+        else
+            pieces.Name.Hide();
+
+        // "1.2" and "/ 2.5" apart: only the first one changes, and its numbers are the same for every cast.
+        var time = style.TimeText;
+        if (time.Show)
+        {
+            var end = w - time.Inset;
+            var totalWidth = UpdateText(pieces.Total, Place(c, k, x, y), new Vector2(MathF.Max(1f, end), h), k, AlignmentType.Right, "/ " + Tenths(cast.Total), time.Size, time.Font, time.Bold, time.Color, time.OutlineColor);
+            var space = MathF.Round(time.Size * 0.3f);
+            UpdateText(pieces.Time, Place(c, k, x, y), new Vector2(MathF.Max(1f, end - totalWidth - space), h), k, AlignmentType.Right, Tenths(cast.Current), time.Size, time.Font, time.Bold, time.Color, time.OutlineColor);
+        }
+        else
+        {
+            pieces.Time.Hide();
+            pieces.Total.Hide();
+        }
+    }
+
+    private static string Tenths(float seconds) => (MathF.Floor(seconds * 10f + 0.001f) / 10f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+
+    // A soft, pulsing glow around the castbar. Its piece is behind all our others.
+    private static void LayoutGlow(PlateBar bar, bool show, Vector2 corner, int w, int h, NameplateCastbar style)
+    {
+        var glow = bar.Glow!;
+        var size = Math.Clamp(style.GlowSize, 1, 64);
+        if (!show)
+        {
+            glow.IsVisible = false;
+            return;
+        }
+
+        if (bar.GlowDrawn != (w, h, size))
+        {
+            // A fresh texture: the piece takes it over, and frees the one it had.
+            var full = new Vector2(w + 2 * size, h + 2 * size);
+            glow.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32((int)full.X, (int)full.Y), GlowSheet.Draw(w, h, size), "N'yar'pit glow"));
+            glow.TextureSize = full;
+            bar.GlowDrawn = (w, h, size);
+        }
+
+        // Between 40% and 100% strong. The same clock for all, so they pulse together.
+        var turns = Environment.TickCount64 % 600_000 / 1000f * style.GlowPulse / 10f;
+        var pulse = style.GlowPulse <= 0 ? 1f : 0.7f + 0.3f * MathF.Cos(turns * MathF.Tau);
+        var color = style.GlowColor with { W = style.GlowColor.W * pulse };
+        Look(glow, Place(bar.Center, bar.K, corner.X - size, corner.Y - size), new Vector2(w + 2 * size, h + 2 * size), bar.K, color);
+        glow.IsVisible = true;
     }
 
     // Left or right text of the healthbar. Returns its width (0 when off).
@@ -791,7 +931,7 @@ public unsafe class NameplateBars : IDisposable
                 node.Drawn = drawn;
                 node.PictureLook = look;
             }
-            else if (node.Picture == null || node.Drawn == null || node.PictureLook.Text != look.Text)
+            else if (node.Picture == null || node.Drawn == null || (node.PictureLook.Text != look.Text && !node.KeepsOld))
             {
                 // Its turn comes in one of the next frames. Never show another character's text meanwhile.
                 node.HidePicture();
@@ -865,7 +1005,7 @@ public unsafe class NameplateBars : IDisposable
     }
 
     private static bool IsBroken(PlateBar bar)
-        => bar.Back == null || bar.Back.Gone || bar.Fill == null || bar.Fill.Gone ||
+        => bar.Glow == null || bar.Glow.Gone || bar.Cast is { AnyGone: true } || bar.Back == null || bar.Back.Gone || bar.Fill == null || bar.Fill.Gone ||
            bar.Icon == null || bar.Icon.Gone || bar.Service == null || bar.Service.Gone || bar.TextA == null || bar.TextA.AnyGone || bar.TextB == null || bar.TextB.AnyGone ||
            bar.Debuffs.Exists(d => d.AnyGone);
 
@@ -880,6 +1020,7 @@ public unsafe class NameplateBars : IDisposable
         var first = root->Component->UldManager.RootNode;
         var bar = new PlateBar
         {
+            Glow = NewPiece(),
             Back = NewPiece(),
             Fill = NewPiece(),
             Icon = new OwnIcon { IsVisible = false },
@@ -887,6 +1028,8 @@ public unsafe class NameplateBars : IDisposable
             TextA = NewText(),
             TextB = NewText(),
         };
+        bar.Glow.IsVisible = false;
+        bar.Glow.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.Back.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.Fill.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.Icon.AttachNode(first, NodePosition.AfterAllSiblings);
@@ -917,6 +1060,9 @@ public unsafe class NameplateBars : IDisposable
     private static void HideOurs(PlateBar bar)
     {
         bar.SimpleShown = false;
+        if (bar.Glow is { Gone: false })
+            bar.Glow.IsVisible = false;
+        bar.Cast?.Hide();
         if (bar.Back is { Gone: false })
             bar.Back.IsVisible = false;
         if (bar.Fill is { Gone: false })
@@ -933,6 +1079,10 @@ public unsafe class NameplateBars : IDisposable
 
     private static void DisposeBar(PlateBar bar)
     {
+        if (bar.Glow is { Gone: false })
+            bar.Glow.Dispose();
+        bar.Cast?.DisposeAll();
+        bar.Cast = null;
         if (bar.Back is { Gone: false })
             bar.Back.Dispose();
         if (bar.Fill is { Gone: false })
@@ -946,7 +1096,7 @@ public unsafe class NameplateBars : IDisposable
         foreach (var debuff in bar.Debuffs)
             debuff.DisposeAll();
         bar.Debuffs.Clear();
-        bar.Back = bar.Fill = null;
+        bar.Glow = bar.Back = bar.Fill = null;
         bar.Icon = bar.Service = null;
         bar.TextA = bar.TextB = null;
     }
@@ -1058,7 +1208,16 @@ public unsafe class NameplateBars : IDisposable
         var screen = new Vector2(root->ScreenX + corner.X * root->Transform.M11, root->ScreenY + corner.Y * root->Transform.M22);
         var shift = new Vector2(MathF.Round(screen.X) - screen.X, MathF.Round(screen.Y) - screen.Y);
 
+        if (bar.Glow is { Gone: false }) Redraw((AtkResNode*)bar.Glow.Node, root, bar.Pivot, kOld, kNow, shift);
         if (bar.Back is { Gone: false }) Redraw((AtkResNode*)bar.Back.Node, root, bar.Pivot, kOld, kNow, shift);
+        if (bar.Cast is { } cast)
+        {
+            if (!cast.Back.Gone) Redraw((AtkResNode*)cast.Back.Node, root, bar.Pivot, kOld, kNow, shift);
+            if (!cast.Fill.Gone) Redraw((AtkResNode*)cast.Fill.Node, root, bar.Pivot, kOld, kNow, shift);
+            RedrawText(cast.Name, root, bar.Pivot, kOld, kNow, shift);
+            RedrawText(cast.Time, root, bar.Pivot, kOld, kNow, shift);
+            RedrawText(cast.Total, root, bar.Pivot, kOld, kNow, shift);
+        }
         if (bar.Fill is { Gone: false }) Redraw((AtkResNode*)bar.Fill.Node, root, bar.Pivot, kOld, kNow, shift);
         if (bar.Icon is { Gone: false }) Redraw((AtkResNode*)bar.Icon.Node, root, bar.Pivot, kOld, kNow, shift);
         if (bar.Service is { Gone: false }) Redraw((AtkResNode*)bar.Service.Node, root, bar.Pivot, kOld, kNow, shift);
@@ -1110,7 +1269,16 @@ public unsafe class NameplateBars : IDisposable
     // drawn alpha back to their own alpha, so they never fade. Only our own nodes are written here.
     private static void NoDistanceFade(PlateBar bar, bool inFront)
     {
+        if (bar.Glow is { Gone: false }) Unfade((AtkResNode*)bar.Glow.Node, inFront);
         if (bar.Back is { Gone: false }) Unfade((AtkResNode*)bar.Back.Node, inFront);
+        if (bar.Cast is { } cast)
+        {
+            if (!cast.Back.Gone) Unfade((AtkResNode*)cast.Back.Node, inFront);
+            if (!cast.Fill.Gone) Unfade((AtkResNode*)cast.Fill.Node, inFront);
+            UnfadeText(cast.Name, inFront);
+            UnfadeText(cast.Time, inFront);
+            UnfadeText(cast.Total, inFront);
+        }
         if (bar.Fill is { Gone: false }) Unfade((AtkResNode*)bar.Fill.Node, inFront);
         if (bar.Icon is { Gone: false }) Unfade((AtkResNode*)bar.Icon.Node, inFront);
         if (bar.Service is { Gone: false }) Unfade((AtkResNode*)bar.Service.Node, inFront);

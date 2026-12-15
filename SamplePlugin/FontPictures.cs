@@ -17,7 +17,7 @@ public sealed class FontPictures : IDisposable
     // Drawn at twice the size and shown at half: stays sharp when the nameplate is between two pixels.
     private const int Detail = 2;
     private const float OutlineWidth = 1.25f;
-    private const int MaxKept = 600;
+    private const int MaxKept = 1200;
 
     public sealed class Picture
     {

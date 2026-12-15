@@ -257,9 +257,12 @@ public class Configuration : IPluginConfiguration
         foreach (var type in Enum.GetValues<NameplateType>())
             moved |= NameplateStyleOf(type).MakeElements();
         moved |= SplitCompanions();
-        // After the split: Companions must get its own value.
+        // After the split: Companions must get its own values.
         foreach (var type in Enum.GetValues<NameplateType>())
+        {
             moved |= NameplateStyleOf(type).MakeDebuffs(type);
+            moved |= NameplateStyleOf(type).MakeCastbar(type);
+        }
         // Friendly NPCs have no HP, level or title: text only, their tab has neither choice.
         NameplateFriendlyNpc.Mode = NameplateMode.TextOnly;
         NameplateFriendlyNpc.TextOnly.ShowTitle = false;
