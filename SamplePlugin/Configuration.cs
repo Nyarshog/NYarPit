@@ -129,6 +129,10 @@ public class Configuration : IPluginConfiguration
     public List<AppearancePreset> Presets { get; set; } = new();
     public bool BuiltInAntPresetsAdded { get; set; } = false;
 
+    // Hotbars > Bars: progress bars on hotbar buttons (HotbarBars), and their looks.
+    public List<BarRule> Bars { get; set; } = new();
+    public List<BarPreset> BarPresets { get; set; } = new();
+
     // Hotbars tab on/off as a whole module (off = no rules, no ants changes, no cost hiding, no tooltip IDs).
     public bool HotbarsEnabled { get; set; } = true;
 
@@ -298,6 +302,12 @@ public class Configuration : IPluginConfiguration
                 AntSpeed = 2f,
             });
             BuiltInAntPresetsAdded = true;
+            Save();
+        }
+
+        if (BarPresets.Count == 0)
+        {
+            BarPresets.Add(new BarPreset { Id = "bar", Name = "Bar" }); // fixed ID: the same in every profile
             Save();
         }
 

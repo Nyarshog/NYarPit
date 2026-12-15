@@ -13,7 +13,7 @@ namespace SamplePlugin;
 
 public readonly record struct GlowResult(bool ShouldGlow, string Explanation);
 
-public unsafe class RuleEngine
+public unsafe partial class RuleEngine
 {
     // Names are looked up in the game data once and remembered.
     private readonly Dictionary<string, HashSet<uint>> statusIds = new(StringComparer.OrdinalIgnoreCase);
@@ -252,6 +252,19 @@ public unsafe class RuleEngine
         return 0;
     }
 
+    // Charges, counted with fractions: 2 charges of 20s, 10s into the recharge = 0.5.
+    private static (int MaxCharges, float Charges, float Remaining, float PerCharge) ReadCooldown(ActionManager* manager, uint id)
+    {
+        var maxCharges = Math.Max(1, (int)ActionManager.GetMaxCharges(id, 0));
+        var total = manager->GetRecastTime(ActionType.Action, id);         // all charges together
+        var elapsed = manager->GetRecastTimeElapsed(ActionType.Action, id);
+        var recharging = total > 0f && elapsed < total;
+        var charges = recharging ? maxCharges * elapsed / total : maxCharges;
+        var perCharge = total / maxCharges;
+        var remaining = recharging ? perCharge - (elapsed % perCharge) : 0f; // time until the next charge (or until ready)
+        return (maxCharges, charges, remaining, perCharge);
+    }
+
     private GlowResult EvaluateCooldown(RuleCondition c)
     {
         var id = ResolveActionId(c);
@@ -268,14 +281,7 @@ public unsafe class RuleEngine
         if (label == "")
             label = $"action {id}";
 
-        // Charges, counted with fractions: 2 charges of 20s, 10s into the recharge = 0.5.
-        var maxCharges = Math.Max(1, (int)ActionManager.GetMaxCharges(id, 0));
-        var total = manager->GetRecastTime(ActionType.Action, id);         // all charges together
-        var elapsed = manager->GetRecastTimeElapsed(ActionType.Action, id);
-        var recharging = total > 0f && elapsed < total;
-        var charges = recharging ? maxCharges * elapsed / total : maxCharges;
-        var perCharge = total / maxCharges;
-        var remaining = recharging ? perCharge - (elapsed % perCharge) : 0f; // time until the next charge (or until ready)
+        var (maxCharges, charges, remaining, _) = ReadCooldown(manager, id);
 
         var ready = charges >= 0.999f;
         var stateOk = c.CooldownState == CooldownState.OffCooldown ? ready : !ready;

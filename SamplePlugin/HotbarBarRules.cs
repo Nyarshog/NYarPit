@@ -1,0 +1,55 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace SamplePlugin;
+
+// Saved in the settings file: never reorder, only add at the end.
+public enum BarAnchor { Top = 0, Middle = 1, Bottom = 2 }
+public enum BarTextPlace { Left = 0, Center = 1, Right = 2 }
+
+// Hotbars > Bars: a progress bar on the hotbar buttons of some actions.
+[Serializable]
+public class BarRule
+{
+    public string Name { get; set; } = "New bar";
+    public bool Enabled { get; set; } = true;
+    public string Job { get; set; } = "";
+    // The buttons it shows on: action names, comma separated. Also matches the action a button currently looks like.
+    public string Actions { get; set; } = "";
+    // What the bar follows. Only the "which aura / cooldown / resource" fields are used, not its comparisons.
+    public RuleCondition Source { get; set; } = new() { Type = ConditionType.Aura, AuraOn = AuraOwner.Player, Upgraded = true };
+    // The value of a full bar (seconds or amount). 0 = automatic.
+    public float Full { get; set; } = 0f;
+    // Resources only: keep the empty bar at 0.
+    public bool ShowEmpty { get; set; } = false;
+    // Extra conditions to show it, like the glow rules. None = whenever there is something to show.
+    public List<RuleCondition> Conditions { get; set; } = new();
+    public string PresetId { get; set; } = "";
+}
+
+// The look of bars. Sizes in the hotbar's own units (an icon is 40x40).
+[Serializable]
+public class BarPreset
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public string Name { get; set; } = "New bar look";
+    public int Width { get; set; } = 40;
+    public int Height { get; set; } = 13;
+    public int Padding { get; set; } = 1;
+    public BarAnchor Anchor { get; set; } = BarAnchor.Top;
+    public int X { get; set; } = 0;
+    public int Y { get; set; } = 0;
+    public Vector4 BackColor { get; set; } = new(0.08f, 0.08f, 0.08f, 1f);
+    public Vector4 FillColor { get; set; } = new(0.8f, 0.2f, 0.25f, 1f);
+    public bool FromRight { get; set; } = false;
+    // Off: empties as the time runs out. On: fills up instead.
+    public bool FillUp { get; set; } = false;
+    // Content and shortening are not used here.
+    public NameplateText Text { get; set; } = new() { Size = 9, Font = NameplateFont.Overpass, Inset = 3 };
+    public BarTextPlace TextPlace { get; set; } = BarTextPlace.Center;
+    public int TextX { get; set; } = 0;
+    public int TextY { get; set; } = 0;
+    // Times under 10 seconds as "3.4".
+    public bool Tenths { get; set; } = false;
+}

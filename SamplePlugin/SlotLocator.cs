@@ -17,7 +17,8 @@ public unsafe class SlotLocator
     private int debugHotbar = 1;
 
     // Returns (hotbar 1-10, slot node ID) for every slot that holds one of the given actions.
-    public List<(int Hotbar, uint NodeId)> Find(HashSet<uint> actionIds)
+    // alsoShown: also slots that only LOOK like one of them right now (Fight or Flight while it shows Goring Blade).
+    public List<(int Hotbar, uint NodeId)> Find(HashSet<uint> actionIds, bool alsoShown = false)
     {
         var result = new List<(int, uint)>();
         if (actionIds.Count == 0)
@@ -34,10 +35,12 @@ public unsafe class SlotLocator
             for (var slotIndex = 0; slotIndex < SlotsPerHotbar; slotIndex++)
             {
                 var slot = module->GetSlotById((uint)hotbar, (uint)slotIndex);
-                if (slot == null || slot->CommandType != RaptureHotbarModule.HotbarSlotType.Action)
+                if (slot == null)
                     continue;
 
-                if (!actionIds.Contains(slot->CommandId))
+                var holds = slot->CommandType == RaptureHotbarModule.HotbarSlotType.Action && actionIds.Contains(slot->CommandId);
+                var shows = alsoShown && slot->ApparentSlotType == RaptureHotbarModule.HotbarSlotType.Action && actionIds.Contains(slot->ApparentActionId);
+                if (!holds && !shows)
                     continue;
 
                 nodeIds ??= SlotNodeIds(hotbar + 1);

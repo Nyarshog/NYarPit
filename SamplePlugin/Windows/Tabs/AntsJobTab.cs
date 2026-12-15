@@ -448,7 +448,8 @@ public partial class MainWindow
         return edit;
     }
 
-    private void DrawAuraEditor(RuleCondition c, ref bool changed)
+    // Which aura, on whom. Also used by Hotbars > Bars.
+    private void DrawAuraPick(RuleCondition c, ref bool changed)
     {
         var scale = ImGuiHelpers.GlobalScale;
 
@@ -503,6 +504,12 @@ public partial class MainWindow
             c.OnlyMine = mine;
             changed = true;
         }
+    }
+
+    private void DrawAuraEditor(RuleCondition c, ref bool changed)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        DrawAuraPick(c, ref changed);
 
         var state = (int)c.AuraState;
         ImGui.SetNextItemWidth(120 * scale);
@@ -543,7 +550,7 @@ public partial class MainWindow
         }
     }
 
-    private void DrawCooldownEditor(RuleCondition c, ref bool changed)
+    private void DrawCooldownPick(RuleCondition c, ref bool changed)
     {
         var scale = ImGuiHelpers.GlobalScale;
 
@@ -578,6 +585,12 @@ public partial class MainWindow
             c.FollowActionChanges = follow;
             changed = true;
         }
+    }
+
+    private void DrawCooldownEditor(RuleCondition c, ref bool changed)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        DrawCooldownPick(c, ref changed);
 
         var state = (int)c.CooldownState;
         ImGui.SetNextItemWidth(120 * scale);
@@ -627,7 +640,7 @@ public partial class MainWindow
             }
         }
     }
-    private static void DrawGaugeEditor(RuleCondition c, string job, ref bool changed)
+    private static void DrawGaugePick(RuleCondition c, string job, ref bool changed)
     {
         var scale = ImGuiHelpers.GlobalScale;
         var values = RuleEngine.GaugeValuesFor(job);
@@ -659,6 +672,13 @@ public partial class MainWindow
                 }
             }
         }
+    }
+
+    private static void DrawGaugeEditor(RuleCondition c, string job, ref bool changed)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var values = RuleEngine.GaugeValuesFor(job);
+        DrawGaugePick(c, job, ref changed);
 
         CompareField("###gaugeCompare", c.GaugeCompare, v => { c.GaugeCompare = v; }, ref changed);
         ImGui.SameLine();

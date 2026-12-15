@@ -57,6 +57,21 @@ public static class DebuffReader
         result.AddRange(found.OrderBy(f => f.Rank).Take(max).Select(f => f.Debuff));
     }
 
+    private static readonly Dictionary<(ulong Owner, string Aura), long> WatchedForBars = [];
+
+    // For HotbarBars, called every frame also while the aura is missing. True = we were already looking, so a new aura was just applied.
+    public static bool Watch(ulong owner, string aura)
+    {
+        var now = Environment.TickCount64;
+        CleanUp(now);
+        var watched = WatchedForBars.TryGetValue((owner, aura), out var at) && now - at <= WatchedMs;
+        WatchedForBars[(owner, aura)] = now;
+        return watched;
+    }
+
+    public static float FullTimeOf(ulong owner, uint status, uint source, float left, bool watched)
+        => FullTime((owner, status, source), left, watched, Environment.TickCount64);
+
     private static float FullTime((ulong Owner, uint Status, uint Source) key, float left, bool watched, long now)
     {
         if (left <= 0f)
@@ -89,6 +104,8 @@ public static class DebuffReader
             Timers.Remove(key);
         foreach (var key in OwnersReadAt.Where(o => now - o.Value > ForgetMs).Select(o => o.Key).ToList())
             OwnersReadAt.Remove(key);
+        foreach (var key in WatchedForBars.Where(o => now - o.Value > ForgetMs).Select(o => o.Key).ToList())
+            WatchedForBars.Remove(key);
     }
 
     // Made-up debuffs for setting up the look: real pictures, timers that start over, some with stacks.

@@ -11,6 +11,7 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
+using static SamplePlugin.OwnPieces;
 
 namespace SamplePlugin;
 
@@ -204,7 +205,7 @@ public unsafe class NameplateBars : IDisposable
     private readonly Dictionary<nint, (SavedZone Game, SavedZone Ours)> movedZones = new();
 
     // Texts in our own fonts, and how many new ones may still be drawn this frame.
-    private readonly FontPictures fontPictures;
+    private readonly OwnTexts texts = new();
 
     // Straight from the game's own files, so texture mods do not change where the frame is.
     private readonly Dalamud.Interface.Textures.TextureWraps.IDalamudTextureWrap?[] swipeSheets = new Dalamud.Interface.Textures.TextureWraps.IDalamudTextureWrap?[2]; // 0: grows clockwise, 1: the other way
@@ -213,17 +214,15 @@ public unsafe class NameplateBars : IDisposable
     public readonly HashSet<NameplateType> TestDebuffs = [];
     public readonly HashSet<NameplateType> TestCasts = [];
     private readonly SquareIcons squareIcons = new(icon => Plugin.DataManager.GetFile<Lumina.Data.Files.TexFile>($"ui/icon/{icon / 1000 * 1000:D6}/{icon:D6}_hr1.tex")?.ImageData);
-    private int picturesLeft;
     private const int PicturesPerFrame = 2;
 
-    public bool IsFontInstalled(NameplateFont font) => FontPictures.FileName(font, false) == "" || fontPictures.IsInstalled(font);
+    public bool IsFontInstalled(NameplateFont font) => texts.IsFontInstalled(font);
 
     private bool loggedUpdateError, loggedDrawError, loggedZoneError;
 
     public NameplateBars(Plugin plugin)
     {
         this.plugin = plugin;
-        fontPictures = new FontPictures(System.IO.Path.Combine(Plugin.PluginInterface.AssemblyLocation.DirectoryName ?? "", "Fonts"));
         Plugin.Framework.Update += OnUpdate;
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, "NamePlate", OnPreDraw);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, "NamePlate", OnPostUpdate);
@@ -243,7 +242,7 @@ public unsafe class NameplateBars : IDisposable
     {
         try
         {
-            picturesLeft = PicturesPerFrame;
+            texts.NewFrame(PicturesPerFrame);
             if (!BarOn || !Plugin.KamiReady)
             {
                 RemoveAll("switched off");
@@ -422,7 +421,7 @@ public unsafe class NameplateBars : IDisposable
         var color = isPlayer && style.UseJobColor ? JobColors.Of(owner.ClassJob.RowId, style.JobColorMode) ?? style.Color : style.Color;
         var line = MathF.Round(Math.Clamp(style.Size, 6, 64) * 1.4f);
         const float Box = 600f; // wide enough for any name; the text is centered in it
-        var nameWidth = UpdateText(bar.TextA!, Place(c, k, -Box / 2f, -line / 2f), new Vector2(Box, line), k, AlignmentType.Center, name, style.Size, style.Font, style.Bold, color, style.OutlineColor);
+        var nameWidth = texts.Update(bar.TextA!, Place(c, k, -Box / 2f, -line / 2f), new Vector2(Box, line), k, AlignmentType.Center, name, style.Size, style.Font, style.Bold, color, style.OutlineColor);
 
         // Around everything shown: this becomes the click zone.
         var min = new Vector2(-nameWidth / 2f, -line / 2f);
@@ -432,7 +431,7 @@ public unsafe class NameplateBars : IDisposable
         if (title.Item1 != "")
         {
             var titleTop = title.Item2 ? -line * 1.5f : line / 2f;
-            var titleWidth = UpdateText(bar.TextB!, Place(c, k, -Box / 2f, titleTop), new Vector2(Box, line), k, AlignmentType.Center, title.Item1, style.Size, style.Font, style.Bold, color, style.OutlineColor);
+            var titleWidth = texts.Update(bar.TextB!, Place(c, k, -Box / 2f, titleTop), new Vector2(Box, line), k, AlignmentType.Center, title.Item1, style.Size, style.Font, style.Bold, color, style.OutlineColor);
             min = Vector2.Min(min, new Vector2(-titleWidth / 2f, titleTop));
             max = Vector2.Max(max, new Vector2(titleWidth / 2f, titleTop + line));
         }
@@ -625,7 +624,7 @@ public unsafe class NameplateBars : IDisposable
             DebuffTextAnchor.BottomLeft or DebuffTextAnchor.Bottom or DebuffTextAnchor.BottomRight => size.Y - height + 3f,
             _ => (size.Y - height) / 2f,
         };
-        UpdateText(node, Place(c, k, icon.X + x + moveX, icon.Y + y + moveY), new Vector2(Box, height), k, alignment, text, textSize, font, bold, White, Black);
+        texts.Update(node, Place(c, k, icon.X + x + moveX, icon.Y + y + moveY), new Vector2(Box, height), k, alignment, text, textSize, font, bold, White, Black);
     }
 
     private static DebuffSlot NewDebuffSlot(AtkResNode* first, bool square)
@@ -778,7 +777,7 @@ public unsafe class NameplateBars : IDisposable
 
         var name = style.NameText;
         if (name.Show && cast.Name != "")
-            UpdateText(pieces.Name, Place(c, k, x + name.Inset, y), new Vector2(MathF.Max(1f, w - name.Inset), h), k, AlignmentType.Left,
+            texts.Update(pieces.Name, Place(c, k, x + name.Inset, y), new Vector2(MathF.Max(1f, w - name.Inset), h), k, AlignmentType.Left,
                 ShortName(cast.Name, name.ShortenNames, name.ShortenOver), name.Size, name.Font, name.Bold, name.Color, name.OutlineColor);
         else
             pieces.Name.Hide();
@@ -788,9 +787,9 @@ public unsafe class NameplateBars : IDisposable
         if (time.Show)
         {
             var end = w - time.Inset;
-            var totalWidth = UpdateText(pieces.Total, Place(c, k, x, y), new Vector2(MathF.Max(1f, end), h), k, AlignmentType.Right, "/ " + Tenths(cast.Total), time.Size, time.Font, time.Bold, time.Color, time.OutlineColor);
+            var totalWidth = texts.Update(pieces.Total, Place(c, k, x, y), new Vector2(MathF.Max(1f, end), h), k, AlignmentType.Right, "/ " + Tenths(cast.Total), time.Size, time.Font, time.Bold, time.Color, time.OutlineColor);
             var space = MathF.Round(time.Size * 0.3f);
-            UpdateText(pieces.Time, Place(c, k, x, y), new Vector2(MathF.Max(1f, end - totalWidth - space), h), k, AlignmentType.Right, Tenths(cast.Current), time.Size, time.Font, time.Bold, time.Color, time.OutlineColor);
+            texts.Update(pieces.Time, Place(c, k, x, y), new Vector2(MathF.Max(1f, end - totalWidth - space), h), k, AlignmentType.Right, Tenths(cast.Current), time.Size, time.Font, time.Bold, time.Color, time.OutlineColor);
         }
         else
         {
@@ -844,7 +843,7 @@ public unsafe class NameplateBars : IDisposable
             NameplateTextContent.HpPercent => HpPercent(owner),
             _ => ShortName(owner.Name.TextValue, text.ShortenNames, text.ShortenOver),
         };
-        return UpdateText(node, position, size, k, alignment, shown, text.Size, text.Font, text.Bold, text.Color, text.OutlineColor);
+        return texts.Update(node, position, size, k, alignment, shown, text.Size, text.Font, text.Bold, text.Color, text.OutlineColor);
     }
 
     // 100% only when really full, 0% only when really at 0.
@@ -882,128 +881,6 @@ public unsafe class NameplateBars : IDisposable
     // Where a piece goes (plate units): offset from the center c, shrunk/grown by k like the piece itself.
     private static Vector2 Place(Vector2 c, float k, float dx, float dy) => new(c.X + dx * k, c.Y + dy * k);
 
-    // Returns the text's drawn width (before our size correction k).
-    // One of our fonts: a picture of the text (FontPictures). Axis, the game's font: the game's own text piece.
-    private float UpdateText(OwnText node, Vector2 position, Vector2 size, float k, AlignmentType alignment, string text, int textSize, NameplateFont font, bool bold, Vector4 color, Vector4 outline)
-    {
-        if (font != NameplateFont.Axis)
-        {
-            // The game's title marks are not in our fonts: the similar FC tag marks are.
-            var ours = text.Replace('《', '«').Replace('》', '»');
-            if (ours != "" && fontPictures.CanShow(font, ours))
-                return ShowPicture(node, position, size, k, alignment, new PictureLook(ours, font, Math.Clamp(textSize, 6, 64), bold, color, outline));
-        }
-
-        node.HidePicture();
-        return SetText(node, position, size, k, alignment, text, textSize, TextFlags.Edge, color, outline);
-    }
-
-    private float ShowPicture(OwnText node, Vector2 position, Vector2 size, float k, AlignmentType alignment, PictureLook look)
-    {
-        if (!node.Gone)
-            node.IsVisible = false;
-
-        if (node.Picture == null || node.PictureLook != look)
-        {
-            // Drawing a new text takes about 1.5 ms, so only a few per frame; texts seen before are kept and cost nothing.
-            if (!fontPictures.TryGetKept(look.Text, look.Font, look.Size, look.Bold, look.Color, look.Outline, out var drawn) && picturesLeft > 0)
-            {
-                picturesLeft--;
-                drawn = fontPictures.Draw(look.Text, look.Font, look.Size, look.Bold, look.Color, look.Outline);
-            }
-
-            if (drawn != null)
-            {
-                // A fresh texture each time: the piece takes it over, and frees the one it had.
-                var texture = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Bgra32(drawn.PixelWidth, drawn.PixelHeight), drawn.Pixels, "N'yar'pit text");
-                if (node.Picture == null)
-                {
-                    node.Picture = new OwnPiece { WrapMode = WrapMode.Stretch, TextureCoordinates = Vector2.Zero };
-                    node.Picture.LoadTexture(texture);
-                    node.Picture.AttachNode((AtkResNode*)node.Node, NodePosition.AfterAllSiblings);
-                }
-                else
-                {
-                    node.Picture.LoadTexture(texture);
-                }
-                node.Picture.TextureSize = new Vector2(drawn.PixelWidth, drawn.PixelHeight);
-                node.Picture.Size = drawn.Size;
-                node.Drawn = drawn;
-                node.PictureLook = look;
-            }
-            else if (node.Picture == null || node.Drawn == null || (node.PictureLook.Text != look.Text && !node.KeepsOld))
-            {
-                // Its turn comes in one of the next frames. Never show another character's text meanwhile.
-                node.HidePicture();
-                return 0f;
-            }
-        }
-
-        var picture = node.Drawn!;
-        var left = alignment switch
-        {
-            AlignmentType.Right => size.X - picture.TextWidth,
-            AlignmentType.Center => (size.X - picture.TextWidth) / 2f,
-            _ => 0f,
-        };
-        var place = position + new Vector2(left - picture.Margin, size.Y / 2f - picture.MiddleY) * k;
-        if (node.Picture!.Position != place)
-            node.Picture.Position = place;
-        if (node.Picture.Scale != new Vector2(k, k))
-            node.Picture.Scale = new Vector2(k, k);
-        node.Picture.IsVisible = true;
-        return picture.TextWidth;
-    }
-
-    // The game's own font (Axis). No bold: the game ignores its own Bold flag here.
-    private static float SetText(OwnText node, Vector2 position, Vector2 size, float k, AlignmentType alignment, string text, int textSize, TextFlags flags, Vector4 color, Vector4 outline)
-    {
-        if (node.Position != position)
-            node.Position = position;
-        if (node.Size != size)
-            node.Size = size;
-        if (node.Scale != new Vector2(k, k))
-            node.Scale = new Vector2(k, k);
-        if (node.AlignmentType != alignment)
-            node.AlignmentType = alignment;
-        node.TextColor = color;
-        node.TextOutlineColor = outline;
-
-        var fontSize = (uint)Math.Clamp(textSize, 6, 64);
-        var changed = node.FontSize != fontSize;
-        if (changed)
-            node.FontSize = fontSize;
-        if (node.TextFlags != flags)
-        {
-            node.TextFlags = flags;
-            changed = true;
-        }
-        if (node.Shown != text)
-        {
-            node.String = new Lumina.Text.SeStringBuilder().Append(text).ToReadOnlySeString();
-            node.Shown = text;
-            changed = true;
-        }
-        // Measuring asks the game, so only when the text or its size changed.
-        if (changed)
-            node.ShownWidth = node.GetTextDrawSize(false).X;
-        node.IsVisible = true;
-        return node.ShownWidth;
-    }
-
-    private static void Look(OwnPiece piece, Vector2 position, Vector2 size, float k, Vector4 color)
-    {
-        if (piece.Position != position)
-            piece.Position = position;
-        if (piece.Size != size)
-            piece.Size = size;
-        if (piece.Scale != new Vector2(k, k))
-            piece.Scale = new Vector2(k, k);
-        piece.MultiplyColor = Vector3.Zero;
-        piece.AddColor = new Vector3(color.X, color.Y, color.Z);
-        piece.Alpha = Math.Clamp(color.W, 0f, 1f);
-    }
-
     private static bool IsBroken(PlateBar bar)
         => bar.Glow == null || bar.Glow.Gone || bar.Cast is { AnyGone: true } || bar.Back == null || bar.Back.Gone || bar.Fill == null || bar.Fill.Gone ||
            bar.Icon == null || bar.Icon.Gone || bar.Service == null || bar.Service.Gone || bar.TextA == null || bar.TextA.AnyGone || bar.TextB == null || bar.TextB.AnyGone ||
@@ -1037,24 +914,6 @@ public unsafe class NameplateBars : IDisposable
         bar.TextA.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.TextB.AttachNode(first, NodePosition.AfterAllSiblings);
         return bar;
-    }
-
-    private static OwnText NewText()
-        => new() { IsVisible = false, TextFlags = TextFlags.Edge };
-
-    private static OwnPiece NewPiece()
-    {
-        // A fresh texture per piece: the node takes it over and frees it with itself.
-        var pixels = new byte[4 * 4 * 4];
-        Array.Fill(pixels, (byte)255);
-        var white = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(4, 4), pixels, "N'yar'pit white");
-
-        var node = new OwnPiece { Size = new Vector2(4, 4) };
-        node.WrapMode = WrapMode.Stretch;
-        node.LoadTexture(white);
-        node.TextureSize = new Vector2(4, 4);
-        node.TextureCoordinates = Vector2.Zero;
-        return node;
     }
 
     private static void HideOurs(PlateBar bar)
@@ -1451,7 +1310,7 @@ public unsafe class NameplateBars : IDisposable
         }
 
         RemoveAll("plugin unload");
-        fontPictures.Dispose();
+        texts.Dispose();
         foreach (var sheet in swipeSheets)
             sheet?.Dispose();
         Array.Clear(swipeSheets);

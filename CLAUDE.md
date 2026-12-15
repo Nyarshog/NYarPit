@@ -181,3 +181,11 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
 - Overpass replaced Expressway (2026-12-15, not yet verified in game): same saved number (`NameplateFont.Overpass` = 4), so old settings switch by themselves. SIL Open Font License, from github.com/RedHatOfficial/Overpass; `Overpass-OFL.txt` must ship with it. Only `Overpass-Bold.ttf` is used, as the NORMAL weight (as heavy as Expressway; its Regular is too thin), Bold = thickened by `FontPictures`. Text is about 5 to 15% wider. Expressway.ttf stays on the owner's disk, in .gitignore, and is no longer copied to the build.
 - Overpass verified in game by the owner 2026-12-15.
 - Hotbar tabs (2026-12-15, not yet verified in game): role tab names use the role colors of `JobColors` (25% lighter), Presets stays white; job tabs show the job icon (62100 + ClassJob row, checked for all 23 jobs) left of the name, drawn over leading spaces (`BeginJobTab`).
+
+## Hotbar bars (2026-12-15, not yet verified in game)
+- Hotbars > Bars: progress bars inside hotbar slots. `HotbarBarRules.cs` = settings (`BarRule` in `Configuration.Bars`, look = `BarPreset` in `BarPresets`, at least one always exists), `BarValues.cs` (part of RuleEngine, `Measure`) = the value now, `HotbarBars.cs` = our own pieces, `Windows\Tabs\BarsTab.cs` = tabs. A bar = the actions whose buttons get it + what it follows (aura time, cooldown to the next charge, resource) + optional conditions (same editor as glow rules).
+- Pieces go in the same place as our glow (Res #12 of the slot), removed when nothing shows. A glow added later would cover the bar, so the bar is rebuilt when `GlowPieces.StampOf` goes up.
+- Slots are matched by the action they hold OR the one they look like now (`ApparentActionId`, read only): "Fight or Flight" = always, "Goring Blade" = only while it shows.
+- Full time of an aura: `DebuffReader.FullTimeOf` (fixed maximum, or the time when it was applied). "Seconds of a full bar" overrides it. Gauges have no maximum in the game data: 100 unless set.
+- `OwnTexts.cs`: text and piece helpers shared by nameplates and bars (moved out of NameplateBars; nameplates must look the same).
+- Role colors and job icons in the Hotbars tabs were committed by the owner 2026-12-15.

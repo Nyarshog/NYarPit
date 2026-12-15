@@ -27,6 +27,7 @@ public unsafe class GlowPieces : IDisposable
     {
         public OwnPiece Node = null!;
         public nint Holder;
+        public long Stamp;
         public string Source = "";
         public AntSheet.Sheet? Sheet; // only for built-in ants
 
@@ -39,6 +40,10 @@ public unsafe class GlowPieces : IDisposable
 
     private readonly Dictionary<(int Hotbar, int Slot), Entry> pieces = new();
     private readonly HashSet<string> loggedErrors = new();
+    private long stamps;
+
+    // Counts up with each new piece; 0 = no glow there. HotbarBars uses it to stay in front of a glow added later.
+    public long StampOf(int hotbar, uint slotNodeId) => pieces.TryGetValue((hotbar, (int)slotNodeId), out var entry) ? entry.Stamp : 0;
 
     // Called every frame with the slots (hotbar, slot node ID) that should show an image, and their preset.
     public void Update(Dictionary<(int Hotbar, int Slot), AppearancePreset> requests)
@@ -168,7 +173,7 @@ public unsafe class GlowPieces : IDisposable
                 what = path;
             }
 
-            var entry = new Entry { Node = node, Holder = (nint)holder, Source = source, Sheet = sheet };
+            var entry = new Entry { Node = node, Holder = (nint)holder, Source = source, Sheet = sheet, Stamp = ++stamps };
             ApplyLook(entry, preset);
             node.AttachNode(holder);
 
@@ -250,7 +255,7 @@ public unsafe class GlowPieces : IDisposable
             ? $"ants|{AntSheet.KeyOf(p)}"
             : $"image|{p.ImagePath.Trim()}|{p.U},{p.V},{p.TexWidth},{p.TexHeight}";
 
-    private static AtkResNode* FindHolder(int hotbar, uint slotNodeId)
+    public static AtkResNode* FindHolder(int hotbar, uint slotNodeId)
     {
         var address = Plugin.GameGui.GetAddonByName(HotbarGlow.AddonName(hotbar)).Address;
         if (address == nint.Zero)
