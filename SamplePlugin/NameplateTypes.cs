@@ -39,12 +39,23 @@ public enum NameplateIconAnchor
     RightTextRight = 5,
 }
 
+// The game's own fonts that have letters (its two others, Miedinger and JupiterLarge, are nearly only digits).
+public enum NameplateFont
+{
+    Axis = 0,
+    MiedingerMed = 1,
+    TrumpGothic = 2,
+    Jupiter = 3,
+}
+
 // Nameplate > Left text / Right text.
 public class NameplateText
 {
     public bool Show { get; set; } = true;
     public NameplateTextContent Content { get; set; } = NameplateTextContent.Name;
     public int Size { get; set; } = 14;
+    public NameplateFont Font { get; set; } = NameplateFont.Axis;
+    public bool Bold { get; set; } = false;
     // Gap from its edge of the healthbar.
     public int Inset { get; set; } = 4;
     public Vector4 Color { get; set; } = new(1f, 1f, 1f, 1f);
@@ -73,6 +84,8 @@ public class NameplateTextOnly
     public bool FixedSize { get; set; } = true;
     public bool AlwaysInFront { get; set; } = true;
     public int Size { get; set; } = 14;
+    public NameplateFont Font { get; set; } = NameplateFont.Axis;
+    public bool Bold { get; set; } = false;
     public Vector4 Color { get; set; } = new(1f, 1f, 1f, 1f);
     public Vector4 OutlineColor { get; set; } = new(0f, 0f, 0f, 1f);
     // Player tabs only.

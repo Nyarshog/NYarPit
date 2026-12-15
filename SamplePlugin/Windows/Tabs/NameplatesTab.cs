@@ -188,6 +188,7 @@ public partial class MainWindow
         changed |= Choice("HP %", NameplateTextContent.HpPercent, () => text.Content, v => text.Content = v);
 
         changed |= SliderInt("Text size", () => text.Size, v => text.Size = v, 6, 64, scale);
+        changed |= DrawFont(() => text.Font, v => text.Font = v, () => text.Bold, v => text.Bold = v);
         changed |= SliderInt("Gap from the edge", () => text.Inset, v => text.Inset = v, 0, 100, scale);
         changed |= Color("Text", () => text.Color, v => text.Color = v);
         ImGui.SameLine();
@@ -251,6 +252,7 @@ public partial class MainWindow
         changed |= SliderInt("X", () => style.X, v => style.X = v, -100, 400, scale);
         changed |= SliderInt("Y", () => style.Y, v => style.Y = v, -50, 200, scale);
         changed |= SliderInt("Text size", () => style.Size, v => style.Size = v, 6, 64, scale);
+        changed |= DrawFont(() => style.Font, v => style.Font = v, () => style.Bold, v => style.Bold = v);
         using (ImRaii.Disabled(isPlayer && style.UseJobColor))
             changed |= Color("Text", () => style.Color, v => style.Color = v);
         ImGui.SameLine();
@@ -294,6 +296,23 @@ public partial class MainWindow
         changed |= Choice("Role", JobColorMode.Role, getMode, setMode);
         ImGui.SameLine();
         changed |= Choice("Job (FF Logs colors)", JobColorMode.Job, getMode, setMode);
+        return changed;
+    }
+
+    private static readonly string[] FontNames = { "Axis (the game's usual)", "Miedinger (wide)", "Trump Gothic (narrow, tall)", "Jupiter (with serifs)" };
+
+    private static bool DrawFont(Func<NameplateFont> getFont, Action<NameplateFont> setFont, Func<bool> getBold, Action<bool> setBold)
+    {
+        var changed = false;
+        var index = (int)getFont();
+        ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
+        if (ImGui.Combo("Font", ref index, FontNames, FontNames.Length))
+        {
+            setFont((NameplateFont)index);
+            changed = true;
+        }
+        ImGui.SameLine();
+        changed |= Checkbox("Bold", getBold, setBold);
         return changed;
     }
 

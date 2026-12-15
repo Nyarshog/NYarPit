@@ -33,6 +33,40 @@ public class OwnText : TextNode
     // What it shows now, and how wide that is (measured when it changes).
     public string Shown = "";
     public float ShownWidth;
+
+    // Bold: extra copies of this text (made the first time bold is used, then kept). The game's own Bold flag did nothing
+    // (owner, 2026-12-15).
+    public OwnText[] Copies = System.Array.Empty<OwnText>();
+
+    public bool AnyGone => Gone || System.Array.Exists(Copies, c => c.Gone);
+
+    public void Hide()
+    {
+        if (!Gone)
+            IsVisible = false;
+        HideCopies();
+    }
+
+    public void HideCopies()
+    {
+        foreach (var copy in Copies)
+        {
+            if (!copy.Gone)
+                copy.IsVisible = false;
+        }
+    }
+
+    public void DisposeAll()
+    {
+        foreach (var copy in Copies)
+        {
+            if (!copy.Gone)
+                copy.Dispose();
+        }
+        Copies = System.Array.Empty<OwnText>();
+        if (!Gone)
+            Dispose();
+    }
     public bool Gone => IsDisposed;
 }
 
@@ -261,7 +295,7 @@ public unsafe class NameplateBars : IDisposable
         var color = isPlayer && style.UseJobColor ? JobColors.Of(owner.ClassJob.RowId, style.JobColorMode) ?? style.Color : style.Color;
         var line = MathF.Round(Math.Clamp(style.Size, 6, 64) * 1.4f);
         const float Box = 600f; // wide enough for any name; the text is centered in it
-        var nameWidth = UpdateText(bar.TextA!, Place(c, k, -Box / 2f, -line / 2f), new Vector2(Box, line), k, AlignmentType.Center, name, style.Size, color, style.OutlineColor);
+        var nameWidth = UpdateText(bar.TextA!, Place(c, k, -Box / 2f, -line / 2f), new Vector2(Box, line), k, AlignmentType.Center, name, style.Size, style.Font, style.Bold, color, style.OutlineColor);
 
         // Around everything shown: this becomes the click zone.
         var min = new Vector2(-nameWidth / 2f, -line / 2f);
@@ -271,13 +305,13 @@ public unsafe class NameplateBars : IDisposable
         if (title.Item1 != "")
         {
             var titleTop = title.Item2 ? -line * 1.5f : line / 2f;
-            var titleWidth = UpdateText(bar.TextB!, Place(c, k, -Box / 2f, titleTop), new Vector2(Box, line), k, AlignmentType.Center, title.Item1, style.Size, color, style.OutlineColor);
+            var titleWidth = UpdateText(bar.TextB!, Place(c, k, -Box / 2f, titleTop), new Vector2(Box, line), k, AlignmentType.Center, ForFont(title.Item1, style.Font), style.Size, style.Font, style.Bold, color, style.OutlineColor);
             min = Vector2.Min(min, new Vector2(-titleWidth / 2f, titleTop));
             max = Vector2.Max(max, new Vector2(titleWidth / 2f, titleTop + line));
         }
         else
         {
-            bar.TextB!.IsVisible = false;
+            bar.TextB!.Hide();
         }
 
         var iconId = style.ShowIcon ? plugin.NameplateInspector.IconOf(key) : 0;
@@ -317,7 +351,7 @@ public unsafe class NameplateBars : IDisposable
     {
         if (!text.Show)
         {
-            node.IsVisible = false;
+            node.Hide();
             return 0f;
         }
 
@@ -327,7 +361,7 @@ public unsafe class NameplateBars : IDisposable
             NameplateTextContent.HpPercent => HpPercent(owner),
             _ => ShortName(owner.Name.TextValue, text.ShortenNames, text.ShortenOver),
         };
-        return UpdateText(node, position, size, k, alignment, shown, text.Size, text.Color, text.OutlineColor);
+        return UpdateText(node, position, size, k, alignment, shown, text.Size, text.Font, text.Bold, text.Color, text.OutlineColor);
     }
 
     // 100% only when really full, 0% only when really at 0.
@@ -365,8 +399,36 @@ public unsafe class NameplateBars : IDisposable
     // Where a piece goes (plate units): offset from the center c, shrunk/grown by k like the piece itself.
     private static Vector2 Place(Vector2 c, float k, float dx, float dy) => new(c.X + dx * k, c.Y + dy * k);
 
+    // Only Axis has the title marks (font files checked 2026-12-15); the other fonts have the similar FC tag marks.
+    private static string ForFont(string text, NameplateFont font)
+        => font == NameplateFont.Axis ? text : text.Replace('\u300A', '\u00AB').Replace('\u300B', '\u00BB');
+
     // Returns the text's drawn width (before our size correction k).
-    private static float UpdateText(OwnText node, Vector2 position, Vector2 size, float k, AlignmentType alignment, string text, int textSize, Vector4 color, Vector4 outline)
+    // Bold = three layers: the text, the same text a little to the right, and the text once more without outline on top
+    // (the second layer's outline would otherwise cut into the first one's letters).
+    private static float UpdateText(OwnText node, Vector2 position, Vector2 size, float k, AlignmentType alignment, string text, int textSize, NameplateFont font, bool bold, Vector4 color, Vector4 outline)
+    {
+        var width = SetText(node, position, size, k, alignment, text, textSize, font, TextFlags.Edge, color, outline);
+        if (!bold)
+        {
+            node.HideCopies();
+            return width;
+        }
+
+        if (node.Copies.Length == 0)
+        {
+            node.Copies = new[] { NewText(), NewText() };
+            foreach (var copy in node.Copies)
+                copy.AttachNode((AtkResNode*)node.Node, NodePosition.AfterAllSiblings);
+        }
+
+        var shift = MathF.Max(1f, MathF.Round(textSize / 16f));
+        SetText(node.Copies[0], position + new Vector2(shift * k, 0f), size, k, alignment, text, textSize, font, TextFlags.Edge, color, outline);
+        SetText(node.Copies[1], position, size, k, alignment, text, textSize, font, TextFlags.None, color, outline);
+        return width + shift;
+    }
+
+    private static float SetText(OwnText node, Vector2 position, Vector2 size, float k, AlignmentType alignment, string text, int textSize, NameplateFont font, TextFlags flags, Vector4 color, Vector4 outline)
     {
         if (node.Position != position)
             node.Position = position;
@@ -383,6 +445,23 @@ public unsafe class NameplateBars : IDisposable
         var changed = node.FontSize != fontSize;
         if (changed)
             node.FontSize = fontSize;
+        var fontType = font switch
+        {
+            NameplateFont.MiedingerMed => FontType.MiedingerMed,
+            NameplateFont.TrumpGothic => FontType.TrumpGothic,
+            NameplateFont.Jupiter => FontType.Jupiter,
+            _ => FontType.Axis,
+        };
+        if (node.FontType != fontType)
+        {
+            node.FontType = fontType;
+            changed = true;
+        }
+        if (node.TextFlags != flags)
+        {
+            node.TextFlags = flags;
+            changed = true;
+        }
         if (node.Shown != text)
         {
             node.String = new Lumina.Text.SeStringBuilder().Append(text).ToReadOnlySeString();
@@ -411,7 +490,7 @@ public unsafe class NameplateBars : IDisposable
 
     private static bool IsBroken(PlateBar bar)
         => bar.Back == null || bar.Back.Gone || bar.Fill == null || bar.Fill.Gone ||
-           bar.Icon == null || bar.Icon.Gone || bar.TextA == null || bar.TextA.Gone || bar.TextB == null || bar.TextB.Gone;
+           bar.Icon == null || bar.Icon.Gone || bar.TextA == null || bar.TextA.AnyGone || bar.TextB == null || bar.TextB.AnyGone;
 
     private PlateBar? CreateBar(AddonNamePlate.NamePlateObject* plate)
     {
@@ -465,10 +544,8 @@ public unsafe class NameplateBars : IDisposable
             bar.Fill.IsVisible = false;
         if (bar.Icon is { Gone: false })
             bar.Icon.IsVisible = false;
-        if (bar.TextA is { Gone: false })
-            bar.TextA.IsVisible = false;
-        if (bar.TextB is { Gone: false })
-            bar.TextB.IsVisible = false;
+        bar.TextA?.Hide();
+        bar.TextB?.Hide();
     }
 
     private static void DisposeBar(PlateBar bar)
@@ -479,10 +556,8 @@ public unsafe class NameplateBars : IDisposable
             bar.Fill.Dispose();
         if (bar.Icon is { Gone: false })
             bar.Icon.Dispose();
-        if (bar.TextA is { Gone: false })
-            bar.TextA.Dispose();
-        if (bar.TextB is { Gone: false })
-            bar.TextB.Dispose();
+        bar.TextA?.DisposeAll();
+        bar.TextB?.DisposeAll();
         bar.Back = bar.Fill = null;
         bar.Icon = null;
         bar.TextA = bar.TextB = null;
@@ -595,12 +670,25 @@ public unsafe class NameplateBars : IDisposable
         if (bar.Back is { Gone: false }) Redraw((AtkResNode*)bar.Back.Node, root, bar.Pivot, kOld, kNow);
         if (bar.Fill is { Gone: false }) Redraw((AtkResNode*)bar.Fill.Node, root, bar.Pivot, kOld, kNow);
         if (bar.Icon is { Gone: false }) Redraw((AtkResNode*)bar.Icon.Node, root, bar.Pivot, kOld, kNow);
-        if (bar.TextA is { Gone: false }) Redraw((AtkResNode*)bar.TextA.Node, root, bar.Pivot, kOld, kNow);
-        if (bar.TextB is { Gone: false }) Redraw((AtkResNode*)bar.TextB.Node, root, bar.Pivot, kOld, kNow);
+        RedrawText(bar.TextA, root, bar.Pivot, kOld, kNow);
+        RedrawText(bar.TextB, root, bar.Pivot, kOld, kNow);
 
         // The click zone (fitted right after this) uses the new value too.
         bar.Center = bar.Pivot + (bar.Center - bar.Pivot) / kOld * kNow;
         bar.K = kNow;
+    }
+
+    private static void RedrawText(OwnText? text, AtkResNode* root, Vector2 c, float kOld, float kNow)
+    {
+        if (text == null)
+            return;
+        if (!text.Gone)
+            Redraw((AtkResNode*)text.Node, root, c, kOld, kNow);
+        foreach (var copy in text.Copies)
+        {
+            if (!copy.Gone)
+                Redraw((AtkResNode*)copy.Node, root, c, kOld, kNow);
+        }
     }
 
     private static void Redraw(AtkResNode* node, AtkResNode* root, Vector2 c, float kOld, float kNow)
@@ -627,8 +715,21 @@ public unsafe class NameplateBars : IDisposable
         if (bar.Back is { Gone: false }) Unfade((AtkResNode*)bar.Back.Node, inFront);
         if (bar.Fill is { Gone: false }) Unfade((AtkResNode*)bar.Fill.Node, inFront);
         if (bar.Icon is { Gone: false }) Unfade((AtkResNode*)bar.Icon.Node, inFront);
-        if (bar.TextA is { Gone: false }) Unfade((AtkResNode*)bar.TextA.Node, inFront);
-        if (bar.TextB is { Gone: false }) Unfade((AtkResNode*)bar.TextB.Node, inFront);
+        UnfadeText(bar.TextA, inFront);
+        UnfadeText(bar.TextB, inFront);
+    }
+
+    private static void UnfadeText(OwnText? text, bool inFront)
+    {
+        if (text == null)
+            return;
+        if (!text.Gone)
+            Unfade((AtkResNode*)text.Node, inFront);
+        foreach (var copy in text.Copies)
+        {
+            if (!copy.Gone)
+                Unfade((AtkResNode*)copy.Node, inFront);
+        }
     }
 
     // inFront: the game marks every piece of an untargeted plate "UseDepthBasedPriority" (drawn in the 3D world, so walls
