@@ -221,10 +221,15 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
 - The corners work in game and were committed (owner, 2026-12-15); corners when hovering the character itself are wanted too.
 - `TargetArrowHider.cs` (verified and committed by the owner 2026-12-15): hides the game's target arrow while our Targeted corners show on the target's nameplate (`NameplateBars.TargetCornersShown`); otherwise the arrow stays. The arrow is the window `_TargetCursor` (name from the game's exe, picture from `TargetCursor.uld`). New write: alpha (Color.A + Alpha_2) of that window's pieces, restored when the corners go and in Dispose. `_TargetCursorGround` (ground targeting) is never touched.
 
-## Trackers (2026-12-15, checked outside the game, not yet verified in game)
+## Trackers (2026-12-15, first version verified in game and committed by the owner)
 - Main tab after Nameplates, module switch `TrackersEnabled`. Layout like WeakAuras: list of groups and auras left, settings right in tabs Display / Rules / Text / Swipe / Glow. UI `Windows\Tabs\TrackersTab.cs`, settings `TrackerTypes.cs` (`Tracker`, `TrackerGroup`), drawing `Trackers.cs`. All settings start with "Tracker" (own tick in Profiles, off at first).
 - A tracker = one native icon in KamiToolKit's overlay windows that follows an aura, cooldown or resource. `BarValue.Known` / `Absent` tell "not there" from "cannot be read": "Missing" never shows without a valid target. X/Y count from the middle of the screen, in pixels.
 - Reused: `AuraIcons` (icon, border, swipe, texts), `GlowPieces.MakeNode` / `ApplyLook` (glow presets, not the "Game ants" ones), the condition editor, and the look options split out of `DrawAuraLook` (`BorderLook`, `SwipeLook`, `TimeLook`, `StackLook`).
 - `SquareIcons.CutSquare`: action icons are 80x80 (all 1079 player actions checked), used without their outer 5%.
 - Groups: Free (own places) or Row (only those showing take a place). The one open in the settings always shows, with a made-up 20 seconds if it would be hidden. "Unlock positions" (not saved, off when the window closes): `Windows\TrackerMover.cs` draws ImGui frames to drag.
-- Only icons for now. WeakAuras kinds not made: progress bar, text only, texture, import.
+- WeakAuras kinds not made: text only, texture, import.
+- Added 2026-12-15, checked outside the game, not yet verified in game:
+  - `Tracker.Kind` Icon or Bar (choice above the name). Bar settings = `TrackerBar`: the width includes the optional icon (as tall as the bar, with the tracker's picture, border and swipe), texts Name and Time left or amount. Use `Tracker.ScreenSize()`, never `Look.Size`, for how large a tracker is.
+  - Layers (end of Display): `Tracker.Layers`, back to front, shown front first. Each layer is one KamiToolKit `ResNode` holder; another order or kind makes the pieces again. An icon has no Bar layer (skipped when moving).
+  - Glow around a bar: `AppearancePreset.Around(width, height)` = the preset at the bar's size with dashes of the same length; `AntSheet` draws wide shapes with more pixels.
+- Target arrow flashed faintly when untargeting (owner): our corners go at once while the game probably still fades the arrow out. `TargetArrowHider` now keeps a hidden arrow hidden while there is no target. Not yet verified in game.

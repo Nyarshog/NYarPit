@@ -228,7 +228,7 @@ public unsafe class GlowPieces : IDisposable
         node.AddColor = new Vector3(Math.Clamp(c.X, 0f, 1f), Math.Clamp(c.Y, 0f, 1f), Math.Clamp(c.Z, 0f, 1f));
         node.Alpha = Math.Clamp(preset.Intensity, 0f, 1f);
 
-        var size = new Vector2(Math.Clamp(preset.PieceWidth, 4, 128), Math.Clamp(preset.PieceHeight, 4, 128));
+        var size = new Vector2(Math.Clamp(preset.PieceWidth, 4, AntSheet.MostSize), Math.Clamp(preset.PieceHeight, 4, AntSheet.MostSize));
         if (node.Size != size)
             node.Size = size;
 

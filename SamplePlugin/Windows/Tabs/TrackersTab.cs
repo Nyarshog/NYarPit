@@ -154,7 +154,10 @@ public partial class MainWindow
     {
         var config = plugin.Configuration;
         var scale = ImGuiHelpers.GlobalScale;
-        var changed = NameField(() => tracker.Name, v => tracker.Name = v);
+        var changed = Choice("Icon", TrackerKind.Icon, () => tracker.Kind, v => tracker.Kind = v);
+        ImGui.SameLine();
+        changed |= Choice("Progress bar", TrackerKind.Bar, () => tracker.Kind, v => tracker.Kind = v);
+        changed |= NameField(() => tracker.Name, v => tracker.Name = v);
 
         var group = config.TrackerGroups.Find(g => g.Id == tracker.GroupId);
         ImGui.SetNextItemWidth(220 * scale);
@@ -257,10 +260,52 @@ public partial class MainWindow
         else
             changed |= ScreenPlace(() => tracker.X, v => tracker.X = v, () => tracker.Y, v => tracker.Y = v);
 
-        changed |= SliderInt("Icon size", () => look.Size, v => look.Size = Math.Clamp(v, 8, 256), 16, 128, scale);
+        if (tracker.Kind == TrackerKind.Bar)
+            changed |= DrawTrackerBar(tracker);
+        else
+        {
+            changed |= SliderInt("Icon size", () => look.Size, v => look.Size = Math.Clamp(v, 8, 256), 16, 128, scale);
+            changed |= PictureField(tracker);
+            changed |= BorderLook(look, scale);
+        }
+        changed |= Percent("Opacity", () => tracker.Opacity, v => tracker.Opacity = v, scale);
+        if (tracker.ShowWhen != TrackerShow.Active)
+            changed |= Percent("Opacity while inactive", () => tracker.InactiveOpacity, v => tracker.InactiveOpacity = v, scale);
+        changed |= Checkbox("Click-through", () => tracker.ClickThrough, v => tracker.ClickThrough = v);
+        ImGui.SameLine();
+        ImGui.TextDisabled("(off = it catches the mouse and shows its name)");
+        return changed | DrawTrackerLayers(tracker);
+    }
 
+    private bool DrawTrackerBar(Tracker tracker)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var bar = tracker.Bar;
+        var changed = SliderInt("Width", () => bar.Width, v => bar.Width = Math.Clamp(v, 8, 1000), 40, 600, scale);
+        changed |= SliderInt("Height", () => bar.Height, v => bar.Height = Math.Clamp(v, 4, 200), 4, 80, scale);
+        changed |= SliderInt("Border (inner gap)", () => bar.Padding, v => bar.Padding = Math.Max(0, v), 0, 10, scale);
+        changed |= Color("Background", () => bar.BackColor, v => bar.BackColor = v);
+        ImGui.SameLine();
+        changed |= Color("Fill", () => bar.FillColor, v => bar.FillColor = v);
+        changed |= Checkbox("Start from the right", () => bar.FromRight, v => bar.FromRight = v);
+        changed |= Checkbox("Fill up over time (off = empties)", () => bar.FillUp, v => bar.FillUp = v);
+        changed |= ElementFold("Icon", () => bar.ShowIcon, v => bar.ShowIcon = v, () =>
+        {
+            var c = Choice("Left", false, () => bar.IconRight, v => bar.IconRight = v);
+            ImGui.SameLine();
+            c |= Choice("Right", true, () => bar.IconRight, v => bar.IconRight = v);
+            c |= SliderInt("Gap", () => bar.IconGap, v => bar.IconGap = Math.Max(0, v), 0, 20, scale);
+            c |= PictureField(tracker);
+            return c | BorderLook(tracker.Look, scale);
+        });
+        return changed;
+    }
+
+    private bool PictureField(Tracker tracker)
+    {
+        var changed = false;
         var picture = tracker.Picture;
-        ImGui.SetNextItemWidth(220 * scale);
+        ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
         if (ImGui.InputTextWithHint("Picture", "automatic", ref picture, 64))
         {
             tracker.Picture = picture;
@@ -270,14 +315,35 @@ public partial class MainWindow
         if (plugin.Trackers.PictureOf(tracker) == 0)
             ImGui.TextColored(Orange, picture.Trim() != "" ? "No action or status with this name." : "No picture yet: pick what it follows (Rules), or type a name here.");
 
-        changed |= BorderLook(look, scale);
-        changed |= Percent("Opacity", () => tracker.Opacity, v => tracker.Opacity = v, scale);
-        if (tracker.ShowWhen != TrackerShow.Active)
-            changed |= Percent("Opacity while inactive", () => tracker.InactiveOpacity, v => tracker.InactiveOpacity = v, scale);
-        changed |= Checkbox("Click-through", () => tracker.ClickThrough, v => tracker.ClickThrough = v);
-        ImGui.SameLine();
-        ImGui.TextDisabled("(off = it catches the mouse and shows its name)");
         return changed;
+    }
+
+    // The front layer first, like a pile seen from above.
+    private static bool DrawTrackerLayers(Tracker tracker)
+    {
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Text("Layers");
+        ImGui.SameLine();
+        ImGui.TextDisabled("(the top one is in front)");
+
+        var (moved, step) = ((TrackerPart?)null, 0);
+        foreach (var part in tracker.LayerOrder().Reverse())
+        {
+            if (!tracker.HasLayer(part))
+                continue;
+            using var id = ImRaii.PushId((int)part);
+            using (ImRaii.Disabled(!tracker.MoveLayer(part, 1, false)))
+                if (ImGui.ArrowButton("up", ImGuiDir.Up))
+                    (moved, step) = (part, 1);
+            ImGui.SameLine(0f, ImGui.GetStyle().ItemInnerSpacing.X);
+            using (ImRaii.Disabled(!tracker.MoveLayer(part, -1, false)))
+                if (ImGui.ArrowButton("down", ImGuiDir.Down))
+                    (moved, step) = (part, -1);
+            ImGui.SameLine();
+            ImGui.Text(part.ToString());
+        }
+        return moved is { } what && tracker.MoveLayer(what, step, true);
     }
 
     private bool DrawTrackerRules(Tracker tracker, TrackerGroup? group, string currentJob)
@@ -337,17 +403,37 @@ public partial class MainWindow
 
     private bool DrawTrackerText(Tracker tracker)
     {
-        var changed = TimeLook(tracker.Look, ImGuiHelpers.GlobalScale);
+        var changed = false;
+        var bar = tracker.Bar;
+        if (tracker.Kind == TrackerKind.Bar)
+        {
+            changed |= BarTextFold("Name", bar.NameText, () => bar.NamePlace, v => bar.NamePlace = v, () => bar.NameX, v => bar.NameX = v, () => bar.NameY, v => bar.NameY = v);
+            changed |= BarTextFold("Time left, or amount", bar.TimeText, () => bar.TimePlace, v => bar.TimePlace = v, () => bar.TimeX, v => bar.TimeX = v, () => bar.TimeY, v => bar.TimeY = v);
+        }
+        else
+            changed |= TimeLook(tracker.Look, ImGuiHelpers.GlobalScale);
         changed |= Checkbox("Tenths under 10 seconds (3.4)", () => tracker.Tenths, v => tracker.Tenths = v);
         ImGui.Spacing();
         changed |= StackLook(tracker.Look, ImGuiHelpers.GlobalScale);
-        ImGui.TextDisabled("Stack number: stacks of an aura, charges of an action, or the amount of a resource.");
+        ImGui.TextDisabled(tracker.Kind == TrackerKind.Bar ? "Stack number: stacks of an aura or charges of an action." : "Stack number: stacks of an aura, charges of an action, or the amount of a resource.");
         return changed;
     }
+
+    private bool BarTextFold(string label, NameplateText text, Func<BarTextPlace> getPlace, Action<BarTextPlace> setPlace, Func<int> getX, Action<int> setX, Func<int> getY, Action<int> setY)
+        => ElementFold(label, () => text.Show, v => text.Show = v, () =>
+        {
+            var scale = ImGuiHelpers.GlobalScale;
+            var c = Dropdown("Place", BarTextPlaceNames, getPlace, setPlace, scale);
+            c |= SliderInt("X", getX, setX, -100, 100, scale);
+            c |= SliderInt("Y", getY, setY, -50, 50, scale);
+            return c | DrawTextLook(text);
+        });
 
     private static bool DrawTrackerSwipe(Tracker tracker)
     {
         var scale = ImGuiHelpers.GlobalScale;
+        if (tracker.Kind == TrackerKind.Bar)
+            ImGui.TextDisabled(tracker.Bar.ShowIcon ? "The swipe is on the bar's icon." : "The swipe is on the bar's icon, which is switched off (Display).");
         var changed = SwipeLook(tracker.Look);
         var isAmount = tracker.Source.Type == ConditionType.Gauge;
         var full = tracker.Full;

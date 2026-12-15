@@ -91,7 +91,8 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
         texts.Update(node, Place(c, k, icon.X + x + moveX, icon.Y + y + moveY), new Vector2(Box, height), k, alignment, text, textSize, font, bold, White, Black);
     }
 
-    public static DebuffSlot NewSlot(AtkResNode* target, NodePosition where, bool square)
+    // swipe, text: other holders for those pieces (Trackers: layers in any order). None = all in target.
+    public static DebuffSlot NewSlot(AtkResNode* target, NodePosition where, bool square, AtkResNode* swipe = null, AtkResNode* text = null)
     {
         var slot = new DebuffSlot { Time = NewText() };
         slot.Time.KeepsOld = true;
@@ -105,21 +106,21 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
             slot.Border.IsVisible = slot.Square.IsVisible = slot.Swipe.IsVisible = false;
             slot.Border.AttachNode(target, where);
             slot.Square.AttachNode(target, where);
-            slot.Swipe.AttachNode(target, where);
-            slot.Stacks.AttachNode(target, where);
+            slot.Swipe.AttachNode(swipe != null ? swipe : target, where);
+            slot.Stacks.AttachNode(text != null ? text : target, where);
         }
         else
         {
             slot.Icon = new OwnIcon { IsVisible = false, TextureSize = new Vector2(24, 32), FitTexture = true };
             slot.Icon.AttachNode(target, where);
         }
-        slot.Time.AttachNode(target, where);
+        slot.Time.AttachNode(text != null ? text : target, where);
         return slot;
     }
 
-    public void LayoutSquare(DebuffSlot slot, ShownDebuff debuff, Vector2 c, float k, float x, float y, NameplateDebuffs style, bool markDispellable)
+    public void LayoutSquare(DebuffSlot slot, ShownDebuff debuff, Vector2 c, float k, float x, float y, NameplateDebuffs style, bool markDispellable, int otherSize = 0)
     {
-        var side = style.Size;
+        var side = otherSize > 0 ? otherSize : style.Size;
         var border = Math.Clamp(style.Border, 0, side / 2 - 1);
         Look(slot.Border!, Place(c, k, x, y), new Vector2(side, side), k, markDispellable && style.MarkDispellable && debuff.CanDispel ? style.DispellableColor : style.BorderColor);
         slot.Border!.IsVisible = border > 0;

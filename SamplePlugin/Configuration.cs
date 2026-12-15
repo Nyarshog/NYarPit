@@ -528,6 +528,16 @@ public class AppearancePreset
     public float AntDashLength { get; set; } = 0.5f;  // share of each step that is dash (dashes) or glowing tail (glow)
     public float AntGlowBase { get; set; } = 0.55f;   // soft glow only: brightness between the sparks (0 = sparks only)
 
+    // The same look around something of another size: as far outside it as outside a 40x40 icon, with dashes of the same length.
+    public AppearancePreset Around(int width, int height)
+    {
+        var copy = (AppearancePreset)MemberwiseClone();
+        copy.PieceWidth = Math.Max(8, PieceWidth - 40 + width);
+        copy.PieceHeight = Math.Max(8, PieceHeight - 40 + height);
+        copy.AntSegments = Math.Clamp((int)MathF.Round(AntSegments * (copy.PieceWidth + copy.PieceHeight) / (float)Math.Max(8, PieceWidth + PieceHeight)), 1, AntSheet.MostSegments);
+        return copy;
+    }
+
     // Owner's chosen starting values per built-in style (Presets tab screenshots, 2026-12-14).
     // Applied when a style is picked; color and intensity are left as they are.
     public void ApplyStyleDefaults(AntStyle style)

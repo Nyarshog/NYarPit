@@ -30,9 +30,9 @@ public sealed class TrackerMover(Plugin plugin)
             {
                 if (tracker.GroupId != group.Id)
                     continue;
-                above = MathF.Max(above, tracker.Look.Size / 2f);
+                above = MathF.Max(above, tracker.ScreenSize().Y / 2f);
                 if (group.Layout == TrackerLayout.Free)
-                    Handle(tracker.Id, "", place + new Vector2(tracker.X, tracker.Y), new Vector2(tracker.Look.Size), FrameColor, (x, y) => { tracker.X += x; tracker.Y += y; });
+                    Handle(tracker.Id, "", place + new Vector2(tracker.X, tracker.Y), tracker.ScreenSize(), FrameColor, (x, y) => { tracker.X += x; tracker.Y += y; });
             }
 
             var label = ImGui.CalcTextSize(group.Name) + new Vector2(16f, 6f);
@@ -42,7 +42,7 @@ public sealed class TrackerMover(Plugin plugin)
         foreach (var tracker in config.Trackers)
         {
             if (!config.TrackerGroups.Exists(g => g.Id == tracker.GroupId))
-                Handle(tracker.Id, "", middle + new Vector2(tracker.X, tracker.Y), new Vector2(tracker.Look.Size), FrameColor, (x, y) => { tracker.X += x; tracker.Y += y; });
+                Handle(tracker.Id, "", middle + new Vector2(tracker.X, tracker.Y), tracker.ScreenSize(), FrameColor, (x, y) => { tracker.X += x; tracker.Y += y; });
         }
     }
 

@@ -12,6 +12,7 @@ public static class AntSheet
     public const int Frames = 24;
     public const int Columns = 6;
     private const int FrameWidth = 128; // texture pixels per frame, wider than on screen so it stays crisp
+    public const int MostSize = 1024, MostSegments = 400; // around a tracker's bar
 
     public readonly record struct Key(
         int Width, int Height, float Thickness, int Segments, float Corner, float DashShare, AntStyle Style, bool Clockwise, float GlowBase);
@@ -25,10 +26,10 @@ public static class AntSheet
     private static readonly Dictionary<Key, Sheet> Cache = new();
 
     public static Key KeyOf(AppearancePreset p)
-        => new(Math.Clamp(p.PieceWidth, 8, 128),
-               Math.Clamp(p.PieceHeight, 8, 128),
+        => new(Math.Clamp(p.PieceWidth, 8, MostSize),
+               Math.Clamp(p.PieceHeight, 8, MostSize),
                Quarter(Math.Clamp(p.AntThickness, 0.5f, 12f)),
-               Math.Clamp(p.AntSegments, 1, 64),
+               Math.Clamp(p.AntSegments, 1, MostSegments),
                Quarter(Math.Clamp(p.AntCornerRadius, 0f, 40f)),
                MathF.Round(Math.Clamp(p.AntDashLength, 0.05f, 0.95f) * 100f) / 100f,
                p.AntStyle,
@@ -69,8 +70,11 @@ public static class AntSheet
 
     private static Sheet Generate(Key key)
     {
-        var fw = FrameWidth;
-        var fh = Math.Max(8, (int)MathF.Round(FrameWidth * key.Height / (float)key.Width));
+        // Wide shapes (bars) get more pixels, within reason: 24 frames of it are kept in one picture.
+        var fw = key.Width <= 128 ? FrameWidth : Math.Clamp(key.Width * 2, FrameWidth, 512);
+        if (key.Width > 128 && fw * key.Height / key.Width > 256)
+            fw = Math.Max(32, 256 * key.Width / key.Height);
+        var fh = Math.Max(8, (int)MathF.Round(fw * key.Height / (float)key.Width));
         var scale = fw / (float)key.Width; // texture pixels per on-screen pixel
         var t = Math.Max(1f, key.Thickness * scale);
 

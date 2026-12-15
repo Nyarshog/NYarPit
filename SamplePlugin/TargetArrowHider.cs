@@ -52,8 +52,11 @@ public sealed unsafe class TargetArrowHider : IDisposable
         {
             // A soft target (controller) that is not the target: the arrow may be on that one, which has no corners.
             var targets = Plugin.TargetManager;
-            var hide = plugin.NameplateBars.TargetCornersShown
+            var cornersShow = plugin.NameplateBars.TargetCornersShown
                        && (targets.SoftTarget == null || targets.SoftTarget.GameObjectId == targets.Target?.GameObjectId);
+            // Nothing targeted anymore: the game fades the arrow out, so a hidden arrow stays hidden until the next target.
+            var fadingOut = hidden.Count > 0 && targets.Target == null && targets.SoftTarget == null;
+            var hide = cornersShow || fadingOut;
             var addon = (AtkUnitBase*)args.Addon.Address;
             if (addon != null && (hide || hidden.Count > 0))
                 HideOrRestore(addon, hide);

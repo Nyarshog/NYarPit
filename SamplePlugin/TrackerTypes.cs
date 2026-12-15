@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
 
 namespace SamplePlugin;
 
@@ -7,6 +9,9 @@ namespace SamplePlugin;
 // Active: the aura is there / the action is on cooldown / the resource is above 0. Inactive: the opposite.
 public enum TrackerShow { Active = 0, Inactive = 1, Always = 2 }
 public enum TrackerLayout { Free = 0, Row = 1 }
+public enum TrackerKind { Icon = 0, Bar = 1 }
+// The layers of a tracker.
+public enum TrackerPart { Icon = 0, Bar = 1, Swipe = 2, Text = 3, Glow = 4 }
 
 // Trackers tab: a place on the screen for several trackers.
 [Serializable]
@@ -26,7 +31,36 @@ public class TrackerGroup
     public int Gap { get; set; } = 4;
 }
 
-// One icon on the screen that follows an aura, a cooldown or a resource.
+// The progress bar of a tracker (kind Bar). Sizes in pixels.
+[Serializable]
+public class TrackerBar
+{
+    // The whole thing, icon included.
+    public int Width { get; set; } = 200;
+    public int Height { get; set; } = 24;
+    public int Padding { get; set; } = 1;
+    public Vector4 BackColor { get; set; } = new(0f, 0f, 0f, 0.85f);
+    public Vector4 FillColor { get; set; } = new(0xE9 / 255f, 0x72 / 255f, 0x72 / 255f, 1f);
+    public bool FromRight { get; set; } = false;
+    // Off: empties as the time runs out. On: fills up instead.
+    public bool FillUp { get; set; } = false;
+    // As tall as the bar, with the picture, border and swipe of the tracker.
+    public bool ShowIcon { get; set; } = true;
+    public bool IconRight { get; set; } = false;
+    public int IconGap { get; set; } = 0;
+    // Content and shortening are not used here.
+    public NameplateText NameText { get; set; } = new() { Size = 12, Font = NameplateFont.Overpass, Inset = 5 };
+    public BarTextPlace NamePlace { get; set; } = BarTextPlace.Left;
+    public int NameX { get; set; } = 0;
+    public int NameY { get; set; } = 0;
+    // The time left, or the amount of a resource.
+    public NameplateText TimeText { get; set; } = new() { Size = 12, Font = NameplateFont.Overpass, Inset = 5 };
+    public BarTextPlace TimePlace { get; set; } = BarTextPlace.Right;
+    public int TimeX { get; set; } = 0;
+    public int TimeY { get; set; } = 0;
+}
+
+// One icon or progress bar on the screen that follows an aura, a cooldown or a resource.
 [Serializable]
 public class Tracker
 {
@@ -35,6 +69,39 @@ public class Tracker
     public bool Enabled { get; set; } = true;
     public string GroupId { get; set; } = ""; // "" = not in a group
     public string Job { get; set; } = "";     // "" = every job
+    public TrackerKind Kind { get; set; } = TrackerKind.Icon;
+    public TrackerBar Bar { get; set; } = new();
+    // Back to front. An array: a list would get the saved layers added to the default ones when loading.
+    public TrackerPart[] Layers { get; set; } = [.. DefaultLayers];
+    private static readonly TrackerPart[] DefaultLayers = [TrackerPart.Icon, TrackerPart.Bar, TrackerPart.Swipe, TrackerPart.Text, TrackerPart.Glow];
+
+    // On the screen, in pixels.
+    public Vector2 ScreenSize() => Kind == TrackerKind.Bar ? new Vector2(Math.Clamp(Bar.Width, 8, 1000), Math.Clamp(Bar.Height, 4, 200)) : new Vector2(Look.Size);
+
+    // Each layer exactly once, whatever was saved.
+    public TrackerPart[] LayerOrder()
+        => Layers is { Length: 5 } && DefaultLayers.All(Layers.Contains) ? Layers : [.. (Layers ?? []).Where(DefaultLayers.Contains).Distinct(), .. DefaultLayers.Where(p => !(Layers ?? []).Contains(p))];
+
+    // An icon has no bar.
+    public bool HasLayer(TrackerPart part) => part != TrackerPart.Bar || Kind == TrackerKind.Bar;
+
+    // One step to the front (1) or the back (-1), past layers it does not have. False: already at the end.
+    public bool MoveLayer(TrackerPart part, int step, bool really)
+    {
+        var order = LayerOrder().ToArray();
+        var from = Array.IndexOf(order, part);
+        var to = from + step;
+        while (to >= 0 && to < order.Length && !HasLayer(order[to]))
+            to += step;
+        if (to < 0 || to >= order.Length)
+            return false;
+        if (really)
+        {
+            (order[from], order[to]) = (order[to], order[from]);
+            Layers = order;
+        }
+        return true;
+    }
 
     // Display. The middle of the icon, from the middle of the screen (or of its Free group).
     public int X { get; set; } = 0;

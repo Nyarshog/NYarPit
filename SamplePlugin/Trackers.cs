@@ -9,6 +9,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
 using KamiToolKit.UI.Overlays.UiOverlay;
+using static SamplePlugin.OwnPieces;
 
 namespace SamplePlugin;
 
@@ -19,7 +20,7 @@ public sealed class TrackerNode(OverlayLayer layer) : OverlayNode
     protected override void OnUpdate() { }
 }
 
-// Trackers tab: icons on the screen, made of our own native pieces. No game piece is touched.
+// Trackers tab: icons and progress bars on the screen, made of our own native pieces. No game piece is touched.
 // Everything runs on the game's main thread (Framework.Update).
 public sealed unsafe class Trackers : IDisposable
 {
@@ -40,10 +41,14 @@ public sealed unsafe class Trackers : IDisposable
         public AntSheet.Sheet? GlowSheet;
         public string GlowSource = "";
         public long GlowMadeAt;
-        public bool ClickThrough;
-        public OverlayLayer Layer;
+        public OwnPiece? Back, Fill; // bars only, like the name
+        public OwnText? Name;
+        // One see-through holder per layer, attached back to front.
+        public readonly Dictionary<TrackerPart, ResNode> Holders = [];
+        // What cannot change on existing pieces: made again if any of it does.
+        public (bool ClickThrough, OverlayLayer Layer, TrackerKind Kind, int Order) Made;
 
-        public bool AnyGone => Slot is { AnyGone: true } || Glow is { Gone: true };
+        public bool AnyGone => Slot is { AnyGone: true } || Glow is { Gone: true } || Back is { Gone: true } || Fill is { Gone: true } || Name is { AnyGone: true };
     }
 
     // What a tracker shows this frame.
@@ -167,10 +172,12 @@ public sealed unsafe class Trackers : IDisposable
             return;
         }
 
-        var offsets = RowOffsets(members.Select(m => (float)m.Tracker.Look.Size).ToList(), group.Growth, group.Gap);
+        var offsets = RowOffsets(members.Select(m => IsColumn(group.Growth) ? m.Tracker.ScreenSize().Y : m.Tracker.ScreenSize().X).ToList(), group.Growth, group.Gap);
         for (var i = 0; i < members.Count; i++)
             places.Add((members[i], origin + offsets[i]));
     }
+
+    private static bool IsColumn(DebuffGrowth growth) => growth is DebuffGrowth.Up or DebuffGrowth.Down or DebuffGrowth.CenteredColumn;
 
     // The middle of each icon of a row or column, from the group's place. Not centered: the first icon is on that place.
     public static List<Vector2> RowOffsets(List<float> sizes, DebuffGrowth growth, int gap)
@@ -244,8 +251,9 @@ public sealed unsafe class Trackers : IDisposable
         var tracker = shown.Tracker;
         try
         {
-            var layer = plugin.Configuration.TrackerLayer;
-            if (entries.TryGetValue(tracker, out var entry) && (entry.AnyGone || entry.ClickThrough != tracker.ClickThrough || entry.Layer != layer))
+            var order = tracker.LayerOrder();
+            var made = (tracker.ClickThrough, plugin.Configuration.TrackerLayer, tracker.Kind, order.Aggregate(0, (sum, part) => sum * 8 + (int)part));
+            if (entries.TryGetValue(tracker, out var entry) && (entry.AnyGone || entry.Made != made))
             {
                 Remove(tracker);
                 entry = null;
@@ -255,33 +263,41 @@ public sealed unsafe class Trackers : IDisposable
             {
                 if (newLeft-- <= 0)
                     return false;
-                entry = Create(tracker, layer);
+                entry = Create(tracker, made);
             }
 
             var look = tracker.Look;
-            var size = look.Size;
-            var corner = new Vector2(MathF.Round(middle.X - size / 2f), MathF.Round(middle.Y - size / 2f));
+            var size = tracker.ScreenSize();
+            var corner = new Vector2(MathF.Round(middle.X - size.X / 2f), MathF.Round(middle.Y - size.Y / 2f));
             if (entry.Node.Position != corner)
                 entry.Node.Position = corner;
-            if (entry.Node.Size != new Vector2(size))
-                entry.Node.Size = new Vector2(size);
+            if (entry.Node.Size != size)
+                entry.Node.Size = size;
             entry.Node.Alpha = Math.Clamp(tracker.Opacity * (shown.Active ? 1f : tracker.InactiveOpacity), 0f, 1f);
 
             // Attached as soon as KamiToolKit's window is ready.
             var native = (AtkResNode*)entry.Node.Node;
             if (native == null || native->ParentNode == null)
                 return true;
-            entry.Slot ??= AuraIcons.NewSlot(native, NodePosition.AsLastChild, true);
+            if (entry.Slot == null)
+                MakePieces(entry, tracker.Kind, order);
 
-            icons.LayoutSquare(entry.Slot, AsIcon(shown), Vector2.Zero, 1f, 0f, 0f, look, false);
-            var time = look.ShowTime && shown.Value is { Show: true, IsTime: true } ? HotbarBars.TextOf(shown.Value, tracker.Tenths) : "";
-            icons.IconText(entry.Slot.Time, time, Vector2.Zero, 1f, Vector2.Zero, new Vector2(size), look.TimeAnchor, look.TimeX, look.TimeY, look.TimeSize, look.TimeFont, look.TimeBold);
-            ShowGlow(entry, native, shown);
+            if (tracker.Kind == TrackerKind.Bar)
+            {
+                LayoutBar(entry, shown, size);
+            }
+            else
+            {
+                icons.LayoutSquare(entry.Slot!, AsIcon(shown), Vector2.Zero, 1f, 0f, 0f, look, false);
+                var time = look.ShowTime && shown.Value is { Show: true, IsTime: true } ? HotbarBars.TextOf(shown.Value, tracker.Tenths) : "";
+                icons.IconText(entry.Slot!.Time, time, Vector2.Zero, 1f, Vector2.Zero, size, look.TimeAnchor, look.TimeX, look.TimeY, look.TimeSize, look.TimeFont, look.TimeBold);
+            }
+            ShowGlow(entry, shown, size);
 
             if (entry.ClickZone != null)
             {
-                if (entry.ClickZone.Size != new Vector2(size))
-                    entry.ClickZone.Size = new Vector2(size);
+                if (entry.ClickZone.Size != size)
+                    entry.ClickZone.Size = size;
                 if (!entry.ClickZone.IsVisible)
                     entry.ClickZone.IsVisible = true;
             }
@@ -290,7 +306,94 @@ public sealed unsafe class Trackers : IDisposable
         catch (Exception ex)
         {
             LogOnce(ex, $"Trackers: \"{tracker.Name}\" failed.");
+            if (entries.TryGetValue(tracker, out var broken) && broken.Slot == null)
+                Remove(tracker); // half made: start over
             return false;
+        }
+    }
+
+    private static void MakePieces(Entry entry, TrackerKind kind, TrackerPart[] order)
+    {
+        foreach (var part in order)
+        {
+            var holder = new ResNode { IsVisible = true };
+            entry.Holders[part] = holder;
+            holder.AttachNode(entry.Node);
+        }
+
+        if (kind == TrackerKind.Bar)
+        {
+            entry.Back = NewPiece();
+            entry.Fill = NewPiece();
+            entry.Name = NewText();
+            entry.Back.IsVisible = entry.Fill.IsVisible = false;
+            entry.Back.AttachNode(HolderOf(entry, TrackerPart.Bar), NodePosition.AsLastChild);
+            entry.Fill.AttachNode(HolderOf(entry, TrackerPart.Bar), NodePosition.AsLastChild);
+            entry.Name.AttachNode(HolderOf(entry, TrackerPart.Text), NodePosition.AsLastChild);
+        }
+        entry.Slot = AuraIcons.NewSlot(HolderOf(entry, TrackerPart.Icon), NodePosition.AsLastChild, true, HolderOf(entry, TrackerPart.Swipe), HolderOf(entry, TrackerPart.Text));
+    }
+
+    private static AtkResNode* HolderOf(Entry entry, TrackerPart part) => (AtkResNode*)entry.Holders[part].Node;
+
+    // Left to right: where the icon (0 = none) and the bar start, and how wide the bar is.
+    public static (float IconX, float BarX, float BarWidth) BarPlaces(TrackerBar bar, Vector2 size)
+    {
+        if (!bar.ShowIcon)
+            return (0f, 0f, size.X);
+        var taken = MathF.Min(size.Y + Math.Max(0, bar.IconGap), size.X - 2f);
+        return bar.IconRight ? (size.X - size.Y, 0f, size.X - taken) : (0f, taken, size.X - taken);
+    }
+
+    // How much of the bar is filled, 0 to 1. Nothing active: empty. An aura without a timer: full.
+    public static float PartFilled(BarValue value, bool fillUp)
+    {
+        if (!value.Show)
+            return 0f;
+        var part = value.Full > 0f ? Math.Clamp(value.Value / value.Full, 0f, 1f) : 1f;
+        return fillUp && value.IsTime ? 1f - part : part;
+    }
+
+    private void LayoutBar(Entry entry, Shown shown, Vector2 size)
+    {
+        var (tracker, bar, look, value, slot) = (shown.Tracker, shown.Tracker.Bar, shown.Tracker.Look, shown.Value, entry.Slot!);
+        var (iconX, barX, width) = BarPlaces(bar, size);
+
+        // The amount of a resource is the bar's own text already.
+        var icon = AsIcon(shown);
+        if (tracker.Source.Type == ConditionType.Gauge)
+            icon = icon with { Stacks = 0 };
+        if (bar.ShowIcon)
+        {
+            icons.LayoutSquare(slot, icon, Vector2.Zero, 1f, iconX, 0f, look, false, (int)size.Y);
+        }
+        else
+        {
+            slot.Border!.IsVisible = slot.Square!.IsVisible = slot.Swipe!.IsVisible = false;
+            icons.IconText(slot.Stacks!, icon.Stacks == 0 || !look.ShowStacks ? "" : icon.Stacks.ToString(), Vector2.Zero, 1f, Vector2.Zero, size, look.StackAnchor, look.StackX, look.StackY, look.StackSize, look.StackFont, look.StackBold);
+        }
+
+        Look(entry.Back!, new Vector2(barX, 0f), new Vector2(width, size.Y), 1f, bar.BackColor);
+        entry.Back!.IsVisible = true;
+        var pad = Math.Clamp(bar.Padding, 0, (int)(MathF.Min(width, size.Y) - 1f) / 2);
+        var inner = width - 2 * pad;
+        var fill = inner * PartFilled(value, bar.FillUp);
+        Look(entry.Fill!, new Vector2(barX + pad + (bar.FromRight ? inner - fill : 0f), pad), new Vector2(MathF.Max(fill, 0.1f), size.Y - 2 * pad), 1f, bar.FillColor);
+        entry.Fill!.IsVisible = fill >= 0.1f;
+
+        BarText(entry.Name!, bar.NameText, bar.NamePlace, bar.NameX, bar.NameY, tracker.Name);
+        BarText(slot.Time, bar.TimeText, bar.TimePlace, bar.TimeX, bar.TimeY, value.Show ? HotbarBars.TextOf(value, tracker.Tenths) : "");
+
+        void BarText(OwnText node, NameplateText text, BarTextPlace place, int x, int y, string words)
+        {
+            if (!text.Show || words == "")
+            {
+                node.Hide();
+                return;
+            }
+            var inset = place == BarTextPlace.Center ? 0f : Math.Clamp(text.Inset, 0, (int)width / 2);
+            texts.Update(node, new Vector2(barX + inset + x, y), new Vector2(MathF.Max(1f, width - 2 * inset), size.Y), 1f, HotbarBars.AlignmentOf(place), words,
+                text.Size, text.Font, text.Bold, text.Color, text.OutlineColor);
         }
     }
 
@@ -305,7 +408,7 @@ public sealed unsafe class Trackers : IDisposable
         return new ShownDebuff(first, first, value.Stacks, own ? 0 : value.MaxStacks, swipes ? value.Value : 0f, swipes ? value.Full : 0f);
     }
 
-    private Entry Create(Tracker tracker, OverlayLayer layer)
+    private Entry Create(Tracker tracker, (bool ClickThrough, OverlayLayer Layer, TrackerKind Kind, int Order) made)
     {
         if (controller == null)
         {
@@ -319,11 +422,11 @@ public sealed unsafe class Trackers : IDisposable
             });
         }
 
-        var entry = new Entry { Node = new TrackerNode(layer) { Size = new Vector2(tracker.Look.Size) }, ClickThrough = tracker.ClickThrough, Layer = layer };
+        var entry = new Entry { Node = new TrackerNode(made.Layer) { Size = tracker.ScreenSize() }, Made = made };
         entries[tracker] = entry; // first, so it is cleaned up if something below fails
         if (!tracker.ClickThrough)
         {
-            entry.ClickZone = new CollisionNode { Size = new Vector2(tracker.Look.Size) };
+            entry.ClickZone = new CollisionNode { Size = tracker.ScreenSize() };
             entry.ClickZone.AddEvent(AtkEventType.MouseClick, () => { }); // catches the click
             entry.ClickZone.TextTooltip = new Lumina.Text.SeStringBuilder().Append(tracker.Name).ToReadOnlySeString();
             entry.ClickZone.AttachNode(entry.Node);
@@ -332,9 +435,12 @@ public sealed unsafe class Trackers : IDisposable
         return entry;
     }
 
-    private void ShowGlow(Entry entry, AtkResNode* parent, Shown shown)
+    private void ShowGlow(Entry entry, Shown shown, Vector2 size)
     {
         var preset = shown.Glow ? GlowPresetOf(shown.Tracker) : null;
+        var isBar = shown.Tracker.Kind == TrackerKind.Bar;
+        if (isBar)
+            preset = preset?.Around((int)size.X, (int)size.Y);
         if (preset == null)
         {
             if (entry.Glow is { Gone: false })
@@ -355,15 +461,14 @@ public sealed unsafe class Trackers : IDisposable
             if (GlowPieces.MakeNode(preset) is { } made)
             {
                 (entry.Glow, entry.GlowSheet) = made;
-                entry.Glow.AttachNode(parent, NodePosition.AsLastChild);
+                entry.Glow.AttachNode(HolderOf(entry, TrackerPart.Glow), NodePosition.AsLastChild);
             }
         }
         if (entry.Glow == null)
             return;
 
-        // Presets are made for a 40x40 icon inside a 48x48 button.
-        var size = shown.Tracker.Look.Size;
-        GlowPieces.ApplyLook(entry.Glow, entry.GlowSheet, preset, new Vector2(size / 2f), size / HotbarBars.IconSize);
+        // Presets are made for a 40x40 icon inside a 48x48 button: larger with the icon, but not thicker around a bar.
+        GlowPieces.ApplyLook(entry.Glow, entry.GlowSheet, preset, size / 2f, isBar ? 1f : size.X / HotbarBars.IconSize);
         entry.Glow.IsVisible = true;
     }
 
@@ -379,6 +484,11 @@ public sealed unsafe class Trackers : IDisposable
     private static void Hide(Entry entry)
     {
         entry.Slot?.Hide();
+        entry.Name?.Hide();
+        if (entry.Back is { Gone: false })
+            entry.Back.IsVisible = false;
+        if (entry.Fill is { Gone: false })
+            entry.Fill.IsVisible = false;
         if (entry.Glow is { Gone: false })
             entry.Glow.IsVisible = false;
         if (entry.ClickZone is { IsVisible: true })
@@ -401,6 +511,13 @@ public sealed unsafe class Trackers : IDisposable
             if (entry.Glow is { Gone: false })
                 entry.Glow.Dispose();
             entry.Slot?.DisposeAll();
+            entry.Name?.DisposeAll();
+            if (entry.Fill is { Gone: false })
+                entry.Fill.Dispose();
+            if (entry.Back is { Gone: false })
+                entry.Back.Dispose();
+            foreach (var holder in entry.Holders.Values)
+                holder.Dispose();
             entry.ClickZone?.Dispose();
             controller?.RemoveNode(entry.Node);
         }
