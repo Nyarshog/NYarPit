@@ -136,6 +136,23 @@ public class Configuration : IPluginConfiguration
     // Hotbars > Misc.: show the action ID after the name in action tooltips (TooltipActionId).
     public bool ShowActionIdInTooltip { get; set; } = false;
 
+    // Nameplates: one full set of settings per kind (one sub-tab each).
+    public NameplateStyle NameplateHostileNpc { get; set; } = new();
+    public NameplateStyle NameplateFriendlyNpc { get; set; } = new();
+    public NameplateStyle NameplateHostilePlayer { get; set; } = new();
+    public NameplateStyle NameplateFriendlyPlayer { get; set; } = new();
+    public bool NameplateStylesMade { get; set; } = false;
+
+    public NameplateStyle NameplateStyleOf(NameplateType type) => type switch
+    {
+        NameplateType.HostileNpc => NameplateHostileNpc,
+        NameplateType.FriendlyNpc => NameplateFriendlyNpc,
+        NameplateType.HostilePlayer => NameplateHostilePlayer,
+        _ => NameplateFriendlyPlayer,
+    };
+
+    // OLD single set of nameplate settings, copied once into the four kinds above (MakeNameplateStyles).
+    // Only NameplateSimple (the module switch) is still used.
     // Nameplates: our own HP bar (NameplateBars). Positions and sizes in plate units (a plate is 288x112; the game's
     // bar background is at (78,96) 132x16, its fill inset by 4).
     public bool NameplateBarEnabled { get; set; } = false;
@@ -165,12 +182,47 @@ public class Configuration : IPluginConfiguration
     public System.Numerics.Vector4 NameplateTextColor { get; set; } = new(1f, 1f, 1f, 1f);
     public System.Numerics.Vector4 NameplateTextOutlineColor { get; set; } = new(0f, 0f, 0f, 1f);
 
+    // Once: the four kinds start as copies of the single set the owner had before the sub-tabs (2026-12-15).
+    private void MakeNameplateStyles()
+    {
+        if (NameplateStylesMade)
+            return;
+
+        NameplateStyle Copy() => new()
+        {
+            X = NameplateBarX,
+            Y = NameplateBarY,
+            Width = NameplateBarWidth,
+            Height = NameplateBarHeight,
+            Padding = NameplateBarPadding,
+            BackColor = NameplateBarBackColor,
+            FillColor = NameplateBarFillColor,
+            FixedSize = NameplateFixedSize,
+            AlwaysInFront = NameplateAlwaysInFront,
+            TextSize = NameplateTextSize,
+            TextInset = NameplateTextInset,
+            IconGap = NameplateIconGap,
+            TextColor = NameplateTextColor,
+            TextOutlineColor = NameplateTextOutlineColor,
+            ShortenNames = NameplateShortenNames,
+            ShortenOver = NameplateShortenOver,
+        };
+
+        NameplateHostileNpc = Copy();
+        NameplateFriendlyNpc = Copy();
+        NameplateHostilePlayer = Copy();
+        NameplateFriendlyPlayer = Copy();
+        NameplateStylesMade = true;
+        Save();
+    }
+
     public void EnsureDefaults()
     {
         MoveOldConditions();
 
         UpgradeConditions();
         FillGaugeFields();
+        MakeNameplateStyles();
 
         if (Presets.Count == 0)
         {
