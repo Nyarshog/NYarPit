@@ -19,10 +19,13 @@ public sealed class DebuffSlot
     public OwnPiece? Swipe;
     public int SwipeSheetShown = -1;
     public int SwipeFrame = -1;
+    public OwnPiece? Edge; // made when first needed
+    public int EdgeWidth;
+    public int EdgeFrame = -1;
     public OwnText? Stacks;
     public required OwnText Time;
 
-    public bool AnyGone => Icon is { Gone: true } || Border is { Gone: true } || Square is { Gone: true } || Swipe is { Gone: true } || Stacks is { AnyGone: true } || Time.AnyGone;
+    public bool AnyGone => Icon is { Gone: true } || Border is { Gone: true } || Square is { Gone: true } || Swipe is { Gone: true } || Edge is { Gone: true } || Stacks is { AnyGone: true } || Time.AnyGone;
 
     public void Hide()
     {
@@ -30,6 +33,7 @@ public sealed class DebuffSlot
         if (Border is { Gone: false }) Border.IsVisible = false;
         if (Square is { Gone: false }) Square.IsVisible = false;
         if (Swipe is { Gone: false }) Swipe.IsVisible = false;
+        if (Edge is { Gone: false }) Edge.IsVisible = false;
         Stacks?.Hide();
         Time.Hide();
     }
@@ -39,6 +43,7 @@ public sealed class DebuffSlot
         if (Icon is { Gone: false }) Icon.Dispose();
         if (Border is { Gone: false }) Border.Dispose();
         if (Square is { Gone: false }) Square.Dispose();
+        if (Edge is { Gone: false }) Edge.Dispose();
         if (Swipe is { Gone: false }) Swipe.Dispose();
         Stacks?.DisposeAll();
         Time.DisposeAll();
@@ -50,6 +55,7 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
 {
     private static readonly Vector4 White = new(1f, 1f, 1f, 1f), Black = new(0f, 0f, 0f, 1f);
     private readonly IDalamudTextureWrap?[] swipeSheets = new IDalamudTextureWrap?[2]; // 0: grows clockwise, 1: the other way
+    private readonly System.Collections.Generic.Dictionary<int, IDalamudTextureWrap> edgeSheets = []; // per thickness
     private readonly SquareIcons squareIcons = new(icon => Plugin.DataManager.GetFile<Lumina.Data.Files.TexFile>($"ui/icon/{icon / 1000 * 1000:D6}/{icon:D6}_hr1.tex")?.ImageData);
 
     public void Dispose()
@@ -57,6 +63,9 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
         foreach (var sheet in swipeSheets)
             sheet?.Dispose();
         Array.Clear(swipeSheets);
+        foreach (var sheet in edgeSheets.Values)
+            sheet.Dispose();
+        edgeSheets.Clear();
     }
 
     private static Vector2 Place(Vector2 c, float k, float dx, float dy) => new(c.X + dx * k, c.Y + dy * k);
@@ -152,6 +161,7 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
         square.IsVisible = slot.HasPicture;
 
         LayoutSwipe(slot, debuff, place, inside, k, style);
+        LayoutEdge(slot, debuff, place, inside, k, style);
 
         IconText(slot.Stacks!, debuff.Stacks == 0 || !style.ShowStacks ? "" : debuff.Stacks.ToString(), c, k, new Vector2(x, y), new Vector2(side, side), style.StackAnchor, style.StackX, style.StackY, style.StackSize, style.StackFont, style.StackBold);
     }
@@ -190,5 +200,48 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
         }
         Look(swipe, place, size, k, style.SwipeColor);
         swipe.IsVisible = true;
+    }
+
+    private void LayoutEdge(DebuffSlot slot, ShownDebuff debuff, Vector2 place, Vector2 size, float k, NameplateDebuffs style)
+    {
+        if (!style.Edge || debuff.FullSeconds <= 0f || debuff.SecondsLeft <= 0f)
+        {
+            if (slot.Edge != null)
+                slot.Edge.IsVisible = false;
+            return;
+        }
+
+        if (slot.Edge == null)
+        {
+            slot.Edge = NewPiece();
+            slot.Edge.IsVisible = false;
+            slot.Edge.AttachNode((AtkResNode*)slot.Swipe!.Node, NodePosition.AfterTarget); // right in front of the swipe
+        }
+        var width = Math.Clamp(style.EdgeWidth, 1, 8);
+        if (slot.EdgeWidth != width)
+        {
+            if (!edgeSheets.TryGetValue(width, out var shared))
+                edgeSheets[width] = shared = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(EdgeSheet.Width, EdgeSheet.Height), EdgeSheet.Draw(width), "N'yar'pit swipe edge");
+            slot.Edge.LoadTexture(shared.CreateWrapSharingLowLevelResource());
+            slot.Edge.TextureSize = new Vector2(EdgeSheet.Side, EdgeSheet.Side);
+            slot.EdgeWidth = width;
+            slot.EdgeFrame = -1;
+        }
+        var frame = EdgeFrameOf(debuff.SecondsLeft / debuff.FullSeconds, style.SwipeCounterClockwise);
+        if (slot.EdgeFrame != frame)
+        {
+            var (u, v) = EdgeSheet.Place(frame);
+            slot.Edge.TextureCoordinates = new Vector2(u, v);
+            slot.EdgeFrame = frame;
+        }
+        Look(slot.Edge, place, size, k, style.EdgeColor);
+        slot.Edge.IsVisible = true;
+    }
+
+    // The same for a normal and a reversed swipe: only the covered side differs.
+    public static int EdgeFrameOf(float left, bool counterClockwise)
+    {
+        var gone = 1f - Math.Clamp(left, 0f, 1f);
+        return SwipeSheet.FrameOf(counterClockwise ? 1f - gone : gone);
     }
 }

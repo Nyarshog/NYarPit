@@ -5,7 +5,7 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace SamplePlugin.Windows;
 
-// Trackers > "Unlock positions": a frame around each tracker, and a name bar above each group, to drag with the mouse.
+// Trackers and Unit Frames > "Unlock positions": a frame around each tracker, and a name bar above each group, to drag with the mouse.
 // Only the frames are drawn here (ImGui); the trackers themselves are native.
 public sealed class TrackerMover(Plugin plugin)
 {
@@ -16,6 +16,19 @@ public sealed class TrackerMover(Plugin plugin)
     private bool moved;
 
     public void Draw()
+    {
+        DrawUnitFrame();
+        DrawTrackers();
+    }
+
+    private void DrawUnitFrame()
+    {
+        var frame = plugin.Configuration.UnitFramePlayer;
+        if (plugin.UnitFrames.Unlocked && plugin.UnitFrames.PlayerShown)
+            Handle("unitplayer", "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + new Vector2(frame.X, frame.Y), new Vector2(frame.Width, frame.Height), FrameColor, (x, y) => { frame.X += x; frame.Y += y; });
+    }
+
+    private void DrawTrackers()
     {
         var config = plugin.Configuration;
         if (!plugin.Trackers.Unlocked || !config.TrackersEnabled || plugin.Trackers.Failed || RuleEngine.CurrentJob() == "")

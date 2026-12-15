@@ -153,6 +153,10 @@ public class Configuration : IPluginConfiguration
     // Auras tab on/off as a whole module.
     public bool AurasEnabled { get; set; } = true;
 
+    // Unit Frames tab: the module switch, and one set of settings per frame (UnitFrames).
+    public bool UnitFramesEnabled { get; set; } = true;
+    public UnitFrame UnitFramePlayer { get; set; } = new();
+
     // Misc. tab: the module switch, and actions on the character under the mouse (MouseoverCast).
     public bool MiscEnabled { get; set; } = true;
     public bool MiscMouseoverCast { get; set; } = false;

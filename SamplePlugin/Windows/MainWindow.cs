@@ -54,7 +54,7 @@ public partial class MainWindow : Window, IDisposable
         jumpedToCurrentJob.Clear();
     }
 
-    public override void OnClose() => plugin.Trackers.Unlocked = false;
+    public override void OnClose() => plugin.Trackers.Unlocked = plugin.UnitFrames.Unlocked = false;
 
     public override void Draw()
     {
@@ -78,7 +78,11 @@ public partial class MainWindow : Window, IDisposable
             ImGui.EndTabItem();
         }
 
-        DrawComingLater("Unit Frames");
+        if (ImGui.BeginTabItem("Unit Frames"))
+        {
+            DrawUnitFrames();
+            ImGui.EndTabItem();
+        }
         if (ImGui.BeginTabItem("Auras"))
         {
             DrawAuras();

@@ -57,7 +57,10 @@ public sealed class Plugin : IDalamudPlugin
     public GlowPieceLab GlowPieceLab { get; init; }
     public GlowPieces GlowPieces { get; init; }
     public HotbarBars HotbarBars { get; init; }
+    public OverlayWindows OverlayWindows { get; init; }
     public Trackers Trackers { get; init; }
+    public UnitFrames UnitFrames { get; init; }
+    public GameBarsHider GameBarsHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
     public StatusInfoInspector StatusInfoInspector { get; init; }
     public HotbarCooldowns HotbarCooldowns { get; init; }
@@ -73,14 +76,18 @@ public sealed class Plugin : IDalamudPlugin
         RuleEngine = new RuleEngine();
         HotbarGlow = new HotbarGlow(this);
         GlowPieces = new GlowPieces();
+        // The game keeps running while this is being made: whatever NativeHighlight uses every frame comes before it.
+        SlotLocator = new SlotLocator();
+        NativeTint = new NativeTint();
         NativeHighlight = new NativeHighlight(this);
         HotbarInspector = new HotbarInspector(this);
-        SlotLocator = new SlotLocator();
         HotbarBars = new HotbarBars(this); // after NativeHighlight: glows first each frame
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
-        NativeTint = new NativeTint();
         CostHider = new CostHider(this);
+        OverlayWindows = new OverlayWindows();
         Trackers = new Trackers(this);
+        UnitFrames = new UnitFrames(this);
+        GameBarsHider = new GameBarsHider(this);
         MouseoverCast = new MouseoverCast(this);
         StatusInfoInspector = new StatusInfoInspector();
         TooltipInspector = new TooltipInspector();
@@ -166,12 +173,15 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => HotbarCooldowns.Dispose(), "hotbar cooldowns");
         RunOnMainThread(() => TooltipActionId.Dispose(), "tooltip action ID");
         RunOnMainThread(() => TargetArrowHider.Dispose(), "target arrow");
+        RunOnMainThread(() => GameBarsHider.Dispose(), "game's HP and MP bars");
         RunOnMainThread(() => NameplateBars.Dispose(), "nameplate bars");
 
         // Our own native pieces next: remove them, then shut KamiToolKit down. Both must run on the game's main thread.
         RunOnMainThread(() =>
         {
+            UnitFrames.Dispose();
             Trackers.Dispose();
+            OverlayWindows.Dispose();
             HotbarBars.Dispose();
             GlowPieces.Dispose();
             GlowPieceLab.Dispose();

@@ -192,6 +192,10 @@ public class NameplateDebuffs
     public bool SwipeReversed { get; set; } = false;
     public bool SwipeCounterClockwise { get; set; } = false;
     public Vector4 SwipeColor { get; set; } = new(0f, 0f, 0f, 0.8f);
+    // Trackers only: the line on the moving side of the swipe. Also shows without the swipe.
+    public bool Edge { get; set; } = false;
+    public Vector4 EdgeColor { get; set; } = new(1f, 1f, 1f, 1f);
+    public int EdgeWidth { get; set; } = 2;
 }
 
 public class NameplateStyle

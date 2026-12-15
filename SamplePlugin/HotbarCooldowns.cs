@@ -483,13 +483,14 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         return true;
     }
 
-    // The game's own countdown, word for word. "" = none. The same piece shows the resource cost in a smaller form.
+    // The game's own countdown, with 90 as 1:30. "" = none. The same piece shows the resource cost in a smaller form.
     private static string CountdownOf(AtkComponentBase* component)
     {
         var node = NodeLab.FindNode(&component->UldManager, CountdownId);
-        return node == null || node->Type != NodeType.Text || !node->IsVisible() || CostHider.IsCostLine(node)
-            ? ""
-            : ((AtkTextNode*)node)->NodeText.ToString().Trim();
+        if (node == null || node->Type != NodeType.Text || !node->IsVisible() || CostHider.IsCostLine(node))
+            return "";
+        var shown = ((AtkTextNode*)node)->NodeText.ToString().Trim();
+        return int.TryParse(shown, out var seconds) && seconds >= 60 ? DebuffReader.TimeText(seconds) : shown;
     }
 
     private string ChargesOf(AtkComponentBase* component)

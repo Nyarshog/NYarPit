@@ -85,6 +85,8 @@ public sealed unsafe class MouseoverCast : IDisposable
         var pronouns = PronounModule.Instance();
         var targets = TargetSystem.Instance();
         var hovered = pronouns == null ? null : pronouns->UiMouseOverTarget;
+        if (hovered == null && plugin.UnitFrames.PlayerHovered && Plugin.ObjectTable.LocalPlayer is { } me)
+            hovered = (GameObject*)me.Address; // our own player frame
         if (hovered == null && targets != null)
             hovered = targets->MouseOverNameplateTarget != null ? targets->MouseOverNameplateTarget : targets->MouseOverTarget;
         if (hovered == null)

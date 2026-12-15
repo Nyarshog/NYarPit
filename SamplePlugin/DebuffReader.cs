@@ -138,12 +138,18 @@ public static class DebuffReader
         }
     }
 
-    // Short, like the game: 12, 3m, 1h.
-    public static string TimeText(float seconds) => seconds switch
+    // 12, 1:30, 12m (10 minutes and more), 1h. Rounded up, like the game.
+    public static string TimeText(float seconds)
     {
-        <= 0f => "",
-        < 60f => $"{(int)MathF.Ceiling(seconds)}",
-        < 3600f => $"{(int)(seconds / 60f)}m",
-        _ => $"{(int)(seconds / 3600f)}h",
-    };
+        if (seconds <= 0f)
+            return "";
+        var whole = (int)MathF.Ceiling(seconds);
+        return whole switch
+        {
+            < 60 => $"{whole}",
+            < 600 => $"{whole / 60}:{whole % 60:00}",
+            < 3600 => $"{whole / 60}m",
+            _ => $"{whole / 3600}h",
+        };
+    }
 }

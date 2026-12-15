@@ -449,6 +449,14 @@ public partial class MainWindow
         if (tracker.Kind == TrackerKind.Bar)
             ImGui.TextDisabled(tracker.Bar.ShowIcon ? "The swipe is on the bar's icon." : "The swipe is on the bar's icon, which is switched off (Display).");
         var changed = SwipeLook(tracker.Look);
+        var look = tracker.Look;
+        changed |= Checkbox("Edge (a line on the moving side)", () => look.Edge, v => look.Edge = v);
+        using (ImRaii.Disabled(!look.Edge))
+        using (ImRaii.PushIndent())
+        {
+            changed |= Color("Edge color", () => look.EdgeColor, v => look.EdgeColor = v);
+            changed |= SliderInt("Edge width", () => look.EdgeWidth, v => look.EdgeWidth = Math.Clamp(v, 1, 8), 1, 8, scale);
+        }
         var isAmount = tracker.Source.Type == ConditionType.Gauge;
         var full = tracker.Full;
         ImGui.Spacing();

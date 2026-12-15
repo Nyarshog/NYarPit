@@ -61,8 +61,6 @@ public sealed unsafe class Trackers : IDisposable
     private readonly Dictionary<Tracker, Entry> entries = [];
     private readonly HashSet<string> loggedErrors = [];
     private readonly Dictionary<string, uint> pictures = new(StringComparer.OrdinalIgnoreCase);
-    private OverlayController? controller;
-    private bool failed;
 
     // Not settings. Unlocked: all show, and TrackerMover lets them be dragged.
     public bool Unlocked;
@@ -85,19 +83,11 @@ public sealed unsafe class Trackers : IDisposable
         Plugin.Framework.Update -= OnUpdate;
         Plugin.AddonLifecycle.UnregisterListener(OnWindowsClosing);
         RemoveAll();
-        try
-        {
-            controller?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Plugin.Log.Error(ex, "Trackers: closing down failed.");
-        }
         icons.Dispose();
         texts.Dispose();
     }
 
-    public bool Failed => failed;
+    public bool Failed => plugin.OverlayWindows.Failed;
 
     // Called by the settings window while it shows this tracker or group.
     public void Preview(string id) => (previewed, previewedAt) = (id, Environment.TickCount64);
@@ -118,7 +108,7 @@ public sealed unsafe class Trackers : IDisposable
     {
         var config = plugin.Configuration;
         var job = RuleEngine.CurrentJob();
-        if (!config.TrackersEnabled || failed || !Plugin.KamiReady || job == "" || Plugin.ObjectTable.LocalPlayer == null)
+        if (!config.TrackersEnabled || Failed || !Plugin.KamiReady || job == "" || Plugin.ObjectTable.LocalPlayer == null)
         {
             RemoveAll();
             return;
@@ -486,18 +476,6 @@ public sealed unsafe class Trackers : IDisposable
 
     private Entry Create(Tracker tracker, (bool ClickThrough, OverlayLayer Layer, TrackerKind Kind, int Order) made)
     {
-        if (controller == null)
-        {
-            controller = new OverlayController();
-            controller.EnableAsync().ContinueWith(t =>
-            {
-                if (t.Exception == null)
-                    return;
-                failed = true;
-                Plugin.Log.Error(t.Exception, "Trackers: KamiToolKit could not open its windows.");
-            });
-        }
-
         var entry = new Entry { Node = new TrackerNode(made.Layer) { Size = tracker.ScreenSize() }, Made = made };
         entries[tracker] = entry; // first, so it is cleaned up if something below fails
         if (!tracker.ClickThrough)
@@ -507,7 +485,7 @@ public sealed unsafe class Trackers : IDisposable
             entry.ClickZone.TextTooltip = new Lumina.Text.SeStringBuilder().Append(tracker.Name).ToReadOnlySeString();
             entry.ClickZone.AttachNode(entry.Node);
         }
-        controller.AddNode(entry.Node);
+        plugin.OverlayWindows.Add(entry.Node);
         return entry;
     }
 
@@ -601,7 +579,7 @@ public sealed unsafe class Trackers : IDisposable
             foreach (var holder in entry.Holders.Values)
                 holder.Dispose();
             entry.ClickZone?.Dispose();
-            controller?.RemoveNode(entry.Node);
+            plugin.OverlayWindows.Remove(entry.Node);
         }
         catch (Exception ex)
         {
