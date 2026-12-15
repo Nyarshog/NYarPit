@@ -15,6 +15,80 @@ public enum NameplateType
     FriendlyPlayer = 3,
 }
 
+// How a kind of nameplate is shown. Saved in the settings file (like the enums below): never reorder, only add at the end.
+public enum NameplateMode
+{
+    Nameplate = 0, // HP bar with texts and icon
+    TextOnly = 1,  // name (and title), no HP bar
+}
+
+public enum NameplateTextContent
+{
+    Name = 0,
+    Level = 1,
+    HpPercent = 2,
+}
+
+public enum NameplateIconAnchor
+{
+    BarLeft = 0,
+    BarRight = 1,
+    LeftTextLeft = 2,
+    LeftTextRight = 3,
+    RightTextLeft = 4,
+    RightTextRight = 5,
+}
+
+// Nameplate > Left text / Right text.
+public class NameplateText
+{
+    public bool Show { get; set; } = true;
+    public NameplateTextContent Content { get; set; } = NameplateTextContent.Name;
+    public int Size { get; set; } = 14;
+    // Gap from its edge of the healthbar.
+    public int Inset { get; set; } = 4;
+    public Vector4 Color { get; set; } = new(1f, 1f, 1f, 1f);
+    public Vector4 OutlineColor { get; set; } = new(0f, 0f, 0f, 1f);
+    // Content = Name only. Names longer than ShortenOver letters: "Molten P.".
+    public bool ShortenNames { get; set; } = false;
+    public int ShortenOver { get; set; } = 12;
+}
+
+// Nameplate > Icon. Square, as tall as the healthbar at 100%, then moved by X/Y.
+public class NameplateIcon
+{
+    public bool Show { get; set; } = true;
+    public int ScalePercent { get; set; } = 100;
+    public int X { get; set; } = 0;
+    public int Y { get; set; } = 0;
+    public NameplateIconAnchor Anchor { get; set; } = NameplateIconAnchor.BarLeft;
+}
+
+// The whole Text only mode.
+public class NameplateTextOnly
+{
+    // Middle of the name.
+    public int X { get; set; } = 144;
+    public int Y { get; set; } = 92;
+    public bool FixedSize { get; set; } = true;
+    public bool AlwaysInFront { get; set; } = true;
+    public int Size { get; set; } = 14;
+    public Vector4 Color { get; set; } = new(1f, 1f, 1f, 1f);
+    public Vector4 OutlineColor { get; set; } = new(0f, 0f, 0f, 1f);
+    // Player tabs only.
+    public bool UseJobColor { get; set; } = false;
+    public JobColorMode JobColorMode { get; set; } = JobColorMode.Role;
+    public bool ShortenNames { get; set; } = false;
+    public int ShortenOver { get; set; } = 12;
+
+    // Player tabs only.
+    public bool ShowTag { get; set; } = false;
+    public bool TagBefore { get; set; } = false;
+    public bool ShowTitle { get; set; } = false;
+    public bool ShowIcon { get; set; } = true;
+    public bool IconAfter { get; set; } = false;
+}
+
 // Everything one kind of nameplate can look like (one Nameplates sub-tab).
 // Positions and sizes in plate units (a plate is 288x112; the game's bar background is at (78,96) 132x16).
 public class NameplateStyle
@@ -38,6 +112,7 @@ public class NameplateStyle
     // In front of walls and obstacles (the game hides untargeted plates behind them).
     public bool AlwaysInFront { get; set; } = true;
 
+    // OLD shared text and icon settings, only copied once into the elements below (MakeElements).
     public int TextSize { get; set; } = 14;
     public int TextInset { get; set; } = 4;
     public int IconGap { get; set; } = 2;
@@ -47,6 +122,56 @@ public class NameplateStyle
     // Names longer than ShortenOver letters: first word kept, the others become initials ("Molten P.").
     public bool ShortenNames { get; set; } = false;
     public int ShortenOver { get; set; } = 12;
+
+    public NameplateMode Mode { get; set; } = NameplateMode.Nameplate;
+    public NameplateText LeftText { get; set; } = new() { Content = NameplateTextContent.Name };
+    public NameplateText RightText { get; set; } = new() { Content = NameplateTextContent.Level };
+    public NameplateIcon Icon { get; set; } = new();
+    public NameplateTextOnly TextOnly { get; set; } = new();
+
+    public bool IsFixedSize() => Mode == NameplateMode.TextOnly ? TextOnly.FixedSize : FixedSize;
+    public bool IsInFront() => Mode == NameplateMode.TextOnly ? TextOnly.AlwaysInFront : AlwaysInFront;
+
+    // Gap between the icon and what it is anchored to, before the X setting.
+    public const int BaseIconGap = 2;
+
+    // Once: text and icon settings from before the separate elements (2026-12-15) go into each element. True = moved.
+    public bool ElementsMade { get; set; } = false;
+
+    public bool MakeElements()
+    {
+        if (ElementsMade)
+            return false;
+
+        foreach (var text in new[] { LeftText, RightText })
+        {
+            text.Size = TextSize;
+            text.Inset = TextInset;
+            text.Color = TextColor;
+            text.OutlineColor = TextOutlineColor;
+            text.ShortenNames = ShortenNames;
+            text.ShortenOver = ShortenOver;
+        }
+
+        // The icon was IconGap left of the bar.
+        Icon.X = BaseIconGap - IconGap;
+
+        // Text only starts where the bar was.
+        TextOnly.X = X + Width / 2;
+        TextOnly.Y = Y + Height / 2;
+        TextOnly.FixedSize = FixedSize;
+        TextOnly.AlwaysInFront = AlwaysInFront;
+        TextOnly.Size = TextSize;
+        TextOnly.Color = TextColor;
+        TextOnly.OutlineColor = TextOutlineColor;
+        TextOnly.UseJobColor = UseJobColor;
+        TextOnly.JobColorMode = JobColorMode;
+        TextOnly.ShortenNames = ShortenNames;
+        TextOnly.ShortenOver = ShortenOver;
+
+        ElementsMade = true;
+        return true;
+    }
 }
 
 // Read-only: decides which kind a nameplate is.

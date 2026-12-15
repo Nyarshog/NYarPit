@@ -223,6 +223,11 @@ public class Configuration : IPluginConfiguration
         UpgradeConditions();
         FillGaugeFields();
         MakeNameplateStyles();
+        var moved = false;
+        foreach (var type in Enum.GetValues<NameplateType>())
+            moved |= NameplateStyleOf(type).MakeElements();
+        if (moved)
+            Save();
 
         if (Presets.Count == 0)
         {

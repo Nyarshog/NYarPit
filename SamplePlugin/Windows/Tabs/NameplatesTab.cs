@@ -9,6 +9,7 @@ namespace SamplePlugin.Windows;
 // Nameplates tab: our own nameplates inside the game's (NameplateBars).
 // Layout: "Replace the game's nameplates" (the whole module), then one sub-tab per kind of character,
 // each with its own on/off switch and its own full set of settings (NameplateStyle).
+// Inside: choose Nameplate (Healthbar, Left text, Right text, Icon) or Text only (Name with FC tag, Title, Icon).
 public partial class MainWindow
 {
     private const ImGuiColorEditFlags NpColorFlags = ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar;
@@ -62,70 +63,21 @@ public partial class MainWindow
         return changed;
     }
 
+    // Two choices, each a fold with its choice button before the label: Nameplate (HP bar) or Text only.
+    // Picking one opens its fold and closes the other; the one not picked is greyed out.
     private static bool DrawNameplateStyle(NameplateStyle style, bool isPlayer)
     {
-        var scale = ImGuiHelpers.GlobalScale;
         var changed = false;
+        NameplateMode? picked = null;
 
-        if (ImGui.CollapsingHeader("Rectangle (HP)", ImGuiTreeNodeFlags.DefaultOpen))
+        ImGui.Spacing();
+        changed |= ModeFold("Nameplate", NameplateMode.Nameplate, style, ref picked, () => DrawBarMode(style, isPlayer));
+        changed |= ModeFold("Text only", NameplateMode.TextOnly, style, ref picked, () => DrawTextOnlyMode(style.TextOnly, isPlayer));
+
+        if (picked is { } mode)
         {
-            using var indent = ImRaii.PushIndent();
-            changed |= Checkbox("Same size at any distance", () => style.FixedSize, v => style.FixedSize = v);
-            ImGui.SameLine();
-            ImGui.TextDisabled("(off: shrinks with distance like the game's)");
-            changed |= Checkbox("In front of obstacles", () => style.AlwaysInFront, v => style.AlwaysInFront = v);
-            ImGui.SameLine();
-            ImGui.TextDisabled("(off: walls and objects hide nameplates you have not targeted, like the game)");
-            ImGui.TextDisabled("Size and place, in plate units (a plate is 288x112).");
-            changed |= SliderInt("X", () => style.X, v => style.X = v, -100, 300, scale);
-            changed |= SliderInt("Y", () => style.Y, v => style.Y = v, -50, 200, scale);
-            changed |= SliderInt("Width", () => style.Width, v => style.Width = v, 4, 400, scale);
-            changed |= SliderInt("Height", () => style.Height, v => style.Height = v, 2, 100, scale);
-            changed |= SliderInt("Border (inner gap)", () => style.Padding, v => style.Padding = v, 0, 20, scale);
-            if (ImGui.Button("Default size and place"))
-            {
-                style.X = 44;
-                style.Y = 80;
-                style.Width = 200;
-                style.Height = 24;
-                changed = true;
-            }
-
-            changed |= Color("Background", () => style.BackColor, v => style.BackColor = v);
-            ImGui.SameLine();
-            var jobColor = isPlayer && style.UseJobColor;
-            using (ImRaii.Disabled(jobColor))
-                changed |= Color("Fill", () => style.FillColor, v => style.FillColor = v);
-
-            if (isPlayer)
-            {
-                changed |= Checkbox("Color by role or job", () => style.UseJobColor, v => style.UseJobColor = v);
-                ImGui.SameLine();
-                ImGui.TextDisabled("(replaces the Fill color)");
-                using var off = ImRaii.Disabled(!style.UseJobColor);
-                using var indentMode = ImRaii.PushIndent();
-                changed |= ModeButton(style, "Role", JobColorMode.Role);
-                ImGui.SameLine();
-                changed |= ModeButton(style, "Job (FF Logs colors)", JobColorMode.Job);
-            }
-        }
-
-        if (ImGui.CollapsingHeader("Text and icon", ImGuiTreeNodeFlags.DefaultOpen))
-        {
-            using var indent = ImRaii.PushIndent();
-            changed |= SliderInt("Text size", () => style.TextSize, v => style.TextSize = v, 6, 64, scale);
-            changed |= SliderInt("Text gap from the edges", () => style.TextInset, v => style.TextInset = v, 0, 40, scale);
-            changed |= SliderInt("Gap between icon and rectangle", () => style.IconGap, v => style.IconGap = v, -20, 40, scale);
-            changed |= Color("Text", () => style.TextColor, v => style.TextColor = v);
-            ImGui.SameLine();
-            changed |= Color("Text outline", () => style.TextOutlineColor, v => style.TextOutlineColor = v);
-
-            ImGui.Spacing();
-            changed |= Checkbox("Shorten long names", () => style.ShortenNames, v => style.ShortenNames = v);
-            ImGui.SameLine();
-            ImGui.TextDisabled("(\"Molten Phoebad\" -> \"Molten P.\")");
-            if (style.ShortenNames)
-                changed |= SliderInt("Shorten names longer than (letters)", () => style.ShortenOver, v => style.ShortenOver = v, 1, 40, scale);
+            style.Mode = mode;
+            changed = true;
         }
 
         ImGui.Spacing();
@@ -133,11 +85,235 @@ public partial class MainWindow
         return changed;
     }
 
-    private static bool ModeButton(NameplateStyle style, string label, JobColorMode mode)
+    private static bool ModeFold(string label, NameplateMode mode, NameplateStyle style, ref NameplateMode? picked, Func<bool> draw)
     {
-        if (!ImGui.RadioButton(label, style.JobColorMode == mode))
+        ImGui.PushID(label);
+        var isOn = style.Mode == mode;
+        if (ImGui.RadioButton("##choose", isOn) && !isOn)
+            picked = mode;
+        ImGui.SameLine();
+
+        // Follow the choice when it changes (and when the tab is first shown); in between, fold and unfold freely.
+        var storage = ImGui.GetStateStorage();
+        var seenId = ImGui.GetID("seen");
+        var seenNow = isOn ? 1 : 2;
+        if (storage.GetInt(seenId, 0) != seenNow)
+        {
+            storage.SetInt(seenId, seenNow);
+            ImGui.SetNextItemOpen(isOn, ImGuiCond.Always);
+        }
+
+        var changed = false;
+        if (ImGui.CollapsingHeader(label))
+        {
+            using var indent = ImRaii.PushIndent();
+            using var off = ImRaii.Disabled(!isOn);
+            changed = draw();
+            ImGui.Spacing();
+        }
+        ImGui.PopID();
+        return changed;
+    }
+
+    // A fold for one element. With get/set: its on/off box sits before the label, and off greys out what is inside.
+    private static bool ElementFold(string label, Func<bool>? get, Action<bool>? set, Func<bool> draw)
+    {
+        ImGui.PushID(label);
+        var changed = false;
+        if (get != null && set != null)
+        {
+            changed |= Checkbox("##show", get, set);
+            ImGui.SameLine();
+        }
+
+        if (ImGui.CollapsingHeader(label))
+        {
+            using var indent = ImRaii.PushIndent();
+            using var off = ImRaii.Disabled(get != null && !get());
+            changed |= draw();
+            ImGui.Spacing();
+        }
+        ImGui.PopID();
+        return changed;
+    }
+
+    // ---------- Nameplate ----------
+
+    private static bool DrawBarMode(NameplateStyle style, bool isPlayer)
+    {
+        var changed = false;
+        changed |= ElementFold("Healthbar", null, null, () => DrawHealthbar(style, isPlayer));
+        changed |= ElementFold("Left text", () => style.LeftText.Show, v => style.LeftText.Show = v, () => DrawBarText(style.LeftText));
+        changed |= ElementFold("Right text", () => style.RightText.Show, v => style.RightText.Show = v, () => DrawBarText(style.RightText));
+        changed |= ElementFold("Icon", () => style.Icon.Show, v => style.Icon.Show = v, () => DrawBarIcon(style.Icon));
+        return changed;
+    }
+
+    private static bool DrawHealthbar(NameplateStyle style, bool isPlayer)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var changed = DrawDistanceOptions(() => style.FixedSize, v => style.FixedSize = v, () => style.AlwaysInFront, v => style.AlwaysInFront = v);
+        ImGui.TextDisabled("Size and place, in plate units (a plate is 288x112).");
+        changed |= SliderInt("X", () => style.X, v => style.X = v, -100, 300, scale);
+        changed |= SliderInt("Y", () => style.Y, v => style.Y = v, -50, 200, scale);
+        changed |= SliderInt("Width", () => style.Width, v => style.Width = v, 4, 400, scale);
+        changed |= SliderInt("Height", () => style.Height, v => style.Height = v, 2, 100, scale);
+        changed |= SliderInt("Border (inner gap)", () => style.Padding, v => style.Padding = v, 0, 20, scale);
+        if (ImGui.Button("Default size and place"))
+        {
+            style.X = 44;
+            style.Y = 80;
+            style.Width = 200;
+            style.Height = 24;
+            changed = true;
+        }
+
+        changed |= Color("Background", () => style.BackColor, v => style.BackColor = v);
+        ImGui.SameLine();
+        using (ImRaii.Disabled(isPlayer && style.UseJobColor))
+            changed |= Color("Fill", () => style.FillColor, v => style.FillColor = v);
+        if (isPlayer)
+            changed |= DrawJobColor("(replaces the Fill color)", () => style.UseJobColor, v => style.UseJobColor = v, () => style.JobColorMode, v => style.JobColorMode = v);
+        return changed;
+    }
+
+    private static bool DrawBarText(NameplateText text)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var changed = false;
+        changed |= Choice("Name", NameplateTextContent.Name, () => text.Content, v => text.Content = v);
+        ImGui.SameLine();
+        changed |= Choice("Level", NameplateTextContent.Level, () => text.Content, v => text.Content = v);
+        ImGui.SameLine();
+        changed |= Choice("HP %", NameplateTextContent.HpPercent, () => text.Content, v => text.Content = v);
+
+        changed |= SliderInt("Text size", () => text.Size, v => text.Size = v, 6, 64, scale);
+        changed |= SliderInt("Gap from the edge", () => text.Inset, v => text.Inset = v, 0, 100, scale);
+        changed |= Color("Text", () => text.Color, v => text.Color = v);
+        ImGui.SameLine();
+        changed |= Color("Text outline", () => text.OutlineColor, v => text.OutlineColor = v);
+        if (text.Content == NameplateTextContent.Name)
+            changed |= DrawShorten(() => text.ShortenNames, v => text.ShortenNames = v, () => text.ShortenOver, v => text.ShortenOver = v);
+        return changed;
+    }
+
+    private static bool DrawBarIcon(NameplateIcon icon)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var changed = false;
+
+        ImGui.Text("Healthbar:");
+        ImGui.SameLine(100 * scale + ImGui.GetCursorPosX());
+        changed |= Choice("Left##bar", NameplateIconAnchor.BarLeft, () => icon.Anchor, v => icon.Anchor = v);
+        ImGui.SameLine();
+        changed |= Choice("Right##bar", NameplateIconAnchor.BarRight, () => icon.Anchor, v => icon.Anchor = v);
+
+        ImGui.Text("Left text:");
+        ImGui.SameLine(100 * scale + ImGui.GetCursorPosX());
+        changed |= Choice("Left##lt", NameplateIconAnchor.LeftTextLeft, () => icon.Anchor, v => icon.Anchor = v);
+        ImGui.SameLine();
+        changed |= Choice("Right##lt", NameplateIconAnchor.LeftTextRight, () => icon.Anchor, v => icon.Anchor = v);
+
+        ImGui.Text("Right text:");
+        ImGui.SameLine(100 * scale + ImGui.GetCursorPosX());
+        changed |= Choice("Left##rt", NameplateIconAnchor.RightTextLeft, () => icon.Anchor, v => icon.Anchor = v);
+        ImGui.SameLine();
+        changed |= Choice("Right##rt", NameplateIconAnchor.RightTextRight, () => icon.Anchor, v => icon.Anchor = v);
+
+        changed |= SliderInt("Scale (%)", () => icon.ScalePercent, v => icon.ScalePercent = Math.Max(1, v), 10, 400, scale);
+        changed |= SliderInt("X", () => icon.X, v => icon.X = v, -200, 200, scale);
+        changed |= SliderInt("Y", () => icon.Y, v => icon.Y = v, -100, 100, scale);
+        ImGui.TextDisabled("100% = as tall as the healthbar. X and Y move it from where it is anchored.");
+        return changed;
+    }
+
+    // ---------- Text only ----------
+
+    private static bool DrawTextOnlyMode(NameplateTextOnly style, bool isPlayer)
+    {
+        var changed = false;
+        changed |= ElementFold("Name", null, null, () => DrawTextOnlyName(style, isPlayer));
+        changed |= Checkbox("Title", () => style.ShowTitle, v => style.ShowTitle = v);
+        changed |= ElementFold("Icon", () => style.ShowIcon, v => style.ShowIcon = v, () =>
+        {
+            var c = Choice("Before the name", false, () => style.IconAfter, v => style.IconAfter = v);
+            ImGui.SameLine();
+            return c | Choice("After the name", true, () => style.IconAfter, v => style.IconAfter = v);
+        });
+        return changed;
+    }
+
+    private static bool DrawTextOnlyName(NameplateTextOnly style, bool isPlayer)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var changed = DrawDistanceOptions(() => style.FixedSize, v => style.FixedSize = v, () => style.AlwaysInFront, v => style.AlwaysInFront = v);
+        ImGui.TextDisabled("Middle of the name, in plate units (a plate is 288x112).");
+        changed |= SliderInt("X", () => style.X, v => style.X = v, -100, 400, scale);
+        changed |= SliderInt("Y", () => style.Y, v => style.Y = v, -50, 200, scale);
+        changed |= SliderInt("Text size", () => style.Size, v => style.Size = v, 6, 64, scale);
+        using (ImRaii.Disabled(isPlayer && style.UseJobColor))
+            changed |= Color("Text", () => style.Color, v => style.Color = v);
+        ImGui.SameLine();
+        changed |= Color("Text outline", () => style.OutlineColor, v => style.OutlineColor = v);
+        if (isPlayer)
+            changed |= DrawJobColor("(replaces the Text color)", () => style.UseJobColor, v => style.UseJobColor = v, () => style.JobColorMode, v => style.JobColorMode = v);
+        changed |= DrawShorten(() => style.ShortenNames, v => style.ShortenNames = v, () => style.ShortenOver, v => style.ShortenOver = v);
+
+        if (isPlayer)
+        {
+            changed |= ElementFold("FC tag", () => style.ShowTag, v => style.ShowTag = v, () =>
+            {
+                var c = Choice("Before the name", true, () => style.TagBefore, v => style.TagBefore = v);
+                ImGui.SameLine();
+                return c | Choice("After the name", false, () => style.TagBefore, v => style.TagBefore = v);
+            });
+        }
+        return changed;
+    }
+
+    // ---------- Shared pieces ----------
+
+    private static bool DrawDistanceOptions(Func<bool> getFixed, Action<bool> setFixed, Func<bool> getFront, Action<bool> setFront)
+    {
+        var changed = Checkbox("Same size at any distance", getFixed, setFixed);
+        ImGui.SameLine();
+        ImGui.TextDisabled("(off: shrinks with distance like the game's)");
+        changed |= Checkbox("In front of obstacles", getFront, setFront);
+        ImGui.SameLine();
+        ImGui.TextDisabled("(off: walls and objects hide nameplates you have not targeted, like the game)");
+        return changed;
+    }
+
+    private static bool DrawJobColor(string note, Func<bool> getOn, Action<bool> setOn, Func<JobColorMode> getMode, Action<JobColorMode> setMode)
+    {
+        var changed = Checkbox("Color by role or job", getOn, setOn);
+        ImGui.SameLine();
+        ImGui.TextDisabled(note);
+        using var off = ImRaii.Disabled(!getOn());
+        using var indent = ImRaii.PushIndent();
+        changed |= Choice("Role", JobColorMode.Role, getMode, setMode);
+        ImGui.SameLine();
+        changed |= Choice("Job (FF Logs colors)", JobColorMode.Job, getMode, setMode);
+        return changed;
+    }
+
+    private static bool DrawShorten(Func<bool> getOn, Action<bool> setOn, Func<int> getOver, Action<int> setOver)
+    {
+        var changed = Checkbox("Shorten long names", getOn, setOn);
+        ImGui.SameLine();
+        ImGui.TextDisabled("(\"Molten Phoebad\" -> \"Molten P.\")");
+        if (getOn())
+            changed |= SliderInt("Shorten names longer than (letters)", getOver, setOver, 1, 40, ImGuiHelpers.GlobalScale);
+        return changed;
+    }
+
+    // One button of a "pick one" group.
+    private static bool Choice<T>(string label, T value, Func<T> get, Action<T> set) where T : struct
+    {
+        var isOn = get().Equals(value);
+        if (!ImGui.RadioButton(label, isOn) || isOn)
             return false;
-        style.JobColorMode = mode;
+        set(value);
         return true;
     }
 

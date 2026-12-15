@@ -15,7 +15,7 @@ namespace SamplePlugin;
 // It never follows image/texture pointers (that crashed the hotbar Inspector, 2026-12-14).
 public unsafe class NameplateInspector : IDisposable
 {
-    private readonly record struct PlateInfo(ulong ObjectId, string Name, string Kind, nint PlateAddress, int IconId);
+    private readonly record struct PlateInfo(ulong ObjectId, string Name, string Kind, nint PlateAddress, int IconId, string Title, bool TitleAbove, string Tag);
 
     // Plate address -> who it belongs to. Refreshed by the nameplate service.
     private Dictionary<nint, PlateInfo> plates = new();
@@ -39,7 +39,8 @@ public unsafe class NameplateInspector : IDisposable
             foreach (var h in handlers)
             {
                 var name = h.GameObject?.Name.TextValue ?? "(no object)";
-                next[h.NamePlateObjectAddress] = new PlateInfo(h.GameObjectId, name, h.NamePlateKind.ToString(), h.NamePlateObjectAddress, h.NameIconId);
+                next[h.NamePlateObjectAddress] = new PlateInfo(h.GameObjectId, name, h.NamePlateKind.ToString(), h.NamePlateObjectAddress, h.NameIconId,
+                                                                h.DisplayTitle ? h.Title.TextValue.Trim() : "", h.IsPrefixTitle, h.FreeCompanyTag.TextValue.Trim());
             }
             plates = next;
         }
@@ -65,6 +66,12 @@ public unsafe class NameplateInspector : IDisposable
 
     // The icon the game shows left of the name on that plate (0 = none known).
     public int IconOf(nint plate) => plates.TryGetValue(plate, out var info) ? info.IconId : 0;
+
+    // The title the game shows for that plate ("" = none), and whether it goes above the name.
+    public (string Text, bool Above) TitleOf(nint plate) => plates.TryGetValue(plate, out var info) ? (info.Title, info.TitleAbove) : ("", false);
+
+    // The free company tag the game shows after the name, with its marks ("" = none).
+    public string TagOf(nint plate) => plates.TryGetValue(plate, out var info) ? info.Tag : "";
 
     public void Draw()
     {
@@ -169,6 +176,7 @@ public unsafe class NameplateInspector : IDisposable
         var sb = new StringBuilder();
         sb.AppendLine($"Plate #{index}: {info.Name} ({info.Kind}), object id {info.ObjectId:X}");
         sb.AppendLine(TypeLine(p, info.ObjectId));
+        sb.AppendLine($"  title=\"{info.Title}\" above={info.TitleAbove} fcTag=\"{info.Tag}\" iconId={info.IconId}");
         sb.AppendLine($"  kind={p->NamePlateKind} visible={p->IsVisible} clickThrough={p->ClickThrough} attackCursor={p->UseAttackCursor} textW/H={p->TextW}x{p->TextH} hpLabelState={p->HPLabelState}");
         sb.AppendLine("Named parts:");
         Line(sb, "  Name container", p->NameContainer);
