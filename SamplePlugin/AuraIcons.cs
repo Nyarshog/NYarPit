@@ -45,7 +45,7 @@ public sealed class DebuffSlot
     }
 }
 
-// Draws aura icons with our own pieces. Shared by the debuffs on nameplates and the Auras tab, so they look the same.
+// Draws aura icons with our own pieces. Shared by the debuffs on nameplates and the Trackers tab, so they look the same.
 public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
 {
     private static readonly Vector4 White = new(1f, 1f, 1f, 1f), Black = new(0f, 0f, 0f, 1f);
@@ -133,8 +133,9 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
             slot.HasPicture = false;
             if (squareIcons.Get(debuff.FirstIcon, debuff.MaxStacks) is { } pixels)
             {
-                square.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Bgra32(SquareIcons.Side, SquareIcons.Side), pixels, "N'yar'pit debuff"));
-                square.TextureSize = new Vector2(SquareIcons.Side, SquareIcons.Side);
+                var pixelSide = (int)MathF.Round(MathF.Sqrt(pixels.Length / 4f));
+                square.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Bgra32(pixelSide, pixelSide), pixels, "N'yar'pit debuff"));
+                square.TextureSize = new Vector2(pixelSide, pixelSide);
                 slot.HasPicture = true;
             }
         }

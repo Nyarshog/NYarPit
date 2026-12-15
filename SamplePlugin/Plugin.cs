@@ -42,6 +42,7 @@ public sealed class Plugin : IDalamudPlugin
     public readonly WindowSystem WindowSystem = new("SamplePlugin");
     private ConfigWindow ConfigWindow { get; init; }
     private MainWindow MainWindow { get; init; }
+    private TrackerMover TrackerMover { get; init; }
 
     public NativeTint NativeTint { get; init; }
     public CostHider CostHider { get; init; }
@@ -56,7 +57,7 @@ public sealed class Plugin : IDalamudPlugin
     public GlowPieceLab GlowPieceLab { get; init; }
     public GlowPieces GlowPieces { get; init; }
     public HotbarBars HotbarBars { get; init; }
-    public AuraTest AuraTest { get; init; }
+    public Trackers Trackers { get; init; }
     public StatusInfoInspector StatusInfoInspector { get; init; }
     public HotbarCooldowns HotbarCooldowns { get; init; }
 
@@ -78,7 +79,7 @@ public sealed class Plugin : IDalamudPlugin
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
         NativeTint = new NativeTint();
         CostHider = new CostHider(this);
-        AuraTest = new AuraTest(this);
+        Trackers = new Trackers(this);
         StatusInfoInspector = new StatusInfoInspector();
         TooltipInspector = new TooltipInspector();
         TooltipActionId = new TooltipActionId(this);
@@ -111,6 +112,7 @@ public sealed class Plugin : IDalamudPlugin
 
         ConfigWindow = new ConfigWindow(this);
         MainWindow = new MainWindow(this, goatImagePath);
+        TrackerMover = new TrackerMover(this);
 
         WindowSystem.AddWindow(ConfigWindow);
         WindowSystem.AddWindow(MainWindow);
@@ -122,6 +124,7 @@ public sealed class Plugin : IDalamudPlugin
 
         // Tell the UI system that we want our windows to be drawn through the window system
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
+        PluginInterface.UiBuilder.Draw += TrackerMover.Draw;
 
         // This adds a button to the plugin installer entry of this plugin which allows
         // toggling the display status of the configuration ui
@@ -165,7 +168,7 @@ public sealed class Plugin : IDalamudPlugin
         // Our own native pieces next: remove them, then shut KamiToolKit down. Both must run on the game's main thread.
         RunOnMainThread(() =>
         {
-            AuraTest.Dispose();
+            Trackers.Dispose();
             HotbarBars.Dispose();
             GlowPieces.Dispose();
             GlowPieceLab.Dispose();
@@ -180,6 +183,7 @@ public sealed class Plugin : IDalamudPlugin
         NativeTint.Dispose();
 
         PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
+        PluginInterface.UiBuilder.Draw -= TrackerMover.Draw;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         PluginInterface.UiBuilder.Draw -= HotbarGlow.Draw;

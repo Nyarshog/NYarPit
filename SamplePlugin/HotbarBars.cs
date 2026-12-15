@@ -116,7 +116,7 @@ public sealed unsafe class HotbarBars : IDisposable
         }
     }
 
-    private static BarValue TestValue()
+    public static BarValue TestValue()
     {
         const float Full = 20f;
         return new BarValue(true, Full - Environment.TickCount64 % 20_000 / 1000f, Full, true, "Test.");

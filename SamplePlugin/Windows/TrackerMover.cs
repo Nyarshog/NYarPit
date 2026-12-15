@@ -1,0 +1,91 @@
+using System;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
+
+namespace SamplePlugin.Windows;
+
+// Trackers > "Unlock positions": a frame around each tracker, and a name bar above each group, to drag with the mouse.
+// Only the frames are drawn here (ImGui); the trackers themselves are native.
+public sealed class TrackerMover(Plugin plugin)
+{
+    private const uint FrameColor = 0xFFFFFF00;   // cyan
+    private const uint GroupColor = 0xFF66FF66;   // green
+    private const uint BackColor = 0x80000000;
+    private Vector2 dragged; // less than a pixel so far
+    private bool moved;
+
+    public void Draw()
+    {
+        var config = plugin.Configuration;
+        if (!plugin.Trackers.Unlocked || !config.TrackersEnabled || plugin.Trackers.Failed || RuleEngine.CurrentJob() == "")
+            return;
+
+        var middle = ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle;
+        foreach (var group in config.TrackerGroups)
+        {
+            var place = middle + new Vector2(group.X, group.Y);
+            var above = 20f;
+            foreach (var tracker in config.Trackers)
+            {
+                if (tracker.GroupId != group.Id)
+                    continue;
+                above = MathF.Max(above, tracker.Look.Size / 2f);
+                if (group.Layout == TrackerLayout.Free)
+                    Handle(tracker.Id, "", place + new Vector2(tracker.X, tracker.Y), new Vector2(tracker.Look.Size), FrameColor, (x, y) => { tracker.X += x; tracker.Y += y; });
+            }
+
+            var label = ImGui.CalcTextSize(group.Name) + new Vector2(16f, 6f);
+            Handle(group.Id, group.Name, place - new Vector2(0f, above + 6f + label.Y / 2f), label, GroupColor, (x, y) => { group.X += x; group.Y += y; });
+        }
+
+        foreach (var tracker in config.Trackers)
+        {
+            if (!config.TrackerGroups.Exists(g => g.Id == tracker.GroupId))
+                Handle(tracker.Id, "", middle + new Vector2(tracker.X, tracker.Y), new Vector2(tracker.Look.Size), FrameColor, (x, y) => { tracker.X += x; tracker.Y += y; });
+        }
+    }
+
+    private void Handle(string id, string label, Vector2 center, Vector2 size, uint color, Action<int, int> move)
+    {
+        var corner = new Vector2(MathF.Round(center.X - size.X / 2f), MathF.Round(center.Y - size.Y / 2f));
+        ImGui.SetNextWindowPos(corner);
+        ImGui.SetNextWindowSize(size);
+        using var padding = ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        using var smallest = ImRaii.PushStyle(ImGuiStyleVar.WindowMinSize, Vector2.One);
+        if (ImGui.Begin($"###NYarPitMove{id}", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoSavedSettings
+                                               | ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoBringToFrontOnFocus))
+        {
+            ImGui.InvisibleButton("drag", size);
+            if (ImGui.IsItemHovered())
+                ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
+            if (ImGui.IsItemActivated())
+                dragged = Vector2.Zero;
+            if (ImGui.IsItemActive())
+            {
+                dragged += ImGui.GetIO().MouseDelta;
+                var step = new Vector2(MathF.Truncate(dragged.X), MathF.Truncate(dragged.Y));
+                if (step != Vector2.Zero)
+                {
+                    dragged -= step;
+                    move((int)step.X, (int)step.Y);
+                    moved = true;
+                }
+            }
+            if (ImGui.IsItemDeactivated() && moved)
+            {
+                moved = false;
+                plugin.Configuration.Save();
+            }
+
+            var list = ImGui.GetWindowDrawList();
+            if (label != "")
+            {
+                list.AddRectFilled(corner, corner + size, BackColor);
+                list.AddText(corner + new Vector2(8f, 3f), color, label);
+            }
+            list.AddRect(corner, corner + size, color);
+        }
+        ImGui.End();
+    }
+}

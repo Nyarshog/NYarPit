@@ -22,6 +22,8 @@ public unsafe class GlowPieces : IDisposable
     // Inside a slot: slot -> #3 -> #2 -> Res #12 (48x48), which holds the ants (#13). Our piece goes in there too.
     private const string AntsHolderPath = "3/2/12";
     private const float HolderSize = 48f;
+    // The icon's middle is 1 above the holder's middle (HotbarBars.IconMiddle).
+    private const float IconNudge = -1f;
 
     private class Entry
     {
@@ -108,7 +110,7 @@ public unsafe class GlowPieces : IDisposable
 
                 entry ??= Create(key, holder, preset, source);
                 if (entry != null)
-                    ApplyLook(entry, preset);
+                    ApplyLook(entry.Node, entry.Sheet, preset, new Vector2(HolderSize / 2f, HolderSize / 2f + IconNudge), 1f);
             }
             catch (Exception ex)
             {
@@ -127,16 +129,40 @@ public unsafe class GlowPieces : IDisposable
 
     private Entry? Create((int Hotbar, int Slot) key, AtkResNode* holder, AppearancePreset preset, string source)
     {
-        var node = new OwnPiece();
-        AntSheet.Sheet? sheet = null;
-        string what;
+        if (MakeNode(preset) is not { } made)
+            return null;
+        try
+        {
+            var entry = new Entry { Node = made.Node, Holder = (nint)holder, Source = source, Sheet = made.Sheet, Stamp = ++stamps };
+            ApplyLook(made.Node, made.Sheet, preset, new Vector2(HolderSize / 2f, HolderSize / 2f + IconNudge), 1f);
+            made.Node.AttachNode(holder);
 
+            pieces[key] = entry;
+            Plugin.Log.Verbose($"GlowPieces: added on hotbar {key.Hotbar} slot node {key.Slot} ({source}).");
+            return entry;
+        }
+        catch
+        {
+            made.Node.Dispose();
+            throw;
+        }
+    }
+
+    // A new piece with the preset's image, not attached yet. Null: no such image. Also used by Trackers.
+    public static (OwnPiece Node, AntSheet.Sheet? Sheet)? MakeNode(AppearancePreset preset)
+    {
+        var path = preset.ImagePath.Trim();
+        // Not logged (it would spam while typing a path): the Presets tab shows "found / not found" instead.
+        if (preset.ImageMode != GlowImageMode.BuiltInAnts && !ImageExists(path))
+            return null;
+
+        var node = new OwnPiece();
         try
         {
             if (preset.ImageMode == GlowImageMode.BuiltInAnts)
             {
                 // Draw the frame sheet (cached) and hand it to our node as a texture.
-                sheet = AntSheet.Get(AntSheet.KeyOf(preset));
+                var sheet = AntSheet.Get(AntSheet.KeyOf(preset));
                 var texture = Plugin.TextureProvider.CreateFromRaw(
                     RawImageSpecification.Rgba32(sheet.SheetWidth, sheet.SheetHeight), sheet.Pixels, "N'yar'pit ants");
 
@@ -145,41 +171,21 @@ public unsafe class GlowPieces : IDisposable
                 node.LoadTexture(texture);
                 node.TextureSize = new Vector2(sheet.FrameW, sheet.FrameH);
                 node.TextureCoordinates = Vector2.Zero;
-                what = $"built-in ants {AntSheet.KeyOf(preset)}";
+                return (node, sheet);
+            }
+
+            if (Path.IsPathRooted(path))
+            {
+                node.FitTexture = true;
+                node.TexturePath = path;
             }
             else
             {
-                var path = preset.ImagePath.Trim();
-
-                // Not logged (it would spam while typing a path): the Presets tab shows "found / not found" instead.
-                if (!ImageExists(path))
-                {
-                    node.Dispose();
-                    return null;
-                }
-
-                if (Path.IsPathRooted(path))
-                {
-                    node.FitTexture = true;
-                    node.TexturePath = path;
-                }
-                else
-                {
-                    node.TexturePath = path;
-                    node.TextureCoordinates = new Vector2(preset.U, preset.V);
-                    node.TextureSize = new Vector2(preset.TexWidth, preset.TexHeight);
-                }
-
-                what = path;
+                node.TexturePath = path;
+                node.TextureCoordinates = new Vector2(preset.U, preset.V);
+                node.TextureSize = new Vector2(preset.TexWidth, preset.TexHeight);
             }
-
-            var entry = new Entry { Node = node, Holder = (nint)holder, Source = source, Sheet = sheet, Stamp = ++stamps };
-            ApplyLook(entry, preset);
-            node.AttachNode(holder);
-
-            pieces[key] = entry;
-            Plugin.Log.Verbose($"GlowPieces: added on hotbar {key.Hotbar} slot node {key.Slot} ({what}).");
-            return entry;
+            return (node, null);
         }
         catch
         {
@@ -205,16 +211,14 @@ public unsafe class GlowPieces : IDisposable
         }
     }
 
-    // Only ever changes OUR piece.
-    private static void ApplyLook(Entry entry, AppearancePreset preset)
+    // Only ever changes OUR piece. middle: the middle of the icon. scale: 1 = a hotbar icon (40x40).
+    public static void ApplyLook(OwnPiece node, AntSheet.Sheet? sheet, AppearancePreset preset, Vector2 middle, float scale)
     {
-        var node = entry.Node;
-
         // Built-in ants: show the frame for this moment (flicking through frames makes them march).
-        if (entry.Sheet != null)
+        if (sheet != null)
         {
             var frame = AntSheet.CurrentFrame(preset.AntSpeed, preset.AntClockwise);
-            var (u, v) = AntSheet.FrameOrigin(entry.Sheet, frame);
+            var (u, v) = AntSheet.FrameOrigin(sheet, frame);
             if ((int)node.U != u || (int)node.V != v)
                 node.TextureCoordinates = new Vector2(u, v);
         }
@@ -228,7 +232,10 @@ public unsafe class GlowPieces : IDisposable
         if (node.Size != size)
             node.Size = size;
 
-        var position = new Vector2((HolderSize - size.X) / 2f + preset.OffsetX, (HolderSize - size.Y) / 2f + preset.OffsetY);
+        if (node.Scale != new Vector2(scale))
+            node.Scale = new Vector2(scale);
+
+        var position = middle + new Vector2(preset.OffsetX - size.X / 2f, preset.OffsetY - IconNudge - size.Y / 2f) * scale;
         if (node.Position != position)
             node.Position = position;
     }
@@ -250,7 +257,7 @@ public unsafe class GlowPieces : IDisposable
     }
 
     // What the piece is made from. If this changes, the piece is rebuilt.
-    private static string SourceOf(AppearancePreset p)
+    public static string SourceOf(AppearancePreset p)
         => p.ImageMode == GlowImageMode.BuiltInAnts
             ? $"ants|{AntSheet.KeyOf(p)}"
             : $"image|{p.ImagePath.Trim()}|{p.U},{p.V},{p.TexWidth},{p.TexHeight}";

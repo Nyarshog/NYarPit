@@ -209,7 +209,7 @@ public partial class MainWindow
         return changed;
     }
 
-    // The look of our aura icons: nameplate debuffs and Auras > Misc. place: the options for where the icons go.
+    // The look of the debuff icons. place: the options for where the icons go.
     private bool DrawAuraLook(NameplateDebuffs debuffs, bool canMark, int mostSize, Func<bool> place)
     {
         var scale = ImGuiHelpers.GlobalScale;
@@ -220,8 +220,7 @@ public partial class MainWindow
         using (ImRaii.Disabled(!debuffs.Square))
         using (ImRaii.PushIndent())
         {
-            changed |= SliderInt("Border", () => debuffs.Border, v => debuffs.Border = Math.Clamp(v, 0, 20), 0, 6, scale);
-            changed |= Color("Border color", () => debuffs.BorderColor, v => debuffs.BorderColor = v);
+            changed |= BorderLook(debuffs, scale);
             if (canMark)
             {
                 changed |= Checkbox("Other border for dispellable debuffs", () => debuffs.MarkDispellable, v => debuffs.MarkDispellable = v);
@@ -229,37 +228,54 @@ public partial class MainWindow
                 using (ImRaii.Disabled(!debuffs.MarkDispellable))
                     changed |= Color("##dispellable", () => debuffs.DispellableColor, v => debuffs.DispellableColor = v);
             }
-            changed |= Checkbox("Swipe for the time left", () => debuffs.Swipe, v => debuffs.Swipe = v);
-            using (ImRaii.Disabled(!debuffs.Swipe))
-            using (ImRaii.PushIndent())
-            {
-                changed |= Color("Swipe color", () => debuffs.SwipeColor, v => debuffs.SwipeColor = v);
-                changed |= Choice("Clockwise", false, () => debuffs.SwipeCounterClockwise, v => debuffs.SwipeCounterClockwise = v);
-                ImGui.SameLine();
-                changed |= Choice("Counter-clockwise", true, () => debuffs.SwipeCounterClockwise, v => debuffs.SwipeCounterClockwise = v);
-                changed |= Checkbox("Reversed (starts covered)", () => debuffs.SwipeReversed, v => debuffs.SwipeReversed = v);
-            }
+            changed |= SwipeLook(debuffs);
         }
         changed |= place();
-        changed |= ElementFold("Time left", () => debuffs.ShowTime, v => debuffs.ShowTime = v, () =>
-        {
-            var c = SliderInt("Text size", () => debuffs.TimeSize, v => debuffs.TimeSize = Math.Clamp(v, 6, 64), 8, 32, scale);
-            c |= DrawFont(() => debuffs.TimeFont, v => debuffs.TimeFont = v, () => debuffs.TimeBold, v => debuffs.TimeBold = v);
-            c |= Dropdown("Position", DebuffTextAnchorNames, () => debuffs.TimeAnchor, v => debuffs.TimeAnchor = v, scale);
-            c |= SliderInt("X", () => debuffs.TimeX, v => debuffs.TimeX = v, -50, 50, scale);
-            return c | SliderInt("Y", () => debuffs.TimeY, v => debuffs.TimeY = v, -50, 50, scale);
-        });
+        changed |= TimeLook(debuffs, scale);
         using (ImRaii.Disabled(!debuffs.Square))
-            changed |= ElementFold("Stack number", () => debuffs.ShowStacks, v => debuffs.ShowStacks = v, () =>
-            {
-                var c = SliderInt("Text size", () => debuffs.StackSize, v => debuffs.StackSize = Math.Clamp(v, 6, 64), 8, 32, scale);
-                c |= DrawFont(() => debuffs.StackFont, v => debuffs.StackFont = v, () => debuffs.StackBold, v => debuffs.StackBold = v);
-                c |= Dropdown("Position", DebuffTextAnchorNames, () => debuffs.StackAnchor, v => debuffs.StackAnchor = v, scale);
-                c |= SliderInt("X", () => debuffs.StackX, v => debuffs.StackX = v, -50, 50, scale);
-                return c | SliderInt("Y", () => debuffs.StackY, v => debuffs.StackY = v, -50, 50, scale);
-            });
+            changed |= StackLook(debuffs, scale);
         return changed;
     }
+
+    // The parts below are also used by the Trackers tab.
+    private static bool BorderLook(NameplateDebuffs look, float scale)
+        => SliderInt("Border", () => look.Border, v => look.Border = Math.Clamp(v, 0, 20), 0, 6, scale)
+           | Color("Border color", () => look.BorderColor, v => look.BorderColor = v);
+
+    private static bool SwipeLook(NameplateDebuffs look)
+    {
+        var changed = Checkbox("Swipe for the time left", () => look.Swipe, v => look.Swipe = v);
+        using (ImRaii.Disabled(!look.Swipe))
+        using (ImRaii.PushIndent())
+        {
+            changed |= Color("Swipe color", () => look.SwipeColor, v => look.SwipeColor = v);
+            changed |= Choice("Clockwise", false, () => look.SwipeCounterClockwise, v => look.SwipeCounterClockwise = v);
+            ImGui.SameLine();
+            changed |= Choice("Counter-clockwise", true, () => look.SwipeCounterClockwise, v => look.SwipeCounterClockwise = v);
+            changed |= Checkbox("Reversed (starts covered)", () => look.SwipeReversed, v => look.SwipeReversed = v);
+        }
+        return changed;
+    }
+
+    private bool TimeLook(NameplateDebuffs look, float scale)
+        => ElementFold("Time left", () => look.ShowTime, v => look.ShowTime = v, () =>
+        {
+            var c = SliderInt("Text size", () => look.TimeSize, v => look.TimeSize = Math.Clamp(v, 6, 64), 8, 32, scale);
+            c |= DrawFont(() => look.TimeFont, v => look.TimeFont = v, () => look.TimeBold, v => look.TimeBold = v);
+            c |= Dropdown("Position", DebuffTextAnchorNames, () => look.TimeAnchor, v => look.TimeAnchor = v, scale);
+            c |= SliderInt("X", () => look.TimeX, v => look.TimeX = v, -50, 50, scale);
+            return c | SliderInt("Y", () => look.TimeY, v => look.TimeY = v, -50, 50, scale);
+        });
+
+    private bool StackLook(NameplateDebuffs look, float scale)
+        => ElementFold("Stack number", () => look.ShowStacks, v => look.ShowStacks = v, () =>
+        {
+            var c = SliderInt("Text size", () => look.StackSize, v => look.StackSize = Math.Clamp(v, 6, 64), 8, 32, scale);
+            c |= DrawFont(() => look.StackFont, v => look.StackFont = v, () => look.StackBold, v => look.StackBold = v);
+            c |= Dropdown("Position", DebuffTextAnchorNames, () => look.StackAnchor, v => look.StackAnchor = v, scale);
+            c |= SliderInt("X", () => look.StackX, v => look.StackX = v, -50, 50, scale);
+            return c | SliderInt("Y", () => look.StackY, v => look.StackY = v, -50, 50, scale);
+        });
 
     private static bool ModeFold(string label, NameplateMode mode, NameplateStyle style, ref NameplateMode? picked, Func<bool> draw)
     {

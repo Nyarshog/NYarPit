@@ -1,0 +1,470 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
+using Newtonsoft.Json;
+
+namespace SamplePlugin.Windows;
+
+// Trackers: icons on the screen that follow auras, cooldowns and resources. Left: the list of groups and auras.
+// Right: the settings of the one picked, in tabs.
+public partial class MainWindow
+{
+    private static readonly string[] OverlayLayerNames = ["Background", "Behind the interface", "Above the interface", "In front of everything"];
+    private static readonly string[] TrackerLayoutNames = ["Each its own place", "Row or column (only those showing)"];
+    private static readonly Vector4 Orange = new(1f, 0.6f, 0.15f, 1f), Green = new(0.4f, 1f, 0.4f, 1f), Grey = new(0.7f, 0.7f, 0.7f, 1f);
+
+    private string pickedTracker = ""; // ID of a group or aura
+
+    private void DrawTrackers(string currentJob)
+    {
+        // Each main tab is a module: its first option switches the whole module on or off.
+        var config = plugin.Configuration;
+        var trackers = plugin.Trackers;
+        var scale = ImGuiHelpers.GlobalScale;
+        if (Checkbox("Enable the Trackers module", () => config.TrackersEnabled, v => config.TrackersEnabled = v))
+            config.Save();
+        if (trackers.Failed)
+            ImGui.TextColored(Orange, "Trackers could not start, see /xllog.");
+
+        using var off = ImRaii.Disabled(!config.TrackersEnabled);
+        ImGui.SameLine();
+        Checkbox("Unlock positions", () => trackers.Unlocked, v => trackers.Unlocked = v);
+        Tip("Shows everything, to drag with the mouse. Groups have a name bar to drag. Locked again when this window closes.");
+        ImGui.SameLine();
+        if (Dropdown("Layer", OverlayLayerNames, () => config.TrackerLayer, v => config.TrackerLayer = v, scale))
+            config.Save();
+        ImGui.Separator();
+
+        var group = config.TrackerGroups.Find(g => g.Id == pickedTracker);
+        var tracker = config.Trackers.Find(t => t.Id == pickedTracker);
+
+        if (ImGui.BeginChild("trackerList", new Vector2(210 * scale, 0), true))
+            DrawTrackerList(group, tracker);
+        ImGui.EndChild();
+        ImGui.SameLine();
+        if (ImGui.BeginChild("trackerSettings", Vector2.Zero, true))
+        {
+            using var id = ImRaii.PushId(pickedTracker);
+            if (group != null)
+                DrawTrackerGroup(group);
+            else if (tracker != null)
+                DrawTracker(tracker, currentJob);
+            else
+                ImGui.TextWrapped(config.Trackers.Count == 0 ? "Press \"Add aura\" to make your first one." : "Pick a group or an aura on the left.");
+        }
+        ImGui.EndChild();
+
+        // The one open here always shows, to see what you change.
+        if (config.TrackersEnabled && (group != null || tracker != null))
+            trackers.Preview(pickedTracker);
+    }
+
+    // ---------- Left: the list ----------
+
+    private void DrawTrackerList(TrackerGroup? pickedGroup, Tracker? picked)
+    {
+        var config = plugin.Configuration;
+        if (AddButton("Add aura"))
+        {
+            // Into the group that is open now, or the group of the aura that is.
+            var made = new Tracker { GroupId = pickedGroup?.Id ?? picked?.GroupId ?? "" };
+            config.Trackers.Add(made);
+            pickedTracker = made.Id;
+            config.Save();
+        }
+        ImGui.SameLine();
+        if (AddButton("Add group"))
+        {
+            var made = new TrackerGroup();
+            config.TrackerGroups.Add(made);
+            pickedTracker = made.Id;
+            config.Save();
+        }
+        ImGui.Separator();
+
+        foreach (var group in config.TrackerGroups)
+        {
+            ListRow(group.Id, group.Name, () => group.Enabled, v => group.Enabled = v, true, false);
+            using var indent = ImRaii.PushIndent();
+            foreach (var tracker in config.Trackers.Where(t => t.GroupId == group.Id))
+                ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, !group.Enabled);
+        }
+        foreach (var tracker in config.Trackers.Where(t => !config.TrackerGroups.Exists(g => g.Id == t.GroupId)))
+            ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, false);
+    }
+
+    private void ListRow(string id, string name, Func<bool> get, Action<bool> set, bool isGroup, bool groupOff)
+    {
+        using var pushed = ImRaii.PushId(id);
+        if (Checkbox("##on", get, set))
+            plugin.Configuration.Save();
+        ImGui.SameLine();
+        using var color = ImRaii.PushColor(ImGuiCol.Text, !get() || groupOff ? Grey : isGroup ? Cyan : Vector4.One);
+        if (ImGui.Selectable($"{(name == "" ? "(no name)" : name)}###row", pickedTracker == id))
+            pickedTracker = id;
+    }
+
+    // ---------- Right: a group ----------
+
+    private void DrawTrackerGroup(TrackerGroup group)
+    {
+        var config = plugin.Configuration;
+        var scale = ImGuiHelpers.GlobalScale;
+        var changed = NameField(() => group.Name, v => group.Name = v);
+
+        changed |= MoveButtons(config.TrackerGroups, group, _ => true);
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!ImGui.GetIO().KeyCtrl))
+            if (RemoveButton("Delete group"))
+            {
+                // Its auras stay, out of any group.
+                foreach (var member in config.Trackers.Where(t => t.GroupId == group.Id))
+                    member.GroupId = "";
+                config.TrackerGroups.Remove(group);
+                changed = true;
+            }
+        Tip("Hold Ctrl and click to delete this group. Its auras stay.");
+        ImGui.Separator();
+
+        changed |= JobPick(() => group.Job, v => group.Job = v);
+        changed |= ScreenPlace(() => group.X, v => group.X = v, () => group.Y, v => group.Y = v);
+        changed |= Dropdown("Arrangement", TrackerLayoutNames, () => group.Layout, v => group.Layout = v, scale);
+        if (group.Layout == TrackerLayout.Row)
+        {
+            changed |= Dropdown("Grow direction", DebuffGrowthNames, () => group.Growth, v => group.Growth = v, scale);
+            changed |= SliderInt("Gap", () => group.Gap, v => group.Gap = v, 0, 40, scale);
+            ImGui.TextDisabled("Auras are in the order of the list.");
+        }
+        else
+        {
+            ImGui.TextDisabled("Each aura's X and Y count from the group's place.");
+        }
+
+        if (changed)
+            config.Save();
+    }
+
+    // ---------- Right: an aura ----------
+
+    private void DrawTracker(Tracker tracker, string currentJob)
+    {
+        var config = plugin.Configuration;
+        var scale = ImGuiHelpers.GlobalScale;
+        var changed = NameField(() => tracker.Name, v => tracker.Name = v);
+
+        var group = config.TrackerGroups.Find(g => g.Id == tracker.GroupId);
+        ImGui.SetNextItemWidth(220 * scale);
+        using (var combo = ImRaii.Combo("Group", group?.Name ?? "(none)"))
+        {
+            if (combo.Success)
+            {
+                if (ImGui.Selectable("(none)", group == null))
+                {
+                    tracker.GroupId = "";
+                    changed = true;
+                }
+                foreach (var g in config.TrackerGroups)
+                {
+                    if (!ImGui.Selectable($"{g.Name}###{g.Id}", g == group))
+                        continue;
+                    tracker.GroupId = g.Id;
+                    changed = true;
+                }
+            }
+        }
+
+        changed |= MoveButtons(config.Trackers, tracker, t => t.GroupId == tracker.GroupId);
+        ImGui.SameLine();
+        if (AddButton("Duplicate"))
+        {
+            var copy = JsonConvert.DeserializeObject<Tracker>(JsonConvert.SerializeObject(tracker))!;
+            copy.Id = Guid.NewGuid().ToString();
+            copy.Name += " (copy)";
+            config.Trackers.Insert(config.Trackers.IndexOf(tracker) + 1, copy);
+            pickedTracker = copy.Id;
+            changed = true;
+        }
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!ImGui.GetIO().KeyCtrl))
+            if (RemoveButton("Delete"))
+            {
+                config.Trackers.Remove(tracker);
+                changed = true;
+            }
+        Tip("Hold Ctrl and click to delete this aura.");
+
+        DrawTrackerState(tracker, group, currentJob);
+
+        if (ImGui.BeginTabBar("trackerTabs"))
+        {
+            changed |= TrackerPage("Display", () => DrawTrackerDisplay(tracker, group));
+            changed |= TrackerPage("Rules", () => DrawTrackerRules(tracker, group, currentJob));
+            changed |= TrackerPage("Text", () => DrawTrackerText(tracker));
+            changed |= TrackerPage("Swipe", () => DrawTrackerSwipe(tracker));
+            changed |= TrackerPage("Glow", () => DrawTrackerGlow(tracker, group, currentJob));
+            ImGui.EndTabBar();
+        }
+
+        if (changed)
+            config.Save();
+    }
+
+    private static bool TrackerPage(string name, Func<bool> draw)
+    {
+        if (!ImGui.BeginTabItem(name))
+            return false;
+        ImGui.Spacing();
+        var changed = draw();
+        ImGui.EndTabItem();
+        return changed;
+    }
+
+    // What it does right now, and why.
+    private void DrawTrackerState(Tracker tracker, TrackerGroup? group, string currentJob)
+    {
+        var (shows, why) = (false, "");
+        if (!tracker.Enabled || group is { Enabled: false })
+            why = "Switched off.";
+        else if (!Trackers.JobFits(tracker, group, currentJob))
+            why = "Not for the job you are on.";
+        else
+        {
+            var value = plugin.RuleEngine.Measure(tracker, currentJob);
+            (shows, why) = (Trackers.IsWanted(tracker, value), value.Explanation);
+            if (shows && tracker.Conditions.Count > 0)
+            {
+                var result = plugin.RuleEngine.EvaluateAll(tracker.Conditions);
+                (shows, why) = (result.ShouldGlow, result.Explanation);
+            }
+        }
+        ImGui.TextColored(shows ? Green : Grey, shows ? "SHOWS" : "Hidden (shown now as an example)");
+        ImGui.SameLine();
+        ImGui.TextWrapped(why);
+    }
+
+    private bool DrawTrackerDisplay(Tracker tracker, TrackerGroup? group)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var look = tracker.Look;
+        var changed = false;
+
+        if (group is { Layout: TrackerLayout.Row })
+            ImGui.TextDisabled("Place: set by its group.");
+        else
+            changed |= ScreenPlace(() => tracker.X, v => tracker.X = v, () => tracker.Y, v => tracker.Y = v);
+
+        changed |= SliderInt("Icon size", () => look.Size, v => look.Size = Math.Clamp(v, 8, 256), 16, 128, scale);
+
+        var picture = tracker.Picture;
+        ImGui.SetNextItemWidth(220 * scale);
+        if (ImGui.InputTextWithHint("Picture", "automatic", ref picture, 64))
+        {
+            tracker.Picture = picture;
+            changed = true;
+        }
+        Tip("Empty: the picture of what it follows. Or type the name of an action or status, or an icon number.");
+        if (plugin.Trackers.PictureOf(tracker) == 0)
+            ImGui.TextColored(Orange, picture.Trim() != "" ? "No action or status with this name." : "No picture yet: pick what it follows (Rules), or type a name here.");
+
+        changed |= BorderLook(look, scale);
+        changed |= Percent("Opacity", () => tracker.Opacity, v => tracker.Opacity = v, scale);
+        if (tracker.ShowWhen != TrackerShow.Active)
+            changed |= Percent("Opacity while inactive", () => tracker.InactiveOpacity, v => tracker.InactiveOpacity = v, scale);
+        changed |= Checkbox("Click-through", () => tracker.ClickThrough, v => tracker.ClickThrough = v);
+        ImGui.SameLine();
+        ImGui.TextDisabled("(off = it catches the mouse and shows its name)");
+        return changed;
+    }
+
+    private bool DrawTrackerRules(Tracker tracker, TrackerGroup? group, string currentJob)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var source = tracker.Source;
+        var changed = JobPick(() => tracker.Job, v => tracker.Job = v);
+        // Resources differ per job.
+        var job = tracker.Job != "" ? tracker.Job : group is { Job: not "" } ? group.Job : currentJob;
+
+        ImGui.Spacing();
+        ImGui.Text("Follows:");
+        using (ImRaii.PushIndent())
+        using (ImRaii.PushId("source"))
+        {
+            var type = (int)source.Type;
+            ImGui.SetNextItemWidth(220 * scale);
+            if (ImGui.Combo("Type", ref type, "Aura (buff / debuff)\0Cooldown\0Resource (gauge, MP)\0"))
+            {
+                source.Type = (ConditionType)type;
+                changed = true;
+            }
+
+            switch (source.Type)
+            {
+                case ConditionType.Aura:
+                    DrawAuraPick(source, ref changed);
+                    break;
+                case ConditionType.Cooldown:
+                    DrawCooldownPick(source, ref changed);
+                    break;
+                default:
+                    DrawGaugePick(source, job, ref changed);
+                    break;
+            }
+        }
+
+        var names = source.Type switch
+        {
+            ConditionType.Aura => new[] { "Present", "Missing", "Always" },
+            ConditionType.Cooldown => ["On cooldown", "Ready", "Always"],
+            _ => ["Above 0", "At 0", "Always"],
+        };
+        changed |= Dropdown("Show when", names, () => tracker.ShowWhen, v => tracker.ShowWhen = v, scale);
+
+        ImGui.Spacing();
+        ImGui.Text("And only if:");
+        if (tracker.Conditions.Count == 0)
+        {
+            ImGui.SameLine();
+            ImGui.TextDisabled("(no conditions)");
+        }
+        using (ImRaii.PushId("conditions"))
+            DrawConditions(tracker.Conditions, null, job, Trackers.JobFits(tracker, group, currentJob), ref changed);
+        return changed;
+    }
+
+    private bool DrawTrackerText(Tracker tracker)
+    {
+        var changed = TimeLook(tracker.Look, ImGuiHelpers.GlobalScale);
+        changed |= Checkbox("Tenths under 10 seconds (3.4)", () => tracker.Tenths, v => tracker.Tenths = v);
+        ImGui.Spacing();
+        changed |= StackLook(tracker.Look, ImGuiHelpers.GlobalScale);
+        ImGui.TextDisabled("Stack number: stacks of an aura, charges of an action, or the amount of a resource.");
+        return changed;
+    }
+
+    private static bool DrawTrackerSwipe(Tracker tracker)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var changed = SwipeLook(tracker.Look);
+        var isAmount = tracker.Source.Type == ConditionType.Gauge;
+        var full = tracker.Full;
+        ImGui.Spacing();
+        ImGui.SetNextItemWidth(90 * scale);
+        if (ImGui.InputFloat(isAmount ? "Full amount" : "Full time in seconds", ref full, 0, 0, "%.1f"))
+        {
+            tracker.Full = Math.Max(0f, full);
+            changed = true;
+        }
+        ImGui.SameLine();
+        ImGui.TextDisabled(isAmount ? "(0 = automatic: 100, or your maximum MP)" : "(0 = automatic)");
+        return changed;
+    }
+
+    private bool DrawTrackerGlow(Tracker tracker, TrackerGroup? group, string currentJob)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var changed = Checkbox("Glow", () => tracker.Glow, v => tracker.Glow = v);
+        using var off = ImRaii.Disabled(!tracker.Glow);
+
+        // "Game ants" presets recolor the game's own ants on a hotbar: not possible here.
+        var presets = plugin.Configuration.Presets.Where(Trackers.CanGlow).ToList();
+        var preset = presets.Find(p => p.Id == tracker.GlowPresetId) ?? presets.FirstOrDefault();
+        ImGui.SetNextItemWidth(220 * scale);
+        using (var combo = ImRaii.Combo("Preset", preset?.Name ?? "(none)"))
+        {
+            if (combo.Success)
+                foreach (var p in presets)
+                {
+                    if (!ImGui.Selectable($"{p.Name}###{p.Id}", p == preset))
+                        continue;
+                    tracker.GlowPresetId = p.Id;
+                    changed = true;
+                }
+        }
+        ImGui.TextDisabled("The presets of Hotbars > Ants & Glows (not the \"Game ants\" ones).");
+        if (preset == null)
+            ImGui.TextColored(Orange, "No usable preset: make one there with \"My image\" or \"Built-in ants\".");
+
+        ImGui.Spacing();
+        ImGui.Text("Glow if:");
+        if (tracker.GlowConditions.Count == 0)
+        {
+            ImGui.SameLine();
+            ImGui.TextDisabled("(no conditions: the whole time it shows)");
+        }
+        var job = tracker.Job != "" ? tracker.Job : group is { Job: not "" } ? group.Job : currentJob;
+        using (ImRaii.PushId("glowConditions"))
+            DrawConditions(tracker.GlowConditions, null, job, Trackers.JobFits(tracker, group, currentJob), ref changed);
+        return changed;
+    }
+
+    // ---------- Small parts ----------
+
+    private static bool NameField(Func<string> get, Action<string> set)
+    {
+        var name = get();
+        ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
+        if (!ImGui.InputText("Name", ref name, 64))
+            return false;
+        set(name);
+        return true;
+    }
+
+    // Moves one place up or down, past the nearest one of the same list part.
+    private static bool MoveButtons<T>(List<T> list, T item, Func<T, bool> sameList) where T : class
+    {
+        var index = list.IndexOf(item);
+        var before = index <= 0 ? -1 : list.FindLastIndex(index - 1, t => sameList(t));
+        var after = index < 0 ? -1 : list.FindIndex(index + 1, t => sameList(t));
+        var target = -1;
+        using (ImRaii.Disabled(before < 0))
+            if (ImGui.Button("Up"))
+                target = before;
+        ImGui.SameLine();
+        using (ImRaii.Disabled(after < 0))
+            if (ImGui.Button("Down"))
+                target = after;
+        if (target < 0)
+            return false;
+        (list[index], list[target]) = (list[target], list[index]);
+        return true;
+    }
+
+    private static bool ScreenPlace(Func<int> getX, Action<int> setX, Func<int> getY, Action<int> setY)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var half = ImGui.GetMainViewport().Size / 2f;
+        var changed = SliderInt("X", getX, setX, -(int)half.X, (int)half.X, scale);
+        changed |= SliderInt("Y", getY, setY, -(int)half.Y, (int)half.Y, scale);
+        return changed;
+    }
+
+    private static bool Percent(string label, Func<float> get, Action<float> set, float scale)
+        => SliderInt(label, () => (int)MathF.Round(get() * 100f), v => set(Math.Clamp(v, 0, 100) / 100f), 0, 100, scale);
+
+    private bool JobPick(Func<string> get, Action<string> set)
+    {
+        var changed = false;
+        ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
+        var jobs = Roles().SelectMany(r => r.Jobs).ToList();
+        using var combo = ImRaii.Combo("Job", get() == "" ? "Every job" : jobs.Find(j => j.Abbreviation == get()).Name ?? get());
+        if (!combo.Success)
+            return false;
+        if (ImGui.Selectable("Every job", get() == ""))
+        {
+            set("");
+            changed = true;
+        }
+        foreach (var (_, abbreviation, name) in jobs)
+        {
+            if (!ImGui.Selectable(name, get() == abbreviation))
+                continue;
+            set(abbreviation);
+            changed = true;
+        }
+        return changed;
+    }
+}

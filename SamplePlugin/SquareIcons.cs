@@ -19,22 +19,39 @@ public sealed class SquareIcons(Func<uint, byte[]?> load)
 
     private readonly Dictionary<(uint, int), byte[]?> kept = [];
 
-    // Side x Side pixels, 4 bytes each (blue, green, red, alpha). Null: no such picture.
+    // A square, 4 bytes per pixel (blue, green, red, alpha): Side x Side for statuses, larger for other square icons (actions). Null: no such picture.
     public byte[]? Get(uint icon, int maxStacks)
     {
         if (kept.TryGetValue((icon, maxStacks), out var found))
             return found;
 
-        var first = Cut(icon);
-        if (first != null && maxStacks > 1)
+        var first = Cut(icon) ?? CutSquare(icon);
+        if (first is { Length: Side * Side * 4 } && maxStacks > 1)
             RemoveNumber(first, Others(first, icon, maxStacks));
         return kept[(icon, maxStacks)] = first;
+    }
+
+    // Icons that are square already (actions: 80x80, all checked): without the outer 5%, the rounded corners and edge.
+    private byte[]? CutSquare(uint icon)
+    {
+        var file = load(icon);
+        var side = file == null ? 0 : (int)MathF.Round(MathF.Sqrt(file.Length / 4f));
+        if (file == null || side < 20 || side * side * 4 != file.Length)
+            return null;
+        var edge = side / 20;
+        var inside = side - 2 * edge;
+        var square = new byte[inside * inside * 4];
+        for (var y = 0; y < inside; y++)
+            Array.Copy(file, ((y + edge) * side + edge) * 4, square, y * inside * 4, inside * 4);
+        for (var i = 3; i < square.Length; i += 4)
+            square[i] = 255;
+        return square;
     }
 
     private byte[]? Cut(uint icon)
     {
         var file = load(icon);
-        if (file == null || file.Length < FileWidth * FileHeight * 4)
+        if (file == null || file.Length != FileWidth * FileHeight * 4)
             return null;
 
         var square = new byte[Side * Side * 4];

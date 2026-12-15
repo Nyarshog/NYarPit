@@ -153,6 +153,12 @@ public class Configuration : IPluginConfiguration
     // Auras tab on/off as a whole module.
     public bool AurasEnabled { get; set; } = true;
 
+    // Trackers tab: the module switch, the list, and how far in front they are.
+    public bool TrackersEnabled { get; set; } = true;
+    public List<TrackerGroup> TrackerGroups { get; set; } = new();
+    public List<Tracker> Trackers { get; set; } = new();
+    public KamiToolKit.Core.Enums.OverlayLayer TrackerLayer { get; set; } = KamiToolKit.Core.Enums.OverlayLayer.BehindUserInterface;
+
     // Hotbars > Misc.: show the action ID after the name in action tooltips (TooltipActionId).
     public bool ShowActionIdInTooltip { get; set; } = false;
 
