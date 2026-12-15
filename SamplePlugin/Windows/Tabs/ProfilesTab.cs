@@ -20,6 +20,7 @@ public partial class MainWindow
     // Off at first: loading an old profile would also bring back its old glow rules.
     private bool loadHotbars;
     private bool loadTrackers;
+    private bool loadMisc;
 
     private void DrawProfiles()
     {
@@ -66,6 +67,8 @@ public partial class MainWindow
         ImGui.Checkbox("Hotbars (with all glow rules and presets)", ref loadHotbars);
         ImGui.SameLine();
         ImGui.Checkbox("Trackers", ref loadTrackers);
+        ImGui.SameLine();
+        ImGui.Checkbox("Misc.", ref loadMisc);
 
         ImGui.TextColored(Cyan, profileMessage);
         ImGui.Separator();
@@ -87,11 +90,11 @@ public partial class MainWindow
     {
         using var id = ImRaii.PushId(isDefault ? "default" : profile.File);
 
-        using (ImRaii.Disabled(!loadNameplates && !loadHotbars && !loadTrackers))
+        using (ImRaii.Disabled(!loadNameplates && !loadHotbars && !loadTrackers && !loadMisc))
             if (ImGui.Button("Load"))
                 Try(() =>
                 {
-                    profiles!.Load(profile, plugin.Configuration, loadNameplates, loadHotbars, loadTrackers);
+                    profiles!.Load(profile, plugin.Configuration, loadNameplates, loadHotbars, loadTrackers, loadMisc);
                     return $"Loaded \"{profile.Name}\". Your settings from before are in Backups.";
                 });
 

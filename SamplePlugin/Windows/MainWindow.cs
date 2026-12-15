@@ -11,7 +11,7 @@ using ClassJob = Lumina.Excel.Sheets.ClassJob;
 namespace SamplePlugin.Windows;
 
 // The main window: the tab structure. Each tab's content lives in Windows\Tabs\.
-//   Hotbars | Unit Frames | Auras | Nameplates | Trackers | Profiles  ............  Inspector | Lab   (tools on the right edge)
+//   Hotbars | Unit Frames | Auras | Nameplates | Trackers | Misc. | Profiles  ............  Inspector | Lab   (tools on the right edge)
 //     Hotbars: Ants & Glows | Texts | Bars | Misc.
 //       Ants & Glows, Texts, Bars: Tank | Healer | Melee | Ranged | Caster | Limited Job | Presets
 //         each role: one tab per job.
@@ -65,7 +65,7 @@ public partial class MainWindow : Window, IDisposable
             return;
         }
 
-        string[] mainTabs = { "Hotbars", "Unit Frames", "Auras", "Nameplates", "Trackers", "Profiles" };
+        string[] mainTabs = { "Hotbars", "Unit Frames", "Auras", "Nameplates", "Trackers", "Misc.", "Profiles" };
         string[] toolTabs = { "Inspector", "Lab" };
         var spacerLabel = RightEdgeSpacer(mainTabs, toolTabs);
 
@@ -92,6 +92,11 @@ public partial class MainWindow : Window, IDisposable
         if (ImGui.BeginTabItem("Trackers"))
         {
             DrawTrackers(currentJob);
+            ImGui.EndTabItem();
+        }
+        if (ImGui.BeginTabItem("Misc."))
+        {
+            DrawMisc();
             ImGui.EndTabItem();
         }
 

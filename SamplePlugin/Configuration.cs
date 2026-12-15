@@ -153,6 +153,10 @@ public class Configuration : IPluginConfiguration
     // Auras tab on/off as a whole module.
     public bool AurasEnabled { get; set; } = true;
 
+    // Misc. tab: the module switch, and actions on the character under the mouse (MouseoverCast).
+    public bool MiscEnabled { get; set; } = true;
+    public bool MiscMouseoverCast { get; set; } = false;
+
     // Trackers tab: the module switch, the list, and how far in front they are.
     public bool TrackersEnabled { get; set; } = true;
     public List<TrackerGroup> TrackerGroups { get; set; } = new();

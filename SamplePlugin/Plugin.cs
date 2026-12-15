@@ -58,6 +58,7 @@ public sealed class Plugin : IDalamudPlugin
     public GlowPieces GlowPieces { get; init; }
     public HotbarBars HotbarBars { get; init; }
     public Trackers Trackers { get; init; }
+    public MouseoverCast MouseoverCast { get; init; }
     public StatusInfoInspector StatusInfoInspector { get; init; }
     public HotbarCooldowns HotbarCooldowns { get; init; }
 
@@ -80,6 +81,7 @@ public sealed class Plugin : IDalamudPlugin
         NativeTint = new NativeTint();
         CostHider = new CostHider(this);
         Trackers = new Trackers(this);
+        MouseoverCast = new MouseoverCast(this);
         StatusInfoInspector = new StatusInfoInspector();
         TooltipInspector = new TooltipInspector();
         TooltipActionId = new TooltipActionId(this);
@@ -157,6 +159,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         // Unregister all actions to not leak anything during disposal of plugin
         NativeHighlight.Dispose();
+        MouseoverCast.Dispose();
 
         // Put the cost numbers back (writes to game memory: main thread, early).
         RunOnMainThread(() => CostHider.Dispose(), "hidden resource costs");

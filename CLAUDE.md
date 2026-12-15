@@ -228,8 +228,14 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
 - `SquareIcons.CutSquare`: action icons are 80x80 (all 1079 player actions checked), used without their outer 5%.
 - Groups: Free (own places) or Row (only those showing take a place). The one open in the settings always shows, with a made-up 20 seconds if it would be hidden. "Unlock positions" (not saved, off when the window closes): `Windows\TrackerMover.cs` draws ImGui frames to drag.
 - WeakAuras kinds not made: text only, texture, import.
-- Added 2026-12-15, checked outside the game, not yet verified in game:
+- Added 2026-12-15, works in game and committed (owner):
   - `Tracker.Kind` Icon or Bar (choice above the name). Bar settings = `TrackerBar`: the width includes the optional icon (as tall as the bar, with the tracker's picture, border and swipe), texts Name and Time left or amount. Use `Tracker.ScreenSize()`, never `Look.Size`, for how large a tracker is.
   - Layers (end of Display): `Tracker.Layers`, back to front, shown front first. Each layer is one KamiToolKit `ResNode` holder; another order or kind makes the pieces again. An icon has no Bar layer (skipped when moving).
   - Glow around a bar: `AppearancePreset.Around(width, height)` = the preset at the bar's size with dashes of the same length; `AntSheet` draws wide shapes with more pixels.
-- Target arrow flashed faintly when untargeting (owner): our corners go at once while the game probably still fades the arrow out. `TargetArrowHider` now keeps a hidden arrow hidden while there is no target. Not yet verified in game.
+- Target arrow flashed faintly when untargeting (owner): our corners go at once while the game probably still fades the arrow out. `TargetArrowHider` now keeps a hidden arrow hidden while there is no target (verified). When targeting it flashed too (our corners come a frame later): it now also hides for the first 150 ms of a new target, `WaitForCornersMs` (not yet verified in game). A target without our corners gets its arrow that much later.
+
+## Misc. (main tab after Trackers, 2026-12-15, not yet verified in game)
+- `Windows\Tabs\MiscTab.cs`, module switch `MiscEnabled`. Settings start with "Misc" (own tick in Profiles, off at first).
+- "Auto mouseover cast" (`MiscMouseoverCast`, off at first), `MouseoverCast.cs`: HOOK on `ActionManager.UseAction`, enabled only while the option is on. It changes only the target ID of an action the player pressed (`UseActionMode.None`, `ActionType.Action`); queued actions and macros pass unchanged. Never uses an action by itself.
+- Under the mouse: `PronounModule.UiMouseOverTarget` (party list), then `TargetSystem.MouseOverNameplateTarget`, then `MouseOverTarget`. Used only if `ActionManager.CanUseActionOnTarget` says yes and `DeadTargetBehaviour` fits (1 = only the dead: Raise, 0 = only the living). Otherwise the normal target. Range is not looked at.
+- The tab shows what happened with the last action pressed (`Last`).

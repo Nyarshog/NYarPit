@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
+using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace SamplePlugin;
@@ -22,9 +23,16 @@ public sealed unsafe class TargetArrowHider : IDisposable
     private readonly Dictionary<nint, (byte Alpha, byte Drawn)> hidden = [];
     private bool loggedError;
 
+    // Our corners come a frame or more after the game's arrow: right after a new target, the arrow waits for them.
+    // Still no corners after this time: this target has none, and the arrow shows.
+    private const int WaitForCornersMs = 150;
+    private ulong target;
+    private long targetSince;
+
     public TargetArrowHider(Plugin plugin)
     {
         this.plugin = plugin;
+        Plugin.Framework.Update += OnUpdate;
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, Window, OnWindow);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, Window, OnWindow);
     }
@@ -32,6 +40,7 @@ public sealed unsafe class TargetArrowHider : IDisposable
     // Must run on the game's main thread (Plugin.Dispose takes care of that).
     public void Dispose()
     {
+        Plugin.Framework.Update -= OnUpdate;
         Plugin.AddonLifecycle.UnregisterListener(OnWindow);
         try
         {
@@ -46,13 +55,26 @@ public sealed unsafe class TargetArrowHider : IDisposable
         hidden.Clear();
     }
 
+    // Also here: the arrow's window may not run while nothing is targeted.
+    private void OnUpdate(IFramework framework) => NoteTarget();
+
+    private void NoteTarget()
+    {
+        var now = Plugin.TargetManager.Target?.GameObjectId ?? 0;
+        if (now != target)
+            (target, targetSince) = (now, Environment.TickCount64);
+    }
+
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
         try
         {
             // A soft target (controller) that is not the target: the arrow may be on that one, which has no corners.
             var targets = Plugin.TargetManager;
-            var cornersShow = plugin.NameplateBars.TargetCornersShown
+            NoteTarget();
+            var config = plugin.Configuration;
+            var cornersSoon = target != 0 && config.NameplateSimple && config.NameplateTargeted.Show && Environment.TickCount64 - targetSince < WaitForCornersMs;
+            var cornersShow = (plugin.NameplateBars.TargetCornersShown || cornersSoon)
                        && (targets.SoftTarget == null || targets.SoftTarget.GameObjectId == targets.Target?.GameObjectId);
             // Nothing targeted anymore: the game fades the arrow out, so a hidden arrow stays hidden until the next target.
             var fadingOut = hidden.Count > 0 && targets.Target == null && targets.SoftTarget == null;
