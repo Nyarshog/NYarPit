@@ -29,9 +29,10 @@ public partial class MainWindow
             if (ImGui.BeginTabBar("NameplateTypes"))
             {
                 changed |= DrawNameplateType(NameplateType.HostileNpc, "Enemies, including the ones that do not attack first.");
-                changed |= DrawNameplateType(NameplateType.FriendlyNpc, "NPCs with an HP bar that are not enemies: pets, chocobos, duty companions.");
+                changed |= DrawNameplateType(NameplateType.FriendlyNpc, "Quest NPCs, vendors, retainers... They have no level, HP or small icon: the bar is always full, and those texts stay empty.");
                 changed |= DrawNameplateType(NameplateType.HostilePlayer, "Players you can fight (PvP).");
                 changed |= DrawNameplateType(NameplateType.FriendlyPlayer, "You, your party and every other player.");
+                changed |= DrawNameplateType(NameplateType.Companion, "Pets, chocobos, and NPCs fighting on your side.");
                 ImGui.EndTabBar();
             }
         }
@@ -56,7 +57,7 @@ public partial class MainWindow
         ImGui.Separator();
 
         using (ImRaii.Disabled(!style.Enabled))
-            changed |= DrawNameplateStyle(style, type is NameplateType.HostilePlayer or NameplateType.FriendlyPlayer);
+            changed |= DrawNameplateStyle(style, type is NameplateType.HostilePlayer or NameplateType.FriendlyPlayer, type != NameplateType.FriendlyNpc);
 
         ImGui.PopID();
         ImGui.EndTabItem();
@@ -65,14 +66,14 @@ public partial class MainWindow
 
     // Two choices, each a fold with its choice button before the label: Nameplate (HP bar) or Text only.
     // Picking one opens its fold and closes the other; the one not picked is greyed out.
-    private static bool DrawNameplateStyle(NameplateStyle style, bool isPlayer)
+    private bool DrawNameplateStyle(NameplateStyle style, bool isPlayer, bool hasIcon)
     {
         var changed = false;
         NameplateMode? picked = null;
 
         ImGui.Spacing();
-        changed |= ModeFold("Nameplate", NameplateMode.Nameplate, style, ref picked, () => DrawBarMode(style, isPlayer));
-        changed |= ModeFold("Text only", NameplateMode.TextOnly, style, ref picked, () => DrawTextOnlyMode(style.TextOnly, isPlayer));
+        changed |= ModeFold("Nameplate", NameplateMode.Nameplate, style, ref picked, () => DrawBarMode(style, isPlayer, hasIcon));
+        changed |= ModeFold("Text only", NameplateMode.TextOnly, style, ref picked, () => DrawTextOnlyMode(style.TextOnly, isPlayer, hasIcon));
 
         if (picked is { } mode)
         {
@@ -139,13 +140,14 @@ public partial class MainWindow
 
     // ---------- Nameplate ----------
 
-    private static bool DrawBarMode(NameplateStyle style, bool isPlayer)
+    private bool DrawBarMode(NameplateStyle style, bool isPlayer, bool hasIcon)
     {
         var changed = false;
         changed |= ElementFold("Healthbar", null, null, () => DrawHealthbar(style, isPlayer));
         changed |= ElementFold("Left text", () => style.LeftText.Show, v => style.LeftText.Show = v, () => DrawBarText(style.LeftText));
         changed |= ElementFold("Right text", () => style.RightText.Show, v => style.RightText.Show = v, () => DrawBarText(style.RightText));
-        changed |= ElementFold("Icon", () => style.Icon.Show, v => style.Icon.Show = v, () => DrawBarIcon(style.Icon));
+        if (hasIcon)
+            changed |= ElementFold("Icon", () => style.Icon.Show, v => style.Icon.Show = v, () => DrawBarIcon(style.Icon));
         return changed;
     }
 
@@ -177,7 +179,7 @@ public partial class MainWindow
         return changed;
     }
 
-    private static bool DrawBarText(NameplateText text)
+    private bool DrawBarText(NameplateText text)
     {
         var scale = ImGuiHelpers.GlobalScale;
         var changed = false;
@@ -230,12 +232,13 @@ public partial class MainWindow
 
     // ---------- Text only ----------
 
-    private static bool DrawTextOnlyMode(NameplateTextOnly style, bool isPlayer)
+    private bool DrawTextOnlyMode(NameplateTextOnly style, bool isPlayer, bool hasIcon)
     {
         var changed = false;
         changed |= ElementFold("Name", null, null, () => DrawTextOnlyName(style, isPlayer));
         changed |= Checkbox("Title", () => style.ShowTitle, v => style.ShowTitle = v);
-        changed |= ElementFold("Icon", () => style.ShowIcon, v => style.ShowIcon = v, () =>
+        if (hasIcon)
+            changed |= ElementFold("Icon", () => style.ShowIcon, v => style.ShowIcon = v, () =>
         {
             var c = Choice("Before the name", false, () => style.IconAfter, v => style.IconAfter = v);
             ImGui.SameLine();
@@ -244,7 +247,7 @@ public partial class MainWindow
         return changed;
     }
 
-    private static bool DrawTextOnlyName(NameplateTextOnly style, bool isPlayer)
+    private bool DrawTextOnlyName(NameplateTextOnly style, bool isPlayer)
     {
         var scale = ImGuiHelpers.GlobalScale;
         var changed = DrawDistanceOptions(() => style.FixedSize, v => style.FixedSize = v, () => style.AlwaysInFront, v => style.AlwaysInFront = v);
@@ -299,20 +302,36 @@ public partial class MainWindow
         return changed;
     }
 
-    private static readonly string[] FontNames = { "Axis (the game's usual)", "Miedinger (wide)", "Trump Gothic (narrow, tall)", "Jupiter (with serifs)" };
+    private string FontName(NameplateFont font)
+    {
+        var name = font switch
+        {
+            NameplateFont.Expressway => "Expressway",
+            NameplateFont.RobotoCondensed => "Roboto Condensed",
+            _ => "Axis (the game's)",
+        };
+        return plugin.NameplateBars.IsFontInstalled(font) ? name : name + " (file missing, shows Axis)";
+    }
 
-    private static bool DrawFont(Func<NameplateFont> getFont, Action<NameplateFont> setFont, Func<bool> getBold, Action<bool> setBold)
+    private bool DrawFont(Func<NameplateFont> getFont, Action<NameplateFont> setFont, Func<bool> getBold, Action<bool> setBold)
     {
         var changed = false;
-        var index = (int)getFont();
         ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-        if (ImGui.Combo("Font", ref index, FontNames, FontNames.Length))
+        if (ImGui.BeginCombo("Font", FontName(getFont())))
         {
-            setFont((NameplateFont)index);
-            changed = true;
+            foreach (var font in Enum.GetValues<NameplateFont>())
+            {
+                if (!ImGui.Selectable(FontName(font), font == getFont()))
+                    continue;
+                setFont(font);
+                changed = true;
+            }
+            ImGui.EndCombo();
         }
         ImGui.SameLine();
-        changed |= Checkbox("Bold", getBold, setBold);
+        // Axis is the game's font, which has no working bold.
+        using (ImRaii.Disabled(getFont() is not (NameplateFont.Expressway or NameplateFont.RobotoCondensed)))
+            changed |= Checkbox("Bold", getBold, setBold);
         return changed;
     }
 

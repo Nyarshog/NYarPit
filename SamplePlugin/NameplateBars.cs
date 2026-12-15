@@ -28,42 +28,41 @@ namespace SamplePlugin;
 // - No distance fade: only OUR pieces' drawn alpha (Alpha_2), in PostUpdate.
 // - Simple nameplate: position, size and on-screen spot (ScreenX/Y) of the click zone (Collision #11), set to our rectangle, in the NamePlate PostUpdate.
 // Our own text and icon pieces, with a way to see if the game already destroyed them (like OwnPiece).
+// Everything that decides how a text in one of our fonts looks.
+public readonly record struct PictureLook(string Text, NameplateFont Font, int Size, bool Bold, Vector4 Color, Vector4 Outline);
+
 public class OwnText : TextNode
 {
     // What it shows now, and how wide that is (measured when it changes).
     public string Shown = "";
     public float ShownWidth;
 
-    // Bold: extra copies of this text (made the first time bold is used, then kept). The game's own Bold flag did nothing
-    // (owner, 2026-12-15).
-    public OwnText[] Copies = System.Array.Empty<OwnText>();
+    // One of our fonts: this picture is shown instead of the text (made the first time it is needed).
+    public OwnPiece? Picture;
+    public PictureLook PictureLook;
+    public FontPictures.Picture? Drawn;
 
-    public bool AnyGone => Gone || System.Array.Exists(Copies, c => c.Gone);
+    public bool AnyGone => Gone || Picture is { Gone: true };
+
+    public void HidePicture()
+    {
+        if (Picture is { Gone: false })
+            Picture.IsVisible = false;
+    }
 
     public void Hide()
     {
         if (!Gone)
             IsVisible = false;
-        HideCopies();
-    }
-
-    public void HideCopies()
-    {
-        foreach (var copy in Copies)
-        {
-            if (!copy.Gone)
-                copy.IsVisible = false;
-        }
+        HidePicture();
     }
 
     public void DisposeAll()
     {
-        foreach (var copy in Copies)
-        {
-            if (!copy.Gone)
-                copy.Dispose();
-        }
-        Copies = System.Array.Empty<OwnText>();
+        if (Picture is { Gone: false })
+            Picture.Dispose();
+        Picture = null;
+        Drawn = null;
         if (!Gone)
             Dispose();
     }
@@ -103,6 +102,9 @@ public unsafe class NameplateBars : IDisposable
 
         // The settings of the kind of character that owns the plate right now.
         public NameplateStyle Style = new();
+
+        // The small icon the game shows for that character (0 = none).
+        public int IconId;
     }
 
     private readonly record struct SavedZone(float X, float Y, ushort W, ushort H);
@@ -116,11 +118,19 @@ public unsafe class NameplateBars : IDisposable
     // Click zone address -> the game's own place and size (only while we change it), and what we set.
     private readonly Dictionary<nint, (SavedZone Game, SavedZone Ours)> movedZones = new();
 
+    // Texts in our own fonts, and how many new ones may still be drawn this frame.
+    private readonly FontPictures fontPictures;
+    private int picturesLeft;
+    private const int PicturesPerFrame = 2;
+
+    public bool IsFontInstalled(NameplateFont font) => FontPictures.FileName(font, false) == "" || fontPictures.IsInstalled(font);
+
     private bool loggedUpdateError, loggedDrawError, loggedZoneError;
 
     public NameplateBars(Plugin plugin)
     {
         this.plugin = plugin;
+        fontPictures = new FontPictures(System.IO.Path.Combine(Plugin.PluginInterface.AssemblyLocation.DirectoryName ?? "", "Fonts"));
         Plugin.Framework.Update += OnUpdate;
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, "NamePlate", OnPreDraw);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, "NamePlate", OnPostUpdate);
@@ -140,6 +150,7 @@ public unsafe class NameplateBars : IDisposable
     {
         try
         {
+            picturesLeft = PicturesPerFrame;
             if (!BarOn || !Plugin.KamiReady)
             {
                 RemoveAll("switched off");
@@ -177,21 +188,26 @@ public unsafe class NameplateBars : IDisposable
         var hasName = gameName != null && gameName->IsVisible();
         var show = plate->IsVisible && (hasBar || hasName);
 
-        IBattleChara? owner = null;
+        ICharacter? owner = null;
+        NameplateType? kind = null;
         if (show)
         {
             var id = plugin.NameplateInspector.OwnerOf(key);
-            owner = id == 0 ? null : Plugin.ObjectTable.SearchById(id) as IBattleChara;
-            show = owner != null && owner.MaxHp > 0;
+            owner = id == 0 ? null : Plugin.ObjectTable.SearchById(id) as ICharacter;
+            kind = owner == null ? null : NameplateTypes.Of(plate->NamePlateKind, plate->UseAttackCursor, owner);
+            show = kind != null;
         }
 
         // Which kind of nameplate this is, and that kind's settings. Kind switched off: the game's own nameplate stays.
         NameplateStyle? style = null;
         if (show)
         {
-            style = Config.NameplateStyleOf(NameplateTypes.Of(plate->NamePlateKind, plate->UseAttackCursor, owner!));
-            // Nameplate only where the game shows an HP bar; Text only also where it shows just a name.
-            show = style.Enabled && (hasBar || style.Mode == NameplateMode.TextOnly);
+            style = Config.NameplateStyleOf(kind!.Value);
+            // Nameplate only where the game shows an HP bar; Text only also where it shows just a name. Friendly NPCs
+            // (quest NPCs, vendors) never have an HP bar in the game: both modes need only their name.
+            show = style.Enabled && (kind == NameplateType.FriendlyNpc
+                ? hasName && owner!.Name.TextValue != ""
+                : hasBar || style.Mode == NameplateMode.TextOnly);
         }
 
         bars.TryGetValue(key, out var bar);
@@ -213,6 +229,11 @@ public unsafe class NameplateBars : IDisposable
         }
 
         bar.Style = style!;
+
+        // The icon number of a plate can be left over from the character that had the plate before (owner, 2026-12-15: quest
+        // NPCs with the job icons of players nearby). Friendly NPCs have none; for the others, only when the game shows it.
+        var gameIcon = (AtkResNode*)plate->NameIcon;
+        bar.IconId = kind != NameplateType.FriendlyNpc && gameIcon != null && gameIcon->IsVisible() ? plugin.NameplateInspector.IconOf(key) : 0;
         bar.SimpleShown = true;
 
         // The game scales the whole plate with distance (seen 0.77 to 1.26). To keep ours the same size, each of our
@@ -234,12 +255,13 @@ public unsafe class NameplateBars : IDisposable
         => root != null && (root->OriginX != 0f || root->OriginY != 0f) ? new Vector2(root->OriginX, root->OriginY) : new Vector2(144f, 112f);
 
     // Nameplate: healthbar, left and right text inside it, icon where it is anchored.
-    private void LayoutNameplate(nint key, PlateBar bar, IBattleChara owner, NameplateStyle style)
+    private void LayoutNameplate(nint key, PlateBar bar, ICharacter owner, NameplateStyle style)
     {
         var w = Math.Max(1, style.Width);
         var h = Math.Max(1, style.Height);
         var pad = Math.Clamp(style.Padding, 0, Math.Min(w, h) / 2);
-        var hp = Math.Clamp(owner.CurrentHp / (float)owner.MaxHp, 0f, 1f);
+        // Friendly NPCs have no HP: full bar.
+        var hp = owner is IBattleChara && owner.MaxHp > 0 ? Math.Clamp(owner.CurrentHp / (float)owner.MaxHp, 0f, 1f) : 1f;
         var k = bar.K;
         var c = Place(bar.Pivot, k, style.X + w / 2f - bar.Pivot.X, style.Y + h / 2f - bar.Pivot.Y);
         bar.Center = c;
@@ -254,7 +276,7 @@ public unsafe class NameplateBars : IDisposable
 
         // An icon on the outer side of a text takes the text's place at the edge: the text moves over to make room.
         var icon = style.Icon;
-        var iconId = icon.Show ? plugin.NameplateInspector.IconOf(key) : 0;
+        var iconId = icon.Show ? bar.IconId : 0;
         var iconSize = MathF.Max(1f, MathF.Round(h * icon.ScalePercent / 100f));
         var room = iconSize + NameplateStyle.BaseIconGap;
         var left = -w / 2f + style.LeftText.Inset;
@@ -278,7 +300,7 @@ public unsafe class NameplateBars : IDisposable
     }
 
     // Text only: the name (with FC tag) centered on X/Y, the title above or below it like the game, the icon beside the name.
-    private void LayoutTextOnly(nint key, PlateBar bar, IBattleChara owner, NameplateTextOnly style)
+    private void LayoutTextOnly(nint key, PlateBar bar, ICharacter owner, NameplateTextOnly style)
     {
         bar.Back!.IsVisible = bar.Fill!.IsVisible = false;
 
@@ -305,7 +327,7 @@ public unsafe class NameplateBars : IDisposable
         if (title.Item1 != "")
         {
             var titleTop = title.Item2 ? -line * 1.5f : line / 2f;
-            var titleWidth = UpdateText(bar.TextB!, Place(c, k, -Box / 2f, titleTop), new Vector2(Box, line), k, AlignmentType.Center, ForFont(title.Item1, style.Font), style.Size, style.Font, style.Bold, color, style.OutlineColor);
+            var titleWidth = UpdateText(bar.TextB!, Place(c, k, -Box / 2f, titleTop), new Vector2(Box, line), k, AlignmentType.Center, title.Item1, style.Size, style.Font, style.Bold, color, style.OutlineColor);
             min = Vector2.Min(min, new Vector2(-titleWidth / 2f, titleTop));
             max = Vector2.Max(max, new Vector2(titleWidth / 2f, titleTop + line));
         }
@@ -314,7 +336,7 @@ public unsafe class NameplateBars : IDisposable
             bar.TextB!.Hide();
         }
 
-        var iconId = style.ShowIcon ? plugin.NameplateInspector.IconOf(key) : 0;
+        var iconId = style.ShowIcon ? bar.IconId : 0;
         var iconX = style.IconAfter ? nameWidth / 2f + NameplateStyle.BaseIconGap : -nameWidth / 2f - NameplateStyle.BaseIconGap - line;
         UpdateIcon(bar.Icon!, iconId, Place(c, k, iconX, -line / 2f), line, k);
         if (iconId > 0)
@@ -347,7 +369,7 @@ public unsafe class NameplateBars : IDisposable
     }
 
     // Left or right text of the healthbar. Returns its width (0 when off).
-    private static float BarText(OwnText node, NameplateText text, IBattleChara owner, Vector2 position, Vector2 size, float k, AlignmentType alignment)
+    private float BarText(OwnText node, NameplateText text, ICharacter owner, Vector2 position, Vector2 size, float k, AlignmentType alignment)
     {
         if (!text.Show)
         {
@@ -357,8 +379,9 @@ public unsafe class NameplateBars : IDisposable
 
         var shown = text.Content switch
         {
-            NameplateTextContent.Level => $"Lv{owner.Level}",
-            NameplateTextContent.HpPercent => HpPercent(owner),
+            // Friendly NPCs have no level or HP: nothing shown.
+            NameplateTextContent.Level => owner is IBattleChara ? $"Lv{owner.Level}" : "",
+            NameplateTextContent.HpPercent => owner is IBattleChara battle ? HpPercent(battle) : "",
             _ => ShortName(owner.Name.TextValue, text.ShortenNames, text.ShortenOver),
         };
         return UpdateText(node, position, size, k, alignment, shown, text.Size, text.Font, text.Bold, text.Color, text.OutlineColor);
@@ -375,7 +398,7 @@ public unsafe class NameplateBars : IDisposable
     }
 
     // Players can be colored by role or job; everyone else, and unknown jobs, use the tab's own Fill color.
-    private static Vector4 FillColor(IBattleChara owner, NameplateStyle style)
+    private static Vector4 FillColor(ICharacter owner, NameplateStyle style)
         => style.UseJobColor && owner is IPlayerCharacter
             ? JobColors.Of(owner.ClassJob.RowId, style.JobColorMode) ?? style.FillColor
             : style.FillColor;
@@ -399,36 +422,81 @@ public unsafe class NameplateBars : IDisposable
     // Where a piece goes (plate units): offset from the center c, shrunk/grown by k like the piece itself.
     private static Vector2 Place(Vector2 c, float k, float dx, float dy) => new(c.X + dx * k, c.Y + dy * k);
 
-    // Only Axis has the title marks (font files checked 2026-12-15); the other fonts have the similar FC tag marks.
-    private static string ForFont(string text, NameplateFont font)
-        => font == NameplateFont.Axis ? text : text.Replace('\u300A', '\u00AB').Replace('\u300B', '\u00BB');
-
     // Returns the text's drawn width (before our size correction k).
-    // Bold = three layers: the text, the same text a little to the right, and the text once more without outline on top
-    // (the second layer's outline would otherwise cut into the first one's letters).
-    private static float UpdateText(OwnText node, Vector2 position, Vector2 size, float k, AlignmentType alignment, string text, int textSize, NameplateFont font, bool bold, Vector4 color, Vector4 outline)
+    // One of our fonts: a picture of the text (FontPictures). Axis, the game's font: the game's own text piece.
+    private float UpdateText(OwnText node, Vector2 position, Vector2 size, float k, AlignmentType alignment, string text, int textSize, NameplateFont font, bool bold, Vector4 color, Vector4 outline)
     {
-        var width = SetText(node, position, size, k, alignment, text, textSize, font, TextFlags.Edge, color, outline);
-        if (!bold)
+        if (font != NameplateFont.Axis)
         {
-            node.HideCopies();
-            return width;
+            // The game's title marks are not in our fonts: the similar FC tag marks are.
+            var ours = text.Replace('《', '«').Replace('》', '»');
+            if (ours != "" && fontPictures.CanShow(font, ours))
+                return ShowPicture(node, position, size, k, alignment, new PictureLook(ours, font, Math.Clamp(textSize, 6, 64), bold, color, outline));
         }
 
-        if (node.Copies.Length == 0)
-        {
-            node.Copies = new[] { NewText(), NewText() };
-            foreach (var copy in node.Copies)
-                copy.AttachNode((AtkResNode*)node.Node, NodePosition.AfterAllSiblings);
-        }
-
-        var shift = MathF.Max(1f, MathF.Round(textSize / 16f));
-        SetText(node.Copies[0], position + new Vector2(shift * k, 0f), size, k, alignment, text, textSize, font, TextFlags.Edge, color, outline);
-        SetText(node.Copies[1], position, size, k, alignment, text, textSize, font, TextFlags.None, color, outline);
-        return width + shift;
+        node.HidePicture();
+        return SetText(node, position, size, k, alignment, text, textSize, TextFlags.Edge, color, outline);
     }
 
-    private static float SetText(OwnText node, Vector2 position, Vector2 size, float k, AlignmentType alignment, string text, int textSize, NameplateFont font, TextFlags flags, Vector4 color, Vector4 outline)
+    private float ShowPicture(OwnText node, Vector2 position, Vector2 size, float k, AlignmentType alignment, PictureLook look)
+    {
+        if (!node.Gone)
+            node.IsVisible = false;
+
+        if (node.Picture == null || node.PictureLook != look)
+        {
+            // Drawing a new text takes about 1.5 ms, so only a few per frame; texts seen before are kept and cost nothing.
+            if (!fontPictures.TryGetKept(look.Text, look.Font, look.Size, look.Bold, look.Color, look.Outline, out var drawn) && picturesLeft > 0)
+            {
+                picturesLeft--;
+                drawn = fontPictures.Draw(look.Text, look.Font, look.Size, look.Bold, look.Color, look.Outline);
+            }
+
+            if (drawn != null)
+            {
+                // A fresh texture each time: the piece takes it over, and frees the one it had.
+                var texture = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Bgra32(drawn.PixelWidth, drawn.PixelHeight), drawn.Pixels, "N'yar'pit text");
+                if (node.Picture == null)
+                {
+                    node.Picture = new OwnPiece { WrapMode = WrapMode.Stretch, TextureCoordinates = Vector2.Zero };
+                    node.Picture.LoadTexture(texture);
+                    node.Picture.AttachNode((AtkResNode*)node.Node, NodePosition.AfterAllSiblings);
+                }
+                else
+                {
+                    node.Picture.LoadTexture(texture);
+                }
+                node.Picture.TextureSize = new Vector2(drawn.PixelWidth, drawn.PixelHeight);
+                node.Picture.Size = drawn.Size;
+                node.Drawn = drawn;
+                node.PictureLook = look;
+            }
+            else if (node.Picture == null || node.Drawn == null || node.PictureLook.Text != look.Text)
+            {
+                // Its turn comes in one of the next frames. Never show another character's text meanwhile.
+                node.HidePicture();
+                return 0f;
+            }
+        }
+
+        var picture = node.Drawn!;
+        var left = alignment switch
+        {
+            AlignmentType.Right => size.X - picture.TextWidth,
+            AlignmentType.Center => (size.X - picture.TextWidth) / 2f,
+            _ => 0f,
+        };
+        var place = position + new Vector2(left - picture.Margin, size.Y / 2f - picture.MiddleY) * k;
+        if (node.Picture!.Position != place)
+            node.Picture.Position = place;
+        if (node.Picture.Scale != new Vector2(k, k))
+            node.Picture.Scale = new Vector2(k, k);
+        node.Picture.IsVisible = true;
+        return picture.TextWidth;
+    }
+
+    // The game's own font (Axis). No bold: the game ignores its own Bold flag here.
+    private static float SetText(OwnText node, Vector2 position, Vector2 size, float k, AlignmentType alignment, string text, int textSize, TextFlags flags, Vector4 color, Vector4 outline)
     {
         if (node.Position != position)
             node.Position = position;
@@ -445,18 +513,6 @@ public unsafe class NameplateBars : IDisposable
         var changed = node.FontSize != fontSize;
         if (changed)
             node.FontSize = fontSize;
-        var fontType = font switch
-        {
-            NameplateFont.MiedingerMed => FontType.MiedingerMed,
-            NameplateFont.TrumpGothic => FontType.TrumpGothic,
-            NameplateFont.Jupiter => FontType.Jupiter,
-            _ => FontType.Axis,
-        };
-        if (node.FontType != fontType)
-        {
-            node.FontType = fontType;
-            changed = true;
-        }
         if (node.TextFlags != flags)
         {
             node.TextFlags = flags;
@@ -600,13 +656,7 @@ public unsafe class NameplateBars : IDisposable
                 // Simple nameplate only where ours is really showing, so a plate never ends up with nothing.
                 var simple = Config.NameplateSimple && Plugin.KamiReady &&
                              bars.TryGetValue((nint)plate, out var bar) && bar.SimpleShown && !IsBroken(bar);
-                var hideBar = simple;
-
-                HideOrRestore((AtkResNode*)plate->GaugeBackground, hideBar);
-                HideOrRestore((AtkResNode*)plate->GaugeFill, hideBar);
-                HideOrRestore((AtkResNode*)plate->GaugeContainer, hideBar);
-                HideOrRestore((AtkResNode*)plate->NameText, simple);
-                HideOrRestore((AtkResNode*)plate->NameIcon, simple);
+                HideGamePieces(plate, simple);
             }
         }
         catch (Exception ex)
@@ -635,6 +685,8 @@ public unsafe class NameplateBars : IDisposable
                 var plate = &addon->NamePlateObjectArray[i];
                 var simple = Config.NameplateSimple && Plugin.KamiReady &&
                              bars.TryGetValue((nint)plate, out var bar) && bar.SimpleShown && !IsBroken(bar);
+                if (simple)
+                    HideGamePieces(plate, true);
                 if (simple && bars[(nint)plate].Style.IsFixedSize())
                     FixDrawnSize(bars[(nint)plate], (AtkResNode*)plate->RootComponentNode);
                 FitOrRestoreZone((AtkResNode*)plate->NameplateCollision, (AtkResNode*)plate->RootComponentNode, simple ? bars[(nint)plate] : null);
@@ -684,11 +736,8 @@ public unsafe class NameplateBars : IDisposable
             return;
         if (!text.Gone)
             Redraw((AtkResNode*)text.Node, root, c, kOld, kNow);
-        foreach (var copy in text.Copies)
-        {
-            if (!copy.Gone)
-                Redraw((AtkResNode*)copy.Node, root, c, kOld, kNow);
-        }
+        if (text.Picture is { Gone: false })
+            Redraw((AtkResNode*)text.Picture.Node, root, c, kOld, kNow);
     }
 
     private static void Redraw(AtkResNode* node, AtkResNode* root, Vector2 c, float kOld, float kNow)
@@ -725,11 +774,8 @@ public unsafe class NameplateBars : IDisposable
             return;
         if (!text.Gone)
             Unfade((AtkResNode*)text.Node, inFront);
-        foreach (var copy in text.Copies)
-        {
-            if (!copy.Gone)
-                Unfade((AtkResNode*)copy.Node, inFront);
-        }
+        if (text.Picture is { Gone: false })
+            Unfade((AtkResNode*)text.Picture.Node, inFront);
     }
 
     // inFront: the game marks every piece of an untargeted plate "UseDepthBasedPriority" (drawn in the 3D world, so walls
@@ -744,6 +790,23 @@ public unsafe class NameplateBars : IDisposable
             node->NodeFlags &= ~NodeFlags.UseDepthBasedPriority;
     }
 
+    // The game's HP bar, name and icon. Done in PreDraw and also right after the game's update: at low HP the game seems to
+    // rewrite the bar's transparency every frame (pulse), and works out the drawn alpha (Alpha_2) before PreDraw, so its
+    // bar came back (owner, 2026-12-15).
+    private void HideGamePieces(AddonNamePlate.NamePlateObject* plate, bool hide)
+    {
+        HideOrRestore((AtkResNode*)plate->GaugeBackground, hide);
+        HideOrRestore((AtkResNode*)plate->GaugeFill, hide);
+        HideOrRestore((AtkResNode*)plate->GaugeContainer, hide);
+        HideOrRestore((AtkResNode*)plate->NameText, hide);
+        HideOrRestore((AtkResNode*)plate->NameIcon, hide);
+
+        // Image #5: a red copy of the bar, normally hidden (dumps), probably the low HP or damage flash.
+        var root = plate->RootComponentNode;
+        if (root != null && root->Component != null)
+            HideOrRestore(root->Component->UldManager.SearchNodeById(5), hide);
+    }
+
     private void HideOrRestore(AtkResNode* node, bool hide)
     {
         if (node == null)
@@ -756,6 +819,8 @@ public unsafe class NameplateBars : IDisposable
             if (node->Color.A != 0 || !hiddenAlpha.ContainsKey(key))
                 hiddenAlpha[key] = node->Color.A;
             node->Color.A = 0;
+            // What is really drawn; the game works it out again at each update, so nothing to put back.
+            node->Alpha_2 = 0;
         }
         else if (hiddenAlpha.Remove(key, out var original))
         {
@@ -831,11 +896,7 @@ public unsafe class NameplateBars : IDisposable
             for (var i = 0; i < AddonNamePlate.NumNamePlateObjects; i++)
             {
                 var plate = &addon->NamePlateObjectArray[i];
-                HideOrRestore((AtkResNode*)plate->GaugeBackground, false);
-                HideOrRestore((AtkResNode*)plate->GaugeFill, false);
-                HideOrRestore((AtkResNode*)plate->GaugeContainer, false);
-                HideOrRestore((AtkResNode*)plate->NameText, false);
-                HideOrRestore((AtkResNode*)plate->NameIcon, false);
+                HideGamePieces(plate, false);
                 FitOrRestoreZone((AtkResNode*)plate->NameplateCollision, (AtkResNode*)plate->RootComponentNode, null);
             }
         }
@@ -861,5 +922,6 @@ public unsafe class NameplateBars : IDisposable
         }
 
         RemoveAll("plugin unload");
+        fontPictures.Dispose();
     }
 }

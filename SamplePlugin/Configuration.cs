@@ -141,6 +141,8 @@ public class Configuration : IPluginConfiguration
     public NameplateStyle NameplateFriendlyNpc { get; set; } = new();
     public NameplateStyle NameplateHostilePlayer { get; set; } = new();
     public NameplateStyle NameplateFriendlyPlayer { get; set; } = new();
+    public NameplateStyle NameplateCompanion { get; set; } = new();
+    public bool CompanionsSplit { get; set; } = false;
     public bool NameplateStylesMade { get; set; } = false;
 
     public NameplateStyle NameplateStyleOf(NameplateType type) => type switch
@@ -148,6 +150,7 @@ public class Configuration : IPluginConfiguration
         NameplateType.HostileNpc => NameplateHostileNpc,
         NameplateType.FriendlyNpc => NameplateFriendlyNpc,
         NameplateType.HostilePlayer => NameplateHostilePlayer,
+        NameplateType.Companion => NameplateCompanion,
         _ => NameplateFriendlyPlayer,
     };
 
@@ -216,6 +219,23 @@ public class Configuration : IPluginConfiguration
         Save();
     }
 
+    // Once (2026-12-15): what was "Friendly NPC" (pets, chocobos...) is now "Companions" and keeps its settings. The new
+    // Friendly NPC (quest NPCs, vendors) starts with the same look, as text with the title.
+    private bool SplitCompanions()
+    {
+        if (CompanionsSplit)
+            return false;
+
+        NameplateCompanion = NameplateFriendlyNpc;
+        var json = Newtonsoft.Json.JsonConvert.SerializeObject(NameplateFriendlyNpc);
+        NameplateFriendlyNpc = Newtonsoft.Json.JsonConvert.DeserializeObject<NameplateStyle>(json) ?? new NameplateStyle();
+        NameplateFriendlyNpc.Enabled = true;
+        NameplateFriendlyNpc.Mode = NameplateMode.TextOnly;
+        NameplateFriendlyNpc.TextOnly.ShowTitle = true;
+        CompanionsSplit = true;
+        return true;
+    }
+
     public void EnsureDefaults()
     {
         MoveOldConditions();
@@ -226,6 +246,7 @@ public class Configuration : IPluginConfiguration
         var moved = false;
         foreach (var type in Enum.GetValues<NameplateType>())
             moved |= NameplateStyleOf(type).MakeElements();
+        moved |= SplitCompanions();
         if (moved)
             Save();
 

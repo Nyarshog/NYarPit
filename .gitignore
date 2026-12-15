@@ -2,3 +2,5 @@
 obj/
 bin/
 *.user
+# Expressway: license not checked, so keep it off GitHub
+SamplePlugin/Fonts/Expressway.ttf

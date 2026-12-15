@@ -134,22 +134,24 @@ public unsafe class NameplateInspector : IDisposable
         ImGui.TextUnformatted(dump);
     }
 
+    private static string TypeLabel(NameplateType? type) => type is { } t ? NameplateTypes.Label(t) : "none (the game's nameplate stays)";
+
     // Our own type (Nameplates sub-tab) for the list, when the character has HP.
     private static string TypeName(AddonNamePlate* addon, PlateInfo info)
     {
-        if (Plugin.ObjectTable.SearchById(info.ObjectId) is not Dalamud.Game.ClientState.Objects.Types.IBattleChara owner)
+        if (Plugin.ObjectTable.SearchById(info.ObjectId) is not Dalamud.Game.ClientState.Objects.Types.ICharacter owner)
             return "";
         var plate = FindPlate(addon, info.PlateAddress, out _);
-        return plate == null ? "" : ", " + NameplateTypes.Label(NameplateTypes.Of(plate->NamePlateKind, plate->UseAttackCursor, owner));
+        return plate == null ? "" : ", " + TypeLabel(NameplateTypes.Of(plate->NamePlateKind, plate->UseAttackCursor, owner));
     }
 
     // How the type was decided: the game's plate label, the character's status marks and NPC sub-kind.
     private static string TypeLine(AddonNamePlate.NamePlateObject* p, ulong objectId)
     {
         var obj = Plugin.ObjectTable.SearchById(objectId);
-        if (obj is not Dalamud.Game.ClientState.Objects.Types.IBattleChara owner)
-            return $"  our type: none (no HP: the game's nameplate stays), objectKind={obj?.ObjectKind}";
-        return $"  our type: {NameplateTypes.Label(NameplateTypes.Of(p->NamePlateKind, p->UseAttackCursor, owner))}, objectKind={owner.ObjectKind} subKind={owner.SubKind} statusFlags=[{owner.StatusFlags}] hp={owner.CurrentHp}/{owner.MaxHp}";
+        if (obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter owner)
+            return $"  our type: none (not a character: the game's nameplate stays), objectKind={obj?.ObjectKind}";
+        return $"  our type: {TypeLabel(NameplateTypes.Of(p->NamePlateKind, p->UseAttackCursor, owner))}, objectKind={owner.ObjectKind} subKind={owner.SubKind} statusFlags=[{owner.StatusFlags}] hp={owner.CurrentHp}/{owner.MaxHp}";
     }
 
     private static AddonNamePlate.NamePlateObject* FindPlate(AddonNamePlate* addon, nint wanted, out int index)
@@ -177,7 +179,7 @@ public unsafe class NameplateInspector : IDisposable
         sb.AppendLine($"Plate #{index}: {info.Name} ({info.Kind}), object id {info.ObjectId:X}");
         sb.AppendLine(TypeLine(p, info.ObjectId));
         sb.AppendLine($"  title=\"{info.Title}\" above={info.TitleAbove} fcTag=\"{info.Tag}\" iconId={info.IconId}");
-        sb.AppendLine($"  kind={p->NamePlateKind} visible={p->IsVisible} clickThrough={p->ClickThrough} attackCursor={p->UseAttackCursor} textW/H={p->TextW}x{p->TextH} hpLabelState={p->HPLabelState}");
+        sb.AppendLine($"  kind={p->NamePlateKind} visible={p->IsVisible} clickThrough={p->ClickThrough} attackCursor={p->UseAttackCursor} pvpEnemy={p->IsPvpEnemy} textW/H={p->TextW}x{p->TextH} hpLabelState={p->HPLabelState}");
         sb.AppendLine("Named parts:");
         Line(sb, "  Name container", p->NameContainer);
         Line(sb, "  Name text", (AtkResNode*)p->NameText);

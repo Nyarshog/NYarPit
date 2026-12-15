@@ -6,13 +6,14 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 
 namespace SamplePlugin;
 
-// The four kinds of nameplates, each with its own tab and settings.
+// The kinds of nameplates, each with its own tab and settings.
 public enum NameplateType
 {
     HostileNpc = 0,
     FriendlyNpc = 1,
     HostilePlayer = 2,
     FriendlyPlayer = 3,
+    Companion = 4,
 }
 
 // How a kind of nameplate is shown. Saved in the settings file (like the enums below): never reorder, only add at the end.
@@ -39,13 +40,12 @@ public enum NameplateIconAnchor
     RightTextRight = 5,
 }
 
-// The game's own fonts that have letters (its two others, Miedinger and JupiterLarge, are nearly only digits).
+// Saved by number. 1 to 3 were game fonts, removed 2026-12-15: they now show as Axis.
 public enum NameplateFont
 {
-    Axis = 0,
-    MiedingerMed = 1,
-    TrumpGothic = 2,
-    Jupiter = 3,
+    Axis = 0,           // the game's own
+    Expressway = 4,     // ours, drawn by FontPictures
+    RobotoCondensed = 5,
 }
 
 // Nameplate > Left text / Right text.
@@ -190,15 +190,24 @@ public class NameplateStyle
 // Read-only: decides which kind a nameplate is.
 public static class NameplateTypes
 {
-    // NPCs: the game's own label on the plate (enemy or not). Pets, chocobos and duty companions count as friendly NPCs.
+    // Fighting NPCs: the game's own label on the plate: enemy, or a companion (pets, chocobos, duty NPCs on our side).
+    // NPCs that do not fight (quest NPCs, vendors) and summoned retainers: friendly NPC.
+    // Null: not ours (minions, objects...), the game's nameplate stays.
     // Players: the plate's "use the attack cursor" mark. Dumps: PvP enemy True, ordinary player False. The character's own
     // Hostile status mark is NOT set on PvP enemies (dump 2026-12-15); kept only as a second chance.
-    public static NameplateType Of(UIObjectKind plateKind, bool attackCursor, IBattleChara owner)
+    public static NameplateType? Of(UIObjectKind plateKind, bool attackCursor, ICharacter owner)
     {
         if (owner is IPlayerCharacter)
-            return attackCursor || owner.StatusFlags.HasFlag(StatusFlags.Hostile) ? NameplateType.HostilePlayer : NameplateType.FriendlyPlayer;
+            return owner.MaxHp == 0 ? null : attackCursor || owner.StatusFlags.HasFlag(StatusFlags.Hostile) ? NameplateType.HostilePlayer : NameplateType.FriendlyPlayer;
 
-        return plateKind == UIObjectKind.BattleNpcEnemy ? NameplateType.HostileNpc : NameplateType.FriendlyNpc;
+        if (owner is IBattleChara)
+        {
+            if (owner.MaxHp == 0)
+                return null;
+            return plateKind == UIObjectKind.BattleNpcEnemy ? NameplateType.HostileNpc : NameplateType.Companion;
+        }
+
+        return owner.ObjectKind is ObjectKind.EventNpc or ObjectKind.Retainer ? NameplateType.FriendlyNpc : null;
     }
 
     public static string Label(NameplateType type) => type switch
@@ -206,6 +215,7 @@ public static class NameplateTypes
         NameplateType.HostileNpc => "Hostile NPC",
         NameplateType.FriendlyNpc => "Friendly NPC",
         NameplateType.HostilePlayer => "Hostile Player",
+        NameplateType.Companion => "Companions",
         _ => "Friendly Player",
     };
 }
