@@ -7,7 +7,7 @@ namespace SamplePlugin;
 // The frames, each with its own tab.
 public enum UnitKind { Player, Target, TargetOfTarget, Focus, Party, Alliance, Enemies }
 
-public enum GroupDirection { Down = 0, Right = 1 }
+public enum GroupDirection { Down = 0, Right = 1, Up = 2, Left = 3 }
 
 // Saved by number: never reorder.
 public enum UnitTextContent
@@ -216,10 +216,16 @@ public class GroupFrame : UnitFrame
     public int? SecondX { get; set; }
     public int? SecondY { get; set; }
 
+    // Enemy list only: the game's sign for how much the enemy is after you.
+    public UnitIcon EnmityIcon { get; set; } = new() { Place = UnitIconPlace.OutsideLeft };
+
+    private bool IsColumn => Direction is GroupDirection.Down or GroupDirection.Up;
+    private int Sign => Direction is GroupDirection.Up or GroupDirection.Left ? -1 : 1;
+
     // Until it has a place of its own: where it was when both alliances were one block (2026-12-15).
     public void PlaceSecond()
     {
-        var next = PerLine >= 8 ? PlaceOf(1, 0) : Direction == GroupDirection.Down ? PlaceOf((8 + PerLine - 1) / PerLine, 0) : PlaceOf(0, PerLine);
+        var next = PerLine >= 8 ? PlaceOf(1, 0) : IsColumn ? PlaceOf((8 + PerLine - 1) / PerLine, 0) : PlaceOf(0, PerLine);
         SecondX ??= X + (int)next.X;
         SecondY ??= Y + (int)next.Y;
     }
@@ -228,14 +234,21 @@ public class GroupFrame : UnitFrame
     public Vector2 BlockPlace(int block)
     {
         var second = block % 2 == 0 ? Vector2.Zero : new Vector2((SecondX ?? X) - X, (SecondY ?? Y) - Y);
-        return second + (block / 2) * (Direction == GroupDirection.Down ? new Vector2(0f, 4 * (Height + Gap) + LineGap) : new Vector2(4 * (Width + Gap) + LineGap, 0f));
+        return second + (block / 2 * Sign) * (IsColumn ? new Vector2(0f, 4 * (Height + Gap) + LineGap) : new Vector2(4 * (Width + Gap) + LineGap, 0f));
     }
 
-    // From the first frame to this one.
+    // From the first frame to this one. The next line goes to the right of a column, and under a row.
     public Vector2 PlaceOf(int line, int index)
-        => Direction == GroupDirection.Down
-            ? new Vector2(line * (Width + LineGap), index * (Height + Gap))
-            : new Vector2(index * (Width + Gap), line * (Height + LineGap));
+        => IsColumn
+            ? new Vector2(line * (Width + LineGap), index * Sign * (Height + Gap))
+            : new Vector2(index * Sign * (Width + Gap), line * (Height + LineGap));
+
+    // A whole block of so many lines: its top left corner (from the first frame's), and its size.
+    public (Vector2 Corner, Vector2 Size) BoxOf(int lines, int perLine)
+    {
+        var last = PlaceOf(lines - 1, perLine - 1);
+        return (Vector2.Min(Vector2.Zero, last), Vector2.Abs(last) + new Vector2(Width, Height));
+    }
 
     // The game's lists show more than ours for now: they stay until the owner hides them.
     public static GroupFrame StartParty() => new() { HideGameFrame = false, X = -800, Y = -150, Width = 150, Height = 34, ManaHeight = 4, Texts = [] };

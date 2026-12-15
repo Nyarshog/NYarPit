@@ -36,12 +36,12 @@ public sealed class TrackerMover(Plugin plugin)
             var middle = ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle;
             if (frame is GroupFrame group)
             {
-                var block = UnitFrames.BlockSize(group);
-                Handle($"unit{kind}", "", middle + corner + block / 2f, block, FrameColor, (x, y) => { frame.X += x; frame.Y += y; });
+                var (start, block) = UnitFrames.BlockBox(group);
+                Handle($"unit{kind}", "", middle + corner + start + block / 2f, block, FrameColor, (x, y) => { frame.X += x; frame.Y += y; });
                 if (kind == UnitKind.Alliance)
                 {
                     group.PlaceSecond();
-                    Handle($"unit{kind}2", "", middle + corner + group.BlockPlace(1) + block / 2f, block, FrameColor, (x, y) => { group.SecondX += x; group.SecondY += y; });
+                    Handle($"unit{kind}2", "", middle + corner + group.BlockPlace(1) + start + block / 2f, block, FrameColor, (x, y) => { group.SecondX += x; group.SecondY += y; });
                 }
                 continue;
             }

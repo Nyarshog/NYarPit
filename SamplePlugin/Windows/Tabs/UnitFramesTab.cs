@@ -26,7 +26,7 @@ public partial class MainWindow
         (UnitKind.Focus, "Focus", "Hide the game's focus bar (its buffs and debuffs stay)"),
         (UnitKind.Party, "Party", "Hide the game's party list (with everything on it: names, buffs, castbars)"),
         (UnitKind.Alliance, "Alliance", "Hide the game's alliance lists"),
-        (UnitKind.Enemies, "Enemy List", "Hide the game's enemy list (with its enmity signs)"),
+        (UnitKind.Enemies, "Enemy List", "Hide the game's enemy list"),
     ];
 
     private void DrawUnitFrames()
@@ -120,6 +120,8 @@ public partial class MainWindow
             if (kind == UnitKind.Alliance)
                 changed |= ElementFold("Alliance letter (A, B, C)", () => group.LetterIcon.Show, v => group.LetterIcon.Show = v, () => DrawUnitIcon(group.LetterIcon, scale));
         }
+        if (group != null && kind == UnitKind.Enemies)
+            changed |= ElementFold("Enmity sign", () => group.EnmityIcon.Show, v => group.EnmityIcon.Show = v, () => DrawUnitIcon(group.EnmityIcon, scale));
         if (group == null || kind == UnitKind.Enemies)
             changed |= ElementFold("Castbar", () => frame.ActiveCastbar.Show, v => frame.ActiveCastbar.Show = v, () =>
         {
@@ -172,9 +174,14 @@ public partial class MainWindow
 
     private static bool DrawGroupLayout(UnitKind kind, GroupFrame group, float scale)
     {
-        var changed = Choice("Downward", GroupDirection.Down, () => group.Direction, v => group.Direction = v);
+        var changed = Choice("Grow downward", GroupDirection.Down, () => group.Direction, v => group.Direction = v);
         ImGui.SameLine();
-        changed |= Choice("To the right", GroupDirection.Right, () => group.Direction, v => group.Direction = v);
+        changed |= Choice("Grow upward", GroupDirection.Up, () => group.Direction, v => group.Direction = v);
+        ImGui.SameLine();
+        changed |= Choice("Grow to the right", GroupDirection.Right, () => group.Direction, v => group.Direction = v);
+        ImGui.SameLine();
+        changed |= Choice("Grow to the left", GroupDirection.Left, () => group.Direction, v => group.Direction = v);
+        Tip("Where the next one goes. The first one stays where it is.");
         changed |= SliderInt(kind == UnitKind.Enemies ? "Gap between enemies" : "Gap between members", () => group.Gap, v => group.Gap = Math.Clamp(v, -1, 200), -1, 50, scale);
         changed |= SliderInt("Gap between lines", () => group.LineGap, v => group.LineGap = Math.Clamp(v, -1, 1000), -1, 200, scale);
         changed |= SliderInt(kind == UnitKind.Enemies ? "Enemies per line" : "Members per line", () => group.PerLine, v => group.PerLine = Math.Clamp(v, 1, 8), 1, 8, scale);

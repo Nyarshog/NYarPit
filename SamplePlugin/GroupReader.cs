@@ -6,14 +6,16 @@ using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game.Group;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Client.UI.Arrays;
+using FFXIVClientStructs.FFXIV.Component.GUI;
 using LuminaFieldMarker = Lumina.Excel.Sheets.FieldMarker;
 using LuminaClassJob = Lumina.Excel.Sheets.ClassJob;
 
 namespace SamplePlugin;
 
 // One member on a party or alliance frame. Line: which row or column. Block: which of the other alliances (party: 0).
+// Enmity (enemy list): the game's sign, 0 green, 1 yellow, 2 orange, 3 red, -1 unknown.
 // Near = the game has this character loaded, so it can be targeted.
-public readonly record struct GroupMember(int Line, int Index, uint EntityId, UnitValues Values, bool Near, int Block = 0);
+public readonly record struct GroupMember(int Line, int Index, uint EntityId, UnitValues Values, bool Near, int Block = 0, int Enmity = -1);
 
 // Who is in the party, the alliance and the enemy list, and their health. Only reads.
 public static unsafe class GroupReader
@@ -108,6 +110,7 @@ public static unsafe class GroupReader
     public static List<GroupMember> Enemies(GroupFrame frame, IPlayerCharacter me)
     {
         var found = new List<(uint EntityId, UnitValues Values, bool Near)>();
+        var enmity = new List<int>();
         var numbers = EnemyListNumberArray.Instance();
         var names = EnemyListStringArray.Instance();
         if (numbers == null)
@@ -118,17 +121,38 @@ public static unsafe class GroupReader
             var id = (uint)enemy.EntityId;
             if (!IsSomeone(id))
                 continue;
+            enmity.Add(EnmityOf(i));
             if (Near(id, me) is { } near)
                 found.Add((id, near with { IsPlayer = false, Hostile = true }, true));
             else
                 // Not loaded: the list only knows a name and a percentage.
                 found.Add((id, new UnitValues(names != null && i < names->Members.Length ? names->Members[i].EnemyName.ToString() : "", 0, 0, (uint)Math.Clamp(enemy.RemainingHPPercent, 0, 100), 100, 0, 0, false, true), false));
         }
-        return Lines(found, frame.PerLine);
+        return Lines(found, frame.PerLine).Select((m, i) => m with { Enmity = enmity[i] }).ToList();
+    }
+
+    // Which picture the game shows on this line of its own list. Only reads a number, also works while that list is hidden by us.
+    private static int EnmityOf(int line)
+    {
+        var addon = (AtkUnitBase*)Plugin.GameGui.GetAddonByName("_EnemyList").Address;
+        if (addon == null)
+            return -1;
+        // The lines: node 2, then copies of it numbered 20001 and up. Their sign is image 13 (EnemyList.uld).
+        var node = addon->GetNodeById(line == 0 ? 2u : 20000u + (uint)line);
+        if (node == null || (ushort)node->Type < 1000)
+            return -1;
+        var component = ((AtkComponentNode*)node)->Component;
+        if (component == null)
+            return -1;
+        var sign = component->UldManager.SearchNodeById(13);
+        if (sign == null || sign->Type != NodeType.Image)
+            return -1;
+        var picture = ((AtkImageNode*)sign)->PartId;
+        return picture <= 3 ? (int)picture : -1;
     }
 
     public static List<GroupMember> TestEnemies(GroupFrame frame)
-        => Lines(Enumerable.Range(0, 8).Select(i => (0u, new UnitValues($"Test Enemy {i + 1}", 100, 0, (uint)(100 - i * 23 % 70) * 1000, 100_000, 0, 0, false, true), true)).ToList(), frame.PerLine);
+        => Lines(Enumerable.Range(0, 8).Select(i => (0u, new UnitValues($"Test Enemy {i + 1}", 100, 0, (uint)(100 - i * 23 % 70) * 1000, 100_000, 0, 0, false, true), true)).ToList(), frame.PerLine).Select((m, i) => m with { Enmity = 3 - i % 4 }).ToList();
 
     // The icon with the letter of one of the other alliances, 0 if there is none. The game itself only writes these letters as
     // text, so these are its waymarks A, B, C and D.

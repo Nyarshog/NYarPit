@@ -34,6 +34,9 @@ public sealed unsafe class UnitFrames : IDisposable
     private const float FarAwayAlpha = 0.4f;
     private const int LetterSlot = 10_000; // + the block: a piece of its own, not a member
     private const uint FirstJobIcon = 62100; // + the job's row (checked for all 23 jobs, 2026-12-15)
+    // The enmity signs of the game's enemy list (EnemyList.uld): green, yellow, orange, red, next to each other.
+    private const string EnmityTexture = "ui/uld/EnemyList.tex";
+    private const float EnmitySide = 24f, EnmityTop = 80f;
     private static readonly UnitKind[] Groups = [UnitKind.Party, UnitKind.Alliance, UnitKind.Enemies];
 
     private sealed class Entry
@@ -45,12 +48,12 @@ public sealed unsafe class UnitFrames : IDisposable
         public uint EntityId; // groups only: who it shows now
         public UnitCastbar? Castbar;
         // Back to front.
-        public OwnPiece? Border, HealthBack, Health, ManaBack, Mana;
+        public OwnPiece? Border, HealthBack, Health, ManaBack, Mana, Enmity;
         public (int Height, int Percent) HealthShade, ManaShade;
         public OwnIcon? Icon; // the job, or the letter of an alliance
         public readonly List<OwnText> Texts = [];
 
-        public IEnumerable<OwnPiece> Pieces => new[] { Border, HealthBack, Health, ManaBack, Mana }.OfType<OwnPiece>();
+        public IEnumerable<OwnPiece> Pieces => new[] { Border, HealthBack, Health, ManaBack, Mana, Enmity }.OfType<OwnPiece>();
         public bool AnyGone => Pieces.Any(p => p.Gone) || Texts.Exists(t => t.AnyGone) || Castbar is { AnyGone: true } || Icon is { Gone: true };
     }
 
@@ -208,7 +211,7 @@ public sealed unsafe class UnitFrames : IDisposable
             if (kind == UnitKind.Enemies)
                 cast = Unlocked || TestCasts.Contains(kind) ? CastReader.ReadTest()
                     : member.Near && Plugin.ObjectTable.SearchByEntityId(member.EntityId) is IBattleChara fighter ? CastReader.Read(fighter) : null;
-            Show((kind, slot), frame, frame.BlockPlace(member.Block) + frame.PlaceOf(member.Line, member.Index), member.Values, cast, member.EntityId, member.Near);
+            Show((kind, slot), frame, frame.BlockPlace(member.Block) + frame.PlaceOf(member.Line, member.Index), member.Values, cast, member.EntityId, member.Near, member.Enmity);
         }
         if (kind == UnitKind.Alliance && frame.LetterIcon.Show)
             foreach (var block in members.GroupBy(m => m.Block))
@@ -217,8 +220,8 @@ public sealed unsafe class UnitFrames : IDisposable
                 if (icon == 0)
                     continue;
                 used.Add(LetterSlot + block.Key);
-                var size = frame.PlaceOf(block.Max(m => m.Line), block.Max(m => m.Index)) + new Vector2(frame.Width, frame.Height);
-                ShowLetter((kind, LetterSlot + block.Key), CornerOf(frame) + frame.BlockPlace(block.Key) + frame.LetterIcon.PlaceOn(size), frame.LetterIcon.Size, icon);
+                var (corner, size) = frame.BoxOf(block.Max(m => m.Line) + 1, block.Max(m => m.Index) + 1);
+                ShowLetter((kind, LetterSlot + block.Key), CornerOf(frame) + frame.BlockPlace(block.Key) + corner + frame.LetterIcon.PlaceOn(size), frame.LetterIcon.Size, icon);
             }
         foreach (var (key, entry) in entries)
             if (key.Kind == kind && !used.Contains(key.Slot))
@@ -259,10 +262,10 @@ public sealed unsafe class UnitFrames : IDisposable
     }
 
     // The party, or one alliance, while it is being placed (GroupReader.Test: 8 members).
-    public static Vector2 BlockSize(GroupFrame frame)
+    public static (Vector2 Corner, Vector2 Size) BlockBox(GroupFrame frame)
     {
         var perLine = Math.Clamp(frame.PerLine, 1, 8);
-        return frame.PlaceOf((8 + perLine - 1) / perLine - 1, perLine - 1) + new Vector2(frame.Width, frame.Height);
+        return frame.BoxOf((8 + perLine - 1) / perLine, perLine);
     }
 
     public static UnitValues ValuesOf(IGameObject who, IPlayerCharacter me)
@@ -290,7 +293,7 @@ public sealed unsafe class UnitFrames : IDisposable
 
     // ---------- Our pieces ----------
 
-    private void Show((UnitKind Kind, int Slot) key, UnitFrame frame, Vector2 offset, UnitValues values, ShownCast? cast, uint entityId = 0, bool near = true)
+    private void Show((UnitKind Kind, int Slot) key, UnitFrame frame, Vector2 offset, UnitValues values, ShownCast? cast, uint entityId = 0, bool near = true, int enmity = -1)
     {
         var size = new Vector2(Math.Max(10, frame.Width), Math.Max(8, frame.Height));
         if (!entries.TryGetValue(key, out var entry))
@@ -335,6 +338,12 @@ public sealed unsafe class UnitFrames : IDisposable
             entry.Health = Attached(entry);
             entry.ManaBack = Attached(entry);
             entry.Mana = Attached(entry);
+            if (key.Kind == UnitKind.Enemies)
+            {
+                entry.Enmity = Attached(entry);
+                entry.Enmity.TexturePath = EnmityTexture;
+                entry.Enmity.TextureSize = new Vector2(EnmitySide);
+            }
             entry.Made = true;
         }
 
@@ -351,6 +360,20 @@ public sealed unsafe class UnitFrames : IDisposable
             entry.ManaShade = Bar(entry.ManaBack!, entry.Mana!, mana, Part(values.Mana, values.MaxMana), frame.ManaColor, frame, false, entry.ManaShade);
         else
             entry.ManaBack!.IsVisible = entry.Mana!.IsVisible = false;
+
+        if (entry.Enmity != null && group != null)
+        {
+            var shown = enmity is >= 0 and <= 3 && group.EnmityIcon.Show;
+            if (shown)
+            {
+                Look(entry.Enmity, group.EnmityIcon.PlaceOn(size), new Vector2(group.EnmityIcon.Size), 1f, Vector4.One);
+                // Its own colors, not Look's single one.
+                entry.Enmity.AddColor = Vector3.Zero;
+                entry.Enmity.MultiplyColor = Vector3.One;
+                entry.Enmity.TextureCoordinates = new Vector2(enmity * EnmitySide, EnmityTop);
+            }
+            entry.Enmity.IsVisible = shown;
+        }
 
         // Before the texts: they go on top of it.
         if (group != null)
