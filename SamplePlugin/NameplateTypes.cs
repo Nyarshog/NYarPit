@@ -116,6 +116,54 @@ public class NameplateTextOnly
 
 // Everything one kind of nameplate can look like (one Nameplates sub-tab).
 // Positions and sizes in plate units (a plate is 288x112; the game's bar background is at (78,96) 132x16).
+// Where the debuffs sit around the healthbar (or the text). Saved as numbers: only add at the end.
+public enum DebuffAnchor { Top, TopLeft, TopRight, Bottom, BottomLeft, BottomRight, Left, Right }
+
+// Which way the next debuffs go. Centered: the whole row or column is lined up with the anchor.
+public enum DebuffGrowth { CenteredRow, Right, Left, Up, Down, CenteredColumn }
+
+// Where a text sits on its icon.
+public enum DebuffTextAnchor { Below, Above, TopLeft, Top, TopRight, Left, Center, Right, BottomLeft, Bottom, BottomRight }
+
+// Debuff icons above the healthbar (or above the text in Text only).
+public class NameplateDebuffs
+{
+    public bool Show { get; set; } = true;
+    // Off = everyone's. On for enemies, off for allies (MakeDebuffs).
+    public bool OnlyMine { get; set; } = true;
+    public int Max { get; set; } = 8;
+    // Height of an icon, border included; the game's own debuff icons are 3 wide for 4 high.
+    public int Size { get; set; } = 28;
+    public int Gap { get; set; } = 2;
+    public int X { get; set; } = 0;
+    public int Y { get; set; } = 0;
+    public bool ShowTime { get; set; } = true;
+    public int TimeSize { get; set; } = 12;
+    // Square pictures without the game's frame (SquareIcons), with our own border and stack number.
+    public bool Square { get; set; } = true;
+    public int Border { get; set; } = 1;
+    public Vector4 BorderColor { get; set; } = new(0f, 0f, 0f, 1f);
+    public int StackSize { get; set; } = 12;
+    public DebuffAnchor Anchor { get; set; } = DebuffAnchor.Top;
+    public DebuffGrowth Growth { get; set; } = DebuffGrowth.CenteredRow;
+    public NameplateFont TimeFont { get; set; } = NameplateFont.Axis;
+    public bool TimeBold { get; set; } = false;
+    public DebuffTextAnchor TimeAnchor { get; set; } = DebuffTextAnchor.Below;
+    public int TimeX { get; set; } = 0;
+    public int TimeY { get; set; } = 0;
+    public bool ShowStacks { get; set; } = true;
+    public NameplateFont StackFont { get; set; } = NameplateFont.Axis;
+    public bool StackBold { get; set; } = false;
+    public DebuffTextAnchor StackAnchor { get; set; } = DebuffTextAnchor.TopRight;
+    public int StackX { get; set; } = 0;
+    public int StackY { get; set; } = 0;
+    // Swipe over the picture as the time runs out (square icons only). Reversed: covered first, then uncovered.
+    public bool Swipe { get; set; } = true;
+    public bool SwipeReversed { get; set; } = false;
+    public bool SwipeCounterClockwise { get; set; } = false;
+    public Vector4 SwipeColor { get; set; } = new(0f, 0f, 0f, 0.6f);
+}
+
 public class NameplateStyle
 {
     // Off = the game's own nameplate for this kind.
@@ -153,6 +201,19 @@ public class NameplateStyle
     public NameplateText RightText { get; set; } = new() { Content = NameplateTextContent.Level };
     public NameplateIcon Icon { get; set; } = new();
     public NameplateTextOnly TextOnly { get; set; } = new();
+    public NameplateDebuffs Debuffs { get; set; } = new();
+
+    // Once: whose debuffs to show depends on the kind of nameplate. True = set.
+    public bool DebuffsMade { get; set; } = false;
+
+    public bool MakeDebuffs(NameplateType type)
+    {
+        if (DebuffsMade)
+            return false;
+        Debuffs.OnlyMine = type is NameplateType.HostileNpc or NameplateType.HostilePlayer;
+        DebuffsMade = true;
+        return true;
+    }
 
     public bool IsFixedSize() => Mode == NameplateMode.TextOnly ? TextOnly.FixedSize : FixedSize;
     public bool IsInFront() => Mode == NameplateMode.TextOnly ? TextOnly.AlwaysInFront : AlwaysInFront;

@@ -61,7 +61,7 @@ public partial class MainWindow
             // Friendly NPCs have no HP or level: only the text choice.
             changed |= type == NameplateType.FriendlyNpc
                 ? DrawTextOnlyMode(style.TextOnly, false, true)
-                : DrawNameplateStyle(style, type is NameplateType.HostilePlayer or NameplateType.FriendlyPlayer);
+                : DrawNameplateStyle(type, style, type is NameplateType.HostilePlayer or NameplateType.FriendlyPlayer);
         }
 
         ImGui.PopID();
@@ -71,7 +71,7 @@ public partial class MainWindow
 
     // Two choices, each a fold with its choice button before the label: Nameplate (HP bar) or Text only.
     // Picking one opens its fold and closes the other; the one not picked is greyed out.
-    private bool DrawNameplateStyle(NameplateStyle style, bool isPlayer)
+    private bool DrawNameplateStyle(NameplateType type, NameplateStyle style, bool isPlayer)
     {
         var changed = false;
         NameplateMode? picked = null;
@@ -79,6 +79,9 @@ public partial class MainWindow
         ImGui.Spacing();
         changed |= ModeFold("Nameplate", NameplateMode.Nameplate, style, ref picked, () => DrawBarMode(style, isPlayer));
         changed |= ModeFold("Text only", NameplateMode.TextOnly, style, ref picked, () => DrawTextOnlyMode(style.TextOnly, isPlayer, false));
+
+        ImGui.Separator();
+        changed |= ElementFold("Debuffs", () => style.Debuffs.Show, v => style.Debuffs.Show = v, () => DrawDebuffs(type, style.Debuffs));
 
         if (picked is { } mode)
         {
@@ -88,6 +91,81 @@ public partial class MainWindow
 
         ImGui.Spacing();
         ImGui.TextDisabled("Tip: Ctrl+click a slider to type an exact number.");
+        return changed;
+    }
+
+    // Same for Nameplate and Text only.
+    private static readonly string[] DebuffAnchorNames = ["Top", "Top left", "Top right", "Bottom", "Bottom left", "Bottom right", "Left", "Right"];
+    private static readonly string[] DebuffGrowthNames = ["Centered row", "Right", "Left", "Up", "Down", "Centered column"];
+    private static readonly string[] DebuffTextAnchorNames = ["Below the icon", "Above the icon", "Top left", "Top", "Top right", "Left", "Center", "Right", "Bottom left", "Bottom", "Bottom right"];
+
+    // A dropdown for an enum, names in the order of its numbers.
+    private static bool Dropdown<T>(string label, string[] names, Func<T> get, Action<T> set, float scale) where T : struct, Enum
+    {
+        var value = Convert.ToInt32(get());
+        ImGui.SetNextItemWidth(220 * scale);
+        if (!ImGui.Combo(label, ref value, names, names.Length))
+            return false;
+        set((T)Enum.ToObject(typeof(T), value));
+        return true;
+    }
+
+    private bool DrawDebuffs(NameplateType type, NameplateDebuffs debuffs)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+
+        // Not a setting: off again after a reload.
+        var tests = plugin.NameplateBars.TestDebuffs;
+        Checkbox("Show test debuffs", () => tests.Contains(type), v => { if (v) tests.Add(type); else tests.Remove(type); });
+        ImGui.SameLine();
+        ImGui.TextDisabled("(on every nameplate of this tab, as many as \"Most shown\")");
+
+        var changed = Checkbox("Only mine", () => debuffs.OnlyMine, v => debuffs.OnlyMine = v);
+        ImGui.SameLine();
+        ImGui.TextDisabled("(off = from anyone)");
+        changed |= SliderInt("Most shown", () => debuffs.Max, v => debuffs.Max = Math.Clamp(v, 1, 20), 1, 20, scale);
+        changed |= SliderInt("Icon size", () => debuffs.Size, v => debuffs.Size = Math.Clamp(v, 4, 128), 12, 64, scale);
+        changed |= Checkbox("Square icons", () => debuffs.Square, v => debuffs.Square = v);
+        ImGui.SameLine();
+        ImGui.TextDisabled("(off = the game's own look, or your texture mod's)");
+        using (ImRaii.Disabled(!debuffs.Square))
+        using (ImRaii.PushIndent())
+        {
+            changed |= SliderInt("Border", () => debuffs.Border, v => debuffs.Border = Math.Clamp(v, 0, 20), 0, 6, scale);
+            changed |= Color("Border color", () => debuffs.BorderColor, v => debuffs.BorderColor = v);
+            changed |= Checkbox("Swipe for the time left", () => debuffs.Swipe, v => debuffs.Swipe = v);
+            using (ImRaii.Disabled(!debuffs.Swipe))
+            using (ImRaii.PushIndent())
+            {
+                changed |= Color("Swipe color", () => debuffs.SwipeColor, v => debuffs.SwipeColor = v);
+                changed |= Choice("Clockwise", false, () => debuffs.SwipeCounterClockwise, v => debuffs.SwipeCounterClockwise = v);
+                ImGui.SameLine();
+                changed |= Choice("Counter-clockwise", true, () => debuffs.SwipeCounterClockwise, v => debuffs.SwipeCounterClockwise = v);
+                changed |= Checkbox("Reversed (starts covered)", () => debuffs.SwipeReversed, v => debuffs.SwipeReversed = v);
+            }
+        }
+        changed |= Dropdown("Anchor", DebuffAnchorNames, () => debuffs.Anchor, v => debuffs.Anchor = v, scale);
+        changed |= Dropdown("Grow direction", DebuffGrowthNames, () => debuffs.Growth, v => debuffs.Growth = v, scale);
+        changed |= SliderInt("Gap", () => debuffs.Gap, v => debuffs.Gap = v, 0, 20, scale);
+        changed |= SliderInt("X", () => debuffs.X, v => debuffs.X = v, -200, 200, scale);
+        changed |= SliderInt("Y", () => debuffs.Y, v => debuffs.Y = v, -100, 100, scale);
+        changed |= ElementFold("Time left", () => debuffs.ShowTime, v => debuffs.ShowTime = v, () =>
+        {
+            var c = SliderInt("Text size", () => debuffs.TimeSize, v => debuffs.TimeSize = Math.Clamp(v, 6, 64), 8, 32, scale);
+            c |= DrawFont(() => debuffs.TimeFont, v => debuffs.TimeFont = v, () => debuffs.TimeBold, v => debuffs.TimeBold = v);
+            c |= Dropdown("Position", DebuffTextAnchorNames, () => debuffs.TimeAnchor, v => debuffs.TimeAnchor = v, scale);
+            c |= SliderInt("X", () => debuffs.TimeX, v => debuffs.TimeX = v, -50, 50, scale);
+            return c | SliderInt("Y", () => debuffs.TimeY, v => debuffs.TimeY = v, -50, 50, scale);
+        });
+        using (ImRaii.Disabled(!debuffs.Square))
+            changed |= ElementFold("Stack number", () => debuffs.ShowStacks, v => debuffs.ShowStacks = v, () =>
+            {
+                var c = SliderInt("Text size", () => debuffs.StackSize, v => debuffs.StackSize = Math.Clamp(v, 6, 64), 8, 32, scale);
+                c |= DrawFont(() => debuffs.StackFont, v => debuffs.StackFont = v, () => debuffs.StackBold, v => debuffs.StackBold = v);
+                c |= Dropdown("Position", DebuffTextAnchorNames, () => debuffs.StackAnchor, v => debuffs.StackAnchor = v, scale);
+                c |= SliderInt("X", () => debuffs.StackX, v => debuffs.StackX = v, -50, 50, scale);
+                return c | SliderInt("Y", () => debuffs.StackY, v => debuffs.StackY = v, -50, 50, scale);
+            });
         return changed;
     }
 
