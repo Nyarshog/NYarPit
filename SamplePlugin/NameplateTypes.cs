@@ -105,6 +105,13 @@ public class NameplateTextOnly
     public int IconScalePercent { get; set; } = 100;
     public int IconX { get; set; } = 0;
     public int IconY { get; set; } = 0;
+
+    // Friendly NPC only: what the NPC does (shop, repairs...), beside the name or beyond the head marker.
+    public bool ShowService { get; set; } = true;
+    public bool ServiceAfter { get; set; } = false;
+    public int ServiceScalePercent { get; set; } = 200;
+    public int ServiceX { get; set; } = 5;
+    public int ServiceY { get; set; } = 0;
 }
 
 // Everything one kind of nameplate can look like (one Nameplates sub-tab).

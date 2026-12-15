@@ -83,6 +83,8 @@ public unsafe class NameplateBars : IDisposable
         public OwnPiece? Back;
         public OwnPiece? Fill;
         public OwnIcon? Icon;
+        // Friendly NPCs: what they do (shop, repairs...).
+        public OwnIcon? Service;
         // Nameplate: left and right text. Text only: name (with FC tag) and title.
         public OwnText? TextA;
         public OwnText? TextB;
@@ -105,6 +107,7 @@ public unsafe class NameplateBars : IDisposable
 
         // The icon beside the name or bar (0 = none), and whether it is the game's big marker (then the game's is hidden).
         public int IconId;
+        public int ServiceId;
         public bool MarkerMoved;
     }
 
@@ -239,6 +242,7 @@ public unsafe class NameplateBars : IDisposable
         var iconShown = gameIcon != null && gameIcon->IsVisible();
         bar.IconId = !iconShown ? 0 : isNpc ? plugin.NameplateInspector.MarkerOf(key) : plugin.NameplateInspector.IconOf(key);
         bar.MarkerMoved = isNpc && style!.TextOnly.ShowIcon && bar.IconId > 0;
+        bar.ServiceId = isNpc && style.TextOnly.ShowService && owner!.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc ? NpcServices.IconOf(owner.BaseId) : 0;
         bar.SimpleShown = true;
 
         // The game scales the whole plate with distance (seen 0.77 to 1.26). To keep ours the same size, each of our
@@ -262,6 +266,7 @@ public unsafe class NameplateBars : IDisposable
     // Nameplate: healthbar, left and right text inside it, icon where it is anchored.
     private void LayoutNameplate(nint key, PlateBar bar, ICharacter owner, NameplateStyle style)
     {
+        bar.Service!.IsVisible = false; // friendly NPCs only, and they are text only
         var w = Math.Max(1, style.Width);
         var h = Math.Max(1, style.Height);
         var pad = Math.Clamp(style.Padding, 0, Math.Min(w, h) / 2);
@@ -349,6 +354,20 @@ public unsafe class NameplateBars : IDisposable
         {
             min = Vector2.Min(min, new Vector2(iconX, iconY));
             max = Vector2.Max(max, new Vector2(iconX + iconSize, iconY + iconSize));
+        }
+
+        // What the NPC does: beside the name, or beyond the head marker when that is on the same side.
+        var serviceSize = MathF.Max(1f, MathF.Round(line * style.ServiceScalePercent / 100f));
+        var beyondMarker = iconId > 0 && style.IconAfter == style.ServiceAfter;
+        var serviceX = (style.ServiceAfter
+            ? (beyondMarker ? iconX + iconSize : nameWidth / 2f) + NameplateStyle.BaseIconGap
+            : (beyondMarker ? iconX : -nameWidth / 2f) - NameplateStyle.BaseIconGap - serviceSize) + style.ServiceX;
+        var serviceY = -serviceSize / 2f + style.ServiceY;
+        UpdateIcon(bar.Service!, bar.ServiceId, Place(c, k, serviceX, serviceY), serviceSize, k);
+        if (bar.ServiceId > 0)
+        {
+            min = Vector2.Min(min, new Vector2(serviceX, serviceY));
+            max = Vector2.Max(max, new Vector2(serviceX + serviceSize, serviceY + serviceSize));
         }
 
         bar.ZoneOffset = (min + max) / 2f;
@@ -551,7 +570,7 @@ public unsafe class NameplateBars : IDisposable
 
     private static bool IsBroken(PlateBar bar)
         => bar.Back == null || bar.Back.Gone || bar.Fill == null || bar.Fill.Gone ||
-           bar.Icon == null || bar.Icon.Gone || bar.TextA == null || bar.TextA.AnyGone || bar.TextB == null || bar.TextB.AnyGone;
+           bar.Icon == null || bar.Icon.Gone || bar.Service == null || bar.Service.Gone || bar.TextA == null || bar.TextA.AnyGone || bar.TextB == null || bar.TextB.AnyGone;
 
     private PlateBar? CreateBar(AddonNamePlate.NamePlateObject* plate)
     {
@@ -567,12 +586,14 @@ public unsafe class NameplateBars : IDisposable
             Back = NewPiece(),
             Fill = NewPiece(),
             Icon = new OwnIcon { IsVisible = false },
+            Service = new OwnIcon { IsVisible = false },
             TextA = NewText(),
             TextB = NewText(),
         };
         bar.Back.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.Fill.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.Icon.AttachNode(first, NodePosition.AfterAllSiblings);
+        bar.Service.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.TextA.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.TextB.AttachNode(first, NodePosition.AfterAllSiblings);
         return bar;
@@ -605,6 +626,8 @@ public unsafe class NameplateBars : IDisposable
             bar.Fill.IsVisible = false;
         if (bar.Icon is { Gone: false })
             bar.Icon.IsVisible = false;
+        if (bar.Service is { Gone: false })
+            bar.Service.IsVisible = false;
         bar.TextA?.Hide();
         bar.TextB?.Hide();
     }
@@ -617,10 +640,12 @@ public unsafe class NameplateBars : IDisposable
             bar.Fill.Dispose();
         if (bar.Icon is { Gone: false })
             bar.Icon.Dispose();
+        if (bar.Service is { Gone: false })
+            bar.Service.Dispose();
         bar.TextA?.DisposeAll();
         bar.TextB?.DisposeAll();
         bar.Back = bar.Fill = null;
-        bar.Icon = null;
+        bar.Icon = bar.Service = null;
         bar.TextA = bar.TextB = null;
     }
 
@@ -729,6 +754,7 @@ public unsafe class NameplateBars : IDisposable
         if (bar.Back is { Gone: false }) Redraw((AtkResNode*)bar.Back.Node, root, bar.Pivot, kOld, kNow);
         if (bar.Fill is { Gone: false }) Redraw((AtkResNode*)bar.Fill.Node, root, bar.Pivot, kOld, kNow);
         if (bar.Icon is { Gone: false }) Redraw((AtkResNode*)bar.Icon.Node, root, bar.Pivot, kOld, kNow);
+        if (bar.Service is { Gone: false }) Redraw((AtkResNode*)bar.Service.Node, root, bar.Pivot, kOld, kNow);
         RedrawText(bar.TextA, root, bar.Pivot, kOld, kNow);
         RedrawText(bar.TextB, root, bar.Pivot, kOld, kNow);
 
@@ -771,6 +797,7 @@ public unsafe class NameplateBars : IDisposable
         if (bar.Back is { Gone: false }) Unfade((AtkResNode*)bar.Back.Node, inFront);
         if (bar.Fill is { Gone: false }) Unfade((AtkResNode*)bar.Fill.Node, inFront);
         if (bar.Icon is { Gone: false }) Unfade((AtkResNode*)bar.Icon.Node, inFront);
+        if (bar.Service is { Gone: false }) Unfade((AtkResNode*)bar.Service.Node, inFront);
         UnfadeText(bar.TextA, inFront);
         UnfadeText(bar.TextB, inFront);
     }

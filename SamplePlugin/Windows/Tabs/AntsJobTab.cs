@@ -11,6 +11,16 @@ namespace SamplePlugin.Windows;
 // Hotbars > Ants & Glows > one tab per job: the rules list.
 public partial class MainWindow
 {
+    // Every button that adds something has green text, every button that removes something has red text.
+    private static bool AddButton(string label) => ColoredButton(label, new Vector4(0.4f, 1f, 0.4f, 1f));
+    private static bool RemoveButton(string label) => ColoredButton(label, new Vector4(1f, 0.4f, 0.4f, 1f));
+
+    private static bool ColoredButton(string label, Vector4 color)
+    {
+        using var text = ImRaii.PushColor(ImGuiCol.Text, color);
+        return ImGui.Button(label);
+    }
+
     private void DrawJobTab(string job, string currentJob)
     {
         var config = plugin.Configuration;
@@ -44,7 +54,7 @@ public partial class MainWindow
         }
 
         ImGui.Spacing();
-        if (ImGui.Button("Add rule"))
+        if (AddButton("Add rule"))
         {
             config.Rules.Add(new GlowRule { Job = job, OldConditionMoved = true, Conditions = { RuleCondition.New() } });
             config.Save();
@@ -59,7 +69,7 @@ public partial class MainWindow
         var ctrl = ImGui.GetIO().KeyCtrl;
         using (ImRaii.Disabled(!ctrl))
         {
-            if (ImGui.Button("Delete###deleteRule"))
+            if (RemoveButton("Delete###deleteRule"))
                 delete = true;
         }
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
@@ -91,27 +101,8 @@ public partial class MainWindow
         }
 
         ImGui.Spacing();
-        ImGui.Text(rule.Conditions.Count > 1 ? "Conditions (AND is checked before OR: \"A and B or C\" = (A and B) or C):" : "Condition:");
-
-        var removeCondition = -1;
-        for (var c = 0; c < rule.Conditions.Count; c++)
-        {
-            using var conditionId = ImRaii.PushId($"condition{c}");
-            if (DrawCondition(rule.Conditions[c], c, rule.Job, rule.Enabled && currentJob == rule.Job, ref changed))
-                removeCondition = c;
-        }
-
-        if (removeCondition >= 0)
-        {
-            rule.Conditions.RemoveAt(removeCondition);
-            changed = true;
-        }
-
-        if (ImGui.Button("Add condition"))
-        {
-            rule.Conditions.Add(RuleCondition.New());
-            changed = true;
-        }
+        ImGui.Text(rule.Conditions.Count > 1 ? "Conditions:" : "Condition:");
+        DrawConditions(rule.Conditions, null, rule.Job, rule.Enabled && currentJob == rule.Job, ref changed);
 
         ImGui.Spacing();
 
@@ -244,10 +235,105 @@ public partial class MainWindow
         return delete;
     }
 
-    // One condition, in its own foldable header. Returns true if the user asked to remove it.
-    private bool DrawCondition(RuleCondition condition, int index, string job, bool showLive, ref bool changed)
+    // What the user asked to do with a condition. Done after the list is drawn, not while going through it.
+    private enum ConditionEdit { None, Remove, Wrap, ToGroup, TakeOut, Ungroup }
+
+    // The group picked in "Move to group".
+    private RuleCondition? moveTo;
+
+    // A list of conditions: the rule's own, or those inside a group (then parent = the rule's list).
+    private void DrawConditions(List<RuleCondition> conditions, List<RuleCondition>? parent, string job, bool showLive, ref bool changed)
+    {
+        if (conditions.Count > 1)
+            ImGui.TextDisabled("Reads as: " + ReadsAs(conditions));
+
+        var edit = ConditionEdit.None;
+        var target = -1;
+        for (var c = 0; c < conditions.Count; c++)
+        {
+            using var conditionId = ImRaii.PushId($"condition{c}");
+            var asked = DrawCondition(conditions, c, parent, job, showLive, ref changed);
+            if (asked != ConditionEdit.None)
+                (edit, target) = (asked, c);
+        }
+
+        if (edit != ConditionEdit.None)
+        {
+            ApplyEdit(conditions, parent, target, edit);
+            changed = true;
+        }
+
+        if (AddButton("Add condition"))
+        {
+            conditions.Add(RuleCondition.New());
+            changed = true;
+        }
+
+        if (parent != null)
+            return; // no groups inside groups
+
+        ImGui.SameLine();
+        if (AddButton("Add group"))
+        {
+            conditions.Add(RuleCondition.NewGroup(RuleCondition.New()));
+            changed = true;
+        }
+    }
+
+    private void ApplyEdit(List<RuleCondition> conditions, List<RuleCondition>? parent, int index, ConditionEdit edit)
+    {
+        var condition = conditions[index];
+        switch (edit)
+        {
+            case ConditionEdit.Remove:
+                conditions.RemoveAt(index);
+                break;
+
+            case ConditionEdit.Wrap: // the group takes its place, and its AND/OR
+                var group = RuleCondition.NewGroup(condition);
+                group.Join = condition.Join;
+                conditions[index] = group;
+                break;
+
+            case ConditionEdit.ToGroup when moveTo != null: // to the end of that group
+                conditions.RemoveAt(index);
+                moveTo.Conditions.Add(condition);
+                moveTo = null;
+                break;
+
+            case ConditionEdit.Ungroup: // its conditions take its place
+                if (condition.Conditions.Count > 0)
+                    condition.Conditions[0].Join = condition.Join;
+                conditions.RemoveAt(index);
+                conditions.InsertRange(index, condition.Conditions);
+                break;
+
+            case ConditionEdit.TakeOut when parent != null: // to just after its group
+                conditions.RemoveAt(index);
+                parent.Insert(parent.FindIndex(g => ReferenceEquals(g.Conditions, conditions)) + 1, condition);
+                break;
+        }
+    }
+
+    // "(1 and 2) or G1": how AND/OR are read, with brackets where both are used.
+    private static string ReadsAs(List<RuleCondition> conditions)
+    {
+        var parts = new List<List<string>>();
+        for (var i = 0; i < conditions.Count; i++)
+        {
+            if (i == 0 || conditions[i].Join == ConditionJoin.Or)
+                parts.Add([]);
+            parts[^1].Add(RuleEngine.LabelOf(conditions, i));
+        }
+
+        return string.Join(" OR ", parts.Select(p => p.Count > 1 && parts.Count > 1 ? $"({string.Join(" AND ", p)})" : string.Join(" AND ", p)));
+    }
+
+    // One condition or group, in its own foldable header.
+    private ConditionEdit DrawCondition(List<RuleCondition> conditions, int index, List<RuleCondition>? parent, string job, bool showLive, ref bool changed)
     {
         var scale = ImGuiHelpers.GlobalScale;
+        var condition = conditions[index];
 
         // From the 2nd condition on: how it joins the one before (AND / OR).
         if (index > 0)
@@ -270,12 +356,26 @@ public partial class MainWindow
             live = result.Value.ShouldGlow ? "  [true]" : "  [false]";
         }
 
-        if (!ImGui.CollapsingHeader($"{index + 1}. {ConditionSummary(condition, job)}{live}###header", ImGuiTreeNodeFlags.DefaultOpen))
-            return false;
+        if (!ImGui.CollapsingHeader($"{RuleEngine.LabelOf(conditions, index)}. {ConditionSummary(condition, job)}{live}###header", ImGuiTreeNodeFlags.DefaultOpen))
+            return ConditionEdit.None;
 
         var indent = 20f * scale;
         ImGui.Indent(indent);
-        var remove = false;
+        var edit = ConditionEdit.None;
+
+        if (condition.Type == ConditionType.Group)
+        {
+            DrawConditions(condition.Conditions, conditions, job, showLive, ref changed);
+            ImGui.SameLine();
+            if (ImGui.Button("Ungroup"))
+                edit = ConditionEdit.Ungroup;
+            ImGui.SameLine();
+            if (RemoveButton("Remove group"))
+                edit = ConditionEdit.Remove;
+            ImGui.Unindent(indent);
+            ImGui.Spacing();
+            return edit;
+        }
 
         var type = (int)condition.Type;
         ImGui.SetNextItemWidth(160 * scale);
@@ -306,12 +406,46 @@ public partial class MainWindow
             ImGui.TextWrapped(result.Value.Explanation);
         }
 
-        if (ImGui.Button("Remove condition"))
-            remove = true;
+        if (RemoveButton("Remove condition"))
+            edit = ConditionEdit.Remove;
+        ImGui.SameLine();
+        if (parent != null)
+        {
+            if (ImGui.Button("Take out of the group"))
+                edit = ConditionEdit.TakeOut;
+        }
+        else
+        {
+            if (ImGui.Button("Put in a new group"))
+                edit = ConditionEdit.Wrap;
+        }
+
+        // Any other group of this rule (nothing shown if there is none).
+        var ruleList = parent ?? conditions;
+        if (ruleList.Any(g => g.Type == ConditionType.Group && !ReferenceEquals(g.Conditions, conditions)))
+        {
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(160 * scale);
+            using var groups = ImRaii.Combo("###moveToGroup", "Move to group...");
+            if (groups.Success)
+            {
+                for (var g = 0; g < ruleList.Count; g++)
+                {
+                    var group = ruleList[g];
+                    if (group.Type != ConditionType.Group || ReferenceEquals(group.Conditions, conditions))
+                        continue;
+                    if (ImGui.Selectable($"{RuleEngine.LabelOf(ruleList, g)}. {ConditionSummary(group, job)}###group{g}"))
+                    {
+                        moveTo = group;
+                        edit = ConditionEdit.ToGroup;
+                    }
+                }
+            }
+        }
 
         ImGui.Unindent(indent);
         ImGui.Spacing();
-        return remove;
+        return edit;
     }
 
     private void DrawAuraEditor(RuleCondition c, ref bool changed)
@@ -613,6 +747,11 @@ public partial class MainWindow
 
             case ConditionType.Gauge:
                 return join + $"Resource: {RuleEngine.GaugeLabel(job, c.GaugeField)} {RuleEngine.Symbol(c.GaugeCompare)} {c.GaugeAmount:0.#}";
+
+            case ConditionType.Group:
+                return c.Conditions.Count == 0
+                    ? "Group (empty)"
+                    : "Group: " + string.Join("", c.Conditions.Select((inner, i) => (i == 0 ? "" : inner.Join == ConditionJoin.Or ? " OR " : " AND ") + ConditionSummary(inner, job)));
         }
 
         return c.Type.ToString();

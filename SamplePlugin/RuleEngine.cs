@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
@@ -77,50 +78,64 @@ public unsafe class RuleEngine
         if (rule.Conditions.Count == 0)
             return new GlowResult(false, "No conditions: add one.");
 
-        // Split into groups at each OR. The rule glows if every condition of at least one group is true.
-        // ("A and B or C and D" = (A and B) or (C and D).)
-        var failures = new List<string>();
-        var groupOk = true;
-        var groupFailure = "";
-        var groupReasons = new List<string>();
-        var multiple = rule.Conditions.Count > 1;
+        return EvaluateList(rule.Conditions, "");
+    }
 
-        for (var i = 0; i <= rule.Conditions.Count; i++)
+    // Split at each OR: true if every condition of at least one part is true ("A and B or C and D" = (A and B) or (C and D)).
+    // Also used for the conditions inside a group; prefix = the group's name for the numbers in the explanation.
+    private GlowResult EvaluateList(List<RuleCondition> conditions, string prefix)
+    {
+        var failures = new List<string>();
+        var partOk = true;
+        var partFailure = "";
+        var partReasons = new List<string>();
+        var numbered = conditions.Count > 1 || prefix != "";
+
+        for (var i = 0; i <= conditions.Count; i++)
         {
-            var endOfGroup = i == rule.Conditions.Count || (i > 0 && rule.Conditions[i].Join == ConditionJoin.Or);
-            if (endOfGroup)
+            var endOfPart = i == conditions.Count || (i > 0 && conditions[i].Join == ConditionJoin.Or);
+            if (endOfPart)
             {
-                if (groupOk)
-                    return new GlowResult(true, string.Join(" ", groupReasons));
-                failures.Add(groupFailure);
-                groupOk = true;
-                groupFailure = "";
-                groupReasons.Clear();
-                if (i == rule.Conditions.Count)
+                if (partOk)
+                    return new GlowResult(true, string.Join(" ", partReasons));
+                failures.Add(partFailure);
+                partOk = true;
+                partFailure = "";
+                partReasons.Clear();
+                if (i == conditions.Count)
                     break;
             }
 
-            if (!groupOk)
-                continue; // this group already failed, skip to the next OR
+            if (!partOk)
+                continue; // this part already failed, skip to the next OR
 
-            var result = EvaluateCondition(rule.Conditions[i]);
-            var text = (multiple ? $"({i + 1}) " : "") + result.Explanation;
+            var condition = conditions[i];
+            var label = prefix + LabelOf(conditions, i);
+            var result = EvaluateCondition(condition, label + ".");
+            // A group's explanation already has the numbers of its conditions.
+            var text = (numbered && condition.Type != ConditionType.Group ? $"({label}) " : "") + result.Explanation;
             if (result.ShouldGlow)
             {
-                groupReasons.Add(text);
+                partReasons.Add(text);
             }
             else
             {
-                groupOk = false;
-                groupFailure = text;
+                partOk = false;
+                partFailure = text;
             }
         }
 
         return new GlowResult(false, string.Join(" | ", failures));
     }
 
+    // Conditions are called by their place (1, 2...), groups G1, G2...
+    public static string LabelOf(List<RuleCondition> conditions, int index)
+        => conditions[index].Type == ConditionType.Group
+            ? $"G{conditions.Take(index + 1).Count(c => c.Type == ConditionType.Group)}"
+            : $"{index + 1}";
+
     // One condition on its own (also used by the settings window to show each condition live).
-    public GlowResult EvaluateCondition(RuleCondition condition)
+    public GlowResult EvaluateCondition(RuleCondition condition, string groupPrefix = "")
     {
         if (Plugin.ObjectTable.LocalPlayer == null)
             return new GlowResult(false, "Not logged in.");
@@ -130,6 +145,8 @@ public unsafe class RuleEngine
             ConditionType.Aura => EvaluateAura(condition),
             ConditionType.Cooldown => EvaluateCooldown(condition),
             ConditionType.Gauge => EvaluateGauge(condition),
+            ConditionType.Group when condition.Conditions.Count == 0 => new GlowResult(false, "Empty group: add a condition to it."),
+            ConditionType.Group => EvaluateList(condition.Conditions, groupPrefix),
             _ => new GlowResult(false, "Unknown condition."),
         };
     }

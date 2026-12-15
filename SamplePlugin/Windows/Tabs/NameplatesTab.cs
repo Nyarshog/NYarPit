@@ -254,6 +254,19 @@ public partial class MainWindow
             ImGui.TextDisabled("100% = as tall as the name. X and Y move it from its place beside the name.");
             return c;
         });
+        if (isFriendlyNpc)
+            changed |= ElementFold("NPC Type", () => style.ShowService, v => style.ShowService = v, () =>
+            {
+                var c = Choice("Before the name", false, () => style.ServiceAfter, v => style.ServiceAfter = v);
+                ImGui.SameLine();
+                c |= Choice("After the name", true, () => style.ServiceAfter, v => style.ServiceAfter = v);
+                var scale = ImGuiHelpers.GlobalScale;
+                c |= SliderInt("Scale (%)", () => style.ServiceScalePercent, v => style.ServiceScalePercent = Math.Max(1, v), 10, 400, scale);
+                c |= SliderInt("X", () => style.ServiceX, v => style.ServiceX = v, -200, 200, scale);
+                c |= SliderInt("Y", () => style.ServiceY, v => style.ServiceY = v, -100, 100, scale);
+                ImGui.TextDisabled("What the NPC does: shop, repairs, materia... Sits on the outer side of the head marker.");
+                return c;
+            });
         return changed;
     }
 

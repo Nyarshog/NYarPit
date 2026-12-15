@@ -181,7 +181,7 @@ public unsafe class NameplateInspector : IDisposable
         var sb = new StringBuilder();
         sb.AppendLine($"Plate #{index}: {info.Name} ({info.Kind}), object id {info.ObjectId:X}");
         sb.AppendLine(TypeLine(p, info.ObjectId));
-        sb.AppendLine($"  title=\"{info.Title}\" above={info.TitleAbove} fcTag=\"{info.Tag}\" iconId={info.IconId} markerId={info.MarkerId}");
+        sb.AppendLine($"  title=\"{info.Title}\" above={info.TitleAbove} fcTag=\"{info.Tag}\" iconId={info.IconId} markerId={info.MarkerId} npcId={Plugin.ObjectTable.SearchById(info.ObjectId)?.BaseId} typeIcon={(Plugin.ObjectTable.SearchById(info.ObjectId) is { ObjectKind: Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc } npc ? NpcServices.IconOf(npc.BaseId) : 0)}");
         sb.AppendLine($"  kind={p->NamePlateKind} visible={p->IsVisible} clickThrough={p->ClickThrough} attackCursor={p->UseAttackCursor} pvpEnemy={p->IsPvpEnemy} textW/H={p->TextW}x{p->TextH} hpLabelState={p->HPLabelState}");
         sb.AppendLine("Named parts:");
         Line(sb, "  Name container", p->NameContainer);

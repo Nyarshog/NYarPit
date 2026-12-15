@@ -12,6 +12,7 @@ public enum ConditionType
     Aura = 0,      // was "target status missing or about to expire"
     Cooldown = 1,  // was "action off cooldown"
     Gauge = 2,     // was "Reaper Soul gauge at least"
+    Group = 3,     // several conditions read together, like brackets (no groups inside groups)
 }
 
 public enum ConditionJoin { And, Or }
@@ -74,11 +75,15 @@ public class RuleCondition
     public Compare GaugeCompare { get; set; } = Compare.GreaterOrEqual;
     public float GaugeAmount { get; set; } = 50f;
 
+    // Group: its own conditions, joined by their own AND/OR.
+    public List<RuleCondition> Conditions { get; set; } = new();
+
     // Old fields (before the Aura/Cooldown/Gauge rework): only read once by Configuration.UpgradeConditions.
     public float Threshold { get; set; } = 30f;
     public bool Upgraded { get; set; } = false;             // new conditions are created with true
 
     public static RuleCondition New() => new() { Upgraded = true };
+    public static RuleCondition NewGroup(params RuleCondition[] conditions) => new() { Type = ConditionType.Group, Upgraded = true, Conditions = [.. conditions] };
 }
 
 [Serializable]
@@ -87,7 +92,7 @@ public class GlowRule
     public string Name { get; set; } = "New rule";
     public bool Enabled { get; set; } = true;
     public string Job { get; set; } = "RPR";
-    // All of these must be true for the rule to glow (AND).
+    // Joined by each condition's AND/OR.
     public List<RuleCondition> Conditions { get; set; } = new();
 
     // Old single condition (before the Conditions list). Only read once, to fill Conditions.

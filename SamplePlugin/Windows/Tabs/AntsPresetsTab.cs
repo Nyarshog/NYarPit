@@ -218,7 +218,7 @@ public partial class MainWindow
             if (DrawPresetImage(preset))
                 changed = true;
 
-            if (ImGui.Button("Delete preset"))
+            if (RemoveButton("Delete preset"))
                 removeIndex = i;
 
             if (changed)
@@ -239,7 +239,7 @@ public partial class MainWindow
             config.Save();
         }
 
-        if (ImGui.Button("Add preset"))
+        if (AddButton("Add preset"))
         {
             config.Presets.Add(new AppearancePreset());
             config.Save();
