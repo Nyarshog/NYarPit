@@ -108,7 +108,12 @@ public partial class MainWindow
         changed |= ModeFold("Text only", NameplateMode.TextOnly, style, ref picked, () => DrawTextOnlyMode(style.TextOnly, isPlayer, false));
 
         ImGui.Separator();
-        changed |= ElementFold("Castbar", () => style.Castbar.Show, v => style.Castbar.Show = v, () => DrawCastbar(type, style.Castbar));
+        changed |= ElementFold("Castbar", () => style.Castbar.Show, v => style.Castbar.Show = v, () =>
+        {
+            // Not a setting: off again after a reload.
+            var tests = plugin.NameplateBars.TestCasts;
+            return DrawCastbar(style.Castbar, () => tests.Contains(type), v => { if (v) tests.Add(type); else tests.Remove(type); }, "(on every nameplate of this tab: a normal cast, then an interruptible one)", 200, 100, 400);
+        });
         changed |= ElementFold("Debuffs", () => style.Debuffs.Show, v => style.Debuffs.Show = v, () => DrawDebuffs(type, style.Debuffs));
 
         if (picked is { } mode)
@@ -122,19 +127,17 @@ public partial class MainWindow
         return changed;
     }
 
-    private bool DrawCastbar(NameplateType type, NameplateCastbar bar)
+    private bool DrawCastbar(NameplateCastbar bar, Func<bool> getTest, Action<bool> setTest, string testNote, int farX, int farY, int farWidth)
     {
         var scale = ImGuiHelpers.GlobalScale;
 
-        // Not a setting: off again after a reload.
-        var tests = plugin.NameplateBars.TestCasts;
-        Checkbox("Show test castbar", () => tests.Contains(type), v => { if (v) tests.Add(type); else tests.Remove(type); });
+        Checkbox("Show test castbar", getTest, setTest);
         ImGui.SameLine();
-        ImGui.TextDisabled("(on every nameplate of this tab: a normal cast, then an interruptible one)");
+        ImGui.TextDisabled(testNote);
 
-        var changed = SliderInt("X", () => bar.X, v => bar.X = v, -200, 200, scale);
-        changed |= SliderInt("Y", () => bar.Y, v => bar.Y = v, -100, 100, scale);
-        changed |= SliderInt("Width", () => bar.Width, v => bar.Width = Math.Clamp(v, 4, 600), 4, 400, scale);
+        var changed = SliderInt("X", () => bar.X, v => bar.X = v, -farX, farX, scale);
+        changed |= SliderInt("Y", () => bar.Y, v => bar.Y = v, -farY, farY, scale);
+        changed |= SliderInt("Width", () => bar.Width, v => bar.Width = Math.Clamp(v, 4, 1000), 4, farWidth, scale);
         changed |= SliderInt("Height", () => bar.Height, v => bar.Height = Math.Clamp(v, 2, 200), 2, 100, scale);
         changed |= SliderInt("Border (inner gap)", () => bar.Padding, v => bar.Padding = v, 0, 20, scale);
         changed |= Color("Background", () => bar.BackColor, v => bar.BackColor = v);

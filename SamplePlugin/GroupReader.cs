@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.ClientState.Objects.Types;
+using FFXIVClientStructs.FFXIV.Client.Game.Group;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using LuminaFieldMarker = Lumina.Excel.Sheets.FieldMarker;
+using LuminaClassJob = Lumina.Excel.Sheets.ClassJob;
+
+namespace SamplePlugin;
+
+// One member on a party or alliance frame. Line: which row or column. Block: which of the other alliances (party: 0).
+// Near = the game has this character loaded, so it can be targeted.
+public readonly record struct GroupMember(int Line, int Index, uint EntityId, UnitValues Values, bool Near, int Block = 0);
+
+// Who is in the party and the alliance, and their health. Only reads.
+public static unsafe class GroupReader
+{
+    private const uint Nobody = 0xE0000000;
+    private static readonly string[] TestJobs = ["PLD", "WAR", "WHM", "SGE", "DRG", "RPR", "BRD", "BLM"];
+    private static uint[]? testJobIds;
+
+    // In the order of the game's own party list.
+    public static List<GroupMember> Party(GroupFrame frame, IPlayerCharacter me)
+    {
+        var found = new List<(uint EntityId, UnitValues Values, bool Near)>();
+        var manager = GroupManager.Instance();
+        var group = manager == null ? null : &manager->MainGroup;
+        var size = group == null ? 0 : Math.Min((int)group->MemberCount, group->PartyMembers.Length);
+
+        var hud = AgentHUD.Instance();
+        var listed = hud == null ? 0 : Math.Clamp((int)hud->PartyMemberCount, 0, hud->PartyMembers.Length);
+        if (listed > 0 && listed >= size)
+        {
+            // Also has duty support characters, which the group itself does not know.
+            for (var i = 0; i < listed; i++)
+            {
+                ref var entry = ref hud->PartyMembers[i];
+                if (IsSomeone(entry.EntityId) && Near(entry.EntityId, me) is { } near)
+                    found.Add((entry.EntityId, near, true));
+                else if (group != null && entry.ContentId != 0 && InGroup(group, size, entry.ContentId) is var slot && slot >= 0)
+                    found.Add((entry.EntityId, FarAway(ref group->PartyMembers[slot]), false));
+                else if (entry.ContentId != 0 || IsSomeone(entry.EntityId))
+                    found.Add((entry.EntityId, new UnitValues(entry.Name.ToString(), 0, 0, 0, 1, 0, 0), false)); // in another world or zone: only the name is known
+            }
+        }
+        else
+        {
+            for (var i = 0; i < size; i++)
+            {
+                ref var member = ref group->PartyMembers[i];
+                if (Near(member.EntityId, me) is { } near)
+                    found.Add((member.EntityId, near, true));
+                else
+                    found.Add((member.EntityId, FarAway(ref member), false));
+            }
+        }
+
+        if (found.Count == 0)
+            found.Add((me.EntityId, UnitFrames.ValuesOf(me, me), true));
+        AddChocobo(found, frame, me);
+        if (found.Count == 1 && !frame.ShowAlone)
+            return [];
+        if (!frame.ShowMe)
+            found.RemoveAll(f => f.EntityId == me.EntityId);
+        return Lines(found, frame.PerLine);
+    }
+
+    // Your own chocobo, last. Whatever the game's list does with it, it shows once or not at all.
+    private static void AddChocobo(List<(uint EntityId, UnitValues Values, bool Near)> found, GroupFrame frame, IPlayerCharacter me)
+    {
+        if (Plugin.BuddyList.CompanionBuddy is not { } chocobo || !IsSomeone(chocobo.EntityId))
+            return;
+        found.RemoveAll(f => f.EntityId == chocobo.EntityId);
+        if (frame.ShowChocobo && Near(chocobo.EntityId, me) is { } values)
+            found.Add((chocobo.EntityId, values, true));
+    }
+
+    // The other alliances, each a block of its own.
+    public static List<GroupMember> Alliance(GroupFrame frame, IPlayerCharacter me)
+    {
+        var result = new List<GroupMember>();
+        var manager = GroupManager.Instance();
+        if (manager == null || !manager->MainGroup.IsAlliance)
+            return result;
+
+        var group = &manager->MainGroup;
+        var perBlock = group->IsSmallGroupAlliance ? 4 : 8;
+        var blocks = new Dictionary<int, List<(uint EntityId, UnitValues Values, bool Near)>>();
+        for (var i = 0; i < group->AllianceMembers.Length; i++)
+        {
+            ref var member = ref group->AllianceMembers[i];
+            if (!IsSomeone(member.EntityId))
+                continue;
+            var near = Near(member.EntityId, me);
+            if (!blocks.TryGetValue(i / perBlock, out var block))
+                block = blocks[i / perBlock] = [];
+            block.Add((member.EntityId, near ?? FarAway(ref member), near != null));
+        }
+        foreach (var (number, block) in blocks)
+            result.AddRange(Lines(block, frame.PerLine, number));
+        return result;
+    }
+
+    // The icon with the letter of one of the other alliances, 0 if there is none. The game itself only writes these letters as
+    // text, so these are its waymarks A, B, C and D.
+    public static uint LetterIcon(int block, bool test)
+    {
+        var letter = block + 1; // test: as if you were in A
+        if (!test)
+        {
+            var manager = GroupManager.Instance();
+            if (manager == null)
+                return 0;
+            letter = manager->MainGroup.GetAllianceGroupIndexBySlot(block);
+        }
+        // FieldMarker rows: 1 to 4 = A to D, then the numbers.
+        return letter is >= 0 and < 4 && Plugin.DataManager.GetExcelSheet<LuminaFieldMarker>().TryGetRow((uint)letter + 1, out var row) ? (uint)row.UiIcon : 0;
+    }
+
+    // Made-up members, to set up the look without a group: 8 for the party, 2 x 8 for the alliance.
+    public static List<GroupMember> Test(GroupFrame frame, bool alliance)
+    {
+        testJobIds ??= TestJobs.Select(job => Plugin.DataManager.GetExcelSheet<LuminaClassJob>().FirstOrDefault(r => r.Abbreviation.ExtractText() == job).RowId).ToArray();
+        var made = Enumerable.Range(0, alliance ? 16 : 8)
+            .Select(i => (0u, new UnitValues($"Member {i + 1}", 100, testJobIds[i % 8], (uint)(100 - i * 23 % 70) * 1000, 100_000, (uint)(100 - i * 31 % 80) * 100, 10_000), true)).ToList();
+        return alliance ? [.. Lines(made[..8], frame.PerLine), .. Lines(made[8..], frame.PerLine, 1)] : Lines(made, frame.PerLine);
+    }
+
+    public static List<GroupMember> Lines(List<(uint EntityId, UnitValues Values, bool Near)> members, int perLine, int block = 0)
+    {
+        perLine = Math.Max(1, perLine);
+        return members.Select((m, i) => new GroupMember(i / perLine, i % perLine, m.EntityId, m.Values, m.Near, block)).ToList();
+    }
+
+    private static bool IsSomeone(uint entityId) => entityId is not (0 or Nobody);
+
+    private static UnitValues? Near(uint entityId, IPlayerCharacter me)
+        => IsSomeone(entityId) && Plugin.ObjectTable.SearchByEntityId(entityId) is ICharacter character ? UnitFrames.ValuesOf(character, me) : null;
+
+    private static int InGroup(GroupManager.Group* group, int size, ulong contentId)
+    {
+        for (var i = 0; i < size; i++)
+            if (group->PartyMembers[i].ContentId == contentId)
+                return i;
+        return -1;
+    }
+
+    // Too far to be loaded: what the server tells about the group.
+    private static UnitValues FarAway(ref PartyMember member)
+        => new(member.NameString, member.Level, member.ClassJob, member.CurrentHP, Math.Max(1, member.MaxHP), member.CurrentMP, member.MaxMP);
+}

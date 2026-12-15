@@ -17,15 +17,42 @@ public sealed class TrackerMover(Plugin plugin)
 
     public void Draw()
     {
-        DrawUnitFrame();
+        DrawUnitFrames();
         DrawTrackers();
     }
 
-    private void DrawUnitFrame()
+    private void DrawUnitFrames()
     {
-        var frame = plugin.Configuration.UnitFramePlayer;
-        if (plugin.UnitFrames.Unlocked && plugin.UnitFrames.PlayerShown)
-            Handle("unitplayer", "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + new Vector2(frame.X, frame.Y), new Vector2(frame.Width, frame.Height), FrameColor, (x, y) => { frame.X += x; frame.Y += y; });
+        var frames = plugin.UnitFrames;
+        if (!frames.Unlocked)
+            return;
+        foreach (var kind in Enum.GetValues<UnitKind>())
+        {
+            if (!frames.IsShown(kind))
+                continue;
+            var frame = plugin.Configuration.UnitFrameOf(kind);
+            var size = new Vector2(frame.Width, frame.Height);
+            var corner = UnitFrames.CornerOf(frame);
+            var middle = ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle;
+            if (frame is GroupFrame group)
+            {
+                var block = UnitFrames.BlockSize(group);
+                Handle($"unit{kind}", "", middle + corner + block / 2f, block, FrameColor, (x, y) => { frame.X += x; frame.Y += y; });
+                if (kind == UnitKind.Alliance)
+                {
+                    group.PlaceSecond();
+                    Handle($"unit{kind}2", "", middle + corner + group.BlockPlace(1) + block / 2f, block, FrameColor, (x, y) => { group.SecondX += x; group.SecondY += y; });
+                }
+                continue;
+            }
+            Handle($"unit{kind}", "", middle + corner + size / 2f, size, FrameColor, (x, y) => { frame.X += x; frame.Y += y; });
+
+            var bar = frame.ActiveCastbar;
+            if (!bar.Show)
+                continue;
+            var barSize = UnitCastbar.SizeOf(bar);
+            Handle($"cast{kind}", "", middle + corner + UnitCastbar.PlaceOf(frame, corner) + barSize / 2f, barSize, GroupColor, (x, y) => { bar.X += x; bar.Y += y; });
+        }
     }
 
     private void DrawTrackers()

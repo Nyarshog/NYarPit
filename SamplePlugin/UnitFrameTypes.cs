@@ -1,7 +1,13 @@
 using System;
 using System.Numerics;
+using Newtonsoft.Json;
 
 namespace SamplePlugin;
+
+// The frames, each with its own tab.
+public enum UnitKind { Player, Target, TargetOfTarget, Focus, Party, Alliance }
+
+public enum GroupDirection { Down = 0, Right = 1 }
 
 // Saved by number: never reorder.
 public enum UnitTextContent
@@ -35,11 +41,12 @@ public class UnitFrame
 {
     public bool Enabled { get; set; } = true;
     public bool HideGameFrame { get; set; } = true;
+    public bool HideGameCastbar { get; set; } = true;
     // Left click targets, right click opens the game's menu. Off: clicks go through the frame.
     public bool Clickable { get; set; } = true;
     // The middle of the frame, from the middle of the screen, in pixels.
-    public int X { get; set; } = -260;
-    public int Y { get; set; } = 240;
+    public int X { get; set; } = -431;
+    public int Y { get; set; } = 162;
     public int Width { get; set; } = 205;  // with the border
     public int Height { get; set; } = 49;
     public int Border { get; set; } = 1;   // also between health and mana
@@ -49,6 +56,7 @@ public class UnitFrame
     public bool UseJobColor { get; set; } = true;
     public JobColorMode JobColorMode { get; set; } = JobColorMode.Job;
     public Vector4 HealthColor { get; set; } = new(0.35f, 0.75f, 0.35f, 1f);
+    public Vector4 HostileColor { get; set; } = new(0.95f, 0.3f, 0.25f, 1f); // enemies
     public bool ShowMana { get; set; } = true;
     public int ManaHeight { get; set; } = 5;
     public Vector4 ManaColor { get; set; } = new(0f, 0.636f, 0.988f, 1f);
@@ -59,4 +67,178 @@ public class UnitFrame
         new() { Content = UnitTextContent.HpPercentAndShort, Place = UnitTextPlace.BottomLeft },
         new() { Content = UnitTextContent.ManaAmount, Place = UnitTextPlace.BottomRight },
     ];
+    // X/Y from its place: centered, right under the frame.
+    public NameplateCastbar Castbar { get; set; } = CastbarOf(205, 18);
+    // Player only. Off: CastbarFree is used, a whole set of settings of its own, with X/Y from the middle of the screen.
+    public bool CastbarAttached { get; set; } = true;
+    public NameplateCastbar? CastbarFree { get; set; }
+    // Where it was before CastbarFree had its own settings (2026-12-15), only used to make it.
+    public int CastbarFreeX { get; set; } = 0;
+    public int CastbarFreeY { get; set; } = 200;
+
+    // The castbar settings in use. The free one starts as a copy of the attached one.
+    [JsonIgnore]
+    public NameplateCastbar ActiveCastbar
+    {
+        get
+        {
+            if (CastbarAttached)
+                return Castbar;
+            if (CastbarFree == null)
+            {
+                CastbarFree = JsonConvert.DeserializeObject<NameplateCastbar>(JsonConvert.SerializeObject(Castbar))!;
+                (CastbarFree.X, CastbarFree.Y) = (CastbarFreeX, CastbarFreeY);
+            }
+            return CastbarFree;
+        }
+    }
+
+    private static NameplateCastbar CastbarOf(int width, int height) => new()
+    {
+        Width = width,
+        Height = height,
+        Padding = 1,
+        BackColor = new Vector4(0f, 0f, 0f, 1f),
+        InterruptBackColor = new Vector4(0f, 0f, 0f, 1f),
+        NameText = new() { Size = 9, Font = NameplateFont.Overpass },
+        TimeText = new() { Size = 9, Font = NameplateFont.Overpass },
+    };
+
+    // The first settings of the other frames, around the player's.
+    public static UnitFrame StartTarget() => new()
+    {
+        X = 431,
+        Texts =
+        [
+            new() { Content = UnitTextContent.Name, Place = UnitTextPlace.TopLeft },
+            new() { Content = UnitTextContent.HpPercentAndShort, Place = UnitTextPlace.BottomLeft },
+            new() { Content = UnitTextContent.Level, Place = UnitTextPlace.BottomRight },
+        ],
+    };
+
+    public static UnitFrame StartTargetOfTarget()
+    {
+        var frame = new UnitFrame
+        {
+            X = 600, Y = 151, Width = 120, Height = 26, ShowMana = false,
+            Texts = [new() { Content = UnitTextContent.Name, Place = UnitTextPlace.Left }],
+            Castbar = CastbarOf(120, 16),
+        };
+        frame.Texts[0].Look.ShortenNames = true;
+        frame.Castbar.Show = false;
+        frame.Castbar.TimeText.Show = false;
+        return frame;
+    }
+
+    public static UnitFrame StartFocus()
+    {
+        var frame = new UnitFrame
+        {
+            X = -458, Y = 92, Width = 151, Height = 30, ShowMana = false,
+            Texts =
+            [
+                new() { Content = UnitTextContent.Name, Place = UnitTextPlace.Left },
+                new() { Content = UnitTextContent.HpPercent, Place = UnitTextPlace.Right },
+            ],
+            Castbar = CastbarOf(151, 16),
+        };
+        frame.Texts[0].Look.ShortenNames = true;
+        return frame;
+    }
+}
+
+// Where an icon goes: 0 to 8 inside (same as UnitTextPlace), the others just outside. Saved by number: never reorder.
+public enum UnitIconPlace
+{
+    TopLeft = 0, Top = 1, TopRight = 2, Left = 3, Center = 4, Right = 5, BottomLeft = 6, Bottom = 7, BottomRight = 8,
+    OutsideLeft = 9, OutsideRight = 10,
+    AboveLeft = 11, Above = 12, AboveRight = 13, BelowLeft = 14, Below = 15, BelowRight = 16,
+}
+
+// An icon on a group frame.
+[Serializable]
+public class UnitIcon
+{
+    private const float Margin = 2f;
+
+    public bool Show { get; set; } = true;
+    public UnitIconPlace Place { get; set; } = UnitIconPlace.Left;
+    public int Size { get; set; } = 24; // pixels
+    public int X { get; set; } = 0;
+    public int Y { get; set; } = 0;
+
+    // Top left corner, from the top left corner of what it belongs to. Whole pixels.
+    public Vector2 PlaceOn(Vector2 box)
+    {
+        var (left, middle, right) = (Margin, (box.X - Size) / 2f, box.X - Size - Margin);
+        var (top, center, bottom) = (Margin, (box.Y - Size) / 2f, box.Y - Size - Margin);
+        var (above, below) = (-Size - Margin, box.Y + Margin);
+        var (x, y) = Place switch
+        {
+            UnitIconPlace.TopLeft => (left, top),
+            UnitIconPlace.Top => (middle, top),
+            UnitIconPlace.TopRight => (right, top),
+            UnitIconPlace.Center => (middle, center),
+            UnitIconPlace.Right => (right, center),
+            UnitIconPlace.BottomLeft => (left, bottom),
+            UnitIconPlace.Bottom => (middle, bottom),
+            UnitIconPlace.BottomRight => (right, bottom),
+            UnitIconPlace.OutsideLeft => (-Size - Margin, center),
+            UnitIconPlace.OutsideRight => (box.X + Margin, center),
+            UnitIconPlace.AboveLeft => (0f, above),
+            UnitIconPlace.Above => (middle, above),
+            UnitIconPlace.AboveRight => (box.X - Size, above),
+            UnitIconPlace.BelowLeft => (0f, below),
+            UnitIconPlace.Below => (middle, below),
+            UnitIconPlace.BelowRight => (box.X - Size, below),
+            _ => (left, center),
+        };
+        return new Vector2(MathF.Floor(x) + X, MathF.Floor(y) + Y);
+    }
+}
+
+// Unit Frames: the party, or the other alliances. All members share one look; X/Y is the middle of the first frame.
+[Serializable]
+public class GroupFrame : UnitFrame
+{
+    public GroupDirection Direction { get; set; } = GroupDirection.Down; // where the next member goes
+    public int Gap { get; set; } = 4;     // between members
+    public int LineGap { get; set; } = 4; // between lines
+    public int PerLine { get; set; } = 8; // in the party, or in each alliance
+    public bool ShowMe { get; set; } = true;
+    public bool ShowAlone { get; set; } = false;
+    public bool ShowChocobo { get; set; } = true; // party only: your own
+    public bool HealerManaOnly { get; set; } = false;
+    public UnitIcon JobIcon { get; set; } = new();
+    // Alliance only: A, B or C, on the whole block of each alliance.
+    public UnitIcon LetterIcon { get; set; } = new() { Place = UnitIconPlace.Above, Size = 32 };
+    // Alliance only: the middle of the first frame of the second alliance. Filled in by PlaceSecond.
+    public int? SecondX { get; set; }
+    public int? SecondY { get; set; }
+
+    // Until it has a place of its own: where it was when both alliances were one block (2026-12-15).
+    public void PlaceSecond()
+    {
+        var next = PerLine >= 8 ? PlaceOf(1, 0) : Direction == GroupDirection.Down ? PlaceOf((8 + PerLine - 1) / PerLine, 0) : PlaceOf(0, PerLine);
+        SecondX ??= X + (int)next.X;
+        SecondY ??= Y + (int)next.Y;
+    }
+
+    // From the first frame of the first alliance to the first frame of this one. More than two (groups of four): behind those.
+    public Vector2 BlockPlace(int block)
+    {
+        var second = block % 2 == 0 ? Vector2.Zero : new Vector2((SecondX ?? X) - X, (SecondY ?? Y) - Y);
+        return second + (block / 2) * (Direction == GroupDirection.Down ? new Vector2(0f, 4 * (Height + Gap) + LineGap) : new Vector2(4 * (Width + Gap) + LineGap, 0f));
+    }
+
+    // From the first frame to this one.
+    public Vector2 PlaceOf(int line, int index)
+        => Direction == GroupDirection.Down
+            ? new Vector2(line * (Width + LineGap), index * (Height + Gap))
+            : new Vector2(index * (Width + Gap), line * (Height + LineGap));
+
+    // The game's lists show more than ours for now: they stay until the owner hides them.
+    public static GroupFrame StartParty() => new() { HideGameFrame = false, X = -800, Y = -150, Width = 150, Height = 34, ManaHeight = 4, Texts = [] };
+
+    public static GroupFrame StartAlliance() => new() { HideGameFrame = false, X = 700, Y = -150, Width = 110, Height = 20, Gap = 3, ShowMana = false, Texts = [], JobIcon = new() { Size = 16 } };
 }

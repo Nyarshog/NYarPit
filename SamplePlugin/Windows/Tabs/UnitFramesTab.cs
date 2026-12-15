@@ -6,11 +6,27 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace SamplePlugin.Windows;
 
-// Unit Frames: one sub-tab per frame (UnitFrames.cs). Only the player's for now.
+// Unit Frames: one sub-tab per frame (UnitFrames.cs).
 public partial class MainWindow
 {
     private static readonly string[] UnitTextContentNames = ["Name", "HP % | short amount", "HP %", "HP amount", "HP amount, short", "MP amount", "MP %", "Level"];
     private static readonly string[] UnitTextPlaceNames = ["Top left", "Top", "Top right", "Left", "Center", "Right", "Bottom left", "Bottom", "Bottom right"];
+
+    private static readonly string[] UnitIconPlaceNames =
+    [
+        "Top left", "Top", "Top right", "Left", "Center", "Right", "Bottom left", "Bottom", "Bottom right",
+        "Outside, left", "Outside, right", "Above, left", "Above", "Above, right", "Below, left", "Below", "Below, right",
+    ];
+
+    private static readonly (UnitKind Kind, string Tab, string HideGame)[] UnitTabs =
+    [
+        (UnitKind.Player, "Player", "Hide the game's HP and MP bars"),
+        (UnitKind.Target, "Target", "Hide the game's target bar (its buffs and debuffs stay)"),
+        (UnitKind.TargetOfTarget, "Target's Target", "Hide the game's target's target bar"),
+        (UnitKind.Focus, "Focus", "Hide the game's focus bar (its buffs and debuffs stay)"),
+        (UnitKind.Party, "Party", "Hide the game's party list (with everything on it: names, buffs, castbars)"),
+        (UnitKind.Alliance, "Alliance", "Hide the game's alliance lists"),
+    ];
 
     private void DrawUnitFrames()
     {
@@ -23,35 +39,52 @@ public partial class MainWindow
 
         using var off = ImRaii.Disabled(!config.UnitFramesEnabled);
         Checkbox("Unlock positions", () => plugin.UnitFrames.Unlocked, v => plugin.UnitFrames.Unlocked = v);
-        Tip("Drag the frame with the mouse. Locked again when this window closes.");
+        Tip("Shows all frames and castbars, to drag with the mouse. Without a target, a frame shows you; party and alliance show made-up members. Locked again when this window closes.");
         ImGui.Separator();
 
         if (!ImGui.BeginTabBar("UnitFrameTabs"))
             return;
-        if (ImGui.BeginTabItem("Player"))
+        foreach (var (kind, tab, hideGame) in UnitTabs)
         {
-            if (DrawUnitFrame(config.UnitFramePlayer))
+            if (!ImGui.BeginTabItem(tab))
+                continue;
+            if (DrawUnitFrame(kind, config.UnitFrameOf(kind), hideGame))
                 config.Save();
             ImGui.EndTabItem();
         }
         ImGui.EndTabBar();
     }
 
-    private bool DrawUnitFrame(UnitFrame frame)
+    private bool DrawUnitFrame(UnitKind kind, UnitFrame frame, string hideGame)
     {
         var scale = ImGuiHelpers.GlobalScale;
         var changed = Checkbox("Enable", () => frame.Enabled, v => frame.Enabled = v);
         using var off = ImRaii.Disabled(!frame.Enabled);
-        changed |= Checkbox("Hide the game's HP and MP bars", () => frame.HideGameFrame, v => frame.HideGameFrame = v);
+        changed |= Checkbox(hideGame, () => frame.HideGameFrame, v => frame.HideGameFrame = v);
         changed |= Checkbox("Clickable", () => frame.Clickable, v => frame.Clickable = v);
-        Tip("Left click targets you, right click opens the game's menu. Off: clicks go through the frame.");
+        Tip("Left click targets, right click opens the game's menu. Off: clicks go through the frame.");
+        var group = frame as GroupFrame;
+        if (group != null)
+        {
+            // Not a setting: off again after a reload.
+            var tests = plugin.UnitFrames.TestGroups;
+            Checkbox("Show test members", () => tests.Contains(kind), v => { if (v) tests.Add(kind); else tests.Remove(kind); });
+            changed |= ElementFold("Layout", null, null, () => DrawGroupLayout(kind, group, scale));
+        }
         ImGui.Spacing();
 
         changed |= ElementFold("Frame", null, null, () =>
         {
-            var c = SliderInt("X", () => frame.X, v => frame.X = v, -2000, 2000, scale);
-            c |= SliderInt("Y", () => frame.Y, v => frame.Y = v, -1200, 1200, scale);
-            c |= SliderInt("Width", () => frame.Width, v => frame.Width = Math.Clamp(v, 10, 1000), 40, 600, scale);
+            var two = kind == UnitKind.Alliance;
+            var c = SliderInt(two ? "X, first alliance" : "X", () => frame.X, v => frame.X = v, -2000, 2000, scale);
+            c |= SliderInt(two ? "Y, first alliance" : "Y", () => frame.Y, v => frame.Y = v, -1200, 1200, scale);
+            if (two && group != null)
+            {
+                group.PlaceSecond();
+                c |= SliderInt("X, second alliance", () => group.SecondX ?? 0, v => group.SecondX = v, -2000, 2000, scale);
+                c |= SliderInt("Y, second alliance", () => group.SecondY ?? 0, v => group.SecondY = v, -1200, 1200, scale);
+            }
+            c |= SliderInt("Width", () => frame.Width, v => frame.Width = Math.Clamp(v, 10, 1000), 10, 1000, scale);
             c |= SliderInt("Height", () => frame.Height, v => frame.Height = Math.Clamp(v, 8, 400), 10, 200, scale);
             c |= SliderInt("Border", () => frame.Border, v => frame.Border = Math.Clamp(v, 0, 20), 0, 5, scale);
             c |= SliderInt("Shading (%)", () => frame.ShadePercent, v => frame.ShadePercent = Math.Clamp(v, 0, 100), 0, 100, scale);
@@ -61,13 +94,41 @@ public partial class MainWindow
         });
         changed |= ElementFold("Health", null, null, () =>
         {
-            var c = DrawJobColor("(replaces the color below)", () => frame.UseJobColor, v => frame.UseJobColor = v, () => frame.JobColorMode, v => frame.JobColorMode = v);
-            return c | Color("Health color", () => frame.HealthColor, v => frame.HealthColor = v);
+            var c = DrawJobColor(kind == UnitKind.Player ? "(replaces the color below)" : "(players only)", () => frame.UseJobColor, v => frame.UseJobColor = v, () => frame.JobColorMode, v => frame.JobColorMode = v);
+            c |= Color(kind == UnitKind.Player ? "Health color" : group != null ? "Others" : "Friendly", () => frame.HealthColor, v => frame.HealthColor = v);
+            if (kind != UnitKind.Player && group == null)
+            {
+                ImGui.SameLine();
+                c |= Color("Enemies", () => frame.HostileColor, v => frame.HostileColor = v);
+            }
+            return c;
         });
         changed |= ElementFold("Mana (GP and CP too)", () => frame.ShowMana, v => frame.ShowMana = v, () =>
         {
             var c = SliderInt("Mana height", () => frame.ManaHeight, v => frame.ManaHeight = Math.Clamp(v, 1, 200), 1, 50, scale);
+            if (group != null)
+                c |= Checkbox("Only for healers", () => group.HealerManaOnly, v => group.HealerManaOnly = v);
             return c | Color("Mana color", () => frame.ManaColor, v => frame.ManaColor = v);
+        });
+        if (group != null)
+        {
+            changed |= ElementFold("Job icon", () => group.JobIcon.Show, v => group.JobIcon.Show = v, () => DrawUnitIcon(group.JobIcon, scale));
+            if (kind == UnitKind.Alliance)
+                changed |= ElementFold("Alliance letter (A, B, C)", () => group.LetterIcon.Show, v => group.LetterIcon.Show = v, () => DrawUnitIcon(group.LetterIcon, scale));
+        }
+        if (group == null)
+            changed |= ElementFold("Castbar", () => frame.ActiveCastbar.Show, v => frame.ActiveCastbar.Show = v, () =>
+        {
+            // The game has no castbar for the target's target.
+            var c = kind != UnitKind.TargetOfTarget && Checkbox("Hide the game's castbar", () => frame.HideGameCastbar, v => frame.HideGameCastbar = v);
+            if (kind == UnitKind.Player)
+            {
+                c |= Checkbox("Attach to unit frame", () => frame.CastbarAttached, v => frame.CastbarAttached = v);
+                Tip("On: it moves with the frame. Off: X and Y count from the middle of the screen. Each has its own settings for everything below.");
+            }
+            // Not a setting: off again after a reload.
+            var tests = plugin.UnitFrames.TestCasts;
+            return c | DrawCastbar(frame.ActiveCastbar, () => tests.Contains(kind), v => { if (v) tests.Add(kind); else tests.Remove(kind); }, "(while the frame shows: a normal cast, then an interruptible one)", 2000, 1200, 1000);
         });
 
         ImGui.Spacing();
@@ -84,6 +145,8 @@ public partial class MainWindow
                 c |= SliderInt("X", () => text.X, v => text.X = v, -200, 200, scale);
                 c |= SliderInt("Y", () => text.Y, v => text.Y = v, -100, 100, scale);
                 c |= DrawTextLook(text.Look);
+                if (text.Content == UnitTextContent.Name)
+                    c |= DrawShorten(() => text.Look.ShortenNames, v => text.Look.ShortenNames = v, () => text.Look.ShortenOver, v => text.Look.ShortenOver = v);
                 if (RemoveButton("Remove text"))
                     remove = text;
                 return c;
@@ -100,6 +163,31 @@ public partial class MainWindow
             frame.Texts = [.. frame.Texts, new UnitText { Content = UnitTextContent.Level, Place = UnitTextPlace.TopRight }];
             changed = true;
         }
+        return changed;
+    }
+
+    private static bool DrawGroupLayout(UnitKind kind, GroupFrame group, float scale)
+    {
+        var changed = Choice("Downward", GroupDirection.Down, () => group.Direction, v => group.Direction = v);
+        ImGui.SameLine();
+        changed |= Choice("To the right", GroupDirection.Right, () => group.Direction, v => group.Direction = v);
+        changed |= SliderInt("Gap between members", () => group.Gap, v => group.Gap = Math.Clamp(v, -1, 200), -1, 50, scale);
+        changed |= SliderInt("Gap between lines", () => group.LineGap, v => group.LineGap = Math.Clamp(v, -1, 1000), -1, 200, scale);
+        changed |= SliderInt("Members per line", () => group.PerLine, v => group.PerLine = Math.Clamp(v, 1, 8), 1, 8, scale);
+        if (kind == UnitKind.Alliance)
+            return changed;
+        changed |= Checkbox("Show yourself", () => group.ShowMe, v => group.ShowMe = v);
+        changed |= Checkbox("Show while alone", () => group.ShowAlone, v => group.ShowAlone = v);
+        changed |= Checkbox("Show your chocobo", () => group.ShowChocobo, v => group.ShowChocobo = v);
+        return changed;
+    }
+
+    private static bool DrawUnitIcon(UnitIcon icon, float scale)
+    {
+        var changed = Dropdown("Place", UnitIconPlaceNames, () => icon.Place, v => icon.Place = v, scale);
+        changed |= SliderInt("Size", () => icon.Size, v => icon.Size = Math.Clamp(v, 4, 200), 8, 100, scale);
+        changed |= SliderInt("X", () => icon.X, v => icon.X = v, -200, 200, scale);
+        changed |= SliderInt("Y", () => icon.Y, v => icon.Y = v, -200, 200, scale);
         return changed;
     }
 }

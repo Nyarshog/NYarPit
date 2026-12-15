@@ -466,7 +466,7 @@ public unsafe class NameplateBars : IDisposable
         bar.Corner = Vector2.Zero;
     }
 
-    private static void UpdateIcon(OwnIcon node, int iconId, Vector2 position, float size, float k)
+    public static void UpdateIcon(OwnIcon node, int iconId, Vector2 position, float size, float k)
         => UpdateIcon(node, iconId, position, new Vector2(size, size), k);
 
     private static void UpdateIcon(OwnIcon node, int iconId, Vector2 position, Vector2 size, float k)
@@ -689,10 +689,7 @@ public unsafe class NameplateBars : IDisposable
             bar.GlowDrawn = (w, h, size);
         }
 
-        // Between 40% and 100% strong. The same clock for all, so they pulse together.
-        var turns = Environment.TickCount64 % 600_000 / 1000f * style.GlowPulse / 10f;
-        var pulse = style.GlowPulse <= 0 ? 1f : 0.7f + 0.3f * MathF.Cos(turns * MathF.Tau);
-        var color = style.GlowColor with { W = style.GlowColor.W * pulse };
+        var color = style.GlowColor with { W = style.GlowColor.W * GlowSheet.Pulse(style.GlowPulse) };
         Look(glow, Place(bar.Center, bar.K, corner.X - size, corner.Y - size), new Vector2(w + 2 * size, h + 2 * size), bar.K, color);
         glow.IsVisible = true;
     }
@@ -732,7 +729,7 @@ public unsafe class NameplateBars : IDisposable
             : style.FillColor;
 
     // "Molten Phoebad" -> "Molten P.", "Molten Phoebad Zeta" -> "Molten P.Z." (only when the option is on and the name is too long).
-    private static string ShortName(string name, bool shorten, int over)
+    public static string ShortName(string name, bool shorten, int over)
     {
         if (!shorten || name.Length <= over)
             return name;

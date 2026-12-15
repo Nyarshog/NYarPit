@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Dalamud.Game.Addon.Lifecycle;
+using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
+using FFXIVClientStructs.FFXIV.Component.GUI;
+
+namespace SamplePlugin;
+
+// Unit Frames: hides the game's own bars that ours replace. Buffs and debuffs of the target and focus always stay.
+// What it writes to game pieces: ONLY the alpha (Color.A, and Alpha_2 = what is really drawn) of those pieces, like
+// TargetArrowHider. Originals are remembered, and written back when ours goes away and in Dispose.
+public sealed unsafe class GameFramesHider : IDisposable
+{
+    private enum Part { Keep, Player, PlayerCast, Target, TargetCast, TargetOfTarget, Focus, FocusCast, Party, Alliance }
+
+    // Per window: what it shows, and which of its pieces (with everything under them) are something else.
+    // Numbers from the game's own layout files (ui/uld/TargetInfo.uld and so on), read 2026-12-15.
+    private static readonly Dictionary<string, (Part Main, Dictionary<uint, Part> Others)> Windows = new()
+    {
+        ["_ParameterWidget"] = (Part.Player, new()),
+        ["_CastBar"] = (Part.PlayerCast, new()),
+        // Everything in one window, or (HUD layout option) split in three; the split one with the buffs is left alone.
+        ["_TargetInfo"] = (Part.Target, new() { [3] = Part.TargetOfTarget, [10] = Part.TargetCast, [23] = Part.Keep }),
+        ["_TargetInfoMainTarget"] = (Part.Target, new() { [3] = Part.TargetOfTarget }),
+        ["_TargetInfoCastBar"] = (Part.TargetCast, new()),
+        ["_FocusTargetInfo"] = (Part.Focus, new() { [3] = Part.FocusCast, [12] = Part.Keep }),
+        ["_PartyList"] = (Part.Party, new()),
+        ["_AllianceList1"] = (Part.Alliance, new()),
+        ["_AllianceList2"] = (Part.Alliance, new()),
+    };
+    private const int DeepestLevel = 5;
+
+    // The game's castbar also shows things that may not be a cast (opening something): after ours ended, or this long after
+    // the game's appeared without a cast of ours, the game's shows again.
+    private const int AfterCastMs = 1500, WaitForCastMs = 300;
+
+    private readonly Plugin plugin;
+    private readonly Dictionary<string, Dictionary<nint, (byte Alpha, byte Drawn)>> hidden = Windows.Keys.ToDictionary(w => w, _ => new Dictionary<nint, (byte, byte)>());
+    private readonly HashSet<string> loggedErrors = [];
+    private long castbarSince, castbarSeen;
+
+    public GameFramesHider(Plugin plugin)
+    {
+        this.plugin = plugin;
+        foreach (var window in Windows.Keys)
+        {
+            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, window, OnWindow);
+            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, window, OnWindow);
+        }
+    }
+
+    // Must run on the game's main thread (Plugin.Dispose takes care of that).
+    public void Dispose()
+    {
+        Plugin.AddonLifecycle.UnregisterListener(OnWindow);
+        foreach (var (window, pieces) in hidden)
+        {
+            try
+            {
+                var addon = (AtkUnitBase*)Plugin.GameGui.GetAddonByName(window).Address;
+                if (addon != null && pieces.Count > 0)
+                    Update(addon, window, []);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Error(ex, $"GameFramesHider: putting {window} back failed.");
+            }
+            pieces.Clear();
+        }
+    }
+
+    private void OnWindow(AddonEvent type, AddonArgs args)
+    {
+        try
+        {
+            var addon = (AtkUnitBase*)args.Addon.Address;
+            if (addon == null || !Windows.ContainsKey(args.AddonName))
+                return;
+            if (args.AddonName == "_CastBar")
+                NoteCastbar(addon);
+            var unwanted = Unwanted();
+            var (main, others) = Windows[args.AddonName];
+            if (unwanted.Contains(main) || others.Values.Any(unwanted.Contains) || hidden[args.AddonName].Count > 0)
+                Update(addon, args.AddonName, unwanted);
+        }
+        catch (Exception ex)
+        {
+            if (loggedErrors.Add(args.AddonName))
+                Plugin.Log.Error(ex, $"GameFramesHider: hiding {args.AddonName} failed.");
+        }
+    }
+
+    private void NoteCastbar(AtkUnitBase* addon)
+    {
+        if (!addon->IsVisible)
+            return;
+        var now = Environment.TickCount64;
+        if (now - castbarSeen > 100)
+            castbarSince = now;
+        castbarSeen = now;
+    }
+
+    private HashSet<Part> Unwanted()
+    {
+        var frames = plugin.UnitFrames;
+        var result = new HashSet<Part>();
+        if (frames.Replaces(UnitKind.Player)) result.Add(Part.Player);
+        if (frames.Replaces(UnitKind.Target)) result.Add(Part.Target);
+        if (frames.Replaces(UnitKind.TargetOfTarget)) result.Add(Part.TargetOfTarget);
+        if (frames.Replaces(UnitKind.Focus)) result.Add(Part.Focus);
+        if (frames.Replaces(UnitKind.Party)) result.Add(Part.Party);
+        if (frames.Replaces(UnitKind.Alliance)) result.Add(Part.Alliance);
+        if (frames.ReplacesCastbar(UnitKind.Target)) result.Add(Part.TargetCast);
+        if (frames.ReplacesCastbar(UnitKind.Focus)) result.Add(Part.FocusCast);
+        var now = Environment.TickCount64;
+        if (frames.ReplacesCastbar(UnitKind.Player) && (now - frames.PlayerCastSeen < AfterCastMs || now - castbarSince < WaitForCastMs))
+            result.Add(Part.PlayerCast);
+        return result;
+    }
+
+    private void Update(AtkUnitBase* addon, string window, HashSet<Part> unwanted)
+    {
+        var pieces = hidden[window];
+        var (main, others) = Windows[window];
+        var seen = new HashSet<nint>();
+        for (var i = 0; i < addon->UldManager.NodeListCount; i++)
+        {
+            var node = addon->UldManager.NodeList[i];
+            // Not the window's root: its alpha also counts for the pieces that stay.
+            if (node != null && node->ParentNode != null)
+                HideOrRestore(node, unwanted.Contains(PartOf(node, main, others)), pieces, seen, 0);
+        }
+
+        // No longer there (interface rebuilt): forget them, never write to an old address.
+        foreach (var address in pieces.Keys.Where(a => !seen.Contains(a)).ToList())
+            pieces.Remove(address);
+    }
+
+    private static Part PartOf(AtkResNode* node, Part main, Dictionary<uint, Part> others)
+    {
+        for (var n = node; n != null; n = n->ParentNode)
+            if (others.TryGetValue(n->NodeId, out var part))
+                return part;
+        return main;
+    }
+
+    private static void HideOrRestore(AtkResNode* node, bool hide, Dictionary<nint, (byte Alpha, byte Drawn)> pieces, HashSet<nint> seen, int level)
+    {
+        if (!seen.Add((nint)node))
+            return;
+        var known = pieces.TryGetValue((nint)node, out var before);
+        if (hide)
+        {
+            // Not 0: the first time, or the game wrote a new value. Remember it, then hide.
+            pieces[(nint)node] = (!known || node->Color.A != 0 ? node->Color.A : before.Alpha,
+                                  !known || node->Alpha_2 != 0 ? node->Alpha_2 : before.Drawn);
+            node->Color.A = 0;
+            node->Alpha_2 = 0;
+        }
+        else if (known)
+        {
+            if (node->Color.A == 0)
+                node->Color.A = before.Alpha;
+            if (node->Alpha_2 == 0)
+                node->Alpha_2 = before.Drawn;
+            pieces.Remove((nint)node);
+        }
+
+        // The bars are components, with pieces of their own inside.
+        if ((ushort)node->Type < 1000 || level >= DeepestLevel || ((AtkComponentNode*)node)->Component == null)
+            return;
+        var manager = &((AtkComponentNode*)node)->Component->UldManager;
+        for (var i = 0; manager->NodeList != null && i < manager->NodeListCount; i++)
+            if (manager->NodeList[i] != null)
+                HideOrRestore(manager->NodeList[i], hide, pieces, seen, level + 1);
+    }
+}

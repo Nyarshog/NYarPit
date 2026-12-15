@@ -156,6 +156,21 @@ public class Configuration : IPluginConfiguration
     // Unit Frames tab: the module switch, and one set of settings per frame (UnitFrames).
     public bool UnitFramesEnabled { get; set; } = true;
     public UnitFrame UnitFramePlayer { get; set; } = new();
+    public UnitFrame UnitFrameTarget { get; set; } = UnitFrame.StartTarget();
+    public UnitFrame UnitFrameTargetOfTarget { get; set; } = UnitFrame.StartTargetOfTarget();
+    public UnitFrame UnitFrameFocus { get; set; } = UnitFrame.StartFocus();
+    public GroupFrame UnitFrameParty { get; set; } = GroupFrame.StartParty();
+    public GroupFrame UnitFrameAlliance { get; set; } = GroupFrame.StartAlliance();
+
+    public UnitFrame UnitFrameOf(UnitKind kind) => kind switch
+    {
+        UnitKind.Target => UnitFrameTarget,
+        UnitKind.TargetOfTarget => UnitFrameTargetOfTarget,
+        UnitKind.Focus => UnitFrameFocus,
+        UnitKind.Party => UnitFrameParty,
+        UnitKind.Alliance => UnitFrameAlliance,
+        _ => UnitFramePlayer,
+    };
 
     // Misc. tab: the module switch, and actions on the character under the mouse (MouseoverCast).
     public bool MiscEnabled { get; set; } = true;
@@ -280,6 +295,7 @@ public class Configuration : IPluginConfiguration
 
     public void EnsureDefaults()
     {
+        UnitFrameAlliance.PlaceSecond();
         MoveOldConditions();
 
         UpgradeConditions();

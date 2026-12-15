@@ -72,6 +72,15 @@ public static class JobColors
         return mode == JobColorMode.Job ? colors.Job : colors.Role;
     }
 
+    private static readonly Dictionary<uint, bool> Healers = new();
+
+    public static bool IsHealer(uint classJobId)
+    {
+        if (!Healers.TryGetValue(classJobId, out var healer))
+            Healers[classJobId] = healer = Plugin.DataManager.GetExcelSheet<LuminaClassJob>().TryGetRow(classJobId, out var row) && RoleOf(row) == Role.Healer;
+        return healer;
+    }
+
     private static (Vector4? Role, Vector4? Job) Find(uint classJobId)
     {
         if (!Plugin.DataManager.GetExcelSheet<LuminaClassJob>().TryGetRow(classJobId, out var row))

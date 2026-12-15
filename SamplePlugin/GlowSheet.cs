@@ -26,4 +26,9 @@ public static class GlowSheet
         }
         return pixels;
     }
+
+    // How strong a pulsing glow is now, between 40% and 100%. The same clock for all, so they pulse together.
+    // speed: pulses per second x 10, 0 = steady.
+    public static float Pulse(int speed)
+        => speed <= 0 ? 1f : 0.7f + 0.3f * MathF.Cos(Environment.TickCount64 % 600_000 / 1000f * speed / 10f * MathF.Tau);
 }

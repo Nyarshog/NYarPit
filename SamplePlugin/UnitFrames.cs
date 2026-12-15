@@ -5,7 +5,9 @@ using System.Linq;
 using System.Numerics;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
+using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Interface.Textures;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
@@ -14,44 +16,94 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
 using static SamplePlugin.OwnPieces;
+using BattleNpcSubKind = Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind;
 
 namespace SamplePlugin;
 
 // What a unit frame shows.
-public readonly record struct UnitValues(string Name, int Level, uint Job, uint Hp, uint MaxHp, uint Mana, uint MaxMana);
+public readonly record struct UnitValues(string Name, int Level, uint Job, uint Hp, uint MaxHp, uint Mana, uint MaxMana, bool IsPlayer = true, bool Hostile = false);
 
-// Unit Frames tab: for now the player's own frame, made of our own native pieces. Hiding the game's bars is GameBarsHider.
+// Unit Frames tab: the player, the target, its target and the focus, made of our own native pieces, each with a castbar
+// (UnitCastbar), and the party and alliance (GroupReader). Hiding the game's bars is GameFramesHider.
 // Everything runs on the game's main thread (Framework.Update).
 public sealed unsafe class UnitFrames : IDisposable
 {
     private static readonly string[] WindowNames = ["NamePlate", "KTK_Overlay_Back", "KTK_Overlay_Middle", "KTK_Overlay_Higher", "KTK_Overlay_Front"];
-    private const int PicturesPerFrame = 3;
+    private const int PicturesPerFrame = 4;
+    private const int NewPerFrame = 4;
+    private const float FarAwayAlpha = 0.4f;
+    private const int LetterSlot = 10_000; // + the block: a piece of its own, not a member
+    private const uint FirstJobIcon = 62100; // + the job's row (checked for all 23 jobs, 2026-12-15)
+    private static readonly UnitKind[] Groups = [UnitKind.Party, UnitKind.Alliance];
 
     private sealed class Entry
     {
         public required TrackerNode Node;
         public bool Made;
         public CollisionNode? ClickZone;
+        public bool Hovered;
+        public uint EntityId; // groups only: who it shows now
+        public UnitCastbar? Castbar;
         // Back to front.
         public OwnPiece? Border, HealthBack, Health, ManaBack, Mana;
         public (int Height, int Percent) HealthShade, ManaShade;
+        public OwnIcon? Icon; // the job, or the letter of an alliance
         public readonly List<OwnText> Texts = [];
 
         public IEnumerable<OwnPiece> Pieces => new[] { Border, HealthBack, Health, ManaBack, Mana }.OfType<OwnPiece>();
-        public bool AnyGone => Pieces.Any(p => p.Gone) || Texts.Exists(t => t.AnyGone);
+        public bool AnyGone => Pieces.Any(p => p.Gone) || Texts.Exists(t => t.AnyGone) || Castbar is { AnyGone: true } || Icon is { Gone: true };
     }
 
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();
     private readonly HashSet<string> loggedErrors = [];
-    private Entry? player;
+    private readonly Dictionary<(UnitKind Kind, int Slot), Entry> entries = [];
+    private readonly HashSet<UnitKind> broken = [];
+    private bool running;
 
-    // Not a setting: TrackerMover lets the frame be dragged.
+    // Not settings. Unlocked: all show, and TrackerMover lets them be dragged. TestCasts: made-up casts, to set up the look.
     public bool Unlocked;
-    // Ours is on the screen: only then may the game's bars be hidden.
-    public bool PlayerShown { get; private set; }
-    // The mouse is on it: MouseoverCast then uses the player.
-    public bool PlayerHovered { get; private set; }
+    public readonly HashSet<UnitKind> TestCasts = [];
+    public readonly HashSet<UnitKind> TestGroups = []; // made-up members
+    private int newLeft;
+    // When the player was last seen casting (GameFramesHider).
+    public long PlayerCastSeen { get; private set; } = -100_000;
+
+    // Ours takes the place of the game's, also while there is no target. Never while ours has a problem.
+    public bool Replaces(UnitKind kind) => Works(kind) && plugin.Configuration.UnitFrameOf(kind).HideGameFrame;
+    public bool ReplacesCastbar(UnitKind kind) => Works(kind) && plugin.Configuration.UnitFrameOf(kind) is { HideGameCastbar: true, ActiveCastbar.Show: true };
+    private bool Works(UnitKind kind) => running && !broken.Contains(kind) && plugin.Configuration.UnitFrameOf(kind).Enabled;
+
+    public bool IsShown(UnitKind kind) => entries.TryGetValue((kind, 0), out var entry) && entry.Node.IsVisible;
+
+    // Whose frame is under the mouse: MouseoverCast then uses that one.
+    public IGameObject? Hovered
+    {
+        get
+        {
+            foreach (var (key, entry) in entries)
+                if (entry.Hovered && entry.Node.IsVisible)
+                    return WhoOf(key.Kind, entry);
+            return null;
+        }
+    }
+
+    private static IGameObject? WhoOf(UnitKind kind, Entry entry)
+        => !Groups.Contains(kind) ? CharacterOf(kind) : entry.EntityId == 0 ? null : Plugin.ObjectTable.SearchByEntityId(entry.EntityId);
+
+    private static IGameObject? CharacterOf(UnitKind kind)
+    {
+        var targets = Plugin.TargetManager;
+        var target = targets.SoftTarget ?? targets.Target;
+        return kind switch
+        {
+            UnitKind.Target => target,
+            // On yourself: the game empties your own target mark a moment later, so take what you have targeted.
+            UnitKind.TargetOfTarget => target != null && target.GameObjectId == Plugin.ObjectTable.LocalPlayer?.GameObjectId ? targets.Target : target?.TargetObject,
+            UnitKind.Focus => targets.FocusTarget,
+            _ => Plugin.ObjectTable.LocalPlayer,
+        };
+    }
 
     public UnitFrames(Plugin plugin)
     {
@@ -67,71 +119,196 @@ public sealed unsafe class UnitFrames : IDisposable
     {
         Plugin.Framework.Update -= OnUpdate;
         Plugin.AddonLifecycle.UnregisterListener(OnWindowsClosing);
-        Remove();
+        RemoveAll();
         texts.Dispose();
     }
 
-    private void OnWindowsClosing(AddonEvent type, AddonArgs args) => Remove();
+    private void OnWindowsClosing(AddonEvent type, AddonArgs args) => RemoveAll();
 
     private void OnUpdate(IFramework framework)
     {
         var config = plugin.Configuration;
-        var frame = config.UnitFramePlayer;
-        if (!config.UnitFramesEnabled || !frame.Enabled || plugin.OverlayWindows.Failed || !Plugin.KamiReady || Plugin.ObjectTable.LocalPlayer is not { } me)
+        if (!config.UnitFramesEnabled || plugin.OverlayWindows.Failed || !Plugin.KamiReady || Plugin.ObjectTable.LocalPlayer is not { } me)
         {
-            Remove();
+            RemoveAll();
             return;
         }
 
-        try
+        running = true;
+        texts.NewFrame(PicturesPerFrame);
+        newLeft = NewPerFrame;
+        foreach (var kind in Enum.GetValues<UnitKind>())
         {
-            texts.NewFrame(PicturesPerFrame);
-            if (player != null && (player.AnyGone || (player.ClickZone != null) != frame.Clickable))
-                Remove();
-            PlayerShown = Show(frame, ValuesOf(me));
-        }
-        catch (Exception ex)
-        {
-            LogOnce(ex, "Unit frames: update failed.");
-            Remove();
+            try
+            {
+                if (config.UnitFrameOf(kind) is GroupFrame group)
+                    UpdateGroup(kind, group, me);
+                else
+                    Update(kind, config.UnitFrameOf(kind), me);
+                broken.Remove(kind);
+            }
+            catch (Exception ex)
+            {
+                LogOnce(ex, $"Unit frames: {kind} failed.");
+                broken.Add(kind);
+                RemoveKind(kind);
+            }
         }
     }
 
-    private static UnitValues ValuesOf(IPlayerCharacter me)
+    private void Update(UnitKind kind, UnitFrame frame, IPlayerCharacter me)
     {
-        // Gatherers have GP and crafters CP instead of MP. ClassJobCategory: 32 Disciple of the Land, 33 of the Hand.
-        var (mana, maxMana) = (me.ClassJob.ValueNullable?.ClassJobCategory.RowId ?? 0) switch
+        if (entries.TryGetValue((kind, 0), out var entry) && IsOutdated(0, entry, frame))
+            Remove((kind, 0));
+        if (!frame.Enabled)
+            return;
+
+        // While being placed, an empty frame shows the player.
+        var who = CharacterOf(kind) ?? (Unlocked ? me : null);
+        if (who == null)
         {
-            32 => (me.CurrentGp, me.MaxGp),
-            33 => (me.CurrentCp, me.MaxCp),
-            _ => (me.CurrentMp, me.MaxMp),
+            if (entries.TryGetValue((kind, 0), out entry))
+                Hide(entry);
+            return;
+        }
+
+        ShownCast? cast = who is IBattleChara fighter ? CastReader.Read(fighter) : null;
+        if (kind == UnitKind.Player && cast != null)
+            PlayerCastSeen = Environment.TickCount64;
+        if (TestCasts.Contains(kind) || (Unlocked && cast == null))
+            cast = CastReader.ReadTest();
+        Show((kind, 0), frame, Vector2.Zero, ValuesOf(who, me), cast);
+    }
+
+    private static bool IsOutdated(int slot, Entry entry, UnitFrame frame)
+        => !frame.Enabled || entry.AnyGone || (slot < LetterSlot && (entry.ClickZone != null) != frame.Clickable);
+
+    private void UpdateGroup(UnitKind kind, GroupFrame frame, IPlayerCharacter me)
+    {
+        foreach (var (key, entry) in entries.ToList())
+            if (key.Kind == kind && IsOutdated(key.Slot, entry, frame))
+                Remove(key);
+        if (!frame.Enabled)
+            return;
+
+        var test = Unlocked || TestGroups.Contains(kind);
+        var members = test ? GroupReader.Test(frame, kind == UnitKind.Alliance)
+            : kind == UnitKind.Party ? GroupReader.Party(frame, me)
+            : GroupReader.Alliance(frame, me);
+        var used = new HashSet<int>();
+        foreach (var member in members)
+        {
+            var slot = member.Block * 1000 + member.Line * 100 + member.Index;
+            used.Add(slot);
+            Show((kind, slot), frame, frame.BlockPlace(member.Block) + frame.PlaceOf(member.Line, member.Index), member.Values, null, member.EntityId, member.Near);
+        }
+        if (kind == UnitKind.Alliance && frame.LetterIcon.Show)
+            foreach (var block in members.GroupBy(m => m.Block))
+            {
+                var icon = GroupReader.LetterIcon(block.Key, test);
+                if (icon == 0)
+                    continue;
+                used.Add(LetterSlot + block.Key);
+                var size = frame.PlaceOf(block.Max(m => m.Line), block.Max(m => m.Index)) + new Vector2(frame.Width, frame.Height);
+                ShowLetter((kind, LetterSlot + block.Key), CornerOf(frame) + frame.BlockPlace(block.Key) + frame.LetterIcon.PlaceOn(size), frame.LetterIcon.Size, icon);
+            }
+        foreach (var (key, entry) in entries)
+            if (key.Kind == kind && !used.Contains(key.Slot))
+                Hide(entry);
+    }
+
+    private void ShowLetter((UnitKind Kind, int Slot) key, Vector2 fromMiddle, int size, uint icon)
+    {
+        if (!entries.TryGetValue(key, out var entry))
+        {
+            if (newLeft-- <= 0)
+                return; // the next frame
+            entry = entries[key] = new Entry { Node = new TrackerNode(OverlayLayer.BehindUserInterface) { Size = new Vector2(size) } };
+            plugin.OverlayWindows.Add(entry.Node);
+        }
+        entry.Node.IsVisible = true;
+        var corner = Trackers.ScreenMiddle + fromMiddle;
+        if (entry.Node.Position != corner)
+            entry.Node.Position = corner;
+        if (entry.Node.Size != new Vector2(size))
+            entry.Node.Size = new Vector2(size);
+        ShowIcon(entry, icon, Vector2.Zero, size);
+    }
+
+    private static void ShowIcon(Entry entry, uint icon, Vector2 place, int size)
+    {
+        var native = (AtkResNode*)entry.Node.Node;
+        if (native == null || native->ParentNode == null)
+            return;
+        if (entry.Icon == null)
+        {
+            if (icon == 0)
+                return;
+            entry.Icon = new OwnIcon { IsVisible = false }; // first, so it is cleaned up if attaching fails
+            entry.Icon.AttachNode(entry.Node);
+        }
+        NameplateBars.UpdateIcon(entry.Icon, (int)icon, place, size, 1f);
+    }
+
+    // The party, or one alliance, while it is being placed (GroupReader.Test: 8 members).
+    public static Vector2 BlockSize(GroupFrame frame)
+    {
+        var perLine = Math.Clamp(frame.PerLine, 1, 8);
+        return frame.PlaceOf((8 + perLine - 1) / perLine - 1, perLine - 1) + new Vector2(frame.Width, frame.Height);
+    }
+
+    public static UnitValues ValuesOf(IGameObject who, IPlayerCharacter me)
+    {
+        // Something without HP (a town NPC, a chest): a full bar with its name.
+        if (who is not ICharacter character)
+            return new UnitValues(who.Name.TextValue, 0, 0, 0, 0, 0, 0, false);
+
+        if (who is not IPlayerCharacter)
+        {
+            var hostile = who is IBattleNpc npc && npc.BattleNpcKind is not (BattleNpcSubKind.Pet or BattleNpcSubKind.Buddy or BattleNpcSubKind.NpcPartyMember);
+            return new UnitValues(who.Name.TextValue, character.Level, 0, character.CurrentHp, character.MaxHp, 0, 0, false, hostile);
+        }
+
+        // Gatherers have GP and crafters CP instead of MP, only known for yourself. ClassJobCategory: 32 Disciple of the Land, 33 of the Hand.
+        var isMe = who.GameObjectId == me.GameObjectId;
+        var (mana, maxMana) = (character.ClassJob.ValueNullable?.ClassJobCategory.RowId ?? 0) switch
+        {
+            32 => isMe ? (me.CurrentGp, me.MaxGp) : (0u, 0u),
+            33 => isMe ? (me.CurrentCp, me.MaxCp) : (0u, 0u),
+            _ => (character.CurrentMp, character.MaxMp),
         };
-        return new UnitValues(me.Name.TextValue, me.Level, me.ClassJob.RowId, me.CurrentHp, me.MaxHp, mana, maxMana);
+        return new UnitValues(who.Name.TextValue, character.Level, character.ClassJob.RowId, character.CurrentHp, character.MaxHp, mana, maxMana, true, character.StatusFlags.HasFlag(StatusFlags.Hostile));
     }
 
     // ---------- Our pieces ----------
 
-    private bool Show(UnitFrame frame, UnitValues values)
+    private void Show((UnitKind Kind, int Slot) key, UnitFrame frame, Vector2 offset, UnitValues values, ShownCast? cast, uint entityId = 0, bool near = true)
     {
         var size = new Vector2(Math.Max(10, frame.Width), Math.Max(8, frame.Height));
-        if (player == null)
+        if (!entries.TryGetValue(key, out var entry))
         {
-            player = new Entry { Node = new TrackerNode(OverlayLayer.BehindUserInterface) { Size = size } };
+            if (newLeft-- <= 0)
+                return; // the next frame
+            var made = entry = entries[key] = new Entry { Node = new TrackerNode(OverlayLayer.BehindUserInterface) { Size = size } };
             if (frame.Clickable)
             {
                 // Before the window gets our node: it then knows about the click zone.
-                var zone = player.ClickZone = new CollisionNode { Size = size, IsVisible = true, ShowClickableCursor = true };
-                zone.AddEvent(AtkEventType.MouseOver, () => PlayerHovered = true);
-                zone.AddEvent(AtkEventType.MouseOut, () => PlayerHovered = false);
-                zone.AddEvent(AtkEventType.MouseClick, OnPlayerClicked);
-                zone.AttachNode(player.Node);
+                var zone = entry.ClickZone = new CollisionNode { Size = size, IsVisible = true, ShowClickableCursor = true };
+                zone.AddEvent(AtkEventType.MouseOver, () => made.Hovered = true);
+                zone.AddEvent(AtkEventType.MouseOut, () => made.Hovered = false);
+                zone.AddEvent(AtkEventType.MouseClick, (_, _, _, _, data) => OnClicked(key.Kind, made, data));
+                zone.AttachNode(entry.Node);
             }
-            plugin.OverlayWindows.Add(player.Node);
+            plugin.OverlayWindows.Add(entry.Node);
         }
 
-        var entry = player;
-        var corner = Trackers.ScreenMiddle + new Vector2(frame.X, frame.Y) - size / 2f;
-        corner = new Vector2(MathF.Round(corner.X), MathF.Round(corner.Y));
+        entry.EntityId = entityId;
+        entry.Node.Alpha = near ? 1f : FarAwayAlpha;
+        entry.Node.IsVisible = true;
+        if (entry.ClickZone is { IsVisible: false })
+            entry.ClickZone.IsVisible = true;
+        var fromMiddle = CornerOf(frame) + offset;
+        var corner = Trackers.ScreenMiddle + fromMiddle;
         if (entry.Node.Position != corner)
             entry.Node.Position = corner;
         if (entry.Node.Size != size)
@@ -142,7 +319,7 @@ public sealed unsafe class UnitFrames : IDisposable
         // Attached as soon as KamiToolKit's window is ready.
         var native = (AtkResNode*)entry.Node.Node;
         if (native == null || native->ParentNode == null)
-            return false;
+            return;
         if (!entry.Made)
         {
             entry.Border = Attached(entry);
@@ -153,38 +330,59 @@ public sealed unsafe class UnitFrames : IDisposable
             entry.Made = true;
         }
 
-        var places = PlacesOf(frame, size);
+        var group = frame as GroupFrame;
+        var places = PlacesOf(frame, size, values.MaxMana > 0 && (group is not { HealerManaOnly: true } || JobColors.IsHealer(values.Job)));
         Look(entry.Border!, Vector2.Zero, size, 1f, frame.BorderColor);
         entry.Border!.IsVisible = true;
 
-        var healthColor = frame.UseJobColor ? JobColors.Of(values.Job, frame.JobColorMode) ?? frame.HealthColor : frame.HealthColor;
-        entry.HealthShade = Bar(entry.HealthBack!, entry.Health!, places.Health, Part(values.Hp, values.MaxHp), healthColor, frame, true, entry.HealthShade);
+        var healthColor = values.Hostile ? frame.HostileColor : frame.HealthColor;
+        if (values.IsPlayer && frame.UseJobColor)
+            healthColor = JobColors.Of(values.Job, frame.JobColorMode) ?? healthColor;
+        entry.HealthShade = Bar(entry.HealthBack!, entry.Health!, places.Health, values.MaxHp == 0 ? 1f : Part(values.Hp, values.MaxHp), healthColor, frame, true, entry.HealthShade);
         if (places.Mana is { } mana)
             entry.ManaShade = Bar(entry.ManaBack!, entry.Mana!, mana, Part(values.Mana, values.MaxMana), frame.ManaColor, frame, false, entry.ManaShade);
         else
             entry.ManaBack!.IsVisible = entry.Mana!.IsVisible = false;
 
+        // Before the texts: they go on top of it.
+        if (group != null)
+            ShowIcon(entry, group.JobIcon.Show && values.Job != 0 ? FirstJobIcon + values.Job : 0, group.JobIcon.PlaceOn(size), group.JobIcon.Size);
         LayoutTexts(entry, frame, values, places.Health);
-        return true;
+
+        if (cast is not { } casting || !frame.ActiveCastbar.Show)
+        {
+            entry.Castbar?.Hide();
+            return;
+        }
+        if (entry.Castbar == null)
+        {
+            entry.Castbar = new UnitCastbar(); // first, so it is cleaned up if attaching fails
+            entry.Castbar.Attach((AtkResNode*)entry.Node.Node);
+        }
+        entry.Castbar.Layout(casting, frame.ActiveCastbar, UnitCastbar.PlaceOf(frame, fromMiddle), frame.ShadePercent, texts);
     }
 
     // Only what the player does with the mouse: the same as clicking a name in the game's party list.
-    private void OnPlayerClicked(AtkEventListener* listener, AtkEventType type, int param, AtkEvent* atkEvent, AtkEventData* data)
+    private static void OnClicked(UnitKind kind, Entry entry, AtkEventData* data)
     {
-        if (data == null || Plugin.ObjectTable.LocalPlayer is not { } me)
+        if (data == null || WhoOf(kind, entry) is not { } who)
             return;
         switch (data->MouseData.ButtonId)
         {
             case 0:
-                Plugin.TargetManager.Target = me;
+                Plugin.TargetManager.Target = who;
                 break;
-            case 1:
+            case 1 when who is ICharacter:
                 var hud = AgentHUD.Instance();
                 if (hud != null)
-                    hud->OpenContextMenuFromTarget((GameObject*)me.Address);
+                    hud->OpenContextMenuFromTarget((GameObject*)who.Address);
                 break;
         }
     }
+
+    // Top left corner of the frame, from the middle of the screen. Whole pixels.
+    public static Vector2 CornerOf(UnitFrame frame)
+        => new(MathF.Floor(frame.X - frame.Width / 2f), MathF.Floor(frame.Y - frame.Height / 2f));
 
     private static OwnPiece Attached(Entry entry)
     {
@@ -195,12 +393,12 @@ public sealed unsafe class UnitFrames : IDisposable
     }
 
     // Left, top, width and height of the bars inside the border.
-    public static (Vector4 Health, Vector4? Mana) PlacesOf(UnitFrame frame, Vector2 size)
+    public static (Vector4 Health, Vector4? Mana) PlacesOf(UnitFrame frame, Vector2 size, bool hasMana = true)
     {
         var border = Math.Clamp(frame.Border, 0, (int)(MathF.Min(size.X, size.Y) / 3f) - 1);
         var wide = size.X - 2 * border;
         var tall = size.Y - 2 * border;
-        var mana = frame.ShowMana ? Math.Clamp(frame.ManaHeight, 1, Math.Max(1, (int)tall - border - 1)) : 0;
+        var mana = frame.ShowMana && hasMana ? Math.Clamp(frame.ManaHeight, 1, Math.Max(1, (int)tall - border - 1)) : 0;
         var health = mana > 0 ? tall - border - mana : tall;
         return (new Vector4(border, border, wide, health), mana > 0 ? new Vector4(border, border + health + border, wide, mana) : null);
     }
@@ -215,7 +413,13 @@ public sealed unsafe class UnitFrames : IDisposable
         Look(back, at, new Vector2(place.Z, place.W), 1f, frame.BackColor);
         back.IsVisible = true;
 
-        var wanted = ((int)place.W, Math.Clamp(frame.ShadePercent, 0, 100));
+        return Fill(fill, place, part, color, frame.ShadePercent, lightLine, shaded);
+    }
+
+    // A filled part with our shading. Returns what its texture shows now, to pass in again the next time.
+    public static (int, int) Fill(OwnPiece fill, Vector4 place, float part, Vector4 color, int shadePercent, bool lightLine, (int Height, int Percent) shaded)
+    {
+        var wanted = (Math.Max(1, (int)place.W), Math.Clamp(shadePercent, 0, 100));
         if (shaded != wanted)
         {
             // A fresh texture: the piece takes it over, and frees the one it had.
@@ -224,7 +428,7 @@ public sealed unsafe class UnitFrames : IDisposable
         }
 
         var wide = FillWidth(place.Z, part);
-        Look(fill, at, new Vector2(MathF.Max(wide, 0.1f), place.W), 1f, color);
+        Look(fill, new Vector2(place.X, place.Y), new Vector2(MathF.Max(wide, 0.1f), place.W), 1f, color);
         // Multiply instead of Look's "add", so the shading stays.
         fill.AddColor = Vector3.Zero;
         fill.MultiplyColor = new Vector3(color.X, color.Y, color.Z);
@@ -264,6 +468,8 @@ public sealed unsafe class UnitFrames : IDisposable
         {
             var text = i < frame.Texts.Length ? frame.Texts[i] : null;
             var shown = text is { Look.Show: true } ? TextOf(text.Content, values) : "";
+            if (text?.Content == UnitTextContent.Name)
+                shown = NameplateBars.ShortName(shown, text.Look.ShortenNames, text.Look.ShortenOver);
             if (shown == "")
             {
                 if (i < entry.Texts.Count)
@@ -274,11 +480,11 @@ public sealed unsafe class UnitFrames : IDisposable
             while (entry.Texts.Count <= i)
             {
                 var node = NewText();
-                node.KeepsOld = true;
                 entry.Texts.Add(node); // first, so it is cleaned up if attaching fails
                 node.AttachNode(entry.Node);
             }
             var look = text!.Look;
+            entry.Texts[i].KeepsOld = text.Content != UnitTextContent.Name; // never another character's name
             var (position, size, alignment) = TextPlace(text, bar);
             texts.Update(entry.Texts[i], position, size, 1f, alignment, shown, look.Size, look.Font, look.Bold, look.Color, look.OutlineColor);
         }
@@ -303,7 +509,7 @@ public sealed unsafe class UnitFrames : IDisposable
         UnitTextContent.HpShort => v.MaxHp == 0 ? "" : Short(v.Hp),
         UnitTextContent.ManaAmount => v.MaxMana == 0 ? "" : Full(v.Mana),
         UnitTextContent.ManaPercent => v.MaxMana == 0 ? "" : $"{Percent(v.Mana, v.MaxMana)}%",
-        UnitTextContent.Level => $"Lv{v.Level}",
+        UnitTextContent.Level => v.Level == 0 ? "" : $"Lv{v.Level}",
         _ => "",
     };
 
@@ -321,17 +527,43 @@ public sealed unsafe class UnitFrames : IDisposable
         _ => (value / 100_000 / 10f).ToString("0.0", CultureInfo.InvariantCulture) + "M",
     };
 
-    private void Remove()
+    private static void Hide(Entry entry)
     {
-        PlayerShown = PlayerHovered = false;
-        if (player is not { } entry)
+        entry.Hovered = false;
+        entry.Node.IsVisible = false; // with everything in it
+        if (entry.ClickZone is { IsVisible: true })
+            entry.ClickZone.IsVisible = false;
+        // Nothing of this one may show for a moment on the next one.
+        foreach (var text in entry.Texts)
+            text.Hide();
+        entry.Castbar?.Hide();
+    }
+
+    private void RemoveAll()
+    {
+        running = false;
+        foreach (var key in entries.Keys.ToList())
+            Remove(key);
+    }
+
+    private void RemoveKind(UnitKind kind)
+    {
+        foreach (var key in entries.Keys.Where(k => k.Kind == kind).ToList())
+            Remove(key);
+    }
+
+    private void Remove((UnitKind Kind, int Slot) key)
+    {
+        if (!entries.Remove(key, out var entry))
             return;
-        player = null;
         try
         {
             // Front to back: our pieces first, then what holds them.
+            entry.Castbar?.DisposeAll();
             foreach (var text in entry.Texts)
                 text.DisposeAll();
+            if (entry.Icon is { Gone: false })
+                entry.Icon.Dispose();
             foreach (var piece in entry.Pieces.Reverse().Where(p => !p.Gone))
                 piece.Dispose();
             entry.ClickZone?.Dispose();
@@ -339,7 +571,7 @@ public sealed unsafe class UnitFrames : IDisposable
         }
         catch (Exception ex)
         {
-            LogOnce(ex, "Unit frames: removing the player's frame failed.");
+            LogOnce(ex, "Unit frames: removing a frame failed.");
         }
     }
 
