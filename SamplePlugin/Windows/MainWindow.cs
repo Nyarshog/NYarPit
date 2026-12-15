@@ -235,6 +235,8 @@ public partial class MainWindow : Window, IDisposable
         ImGui.Indent();
         ImGui.TextDisabled("Adds the ID after the action's name, e.g. \"Gluttony [ID:24'393]\".");
         ImGui.Unindent();
+
+        DrawCooldownOptions();
     }
 
     // Role tabs (each with one tab per job), then Presets at the end.

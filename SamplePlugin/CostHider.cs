@@ -13,6 +13,8 @@ namespace SamplePlugin;
 // outline (edge) color of that text piece. Originals are remembered per piece and written back when the option is
 // switched off and in Dispose. If the game writes new values, they are remembered instead.
 //
+// The same piece shows the cooldown countdown in a bigger form: hidden the same way where HotbarCooldowns shows its own.
+//
 // Timing: done in each hotbar's PreDraw (right before it is drawn), like NativeTint. Doing it in Framework.Update
 // made the numbers blink: the game rewrites the colors when a hotbar refreshes (every frame during a cooldown,
 // when emotes grey out while moving), after Framework.Update, so one frame was drawn visible (owner, 2026-12-14).
@@ -44,7 +46,7 @@ public unsafe class CostHider : IDisposable
             if (hotbar == 0 || addon == null)
                 return;
 
-            if (plugin.Configuration.HideResourceCost && plugin.Configuration.HotbarsEnabled)
+            if (plugin.Configuration.HotbarsEnabled && (plugin.Configuration.HideResourceCost || plugin.Configuration.CooldownText.Enabled))
                 Hide(hotbar, addon);
             else
                 Restore(hotbar, addon);
@@ -62,15 +64,18 @@ public unsafe class CostHider : IDisposable
     private void Hide(int hotbar, AtkUnitBase* addon)
     {
         var seen = new HashSet<nint>();
-        foreach (var address in CostTexts(hotbar, addon))
+        foreach (var (slot, address) in CostTexts(hotbar, addon))
         {
             var text = (AtkTextNode*)address;
             seen.Add(address);
 
             // The game reuses this piece for the cooldown countdown: then it is big (40x35, white, black outline)
-            // instead of the small cost line (48x12). Never hide the countdown; if we hid the cost a moment ago,
+            // instead of the small cost line (48x12). Each form has its own option; if we hid the other form a moment ago,
             // give the alpha back (the game switches size and text but keeps our alpha 0).
-            if (!IsCostLine(&text->AtkResNode))
+            var hide = IsCostLine(&text->AtkResNode)
+                ? plugin.Configuration.HideResourceCost
+                : plugin.HotbarCooldowns.ReplacesCountdown(hotbar, slot);
+            if (!hide)
             {
                 if (hidden.Remove(address, out var before))
                 {
@@ -105,7 +110,7 @@ public unsafe class CostHider : IDisposable
         if (hidden.Count == 0)
             return;
 
-        foreach (var address in CostTexts(hotbar, addon))
+        foreach (var (_, address) in CostTexts(hotbar, addon))
         {
             if (hidden.Remove(address, out var original))
             {
@@ -124,9 +129,9 @@ public unsafe class CostHider : IDisposable
     }
 
     // The cost text piece of every slot of one hotbar.
-    private List<nint> CostTexts(int hotbar, AtkUnitBase* addon)
+    private List<(uint Slot, nint Address)> CostTexts(int hotbar, AtkUnitBase* addon)
     {
-        var result = new List<nint>();
+        var result = new List<(uint, nint)>();
         var slotIds = plugin.SlotLocator.SlotNodeIds(hotbar);
         for (var i = 0; i < slotIds.Count && i < SlotsPerHotbar; i++)
         {
@@ -136,16 +141,16 @@ public unsafe class CostHider : IDisposable
 
             var node = NodeLab.FindByPath(slot, CostTextPath);
             if (node != null && node->Type == NodeType.Text)
-                result.Add((nint)node);
+                result.Add((slotIds[i], (nint)node));
         }
 
         return result;
     }
 
     // Cost line = the small 48x12 form (seen in dumps); the cooldown countdown form is 40x35.
-    private static bool IsCostLine(AtkResNode* node) => node->Height <= 20;
+    public static bool IsCostLine(AtkResNode* node) => node->Height <= 20;
 
-    private static int HotbarFromName(string name)
+    public static int HotbarFromName(string name)
     {
         for (var i = 1; i <= Hotbars; i++)
         {

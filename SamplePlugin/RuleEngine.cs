@@ -254,7 +254,7 @@ public unsafe partial class RuleEngine
 
     // The cooldown group every GCD action shares. Actions with a cooldown of their own (Chain Saw) have another group, and
     // this one only as their extra group. Checked in the game's Action sheet, 2026-12-15.
-    private const byte GlobalCooldownGroup = 58;
+    internal const byte GlobalCooldownGroup = 58;
 
     // Charges, counted with fractions: 2 charges of 20s, 10s into the recharge = 0.5.
     private static (int MaxCharges, float Charges, float Remaining, float PerCharge) ReadCooldown(ActionManager* manager, uint id)

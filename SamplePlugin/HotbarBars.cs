@@ -13,8 +13,8 @@ namespace SamplePlugin;
 public sealed unsafe class HotbarBars : IDisposable
 {
     // The middle of the 40x40 icon inside the 48x48 holder (our 44x44 glow fits with a nudge of (0,-1)).
-    private static readonly Vector2 IconMiddle = new(24f, 23f);
-    private const float IconSize = 40f;
+    public static readonly Vector2 IconMiddle = new(24f, 23f);
+    public const float IconSize = 40f;
     private const int PicturesPerFrame = 2;
 
     private sealed class Entry
@@ -167,6 +167,18 @@ public sealed unsafe class HotbarBars : IDisposable
         }
     }
 
+    // The newest bar or text on a button; 0 = none. HotbarCooldowns uses it to stay in front.
+    public long StampOf(int hotbar, uint slot)
+    {
+        var newest = 0L;
+        foreach (var (key, entry) in shown)
+        {
+            if (key.Hotbar == hotbar && key.Slot == slot)
+                newest = Math.Max(newest, entry.Stamp);
+        }
+        return newest;
+    }
+
     private long NewestBar(int hotbar, uint slot)
     {
         var newest = 0L;
@@ -196,14 +208,14 @@ public sealed unsafe class HotbarBars : IDisposable
         texts.Update(entry.Text, corner, new Vector2(IconSize, h), 1f, AlignmentOf(look.Place), text, look.Size, look.Font, look.Bold, color, look.OutlineColor);
     }
 
-    private static float TopOf(BarAnchor anchor, float height) => anchor switch
+    public static float TopOf(BarAnchor anchor, float height) => anchor switch
     {
         BarAnchor.Top => IconMiddle.Y - IconSize / 2f,
         BarAnchor.Bottom => IconMiddle.Y + IconSize / 2f - height,
         _ => IconMiddle.Y - height / 2f,
     };
 
-    private static AlignmentType AlignmentOf(BarTextPlace place) => place switch
+    public static AlignmentType AlignmentOf(BarTextPlace place) => place switch
     {
         BarTextPlace.Left => AlignmentType.Left,
         BarTextPlace.Right => AlignmentType.Right,

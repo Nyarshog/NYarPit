@@ -145,6 +145,11 @@ public class Configuration : IPluginConfiguration
     // Hotbars > Misc.: hide the cost number in the bottom-left of hotbar slots (CostHider).
     public bool HideResourceCost { get; set; } = false;
 
+    // Hotbars > Misc.: our own cooldown swipe, cooldown text and charges text instead of the game's (HotbarCooldowns).
+    public CooldownSwipeLook CooldownSwipe { get; set; } = new();
+    public SlotTextLook CooldownText { get; set; } = new();
+    public SlotTextLook ChargesText { get; set; } = new() { Anchor = BarAnchor.Bottom, Place = BarTextPlace.Right, Size = 14 };
+
     // Hotbars > Misc.: show the action ID after the name in action tooltips (TooltipActionId).
     public bool ShowActionIdInTooltip { get; set; } = false;
 

@@ -55,6 +55,7 @@ public sealed class Plugin : IDalamudPlugin
     public GlowPieceLab GlowPieceLab { get; init; }
     public GlowPieces GlowPieces { get; init; }
     public HotbarBars HotbarBars { get; init; }
+    public HotbarCooldowns HotbarCooldowns { get; init; }
 
     // KamiToolKit (own native pieces) starts in the background. Nothing may use it before this task has finished.
     public static Task? KamiInit { get; private set; }
@@ -71,6 +72,7 @@ public sealed class Plugin : IDalamudPlugin
         HotbarInspector = new HotbarInspector(this);
         SlotLocator = new SlotLocator();
         HotbarBars = new HotbarBars(this); // after NativeHighlight: glows first each frame
+        HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
         NativeTint = new NativeTint();
         CostHider = new CostHider(this);
         TooltipInspector = new TooltipInspector();
@@ -149,6 +151,7 @@ public sealed class Plugin : IDalamudPlugin
 
         // Put the cost numbers back (writes to game memory: main thread, early).
         RunOnMainThread(() => CostHider.Dispose(), "hidden resource costs");
+        RunOnMainThread(() => HotbarCooldowns.Dispose(), "hotbar cooldowns");
         RunOnMainThread(() => TooltipActionId.Dispose(), "tooltip action ID");
         RunOnMainThread(() => NameplateBars.Dispose(), "nameplate bars");
 
