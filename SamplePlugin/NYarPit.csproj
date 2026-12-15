@@ -22,10 +22,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Fonts\*.ttf">
+    <Content Include="Fonts\*.ttf;Fonts\*-OFL.txt" Exclude="Fonts\Expressway.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="DefaultSettings.json" LogicalName="DefaultSettings.json" />
   </ItemGroup>
 
   <ItemGroup>

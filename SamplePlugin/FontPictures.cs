@@ -62,7 +62,9 @@ public sealed class FontPictures : IDisposable
 
     public static string FileName(NameplateFont font, bool bold) => font switch
     {
-        NameplateFont.Expressway => bold ? "Expressway-Bold.ttf" : "Expressway.ttf",
+        // Its Bold is as heavy as a normal Expressway (which it replaces); its Regular is too thin on nameplates.
+        // There is no file for our Bold: the letters are made thicker.
+        NameplateFont.Overpass => bold ? "Overpass-ExtraBold.ttf" : "Overpass-Bold.ttf",
         NameplateFont.RobotoCondensed => bold ? "RobotoCondensed-Bold.ttf" : "RobotoCondensed-Regular.ttf",
         _ => "",
     };

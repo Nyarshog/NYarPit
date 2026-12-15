@@ -4,13 +4,14 @@ using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
 using ClassJob = Lumina.Excel.Sheets.ClassJob;
 
 namespace SamplePlugin.Windows;
 
 // The main window: the tab structure. Each tab's content lives in Windows\Tabs\.
-//   Hotbars | Unit Frames | Auras | Nameplates  ............  Inspector | Lab   (tools on the right edge)
+//   Hotbars | Unit Frames | Auras | Nameplates | Profiles  ............  Inspector | Lab   (tools on the right edge)
 //     Hotbars: Ants & Glows | Texts | Bars | Misc.
 //       Ants & Glows, Texts, Bars: Tank | Healer | Melee | Ranged | Caster | Limited Job | Presets
 //         each role: one tab per job.
@@ -29,7 +30,7 @@ public partial class MainWindow : Window, IDisposable
         ("Caster", new[] { "BLM", "SMN", "RDM", "PCT" }),
     };
 
-    private List<(string Role, List<(string Abbreviation, string Name)> Jobs)>? roles;
+    private List<(string Role, List<(uint Id, string Abbreviation, string Name)> Jobs)>? roles;
 
     // When the window opens, jump to the role and job you are playing (once per job-tab group).
     private readonly HashSet<string> jumpedToCurrentJob = new();
@@ -62,7 +63,7 @@ public partial class MainWindow : Window, IDisposable
             return;
         }
 
-        string[] mainTabs = { "Hotbars", "Unit Frames", "Auras", "Nameplates" };
+        string[] mainTabs = { "Hotbars", "Unit Frames", "Auras", "Nameplates", "Profiles" };
         string[] toolTabs = { "Inspector", "Lab" };
         var spacerLabel = RightEdgeSpacer(mainTabs, toolTabs);
 
@@ -80,6 +81,16 @@ public partial class MainWindow : Window, IDisposable
         if (ImGui.BeginTabItem("Nameplates"))
         {
             DrawNameplates();
+            ImGui.EndTabItem();
+        }
+
+        // Not a module: its name is cyan to stand apart. Only the tab's own text, not what is inside.
+        ImGui.PushStyleColor(ImGuiCol.Text, Cyan);
+        var profilesOpen = ImGui.BeginTabItem("Profiles");
+        ImGui.PopStyleColor();
+        if (profilesOpen)
+        {
+            DrawProfiles();
             ImGui.EndTabItem();
         }
 
@@ -239,16 +250,23 @@ public partial class MainWindow : Window, IDisposable
             var isCurrentRole = jobs.Exists(j => j.Abbreviation == currentJob);
             var roleFlags = jump && isCurrentRole ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
 
-            if (!ImGui.BeginTabItem($"{role}###{id}{role}", roleFlags))
+            // The same colors as nameplates colored by role, a little lighter to read well. Only the tab's own text.
+            var color = jobs.Count > 0 ? JobColors.Of(jobs[0].Id, JobColorMode.Role) : null;
+            if (color is { } roleColor)
+                ImGui.PushStyleColor(ImGuiCol.Text, Vector4.Lerp(roleColor, Vector4.One, 0.25f));
+            var roleOpen = ImGui.BeginTabItem($"{role}###{id}{role}", roleFlags);
+            if (color != null)
+                ImGui.PopStyleColor();
+            if (!roleOpen)
                 continue;
 
             if (ImGui.BeginTabBar($"{id}{role}Jobs"))
             {
-                foreach (var (abbreviation, name) in jobs)
+                foreach (var (jobId, abbreviation, name) in jobs)
                 {
                     var jobFlags = jump && abbreviation == currentJob ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
                     var label = abbreviation == currentJob ? $"{name} (current)###{id}{abbreviation}" : $"{name}###{id}{abbreviation}";
-                    if (ImGui.BeginTabItem(label, jobFlags))
+                    if (BeginJobTab(label, jobId, jobFlags))
                     {
                         drawJob(abbreviation, currentJob);
                         ImGui.EndTabItem();
@@ -270,6 +288,28 @@ public partial class MainWindow : Window, IDisposable
         jumpedToCurrentJob.Add(id);
     }
 
+    // A tab with the job's icon left of its name. A tab can only hold text: spaces make room, the icon is drawn over them.
+    private static bool BeginJobTab(string label, uint jobId, ImGuiTabItemFlags flags)
+    {
+        var size = MathF.Round(ImGui.GetFontSize() * 1.15f);
+        var spaces = (int)MathF.Ceiling((size + ImGui.GetStyle().ItemInnerSpacing.X) / MathF.Max(1f, ImGui.CalcTextSize(" ").X));
+        var open = ImGui.BeginTabItem(new string(' ', spaces) + label, flags);
+
+        // Job icons: 62100 + the job's row (checked for all 23 jobs in the game files, 2026-12-15).
+        if (ImGui.IsItemVisible() && Plugin.TextureProvider.TryGetFromGameIcon(new GameIconLookup(62100 + jobId), out var icon))
+        {
+            var min = ImGui.GetItemRectMin();
+            var max = ImGui.GetItemRectMax();
+            var corner = new Vector2(min.X + ImGui.GetStyle().FramePadding.X, MathF.Round((min.Y + max.Y - size) / 2f));
+            var list = ImGui.GetWindowDrawList();
+            list.PushClipRect(min, max, true);
+            // GetColorU32 greys it out together with the rest when the module is off.
+            list.AddImage(icon.GetWrapOrEmpty().Handle, corner, corner + new Vector2(size, size), Vector2.Zero, Vector2.One, ImGui.GetColorU32(Vector4.One));
+            list.PopClipRect();
+        }
+        return open;
+    }
+
     private static void DrawComingLater(string name)
     {
         if (ImGui.BeginTabItem(name))
@@ -286,39 +326,39 @@ public partial class MainWindow : Window, IDisposable
         ImGui.TextWrapped("Coming later.");
     }
 
-    private List<(string Role, List<(string Abbreviation, string Name)> Jobs)> Roles()
+    private List<(string Role, List<(uint Id, string Abbreviation, string Name)> Jobs)> Roles()
     {
         if (roles != null)
             return roles;
 
         // All combat jobs the game knows: JobIndex > 0 (not base classes like Marauder, not crafters/gatherers).
-        var all = new List<(int Index, string Abbreviation, string Name)>();
+        var all = new List<(int Index, uint Id, string Abbreviation, string Name)>();
         foreach (var row in Plugin.DataManager.GetExcelSheet<ClassJob>())
         {
             if (row.JobIndex <= 0)
                 continue;
             var name = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(row.NameEnglish.ToString());
-            all.Add((row.JobIndex, row.Abbreviation.ToString(), name));
+            all.Add((row.JobIndex, row.RowId, row.Abbreviation.ToString(), name));
         }
         all.Sort((a, b) => a.Index.CompareTo(b.Index));
 
-        var result = new List<(string Role, List<(string Abbreviation, string Name)> Jobs)>();
+        var result = new List<(string Role, List<(uint Id, string Abbreviation, string Name)> Jobs)>();
         var placed = new HashSet<string>();
         foreach (var (role, abbreviations) in RoleOrder)
         {
-            var list = new List<(string Abbreviation, string Name)>();
+            var list = new List<(uint Id, string Abbreviation, string Name)>();
             foreach (var abbreviation in abbreviations)
             {
                 var found = all.Find(j => j.Abbreviation == abbreviation);
                 if (found.Abbreviation == null)
                     continue; // not in this game version
-                list.Add((found.Abbreviation, found.Name));
+                list.Add((found.Id, found.Abbreviation, found.Name));
                 placed.Add(abbreviation);
             }
             result.Add((role, list));
         }
 
-        var limited = all.Where(j => !placed.Contains(j.Abbreviation)).Select(j => (j.Abbreviation, j.Name)).ToList();
+        var limited = all.Where(j => !placed.Contains(j.Abbreviation)).Select(j => (j.Id, j.Abbreviation, j.Name)).ToList();
         result.Add(("Limited Job", limited));
 
         roles = result;

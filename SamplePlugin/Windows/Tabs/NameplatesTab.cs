@@ -459,7 +459,7 @@ public partial class MainWindow
     {
         var name = font switch
         {
-            NameplateFont.Expressway => "Expressway",
+            NameplateFont.Overpass => "Overpass",
             NameplateFont.RobotoCondensed => "Roboto Condensed",
             _ => "Axis (the game's)",
         };
@@ -483,7 +483,7 @@ public partial class MainWindow
         }
         ImGui.SameLine();
         // Axis is the game's font, which has no working bold.
-        using (ImRaii.Disabled(getFont() is not (NameplateFont.Expressway or NameplateFont.RobotoCondensed)))
+        using (ImRaii.Disabled(getFont() is not (NameplateFont.Overpass or NameplateFont.RobotoCondensed)))
             changed |= Checkbox("Bold", getBold, setBold);
         return changed;
     }

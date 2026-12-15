@@ -44,7 +44,7 @@ public enum NameplateIconAnchor
 public enum NameplateFont
 {
     Axis = 0,           // the game's own
-    Expressway = 4,     // ours, drawn by FontPictures
+    Overpass = 4,       // ours, drawn by FontPictures (4 was Expressway until 2026-12-15)
     RobotoCondensed = 5,
 }
 
@@ -173,13 +173,13 @@ public class NameplateDebuffs
     public int StackSize { get; set; } = 11;
     public DebuffAnchor Anchor { get; set; } = DebuffAnchor.TopLeft;
     public DebuffGrowth Growth { get; set; } = DebuffGrowth.Right;
-    public NameplateFont TimeFont { get; set; } = NameplateFont.Expressway;
+    public NameplateFont TimeFont { get; set; } = NameplateFont.Overpass;
     public bool TimeBold { get; set; } = false;
     public DebuffTextAnchor TimeAnchor { get; set; } = DebuffTextAnchor.Center;
     public int TimeX { get; set; } = 0;
     public int TimeY { get; set; } = 0;
     public bool ShowStacks { get; set; } = true;
-    public NameplateFont StackFont { get; set; } = NameplateFont.Expressway;
+    public NameplateFont StackFont { get; set; } = NameplateFont.Overpass;
     public bool StackBold { get; set; } = false;
     public DebuffTextAnchor StackAnchor { get; set; } = DebuffTextAnchor.Top;
     public int StackX { get; set; } = 0;
@@ -188,7 +188,7 @@ public class NameplateDebuffs
     public bool Swipe { get; set; } = true;
     public bool SwipeReversed { get; set; } = false;
     public bool SwipeCounterClockwise { get; set; } = false;
-    public Vector4 SwipeColor { get; set; } = new(0f, 0f, 0f, 0.6f);
+    public Vector4 SwipeColor { get; set; } = new(0f, 0f, 0f, 0.8f);
 }
 
 public class NameplateStyle

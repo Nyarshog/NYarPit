@@ -165,10 +165,10 @@ public class Configuration : IPluginConfiguration
     // bar background is at (78,96) 132x16, its fill inset by 4).
     public bool NameplateBarEnabled { get; set; } = false;
     public bool NameplateHideGameBar { get; set; } = false;
-    public int NameplateBarX { get; set; } = 78;
-    public int NameplateBarY { get; set; } = 96;
-    public int NameplateBarWidth { get; set; } = 132;
-    public int NameplateBarHeight { get; set; } = 16;
+    public int NameplateBarX { get; set; } = 44;
+    public int NameplateBarY { get; set; } = 80;
+    public int NameplateBarWidth { get; set; } = 200;
+    public int NameplateBarHeight { get; set; } = 24;
     public int NameplateBarPadding { get; set; } = 2;
     public System.Numerics.Vector4 NameplateBarBackColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.85f);
     public System.Numerics.Vector4 NameplateBarFillColor { get; set; } = new(0.35f, 1f, 0.5f, 1f);
@@ -331,6 +331,7 @@ public class Configuration : IPluginConfiguration
 
         MoveOldConditions();
         UpgradeConditions();
+        FillGaugeFields();
         Save();
     }
 
@@ -426,9 +427,34 @@ public class Configuration : IPluginConfiguration
             Save();
     }
 
+    // What a fresh install starts with: the owner's own settings, built into the plugin (DefaultSettings.json).
+    // Settings that are not in that file keep the value written in the code.
+    public static Configuration FirstStart()
+    {
+        using var file = typeof(Configuration).Assembly.GetManifestResourceStream("DefaultSettings.json");
+        if (file == null)
+            return new Configuration();
+        using var reader = new System.IO.StreamReader(file);
+        return Newtonsoft.Json.JsonConvert.DeserializeObject<Configuration>(reader.ReadToEnd()) ?? new Configuration();
+    }
+
+    // Never saved: it must not replace the real settings.
+    private bool neverSave;
+
+    // The same, to compare with and for the "Default" profile.
+    public static Configuration Defaults()
+    {
+        var defaults = FirstStart();
+        defaults.neverSave = true;
+        defaults.EnsureDefaults();
+        return defaults;
+    }
+
     // The below exists just to make saving less cumbersome
     public void Save()
     {
+        if (neverSave)
+            return;
         Plugin.PluginInterface.SavePluginConfig(this);
     }
 }

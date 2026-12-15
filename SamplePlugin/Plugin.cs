@@ -61,7 +61,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public Plugin()
     {
-        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? Configuration.FirstStart();
         Configuration.EnsureDefaults();
         RuleEngine = new RuleEngine();
         HotbarGlow = new HotbarGlow(this);

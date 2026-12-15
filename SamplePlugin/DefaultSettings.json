@@ -1,0 +1,1723 @@
+{
+  "Version": 0,
+  "IsConfigWindowMovable": true,
+  "SomePropertyToBeSavedAndWithADefault": true,
+  "ReaperShadowOfDeathEnabled": true,
+  "ReaperRefreshThreshold": 30.0,
+  "ReaperGlowAddonName": "_ActionBar",
+  "ReaperGlowSlotNodeId": 10,
+  "Rules": [
+    {
+      "Name": "Gluttony",
+      "Enabled": true,
+      "Job": "RPR",
+      "Conditions": [
+        {
+          "Type": 1,
+          "Join": 0,
+          "StatusName": "",
+          "StatusId": 0,
+          "AuraOn": 0,
+          "TargetKind": 0,
+          "OnlyMine": true,
+          "AuraState": 0,
+          "CheckAuraTime": false,
+          "AuraTimeCompare": 1,
+          "AuraSeconds": 30.0,
+          "MissingCountsAsTrue": false,
+          "ActionName": "Gluttony",
+          "ActionId": 24393,
+          "FollowActionChanges": true,
+          "CooldownState": 0,
+          "CheckRemaining": false,
+          "RemainingCompare": 1,
+          "RemainingSeconds": 5.0,
+          "CheckCharges": false,
+          "ChargesCompare": 3,
+          "Charges": 1.0,
+          "GaugeField": "",
+          "Gauge": 0,
+          "GaugeCompare": 3,
+          "GaugeAmount": 50.0,
+          "Conditions": [],
+          "Threshold": 30.0,
+          "Upgraded": true
+        }
+      ],
+      "Condition": 1,
+      "StatusName": "",
+      "ActionName": "Gluttony",
+      "Threshold": 30.0,
+      "OldConditionMoved": true,
+      "Hotbar": 2,
+      "SlotNodeId": 18,
+      "Mode": 1,
+      "HighlightActionName": "Gluttony",
+      "ReplaceGameHighlight": true,
+      "PresetId": "a8fe69cf-79dd-4baf-8c94-edac983d4f1e",
+      "Priority": 0,
+      "AutoFindSlot": true
+    },
+    {
+      "Name": "Blood Stalk",
+      "Enabled": true,
+      "Job": "RPR",
+      "Conditions": [
+        {
+          "Type": 2,
+          "Join": 0,
+          "StatusName": "",
+          "StatusId": 0,
+          "AuraOn": 0,
+          "TargetKind": 0,
+          "OnlyMine": true,
+          "AuraState": 0,
+          "CheckAuraTime": false,
+          "AuraTimeCompare": 1,
+          "AuraSeconds": 30.0,
+          "MissingCountsAsTrue": false,
+          "ActionName": "",
+          "ActionId": 0,
+          "FollowActionChanges": false,
+          "CooldownState": 0,
+          "CheckRemaining": false,
+          "RemainingCompare": 1,
+          "RemainingSeconds": 5.0,
+          "CheckCharges": false,
+          "ChargesCompare": 3,
+          "Charges": 1.0,
+          "GaugeField": "Soul",
+          "Gauge": 0,
+          "GaugeCompare": 3,
+          "GaugeAmount": 90.0,
+          "Conditions": [],
+          "Threshold": 90.0,
+          "Upgraded": true
+        }
+      ],
+      "Condition": 2,
+      "StatusName": "",
+      "ActionName": "",
+      "Threshold": 90.0,
+      "OldConditionMoved": true,
+      "Hotbar": 1,
+      "SlotNodeId": 9,
+      "Mode": 1,
+      "HighlightActionName": "Blood Stalk",
+      "ReplaceGameHighlight": true,
+      "PresetId": "071073c7-8d5e-4443-b4f2-e1dbfc3957b4",
+      "Priority": 0,
+      "AutoFindSlot": true
+    },
+    {
+      "Name": "Shadow of Death",
+      "Enabled": true,
+      "Job": "RPR",
+      "Conditions": [
+        {
+          "Type": 0,
+          "Join": 0,
+          "StatusName": "Death's Design",
+          "StatusId": 2586,
+          "AuraOn": 0,
+          "TargetKind": 0,
+          "OnlyMine": true,
+          "AuraState": 0,
+          "CheckAuraTime": true,
+          "AuraTimeCompare": 1,
+          "AuraSeconds": 30.0,
+          "MissingCountsAsTrue": true,
+          "ActionName": "",
+          "ActionId": 0,
+          "FollowActionChanges": false,
+          "CooldownState": 0,
+          "CheckRemaining": false,
+          "RemainingCompare": 1,
+          "RemainingSeconds": 5.0,
+          "CheckCharges": false,
+          "ChargesCompare": 3,
+          "Charges": 1.0,
+          "GaugeField": "",
+          "Gauge": 0,
+          "GaugeCompare": 3,
+          "GaugeAmount": 50.0,
+          "Conditions": [],
+          "Threshold": 30.0,
+          "Upgraded": true
+        }
+      ],
+      "Condition": 0,
+      "StatusName": "Death's Design",
+      "ActionName": "",
+      "Threshold": 30.0,
+      "OldConditionMoved": true,
+      "Hotbar": 1,
+      "SlotNodeId": 10,
+      "Mode": 1,
+      "HighlightActionName": "Shadow of Death",
+      "ReplaceGameHighlight": false,
+      "PresetId": "3c929122-193d-411e-b25e-6e331d41f9b8",
+      "Priority": 0,
+      "AutoFindSlot": true
+    },
+    {
+      "Name": "Soul Slice",
+      "Enabled": true,
+      "Job": "RPR",
+      "Conditions": [
+        {
+          "Type": 3,
+          "Join": 0,
+          "StatusName": "",
+          "StatusId": 0,
+          "AuraOn": 0,
+          "TargetKind": 0,
+          "OnlyMine": true,
+          "AuraState": 0,
+          "CheckAuraTime": false,
+          "AuraTimeCompare": 1,
+          "AuraSeconds": 30.0,
+          "MissingCountsAsTrue": false,
+          "ActionName": "",
+          "ActionId": 0,
+          "FollowActionChanges": false,
+          "CooldownState": 0,
+          "CheckRemaining": false,
+          "RemainingCompare": 1,
+          "RemainingSeconds": 5.0,
+          "CheckCharges": false,
+          "ChargesCompare": 3,
+          "Charges": 1.0,
+          "GaugeField": "",
+          "Gauge": 0,
+          "GaugeCompare": 3,
+          "GaugeAmount": 50.0,
+          "Conditions": [
+            {
+              "Type": 2,
+              "Join": 0,
+              "StatusName": "",
+              "StatusId": 0,
+              "AuraOn": 0,
+              "TargetKind": 0,
+              "OnlyMine": true,
+              "AuraState": 0,
+              "CheckAuraTime": false,
+              "AuraTimeCompare": 1,
+              "AuraSeconds": 30.0,
+              "MissingCountsAsTrue": false,
+              "ActionName": "",
+              "ActionId": 0,
+              "FollowActionChanges": false,
+              "CooldownState": 0,
+              "CheckRemaining": false,
+              "RemainingCompare": 1,
+              "RemainingSeconds": 5.0,
+              "CheckCharges": false,
+              "ChargesCompare": 3,
+              "Charges": 1.0,
+              "GaugeField": "Soul",
+              "Gauge": 0,
+              "GaugeCompare": 1,
+              "GaugeAmount": 50.0,
+              "Conditions": [],
+              "Threshold": 30.0,
+              "Upgraded": true
+            },
+            {
+              "Type": 1,
+              "Join": 0,
+              "StatusName": "",
+              "StatusId": 0,
+              "AuraOn": 0,
+              "TargetKind": 0,
+              "OnlyMine": true,
+              "AuraState": 0,
+              "CheckAuraTime": false,
+              "AuraTimeCompare": 1,
+              "AuraSeconds": 30.0,
+              "MissingCountsAsTrue": false,
+              "ActionName": "Soul Slice",
+              "ActionId": 24380,
+              "FollowActionChanges": true,
+              "CooldownState": 0,
+              "CheckRemaining": false,
+              "RemainingCompare": 1,
+              "RemainingSeconds": 5.0,
+              "CheckCharges": true,
+              "ChargesCompare": 3,
+              "Charges": 1.5,
+              "GaugeField": "",
+              "Gauge": 0,
+              "GaugeCompare": 3,
+              "GaugeAmount": 50.0,
+              "Conditions": [],
+              "Threshold": 30.0,
+              "Upgraded": true
+            }
+          ],
+          "Threshold": 30.0,
+          "Upgraded": true
+        }
+      ],
+      "Condition": 1,
+      "StatusName": "",
+      "ActionName": "",
+      "Threshold": 30.0,
+      "OldConditionMoved": true,
+      "Hotbar": 1,
+      "SlotNodeId": 0,
+      "Mode": 1,
+      "HighlightActionName": "Soul Slice",
+      "ReplaceGameHighlight": true,
+      "PresetId": "a8fe69cf-79dd-4baf-8c94-edac983d4f1e",
+      "Priority": 0,
+      "AutoFindSlot": true
+    }
+  ],
+  "Presets": [
+    {
+      "Id": "a8fe69cf-79dd-4baf-8c94-edac983d4f1e",
+      "Name": "Glow",
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "Intensity": 1.0,
+      "ImageMode": 2,
+      "ImagePath": "ui/uld/IconA_Frame.tex",
+      "U": 96,
+      "V": 96,
+      "TexWidth": 48,
+      "TexHeight": 48,
+      "PieceWidth": 50,
+      "PieceHeight": 50,
+      "OffsetX": 0,
+      "OffsetY": -1,
+      "AntThickness": 3.0,
+      "AntSegments": 4,
+      "AntClockwise": false,
+      "AntSpeed": 2.0,
+      "AntStyle": 2,
+      "AntCornerRadius": 0.0,
+      "AntDashLength": 0.5,
+      "AntGlowBase": 0.5
+    },
+    {
+      "Id": "3c929122-193d-411e-b25e-6e331d41f9b8",
+      "Name": "Ants",
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "Intensity": 1.0,
+      "ImageMode": 2,
+      "ImagePath": "ui/uld/IconA_Frame.tex",
+      "U": 96,
+      "V": 96,
+      "TexWidth": 48,
+      "TexHeight": 48,
+      "PieceWidth": 42,
+      "PieceHeight": 42,
+      "OffsetX": 0,
+      "OffsetY": -1,
+      "AntThickness": 2.0,
+      "AntSegments": 16,
+      "AntClockwise": false,
+      "AntSpeed": 4.0,
+      "AntStyle": 0,
+      "AntCornerRadius": 0.0,
+      "AntDashLength": 0.5,
+      "AntGlowBase": 0.55
+    },
+    {
+      "Id": "071073c7-8d5e-4443-b4f2-e1dbfc3957b4",
+      "Name": "Dots",
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "Intensity": 1.0,
+      "ImageMode": 2,
+      "ImagePath": "ui/uld/IconA_Frame.tex",
+      "U": 96,
+      "V": 96,
+      "TexWidth": 48,
+      "TexHeight": 48,
+      "PieceWidth": 42,
+      "PieceHeight": 42,
+      "OffsetX": 0,
+      "OffsetY": -1,
+      "AntThickness": 3.0,
+      "AntSegments": 16,
+      "AntClockwise": false,
+      "AntSpeed": 4.0,
+      "AntStyle": 1,
+      "AntCornerRadius": 0.0,
+      "AntDashLength": 0.5,
+      "AntGlowBase": 0.55
+    }
+  ],
+  "BuiltInAntPresetsAdded": true,
+  "HotbarsEnabled": true,
+  "DisableGameAnts": true,
+  "HideResourceCost": true,
+  "ShowActionIdInTooltip": true,
+  "NameplateHostileNpc": {
+    "Enabled": true,
+    "X": 44,
+    "Y": 80,
+    "Width": 202,
+    "Height": 24,
+    "Padding": 1,
+    "BackColor": {
+      "X": 0.08,
+      "Y": 0.08,
+      "Z": 0.08,
+      "W": 1.0
+    },
+    "FillColor": {
+      "X": 0.9526066,
+      "Y": 0.117382824,
+      "Z": 0.117382824,
+      "W": 1.0
+    },
+    "UseJobColor": false,
+    "JobColorMode": 0,
+    "FixedSize": true,
+    "AlwaysInFront": true,
+    "TextSize": 14,
+    "TextInset": 4,
+    "IconGap": 2,
+    "TextColor": {
+      "X": 1.0,
+      "Y": 1.0,
+      "Z": 1.0,
+      "W": 1.0
+    },
+    "TextOutlineColor": {
+      "X": 0.0,
+      "Y": 0.0,
+      "Z": 0.0,
+      "W": 1.0
+    },
+    "ShortenNames": true,
+    "ShortenOver": 12,
+    "Mode": 0,
+    "LeftText": {
+      "Show": true,
+      "Content": 0,
+      "Size": 11,
+      "Font": 4,
+      "Bold": false,
+      "Inset": 4,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "ShortenNames": true,
+      "ShortenOver": 12
+    },
+    "RightText": {
+      "Show": true,
+      "Content": 1,
+      "Size": 11,
+      "Font": 4,
+      "Bold": false,
+      "Inset": 4,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "ShortenNames": true,
+      "ShortenOver": 12
+    },
+    "Icon": {
+      "Show": true,
+      "ScalePercent": 120,
+      "X": 0,
+      "Y": 0,
+      "Anchor": 0
+    },
+    "TextOnly": {
+      "X": 144,
+      "Y": 92,
+      "FixedSize": true,
+      "AlwaysInFront": true,
+      "Size": 14,
+      "Font": 0,
+      "Bold": false,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "UseJobColor": false,
+      "JobColorMode": 0,
+      "ShortenNames": true,
+      "ShortenOver": 12,
+      "ShowTag": false,
+      "TagBefore": false,
+      "ShowTitle": false,
+      "ShowIcon": true,
+      "IconAfter": false,
+      "IconScalePercent": 100,
+      "IconX": 0,
+      "IconY": 0,
+      "ShowService": true,
+      "ServiceAfter": false,
+      "ServiceScalePercent": 100,
+      "ServiceX": 0,
+      "ServiceY": 0
+    },
+    "Debuffs": {
+      "Show": true,
+      "OnlyMine": true,
+      "Max": 6,
+      "Size": 32,
+      "Gap": 2,
+      "X": 0,
+      "Y": 0,
+      "ShowTime": true,
+      "TimeSize": 11,
+      "Square": true,
+      "Border": 1,
+      "BorderColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "StackSize": 11,
+      "Anchor": 1,
+      "Growth": 1,
+      "TimeFont": 4,
+      "TimeBold": false,
+      "TimeAnchor": 6,
+      "TimeX": 0,
+      "TimeY": 0,
+      "ShowStacks": true,
+      "StackFont": 4,
+      "StackBold": false,
+      "StackAnchor": 3,
+      "StackX": 0,
+      "StackY": -3,
+      "Swipe": true,
+      "SwipeReversed": false,
+      "SwipeCounterClockwise": false,
+      "SwipeColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 0.8
+      }
+    },
+    "Castbar": {
+      "Show": true,
+      "Width": 202,
+      "Height": 24,
+      "Padding": 1,
+      "X": 0,
+      "Y": 0,
+      "BackColor": {
+        "X": 0.08,
+        "Y": 0.08,
+        "Z": 0.08,
+        "W": 1.0
+      },
+      "FillColor": {
+        "X": 1.0,
+        "Y": 0.7,
+        "Z": 0.2,
+        "W": 1.0
+      },
+      "NameText": {
+        "Show": true,
+        "Content": 0,
+        "Size": 11,
+        "Font": 4,
+        "Bold": false,
+        "Inset": 4,
+        "Color": {
+          "X": 1.0,
+          "Y": 1.0,
+          "Z": 1.0,
+          "W": 1.0
+        },
+        "OutlineColor": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Z": 0.0,
+          "W": 1.0
+        },
+        "ShortenNames": false,
+        "ShortenOver": 12
+      },
+      "TimeText": {
+        "Show": true,
+        "Content": 0,
+        "Size": 11,
+        "Font": 4,
+        "Bold": false,
+        "Inset": 4,
+        "Color": {
+          "X": 1.0,
+          "Y": 1.0,
+          "Z": 1.0,
+          "W": 1.0
+        },
+        "OutlineColor": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Z": 0.0,
+          "W": 1.0
+        },
+        "ShortenNames": false,
+        "ShortenOver": 12
+      },
+      "UseInterruptColors": true,
+      "InterruptFillColor": {
+        "X": 0.75,
+        "Y": 0.35,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "InterruptBackColor": {
+        "X": 0.08,
+        "Y": 0.08,
+        "Z": 0.08,
+        "W": 1.0
+      },
+      "Glow": true,
+      "GlowColor": {
+        "X": 0.85,
+        "Y": 0.5,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "GlowSize": 8,
+      "GlowPulse": 10
+    },
+    "CastbarMade": true,
+    "DebuffsMade": true,
+    "ElementsMade": true
+  },
+  "NameplateFriendlyNpc": {
+    "Enabled": true,
+    "X": 44,
+    "Y": 80,
+    "Width": 200,
+    "Height": 24,
+    "Padding": 1,
+    "BackColor": {
+      "X": 0.08,
+      "Y": 0.08,
+      "Z": 0.08,
+      "W": 1.0
+    },
+    "FillColor": {
+      "X": 0.21758902,
+      "Y": 0.98578197,
+      "Z": 0.21023785,
+      "W": 1.0
+    },
+    "UseJobColor": false,
+    "JobColorMode": 0,
+    "FixedSize": true,
+    "AlwaysInFront": true,
+    "TextSize": 14,
+    "TextInset": 4,
+    "IconGap": 2,
+    "TextColor": {
+      "X": 1.0,
+      "Y": 1.0,
+      "Z": 1.0,
+      "W": 1.0
+    },
+    "TextOutlineColor": {
+      "X": 0.0,
+      "Y": 0.0,
+      "Z": 0.0,
+      "W": 1.0
+    },
+    "ShortenNames": true,
+    "ShortenOver": 12,
+    "Mode": 1,
+    "LeftText": {
+      "Show": true,
+      "Content": 0,
+      "Size": 14,
+      "Font": 0,
+      "Bold": false,
+      "Inset": 4,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "ShortenNames": true,
+      "ShortenOver": 12
+    },
+    "RightText": {
+      "Show": true,
+      "Content": 1,
+      "Size": 14,
+      "Font": 0,
+      "Bold": false,
+      "Inset": 4,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "ShortenNames": true,
+      "ShortenOver": 12
+    },
+    "Icon": {
+      "Show": true,
+      "ScalePercent": 100,
+      "X": 0,
+      "Y": 0,
+      "Anchor": 0
+    },
+    "TextOnly": {
+      "X": 144,
+      "Y": 92,
+      "FixedSize": true,
+      "AlwaysInFront": true,
+      "Size": 14,
+      "Font": 4,
+      "Bold": false,
+      "Color": {
+        "X": 0.23011613,
+        "Y": 1.0,
+        "Z": 0.22274882,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "UseJobColor": false,
+      "JobColorMode": 0,
+      "ShortenNames": true,
+      "ShortenOver": 12,
+      "ShowTag": false,
+      "TagBefore": false,
+      "ShowTitle": false,
+      "ShowIcon": true,
+      "IconAfter": false,
+      "IconScalePercent": 250,
+      "IconX": 5,
+      "IconY": 0,
+      "ShowService": true,
+      "ServiceAfter": false,
+      "ServiceScalePercent": 200,
+      "ServiceX": 5,
+      "ServiceY": 0
+    },
+    "Debuffs": {
+      "Show": true,
+      "OnlyMine": false,
+      "Max": 6,
+      "Size": 32,
+      "Gap": 2,
+      "X": 0,
+      "Y": 0,
+      "ShowTime": true,
+      "TimeSize": 11,
+      "Square": true,
+      "Border": 1,
+      "BorderColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "StackSize": 11,
+      "Anchor": 1,
+      "Growth": 1,
+      "TimeFont": 4,
+      "TimeBold": false,
+      "TimeAnchor": 6,
+      "TimeX": 0,
+      "TimeY": 0,
+      "ShowStacks": true,
+      "StackFont": 4,
+      "StackBold": false,
+      "StackAnchor": 3,
+      "StackX": 0,
+      "StackY": -3,
+      "Swipe": true,
+      "SwipeReversed": false,
+      "SwipeCounterClockwise": false,
+      "SwipeColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 0.8
+      }
+    },
+    "Castbar": {
+      "Show": false,
+      "Width": 200,
+      "Height": 24,
+      "Padding": 1,
+      "X": 0,
+      "Y": 0,
+      "BackColor": {
+        "X": 0.08,
+        "Y": 0.08,
+        "Z": 0.08,
+        "W": 1.0
+      },
+      "FillColor": {
+        "X": 1.0,
+        "Y": 0.7,
+        "Z": 0.2,
+        "W": 1.0
+      },
+      "NameText": {
+        "Show": true,
+        "Content": 0,
+        "Size": 14,
+        "Font": 0,
+        "Bold": false,
+        "Inset": 4,
+        "Color": {
+          "X": 1.0,
+          "Y": 1.0,
+          "Z": 1.0,
+          "W": 1.0
+        },
+        "OutlineColor": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Z": 0.0,
+          "W": 1.0
+        },
+        "ShortenNames": false,
+        "ShortenOver": 12
+      },
+      "TimeText": {
+        "Show": true,
+        "Content": 0,
+        "Size": 14,
+        "Font": 0,
+        "Bold": false,
+        "Inset": 4,
+        "Color": {
+          "X": 1.0,
+          "Y": 1.0,
+          "Z": 1.0,
+          "W": 1.0
+        },
+        "OutlineColor": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Z": 0.0,
+          "W": 1.0
+        },
+        "ShortenNames": false,
+        "ShortenOver": 12
+      },
+      "UseInterruptColors": true,
+      "InterruptFillColor": {
+        "X": 0.75,
+        "Y": 0.35,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "InterruptBackColor": {
+        "X": 0.08,
+        "Y": 0.08,
+        "Z": 0.08,
+        "W": 1.0
+      },
+      "Glow": true,
+      "GlowColor": {
+        "X": 0.85,
+        "Y": 0.5,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "GlowSize": 8,
+      "GlowPulse": 10
+    },
+    "CastbarMade": true,
+    "DebuffsMade": true,
+    "ElementsMade": true
+  },
+  "NameplateHostilePlayer": {
+    "Enabled": true,
+    "X": 44,
+    "Y": 80,
+    "Width": 200,
+    "Height": 24,
+    "Padding": 1,
+    "BackColor": {
+      "X": 0.08,
+      "Y": 0.08,
+      "Z": 0.08,
+      "W": 1.0
+    },
+    "FillColor": {
+      "X": 0.5855695,
+      "Y": 0.3054738,
+      "Z": 0.9478673,
+      "W": 1.0
+    },
+    "UseJobColor": false,
+    "JobColorMode": 0,
+    "FixedSize": true,
+    "AlwaysInFront": true,
+    "TextSize": 14,
+    "TextInset": 4,
+    "IconGap": 2,
+    "TextColor": {
+      "X": 1.0,
+      "Y": 1.0,
+      "Z": 1.0,
+      "W": 1.0
+    },
+    "TextOutlineColor": {
+      "X": 0.0,
+      "Y": 0.0,
+      "Z": 0.0,
+      "W": 1.0
+    },
+    "ShortenNames": true,
+    "ShortenOver": 12,
+    "Mode": 0,
+    "LeftText": {
+      "Show": true,
+      "Content": 0,
+      "Size": 14,
+      "Font": 0,
+      "Bold": false,
+      "Inset": 4,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "ShortenNames": true,
+      "ShortenOver": 12
+    },
+    "RightText": {
+      "Show": true,
+      "Content": 1,
+      "Size": 14,
+      "Font": 0,
+      "Bold": false,
+      "Inset": 4,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "ShortenNames": true,
+      "ShortenOver": 12
+    },
+    "Icon": {
+      "Show": true,
+      "ScalePercent": 100,
+      "X": 0,
+      "Y": 0,
+      "Anchor": 0
+    },
+    "TextOnly": {
+      "X": 144,
+      "Y": 92,
+      "FixedSize": true,
+      "AlwaysInFront": true,
+      "Size": 14,
+      "Font": 0,
+      "Bold": false,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "UseJobColor": false,
+      "JobColorMode": 0,
+      "ShortenNames": true,
+      "ShortenOver": 12,
+      "ShowTag": false,
+      "TagBefore": false,
+      "ShowTitle": false,
+      "ShowIcon": true,
+      "IconAfter": false,
+      "IconScalePercent": 100,
+      "IconX": 0,
+      "IconY": 0,
+      "ShowService": true,
+      "ServiceAfter": false,
+      "ServiceScalePercent": 100,
+      "ServiceX": 0,
+      "ServiceY": 0
+    },
+    "Debuffs": {
+      "Show": true,
+      "OnlyMine": true,
+      "Max": 6,
+      "Size": 32,
+      "Gap": 2,
+      "X": 0,
+      "Y": 0,
+      "ShowTime": true,
+      "TimeSize": 11,
+      "Square": true,
+      "Border": 1,
+      "BorderColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "StackSize": 11,
+      "Anchor": 1,
+      "Growth": 1,
+      "TimeFont": 4,
+      "TimeBold": false,
+      "TimeAnchor": 6,
+      "TimeX": 0,
+      "TimeY": 0,
+      "ShowStacks": true,
+      "StackFont": 4,
+      "StackBold": false,
+      "StackAnchor": 3,
+      "StackX": 0,
+      "StackY": -3,
+      "Swipe": true,
+      "SwipeReversed": false,
+      "SwipeCounterClockwise": false,
+      "SwipeColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 0.8
+      }
+    },
+    "Castbar": {
+      "Show": true,
+      "Width": 200,
+      "Height": 24,
+      "Padding": 1,
+      "X": 0,
+      "Y": 0,
+      "BackColor": {
+        "X": 0.08,
+        "Y": 0.08,
+        "Z": 0.08,
+        "W": 1.0
+      },
+      "FillColor": {
+        "X": 1.0,
+        "Y": 0.7,
+        "Z": 0.2,
+        "W": 1.0
+      },
+      "NameText": {
+        "Show": true,
+        "Content": 0,
+        "Size": 14,
+        "Font": 0,
+        "Bold": false,
+        "Inset": 4,
+        "Color": {
+          "X": 1.0,
+          "Y": 1.0,
+          "Z": 1.0,
+          "W": 1.0
+        },
+        "OutlineColor": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Z": 0.0,
+          "W": 1.0
+        },
+        "ShortenNames": false,
+        "ShortenOver": 12
+      },
+      "TimeText": {
+        "Show": true,
+        "Content": 0,
+        "Size": 14,
+        "Font": 0,
+        "Bold": false,
+        "Inset": 4,
+        "Color": {
+          "X": 1.0,
+          "Y": 1.0,
+          "Z": 1.0,
+          "W": 1.0
+        },
+        "OutlineColor": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Z": 0.0,
+          "W": 1.0
+        },
+        "ShortenNames": false,
+        "ShortenOver": 12
+      },
+      "UseInterruptColors": true,
+      "InterruptFillColor": {
+        "X": 0.75,
+        "Y": 0.35,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "InterruptBackColor": {
+        "X": 0.08,
+        "Y": 0.08,
+        "Z": 0.08,
+        "W": 1.0
+      },
+      "Glow": true,
+      "GlowColor": {
+        "X": 0.85,
+        "Y": 0.5,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "GlowSize": 8,
+      "GlowPulse": 10
+    },
+    "CastbarMade": true,
+    "DebuffsMade": true,
+    "ElementsMade": true
+  },
+  "NameplateFriendlyPlayer": {
+    "Enabled": true,
+    "X": 44,
+    "Y": 80,
+    "Width": 200,
+    "Height": 24,
+    "Padding": 1,
+    "BackColor": {
+      "X": 0.08,
+      "Y": 0.08,
+      "Z": 0.08,
+      "W": 1.0
+    },
+    "FillColor": {
+      "X": 0.21852608,
+      "Y": 0.86178654,
+      "Z": 0.9810426,
+      "W": 1.0
+    },
+    "UseJobColor": true,
+    "JobColorMode": 1,
+    "FixedSize": true,
+    "AlwaysInFront": true,
+    "TextSize": 14,
+    "TextInset": 4,
+    "IconGap": 2,
+    "TextColor": {
+      "X": 1.0,
+      "Y": 1.0,
+      "Z": 1.0,
+      "W": 1.0
+    },
+    "TextOutlineColor": {
+      "X": 0.0,
+      "Y": 0.0,
+      "Z": 0.0,
+      "W": 1.0
+    },
+    "ShortenNames": true,
+    "ShortenOver": 12,
+    "Mode": 0,
+    "LeftText": {
+      "Show": true,
+      "Content": 0,
+      "Size": 11,
+      "Font": 4,
+      "Bold": false,
+      "Inset": 4,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "ShortenNames": true,
+      "ShortenOver": 12
+    },
+    "RightText": {
+      "Show": true,
+      "Content": 1,
+      "Size": 11,
+      "Font": 4,
+      "Bold": false,
+      "Inset": 4,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "ShortenNames": true,
+      "ShortenOver": 12
+    },
+    "Icon": {
+      "Show": true,
+      "ScalePercent": 120,
+      "X": 0,
+      "Y": 0,
+      "Anchor": 0
+    },
+    "TextOnly": {
+      "X": 144,
+      "Y": 30,
+      "FixedSize": true,
+      "AlwaysInFront": true,
+      "Size": 16,
+      "Font": 4,
+      "Bold": false,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "UseJobColor": true,
+      "JobColorMode": 1,
+      "ShortenNames": false,
+      "ShortenOver": 12,
+      "ShowTag": true,
+      "TagBefore": false,
+      "ShowTitle": true,
+      "ShowIcon": true,
+      "IconAfter": false,
+      "IconScalePercent": 100,
+      "IconX": 0,
+      "IconY": 0,
+      "ShowService": true,
+      "ServiceAfter": false,
+      "ServiceScalePercent": 100,
+      "ServiceX": 0,
+      "ServiceY": 0
+    },
+    "Debuffs": {
+      "Show": true,
+      "OnlyMine": false,
+      "Max": 6,
+      "Size": 32,
+      "Gap": 2,
+      "X": 0,
+      "Y": 0,
+      "ShowTime": true,
+      "TimeSize": 11,
+      "Square": true,
+      "Border": 1,
+      "BorderColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "StackSize": 11,
+      "Anchor": 1,
+      "Growth": 1,
+      "TimeFont": 4,
+      "TimeBold": false,
+      "TimeAnchor": 6,
+      "TimeX": 0,
+      "TimeY": 0,
+      "ShowStacks": true,
+      "StackFont": 4,
+      "StackBold": false,
+      "StackAnchor": 3,
+      "StackX": 0,
+      "StackY": -3,
+      "Swipe": true,
+      "SwipeReversed": false,
+      "SwipeCounterClockwise": false,
+      "SwipeColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 0.8
+      }
+    },
+    "Castbar": {
+      "Show": true,
+      "Width": 200,
+      "Height": 24,
+      "Padding": 1,
+      "X": 0,
+      "Y": 0,
+      "BackColor": {
+        "X": 0.08,
+        "Y": 0.08,
+        "Z": 0.08,
+        "W": 1.0
+      },
+      "FillColor": {
+        "X": 1.0,
+        "Y": 0.7,
+        "Z": 0.2,
+        "W": 1.0
+      },
+      "NameText": {
+        "Show": true,
+        "Content": 0,
+        "Size": 11,
+        "Font": 4,
+        "Bold": false,
+        "Inset": 4,
+        "Color": {
+          "X": 1.0,
+          "Y": 1.0,
+          "Z": 1.0,
+          "W": 1.0
+        },
+        "OutlineColor": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Z": 0.0,
+          "W": 1.0
+        },
+        "ShortenNames": false,
+        "ShortenOver": 12
+      },
+      "TimeText": {
+        "Show": true,
+        "Content": 0,
+        "Size": 11,
+        "Font": 4,
+        "Bold": false,
+        "Inset": 4,
+        "Color": {
+          "X": 1.0,
+          "Y": 1.0,
+          "Z": 1.0,
+          "W": 1.0
+        },
+        "OutlineColor": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Z": 0.0,
+          "W": 1.0
+        },
+        "ShortenNames": false,
+        "ShortenOver": 12
+      },
+      "UseInterruptColors": true,
+      "InterruptFillColor": {
+        "X": 0.75,
+        "Y": 0.35,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "InterruptBackColor": {
+        "X": 0.08,
+        "Y": 0.08,
+        "Z": 0.08,
+        "W": 1.0
+      },
+      "Glow": true,
+      "GlowColor": {
+        "X": 0.85,
+        "Y": 0.5,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "GlowSize": 8,
+      "GlowPulse": 10
+    },
+    "CastbarMade": true,
+    "DebuffsMade": true,
+    "ElementsMade": true
+  },
+  "NameplateCompanion": {
+    "Enabled": true,
+    "X": 44,
+    "Y": 80,
+    "Width": 200,
+    "Height": 24,
+    "Padding": 1,
+    "BackColor": {
+      "X": 0.08,
+      "Y": 0.08,
+      "Z": 0.08,
+      "W": 1.0
+    },
+    "FillColor": {
+      "X": 0.21758902,
+      "Y": 0.98578197,
+      "Z": 0.21023785,
+      "W": 1.0
+    },
+    "UseJobColor": false,
+    "JobColorMode": 0,
+    "FixedSize": true,
+    "AlwaysInFront": true,
+    "TextSize": 14,
+    "TextInset": 4,
+    "IconGap": 2,
+    "TextColor": {
+      "X": 1.0,
+      "Y": 1.0,
+      "Z": 1.0,
+      "W": 1.0
+    },
+    "TextOutlineColor": {
+      "X": 0.0,
+      "Y": 0.0,
+      "Z": 0.0,
+      "W": 1.0
+    },
+    "ShortenNames": true,
+    "ShortenOver": 12,
+    "Mode": 1,
+    "LeftText": {
+      "Show": true,
+      "Content": 0,
+      "Size": 14,
+      "Font": 0,
+      "Bold": false,
+      "Inset": 4,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "ShortenNames": true,
+      "ShortenOver": 12
+    },
+    "RightText": {
+      "Show": true,
+      "Content": 1,
+      "Size": 14,
+      "Font": 0,
+      "Bold": false,
+      "Inset": 4,
+      "Color": {
+        "X": 1.0,
+        "Y": 1.0,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "ShortenNames": true,
+      "ShortenOver": 12
+    },
+    "Icon": {
+      "Show": true,
+      "ScalePercent": 100,
+      "X": 0,
+      "Y": 0,
+      "Anchor": 0
+    },
+    "TextOnly": {
+      "X": 144,
+      "Y": 92,
+      "FixedSize": true,
+      "AlwaysInFront": true,
+      "Size": 14,
+      "Font": 4,
+      "Bold": false,
+      "Color": {
+        "X": 0.90047395,
+        "Y": 0.28593245,
+        "Z": 0.75776064,
+        "W": 1.0
+      },
+      "OutlineColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "UseJobColor": false,
+      "JobColorMode": 0,
+      "ShortenNames": true,
+      "ShortenOver": 12,
+      "ShowTag": false,
+      "TagBefore": false,
+      "ShowTitle": false,
+      "ShowIcon": true,
+      "IconAfter": false,
+      "IconScalePercent": 100,
+      "IconX": 0,
+      "IconY": 0,
+      "ShowService": true,
+      "ServiceAfter": false,
+      "ServiceScalePercent": 100,
+      "ServiceX": 0,
+      "ServiceY": 0
+    },
+    "Debuffs": {
+      "Show": true,
+      "OnlyMine": false,
+      "Max": 6,
+      "Size": 32,
+      "Gap": 2,
+      "X": 0,
+      "Y": 0,
+      "ShowTime": true,
+      "TimeSize": 11,
+      "Square": true,
+      "Border": 1,
+      "BorderColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 1.0
+      },
+      "StackSize": 11,
+      "Anchor": 1,
+      "Growth": 1,
+      "TimeFont": 4,
+      "TimeBold": false,
+      "TimeAnchor": 6,
+      "TimeX": 0,
+      "TimeY": 0,
+      "ShowStacks": true,
+      "StackFont": 4,
+      "StackBold": false,
+      "StackAnchor": 3,
+      "StackX": 0,
+      "StackY": -3,
+      "Swipe": true,
+      "SwipeReversed": false,
+      "SwipeCounterClockwise": false,
+      "SwipeColor": {
+        "X": 0.0,
+        "Y": 0.0,
+        "Z": 0.0,
+        "W": 0.8
+      }
+    },
+    "Castbar": {
+      "Show": false,
+      "Width": 200,
+      "Height": 24,
+      "Padding": 1,
+      "X": 0,
+      "Y": 0,
+      "BackColor": {
+        "X": 0.08,
+        "Y": 0.08,
+        "Z": 0.08,
+        "W": 1.0
+      },
+      "FillColor": {
+        "X": 1.0,
+        "Y": 0.7,
+        "Z": 0.2,
+        "W": 1.0
+      },
+      "NameText": {
+        "Show": true,
+        "Content": 0,
+        "Size": 14,
+        "Font": 0,
+        "Bold": false,
+        "Inset": 4,
+        "Color": {
+          "X": 1.0,
+          "Y": 1.0,
+          "Z": 1.0,
+          "W": 1.0
+        },
+        "OutlineColor": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Z": 0.0,
+          "W": 1.0
+        },
+        "ShortenNames": false,
+        "ShortenOver": 12
+      },
+      "TimeText": {
+        "Show": true,
+        "Content": 0,
+        "Size": 14,
+        "Font": 0,
+        "Bold": false,
+        "Inset": 4,
+        "Color": {
+          "X": 1.0,
+          "Y": 1.0,
+          "Z": 1.0,
+          "W": 1.0
+        },
+        "OutlineColor": {
+          "X": 0.0,
+          "Y": 0.0,
+          "Z": 0.0,
+          "W": 1.0
+        },
+        "ShortenNames": false,
+        "ShortenOver": 12
+      },
+      "UseInterruptColors": true,
+      "InterruptFillColor": {
+        "X": 0.75,
+        "Y": 0.35,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "InterruptBackColor": {
+        "X": 0.08,
+        "Y": 0.08,
+        "Z": 0.08,
+        "W": 1.0
+      },
+      "Glow": true,
+      "GlowColor": {
+        "X": 0.85,
+        "Y": 0.5,
+        "Z": 1.0,
+        "W": 1.0
+      },
+      "GlowSize": 8,
+      "GlowPulse": 10
+    },
+    "CastbarMade": true,
+    "DebuffsMade": true,
+    "ElementsMade": true
+  },
+  "CompanionsSplit": true,
+  "NameplateStylesMade": true,
+  "NameplateBarEnabled": false,
+  "NameplateHideGameBar": false,
+  "NameplateBarX": 44,
+  "NameplateBarY": 80,
+  "NameplateBarWidth": 200,
+  "NameplateBarHeight": 24,
+  "NameplateBarPadding": 1,
+  "NameplateBarBackColor": {
+    "X": 0.08,
+    "Y": 0.08,
+    "Z": 0.08,
+    "W": 1.0
+  },
+  "NameplateBarFillColor": {
+    "X": 0.35,
+    "Y": 1.0,
+    "Z": 0.5,
+    "W": 1.0
+  },
+  "NameplateSimple": true,
+  "NameplateTextSize": 14,
+  "NameplateTextInset": 4,
+  "NameplateIconGap": 2,
+  "NameplateShortenNames": true,
+  "NameplateShortenOver": 12,
+  "NameplateFixedSize": true,
+  "NameplateAlwaysInFront": true,
+  "NameplateTextColor": {
+    "X": 1.0,
+    "Y": 1.0,
+    "Z": 1.0,
+    "W": 1.0
+  },
+  "NameplateTextOutlineColor": {
+    "X": 0.0,
+    "Y": 0.0,
+    "Z": 0.0,
+    "W": 1.0
+  }
+}

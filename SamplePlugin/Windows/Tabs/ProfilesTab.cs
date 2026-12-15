@@ -1,0 +1,165 @@
+using System;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
+using Newtonsoft.Json.Linq;
+
+namespace SamplePlugin.Windows;
+
+// Profiles: saved copies of all settings, to switch between and to send to someone.
+public partial class MainWindow
+{
+    private static readonly Vector4 Cyan = new(0.3f, 0.95f, 1f, 1f);
+
+    private Profiles? profiles;
+    private string newProfileName = "";
+    private string profileMessage = "";
+    private bool loadNameplates = true;
+    // Off at first: loading an old profile would also bring back its old glow rules.
+    private bool loadHotbars;
+
+    private void DrawProfiles()
+    {
+        var config = plugin.Configuration;
+        try
+        {
+            profiles ??= new Profiles(System.IO.Path.Combine(Plugin.PluginInterface.GetPluginConfigDirectory(), "profiles"));
+        }
+        catch (Exception e)
+        {
+            ImGui.TextWrapped($"The profiles folder cannot be opened: {e.Message}");
+            return;
+        }
+
+        var scale = ImGuiHelpers.GlobalScale;
+        ImGui.Spacing();
+        ImGui.TextDisabled("A profile is a copy of all your settings. Later changes only go into it when you press Update.");
+
+        ImGui.SetNextItemWidth(220 * scale);
+        ImGui.InputTextWithHint("##newProfile", "Name", ref newProfileName, 60);
+        ImGui.SameLine();
+        if (AddButton("Save current settings"))
+            Try(() =>
+            {
+                var added = profiles.Add(newProfileName, Profiles.Copy(config));
+                newProfileName = "";
+                return $"Saved \"{added.Name}\".";
+            });
+        ImGui.SameLine();
+        if (AddButton("Paste a profile"))
+            Try(() => Profiles.FromShare(ImGui.GetClipboardText()) is { } pasted
+                ? $"Added \"{profiles.Add(pasted.Name, pasted.Settings).Name}\". Press Load to use it."
+                : "There is no N'yar'pit profile in the clipboard.");
+
+        if (ImGui.Button("Copy changes of the current settings"))
+            CopyChanges("Current settings", Profiles.Copy(config));
+        Tip("Copies only what differs from the defaults, as readable text.");
+
+        ImGui.Spacing();
+        ImGui.Text("Load brings back:");
+        ImGui.SameLine();
+        ImGui.Checkbox("Nameplates", ref loadNameplates);
+        ImGui.SameLine();
+        ImGui.Checkbox("Hotbars (with all glow rules and presets)", ref loadHotbars);
+
+        ImGui.TextColored(Cyan, profileMessage);
+        ImGui.Separator();
+
+        DrawProfile(profiles.Default, true);
+        foreach (var profile in profiles.Saved.ToList())
+            DrawProfile(profile, false);
+
+        ImGui.Spacing();
+        if (ImGui.CollapsingHeader("Backups"))
+        {
+            ImGui.TextDisabled("Your settings from right before each Load, the last 5.");
+            foreach (var backup in profiles.Backups.ToList())
+                DrawProfile(backup, false);
+        }
+    }
+
+    private void DrawProfile(Profile profile, bool isDefault)
+    {
+        using var id = ImRaii.PushId(isDefault ? "default" : profile.File);
+
+        using (ImRaii.Disabled(!loadNameplates && !loadHotbars))
+            if (ImGui.Button("Load"))
+                Try(() =>
+                {
+                    profiles!.Load(profile, plugin.Configuration, loadNameplates, loadHotbars);
+                    return $"Loaded \"{profile.Name}\". Your settings from before are in Backups.";
+                });
+
+        if (!isDefault)
+        {
+            ImGui.SameLine();
+            if (ImGui.Button("Copy changes"))
+                CopyChanges(profile.Name, profile.Settings);
+            Tip("Copies only what differs from the defaults, as readable text.");
+            ImGui.SameLine();
+            if (ImGui.Button("Share"))
+                Try(() =>
+                {
+                    ImGui.SetClipboardText(Profiles.ToShare(profile));
+                    return $"Copied all of \"{profile.Name}\". \"Paste a profile\" reads it.";
+                });
+            Tip("Copies the whole profile as one long code, for \"Paste a profile\".");
+
+            var ctrl = ImGui.GetIO().KeyCtrl;
+            if (!profile.IsBackup)
+            {
+                ImGui.SameLine();
+                using (ImRaii.Disabled(!ctrl))
+                    if (ImGui.Button("Update"))
+                        Try(() =>
+                        {
+                            profiles!.Overwrite(profile, Profiles.Copy(plugin.Configuration));
+                            return $"\"{profile.Name}\" now holds your current settings.";
+                        });
+                Tip("Hold Ctrl and click to replace this profile with your current settings.");
+            }
+
+            ImGui.SameLine();
+            using (ImRaii.Disabled(!ctrl))
+                if (RemoveButton("Delete"))
+                    Try(() =>
+                    {
+                        profiles!.Delete(profile);
+                        return $"Deleted \"{profile.Name}\".";
+                    });
+            Tip("Hold Ctrl and click to delete this profile.");
+        }
+
+        ImGui.SameLine();
+        ImGui.Text(profile.Name);
+        ImGui.SameLine();
+        ImGui.TextDisabled(isDefault ? "(what a fresh install starts with)" : $"{profile.SavedAt:yyyy-MM-dd HH:mm}");
+    }
+
+    private void CopyChanges(string name, JObject settings) => Try(() =>
+    {
+        ImGui.SetClipboardText(profiles!.Changes(name, settings));
+        return $"Copied what \"{name}\" changes from the defaults.";
+    });
+
+    private void Try(Func<string> action)
+    {
+        try
+        {
+            profileMessage = action();
+        }
+        catch (Exception e)
+        {
+            profileMessage = $"That did not work: {e.Message}";
+            Plugin.Log.Error(e, "Profiles: action failed.");
+        }
+    }
+
+    private static void Tip(string text)
+    {
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            ImGui.SetTooltip(text);
+    }
+}
