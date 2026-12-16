@@ -41,6 +41,25 @@ public static class OwnPieces
         return node;
     }
 
+    // The color the game adds to everything inside parent: the saddlebag and retainer windows are tinted a bit blue.
+    public static unsafe Vector3 TintAround(AtkResNode* parent)
+    {
+        var tint = Vector3.Zero;
+        for (var depth = 0; parent != null && depth < 8; depth++, parent = parent->ParentNode)
+            tint += new Vector3(parent->AddRed, parent->AddGreen, parent->AddBlue);
+        return tint;
+    }
+
+    // Takes that away again, so our piece shows the color of the settings. After its own colors are set.
+    public static unsafe void WithoutTint(OwnPiece piece, Vector3 tint)
+    {
+        if (tint == Vector3.Zero)
+            return;
+        var node = (AtkResNode*)piece.Node;
+        node->AddRed = (short)(node->AddRed - tint.X);
+        node->AddGreen = (short)(node->AddGreen - tint.Y);
+        node->AddBlue = (short)(node->AddBlue - tint.Z);
+    }
 }
 
 // Fills our own text pieces, in the game's font or one of ours. Only ever changes OUR pieces.

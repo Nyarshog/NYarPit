@@ -29,6 +29,11 @@ public class BagLook
     public NameplateCorners TabSelectedCorners { get; set; } = new() { Size = 8 };
     public NameplateCorners TabHoverCorners { get; set; } = new() { Size = 8 };
 
+    // The Armoury Chest's icons on both sides (BoardIcons), on the same plates as the buttons.
+    public bool Board { get; set; } = true;
+    public Vector4 BoardColor { get; set; } = new(0.88f, 0.88f, 0.88f, 1f);
+
+    // The X: only copied once into Reskin > Windows, which now draws it on every window (WindowSkin).
     public bool Close { get; set; } = true;
     public int CloseSize { get; set; } = 20;
     public int CloseBorder { get; set; } = 1;
@@ -44,7 +49,7 @@ public class BagLook
     public int SizePercent { get; set; } = 100;
 }
 
-// The bag windows' buttons, X and texts. The slots are HotbarReskin's.
+// The bag windows' buttons and texts. The slots are HotbarReskin's, the frame and X WindowSkin's.
 //
 // Our own pieces sit right beside the game's, in the same part of the window, so they move, fade and close with it.
 // What it writes to game pieces: ONLY Alpha_2 (what is really drawn) of those that ours replace, like HotbarReskin. A text we
@@ -55,18 +60,22 @@ public sealed unsafe class BagSkin : IDisposable
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
     private const string SignSheet = "ui/uld/Inventory.tex";
 
-    private enum Kind { Text, Tab, Toggle, Close }
+    private const float BoardSign = 30f; // of 40
+
+    // Tab: Items, Key Items, pages. Toggle: the small bags' single button. Button: one with a text. Board: the Armoury Chest's icons.
+    private enum Kind { Text, Tab, Toggle, Button, Board }
 
     // A game piece that gets ours. Other: hidden together with it.
     private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Shown, nint Other = 0);
 
-    private readonly record struct PlateLook(int W, int H, int Border, int Rounding, Vector4 Back, Vector4 Line, Vector4 Sign);
+    private readonly record struct PlateLook(int W, int H, int Border, Vector4 Back, Vector4 Line);
 
     private sealed class Entry
     {
         public OwnPiece? Piece, Sign;
         public CornerPieces? Corners;
         public PlateLook? Look;
+        public (int Picture, int Side, Vector4 Color)? SignShown; // Armoury Chest
         public OwnText? Text;
         public byte[] Raw = [];
         public string Words = "";
@@ -205,7 +214,7 @@ public sealed unsafe class BagSkin : IDisposable
             var ours = item.Kind switch
             {
                 Kind.Text => UpdateText(entry, (AtkTextNode*)node, look),
-                Kind.Close => UpdateClose(entry, node, under, look),
+                Kind.Board => UpdateBoard(entry, node, item, under, look),
                 _ => UpdateTab(entry, node, item, under, look, name),
             };
             if (!ours)
@@ -243,16 +252,10 @@ public sealed unsafe class BagSkin : IDisposable
                 continue;
             var visible = shown && node->IsVisible();
             var type = part->GetComponentType();
-            if (type == ComponentType.RadioButton && look.Tabs)
+            if (type == ComponentType.RadioButton && !(look.Board && CollectBoard(part, visible, found)) && look.Tabs)
                 CollectTab(part, visible, found);
-            if (type == ComponentType.Window && look.Close)
-            {
-                // Window part #7 = the X, a button with one picture of 28x28.
-                var button = NodeLab.ComponentOf(NodeLab.FindNode(&part->UldManager, 7));
-                var picture = button == null ? null : NodeLab.FindNode(&button->UldManager, 2);
-                if (picture != null && picture->Type == NodeType.Image && picture->Width == 28)
-                    found.Add(new Found(Kind.Close, (nint)picture, (nint)button, visible && button->OwnerNode != null && button->OwnerNode->AtkResNode.IsVisible() && picture->IsVisible()));
-            }
+            if (type == ComponentType.Button && look.Tabs)
+                CollectButton(part, visible, found);
             Collect(&part->UldManager, visible, depth + 1, look, found);
         }
     }
@@ -278,7 +281,34 @@ public sealed unsafe class BagSkin : IDisposable
             }
         }
         if (front != null && back != null)
+        {
             found.Add(new Found(Kind.Tab, (nint)front, (nint)part, shown, (nint)back));
+            return;
+        }
+        // The pages of the small retainer window: a number on one square picture (#3).
+        var picture = NodeLab.FindNode(&part->UldManager, 3);
+        if (front == null && picture != null && picture->Type == NodeType.Image && picture->Width == 24)
+            found.Add(new Found(Kind.Tab, (nint)picture, (nint)part, shown));
+    }
+
+    // The Armoury Chest: a number (in #2), the icon #5 (in #4) and the golden background #6.
+    private static bool CollectBoard(AtkComponentBase* part, bool shown, List<Found> found)
+    {
+        var icon = NodeLab.FindNode(&part->UldManager, 5);
+        var back = NodeLab.FindNode(&part->UldManager, 6);
+        if (icon == null || back == null || icon->Type != NodeType.Image || back->Type != NodeType.Image || icon->Width != 40 || back->Width != 60)
+            return false;
+        found.Add(new Found(Kind.Board, (nint)back, (nint)part, shown, (nint)icon));
+        return true;
+    }
+
+    // The game's long buttons, like Entrust Duplicates of the retainers: one background (#3) and a text (#2).
+    private static void CollectButton(AtkComponentBase* part, bool shown, List<Found> found)
+    {
+        var back = NodeLab.FindNode(&part->UldManager, 3);
+        var text = NodeLab.FindNode(&part->UldManager, 2);
+        if (back != null && text != null && back->Type == NodeType.NineGrid && text->Type == NodeType.Text && back->Height == 28)
+            found.Add(new Found(Kind.Button, (nint)back, (nint)part, shown));
     }
 
     // The smallest form of the bags: one button (#13) that goes to the key items, and there back to the items. One picture.
@@ -301,25 +331,15 @@ public sealed unsafe class BagSkin : IDisposable
             return false;
         // The game's overlap a bit: ours are narrower, so there is a gap between them, with room for the brackets.
         var size = new Vector2(part->OwnerNode->AtkResNode.Width, part->OwnerNode->AtkResNode.Height);
-        var corner = item.Kind == Kind.Tab ? new Vector2(6f, 1f) : new Vector2(3f, 2f);
+        var corner = item.Kind == Kind.Tab && size.X > 30f ? new Vector2(6f, 1f) : new Vector2(3f, 2f);
+        if (item.Kind == Kind.Button)
+            size.Y = 26f; // the rest is the game's shadow
         if (PlaceOf(parent, corner, size - 2f * corner) is not { } place)
             return false;
 
         var selected = item.Kind == Kind.Tab && ((AtkComponentRadioButton*)part)->IsSelected;
-        var wanted = new PlateLook(place.W, place.H, Math.Clamp(look.TabBorder, 0, 6), 0, look.TabColor, look.TabBorderColor, default);
-        Plate(entry, node, wanted, place, () => HotbarReskin.DrawSlot(wanted.W, wanted.H, wanted.Border, wanted.Line, wanted.Back));
-        var corners = selected ? look.TabSelectedCorners : look.TabHoverCorners;
-        if (corners.Show && (selected || (under != null && under->ParentNode == parent)))
-        {
-            // Counted in screen pixels from the button's corner, so they are as sharp as its border.
-            entry.Corners ??= new CornerPieces(node);
-            entry.Corners.Layout(place.Position, place.Size.X / place.W, Vector2.Zero, new Vector2(place.W, place.H), selected, corners);
-        }
-        else
-        {
-            entry.Corners?.Hide();
-        }
-        if (item.Kind == Kind.Tab)
+        PlateAndCorners(entry, node, place, look, selected, under != null && under->ParentNode == parent, true);
+        if (item.Kind != Kind.Toggle)
             return true;
 
         // The game's own sign from the same file: the bag with ! (key items), or the plain bag.
@@ -337,19 +357,67 @@ public sealed unsafe class BagSkin : IDisposable
         return true;
     }
 
-    private static bool UpdateClose(Entry entry, AtkResNode* node, AtkResNode* under, BagLook look)
+    // False: our icon is not ready yet.
+    private static bool UpdateBoard(Entry entry, AtkResNode* back, Found item, AtkResNode* under, BagLook look)
     {
-        var parent = node->ParentNode;
-        var side = Math.Clamp(look.CloseSize, 10, 28);
-        if (parent == null || PlaceOf(parent, new Vector2(node->X, node->Y) + new Vector2((28f - side) / 2f), new Vector2(side)) is not { } place)
+        var parent = back->ParentNode;
+        var icon = (AtkImageNode*)item.Other;
+        var holder = icon->AtkResNode.ParentNode;
+        if (parent == null || holder == null)
             return false;
-        var sign = under != null && under->ParentNode == parent ? look.CloseHighlight : look.CloseColor;
-        var wanted = new PlateLook(place.W, place.W, Math.Clamp(look.CloseBorder, 0, 6), look.CloseRounding, look.CloseBack, look.CloseBorderColor, sign);
-        Plate(entry, node, wanted, place, () => MinimapIcons.DrawButton(MinimapButton.Close, wanted.W, wanted.Border, wanted.Rounding, wanted.Sign, wanted.Back, wanted.Line));
+        // Left ones have their number on the left, right ones on the right; the icon is on the other side.
+        var corner = new Vector2(holder->X > 10f ? 6f : 8f, 3f);
+        var size = new Vector2(46f, 42f);
+        if (PlaceOf(parent, corner, size) is not { } place)
+            return false;
+        var inHolder = corner + (size - new Vector2(BoardSign)) / 2f - new Vector2(holder->X, holder->Y);
+        if (PlaceOf(holder, inHolder, new Vector2(BoardSign)) is not { } signPlace)
+            return false;
+
+        var wanted = ((int)icon->PartId, signPlace.W, look.BoardColor);
+        if (entry.SignShown != wanted)
+        {
+            if (BoardIcons.Draw(wanted.Item1, wanted.W, wanted.BoardColor) is not { } drawn)
+                return false;
+            if (entry.Sign == null)
+            {
+                entry.Sign = NewPiece(); // first, so it is cleaned up if attaching fails
+                entry.Sign.IsVisible = false;
+                entry.Sign.AttachNode(&icon->AtkResNode, NodePosition.AfterTarget);
+            }
+            entry.Sign.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(wanted.W, wanted.W), drawn, "N'yar'pit armoury"));
+            entry.Sign.TextureSize = new Vector2(wanted.W, wanted.W);
+            entry.SignShown = wanted;
+        }
+        entry.Sign!.Position = signPlace.Position;
+        entry.Sign.Size = new Vector2(signPlace.W) * signPlace.Size.X / signPlace.W;
+        HotbarReskin.CopyColors(&icon->AtkResNode, entry.Sign);
+        entry.Sign.IsVisible = true;
+
+        var selected = ((AtkComponentRadioButton*)item.Part)->IsSelected;
+        // The game darkens its background on those not selected: ours always looks the same.
+        PlateAndCorners(entry, back, place, look, selected, under != null && under->ParentNode == parent, false);
         return true;
     }
 
-    private static void Plate(Entry entry, AtkResNode* node, PlateLook wanted, PixelPlace place, Func<byte[]> draw)
+    private static void PlateAndCorners(Entry entry, AtkResNode* node, PixelPlace place, BagLook look, bool selected, bool hovered, bool gameColors)
+    {
+        var wanted = new PlateLook(place.W, place.H, Math.Clamp(look.TabBorder, 0, 6), look.TabColor, look.TabBorderColor);
+        Plate(entry, node, wanted, place, gameColors, () => HotbarReskin.DrawSlot(wanted.W, wanted.H, wanted.Border, wanted.Line, wanted.Back));
+        var corners = selected ? look.TabSelectedCorners : look.TabHoverCorners;
+        if (corners.Show && (selected || hovered))
+        {
+            // Counted in screen pixels from the button's corner, so they are as sharp as its border.
+            entry.Corners ??= new CornerPieces(node);
+            entry.Corners.Layout(place.Position, place.Size.X / place.W, Vector2.Zero, new Vector2(place.W, place.H), selected, corners);
+        }
+        else
+        {
+            entry.Corners?.Hide();
+        }
+    }
+
+    private static void Plate(Entry entry, AtkResNode* node, PlateLook wanted, PixelPlace place, bool gameColors, Func<byte[]> draw)
     {
         if (entry.Piece == null)
         {
@@ -366,7 +434,11 @@ public sealed unsafe class BagSkin : IDisposable
         }
         entry.Piece.Position = place.Position;
         entry.Piece.Size = place.Size;
-        HotbarReskin.CopyColors(node, entry.Piece);
+        if (gameColors)
+            HotbarReskin.CopyColors(node, entry.Piece);
+        else
+            entry.Piece.AddColor = Vector3.Zero;
+        WithoutTint(entry.Piece, TintAround(node->ParentNode));
         // The game fades between its two backgrounds; ours is always there.
         entry.Piece.Alpha = 1f;
         entry.Piece.IsVisible = true;
@@ -420,7 +492,8 @@ public sealed unsafe class BagSkin : IDisposable
         var size = SizeOf(node->FontSize, node->FontType is FontType.TrumpGothic or FontType.Jupiter or FontType.JupiterLarge, look.SizePercent);
         var (position, box, alignment) = BoxOf(new Vector2(node->AtkResNode.X, node->AtkResNode.Y), new Vector2(node->AtkResNode.Width, node->AtkResNode.Height), (int)node->AlignmentType, node->FontSize);
         var outlined = (node->TextFlags & (TextFlags.Edge | TextFlags.Emboss | TextFlags.Glare)) != 0;
-        var outline = outlined ? ColorOf(node->EdgeColor.R, node->EdgeColor.G, node->EdgeColor.B, node->EdgeColor.A) : Vector4.Zero;
+        // Glare: the orange glow of "66/140". Black like the item amounts (the owner's choice).
+        var outline = (node->TextFlags & TextFlags.Glare) != 0 ? new Vector4(0f, 0f, 0f, 1f) : outlined ? ColorOf(node->EdgeColor.R, node->EdgeColor.G, node->EdgeColor.B, node->EdgeColor.A) : Vector4.Zero;
         var color = ColorOf(node->TextColor.R, node->TextColor.G, node->TextColor.B, node->TextColor.A);
         var width = texts.Update(entry.Text, position, box, 1f, alignment, entry.Words, size, look.Font, look.Bold, color, outline);
         // Still waiting for its turn to be drawn, or not in our font.

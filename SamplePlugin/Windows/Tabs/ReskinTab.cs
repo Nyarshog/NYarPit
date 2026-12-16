@@ -37,7 +37,7 @@ public partial class MainWindow
                 config.Save();
             ImGui.EndTabItem();
         }
-        foreach (var name in new[] { "Minimap", "Limit Break", "Currency", "Bags" })
+        foreach (var name in new[] { "Minimap", "Limit Break", "Currency", "Bags", "Windows" })
         {
             if (!ImGui.BeginTabItem(name))
                 continue;
@@ -53,6 +53,10 @@ public partial class MainWindow
                     break;
                 case "Currency":
                     if (DrawCurrency(config.ReskinCurrency))
+                        config.Save();
+                    break;
+                case "Windows":
+                    if (DrawWindows(config.ReskinWindows))
                         config.Save();
                     break;
                 case "Bags":

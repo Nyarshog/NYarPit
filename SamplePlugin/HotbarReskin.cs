@@ -108,8 +108,16 @@ public sealed unsafe class HotbarReskin : IDisposable
         public bool AnyGone => Job is { Gone: true } || Icon is { Gone: true } || Slot is { Gone: true } || Brackets is { Gone: true } || Ants is { Gone: true } || Mark is { Gone: true };
     }
 
-    // The same parts have other numbers in a bag slot (InventoryGrid.uld).
-    private static (uint Frame, uint Ants, uint Hover, uint Icon) IdsOf(int hotbar) => BagWindows.IsGrid(hotbar) ? (12u, 11u, 9u, 15u) : (FrameId, AntsId, HoverId, IconId);
+    // The same parts have other numbers in a bag slot (InventoryGrid.uld), and in the Armoury Chest (ArmouryBoard.uld), where there are no ants.
+    private static (uint Frame, uint Ants, uint Hover, uint Icon) IdsOf(int hotbar)
+        => !BagWindows.IsGrid(hotbar) ? (FrameId, AntsId, HoverId, IconId) : BagWindows.WindowOf(hotbar) == BagWindows.Armoury ? (10u, 0u, 8u, 12u) : (12u, 11u, 9u, 15u);
+
+    // The saddlebag's slots have a container at #3, with the slot picture in it (#5).
+    private static AtkImageNode* SlotPictureOf(AtkComponentBase* outer)
+    {
+        var picture = ImageOf(outer, SlotPictureId);
+        return picture != null ? picture : ImageOf(outer, SlotPictureId + 2);
+    }
 
     // Every window with slots: the hotbars, then the bags (BagWindows). "hotbar" below can be any of these numbers.
     private static readonly int[] Places = [.. System.Linq.Enumerable.Range(1, HotbarSlots.All), .. BagWindows.GridNumbers];
@@ -322,7 +330,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             if (entry == null)
                 entries[key] = entry = new Entry { Outer = (nint)outer, Inner = (nint)inner };
 
-            var picture = ImageOf(outer, SlotPictureId);
+            var picture = SlotPictureOf(outer);
             FindPieces(inner, IdsOf(key.Hotbar), out var frame, out var ants, out var hover, out var icon);
 
             var look = settings == null ? default : new SlotLook(settings.BorderColor, settings.BackColor, Math.Clamp(settings.BorderWidth, 1, 6));
@@ -687,7 +695,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             18 or 19 or 20 when !bags => 2,
             _ => -1,
         };
-        if (mark < 0 || ants == null)
+        if (mark < 0)
         {
             Hide(entry.Mark);
             return;
@@ -699,7 +707,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             entry.Mark.TextureSize = new Vector2(MarkSide);
             entry.Mark.Size = new Vector2(MarkSide / 2f);
             entry.Mark.Position = new Vector2(0f, 48f - MarkSide / 2f);
-            entry.Mark.AttachNode(&ants->AtkResNode, NodePosition.AfterTarget);
+            entry.Mark.AttachNode(ants != null ? &ants->AtkResNode : &frame->AtkResNode, NodePosition.AfterTarget);
         }
         if (entry.MarkShown != mark)
         {
@@ -872,7 +880,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             var outer = (AtkComponentBase*)part;
             var inner = HotbarSlots.Inside(outer);
             var ours = replaced.GetValueOrDefault((hotbar, id));
-            HideOrRestore(ImageOf(outer, SlotPictureId), hiddenHere, (ours & Ours.Slot) != 0, seen);
+            HideOrRestore(SlotPictureOf(outer), hiddenHere, (ours & Ours.Slot) != 0, seen);
             if (inner == null)
                 continue;
             HideOrRestore(ImageOf(inner, ids.Frame), hiddenHere, (ours & Ours.Slot) != 0, seen);

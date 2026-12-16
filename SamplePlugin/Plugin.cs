@@ -83,6 +83,7 @@ public sealed class Plugin : IDalamudPlugin
     public JobIconWindows JobIconWindows { get; init; }
     public HotbarReskin HotbarReskin { get; init; }
     public BagSkin BagSkin { get; init; }
+    public WindowSkin WindowSkin { get; init; }
     public BagSpeedTest BagSpeedTest { get; init; }
     public HotbarLayout HotbarLayout { get; init; }
 
@@ -108,6 +109,7 @@ public sealed class Plugin : IDalamudPlugin
         JobIconWindows = new JobIconWindows(this);
         HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
         BagSkin = new BagSkin(this);
+        WindowSkin = new WindowSkin(this);
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
         CostHider = new CostHider(this);
         OverlayWindows = new OverlayWindows();
@@ -222,6 +224,7 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => HotbarCooldowns.Dispose(), "hotbar cooldowns");
         RunOnMainThread(() => HotbarReskin.Dispose(), "hotbar reskin");
         RunOnMainThread(() => BagSkin.Dispose(), "bags");
+        RunOnMainThread(() => WindowSkin.Dispose(), "game windows");
         RunOnMainThread(() => JobIconWindows.Dispose(), "job icons in game windows");
         RunOnMainThread(() => HotbarLayout.Dispose(), "hotbar places");
         RunOnMainThread(() => MinimapSkin.Dispose(), "minimap");

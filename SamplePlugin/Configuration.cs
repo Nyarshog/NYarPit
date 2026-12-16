@@ -192,6 +192,8 @@ public class Configuration : IPluginConfiguration
     public MinimapLook ReskinMinimap { get; set; } = new();
     public CurrencyLook ReskinCurrency { get; set; } = new();
     public BagLook ReskinBags { get; set; } = new();
+    public WindowLook ReskinWindows { get; set; } = new();
+    public bool ReskinWindowsMade { get; set; } = false;
     public IconSkins ReskinIcons { get; set; } = new();
     // Position and size of hotbars 1 to 10 (HotbarLayout).
     public HotbarPlace[] ReskinHotbarPlaces { get; set; } = NewHotbarPlaces();
@@ -268,6 +270,23 @@ public class Configuration : IPluginConfiguration
     public bool NameplateAlwaysInFront { get; set; } = true;
     public System.Numerics.Vector4 NameplateTextColor { get; set; } = new(1f, 1f, 1f, 1f);
     public System.Numerics.Vector4 NameplateTextOutlineColor { get; set; } = new(0f, 0f, 0f, 1f);
+
+    // Once (2026-12-16): the X of the bags, as the owner set it, is now the X of every window.
+    private void MakeWindows()
+    {
+        if (ReskinWindowsMade)
+            return;
+        ReskinWindows.Close = ReskinBags.Close;
+        ReskinWindows.CloseSize = ReskinBags.CloseSize;
+        ReskinWindows.CloseBorder = ReskinBags.CloseBorder;
+        ReskinWindows.CloseRounding = ReskinBags.CloseRounding;
+        ReskinWindows.CloseColor = ReskinBags.CloseColor;
+        ReskinWindows.CloseHighlight = ReskinBags.CloseHighlight;
+        ReskinWindows.CloseBack = ReskinBags.CloseBack;
+        ReskinWindows.CloseBorderColor = ReskinBags.CloseBorderColor;
+        ReskinWindowsMade = true;
+        Save();
+    }
 
     // Once: the four kinds start as copies of the single set the owner had before the sub-tabs (2026-12-15).
     private void MakeNameplateStyles()
@@ -347,6 +366,7 @@ public class Configuration : IPluginConfiguration
         NameplateFriendlyNpc.Mode = NameplateMode.TextOnly;
         NameplateFriendlyNpc.TextOnly.ShowTitle = false;
         moved |= ReskinIcons.MakeSets();
+        MakeWindows();
         if (moved)
             Save();
 

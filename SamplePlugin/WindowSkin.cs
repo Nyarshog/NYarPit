@@ -1,0 +1,487 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Game.Addon.Lifecycle;
+using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
+using Dalamud.Interface.Textures;
+using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Component.GUI;
+using KamiToolKit.Core.Enums;
+using static SamplePlugin.OwnPieces;
+
+namespace SamplePlugin;
+
+// Reskin > Windows. Borders and sizes in screen pixels.
+[Serializable]
+public class WindowLook
+{
+    public bool Enabled { get; set; } = true;
+
+    public bool Frame { get; set; } = true;
+    public int Border { get; set; } = 1;
+    public Vector4 BackColor { get; set; } = new(0.19f, 0.19f, 0.19f, 1f);
+    public Vector4 TitleColor { get; set; } = new(0.14f, 0.14f, 0.14f, 1f);
+    public Vector4 BorderColor { get; set; } = new(0f, 0f, 0f, 1f);
+    public Vector4 ActiveBorderColor { get; set; } = new(0.45f, 0.45f, 0.45f, 1f); // the window you are using
+
+    public bool Close { get; set; } = true;
+    public int CloseSize { get; set; } = 20;
+    public int CloseBorder { get; set; } = 1;
+    public int CloseRounding { get; set; } = 0;
+    public Vector4 CloseColor { get; set; } = new(0.88f, 0.88f, 0.88f, 1f);
+    public Vector4 CloseHighlight { get; set; } = new(1f, 0.35f, 0.3f, 1f);
+    public Vector4 CloseBack { get; set; } = new(0.12f, 0.12f, 0.12f, 1f);
+    public Vector4 CloseBorderColor { get; set; } = new(0f, 0f, 0f, 1f);
+
+    // Windows that keep the game's look (the game's own names for them). An array: a saved list would be added to the default.
+    public string[] Skip { get; set; } = [];
+}
+
+// The frame, background and X of the game's windows.
+//
+// Nearly every normal window (about 480) has its own copy of the same window part, with the same 12 or 13 pieces in it (read in
+// the .uld files). Only a part with exactly those pieces gets our frame: tooltips, menus, the map and windows with a frame of
+// their own keep the game's. Our pieces sit inside that part, in front of the game's background and behind the title.
+//
+// What it writes to game pieces: ONLY Alpha_2 (what is really drawn) of those that ours replace, like BagSkin.
+public sealed unsafe class WindowSkin : IDisposable
+{
+    private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
+    private const int NewWindowsPerFrame = 4;
+
+    // The visible part of the game's frame inside its picture (WindowA_BgNormal), and the title's height.
+    private const float Side = 6f, Top = 6f, Bottom = 14f, TitleHeight = 30f;
+
+    // Back to front.
+    private enum Piece { Back, Title, Line, Above, Below, Left, Right }
+
+    private struct Parts
+    {
+        public AtkResNode* Grid, ActiveGrid, Gradation, TitleLine, TitleText; // the normal frame, or all null
+        public AtkResNode* Cross; // the X's picture
+        public bool HasCross; // the game shows its X
+    }
+
+    private readonly record struct Seen(Vector2 Position, Vector2 Scale, int W, int H, int TitleH, int Border, Vector4 Back, Vector4 Title, Vector4 Line, Vector3 Tint);
+
+    private readonly record struct CrossLook(int Side, int Border, int Rounding, Vector4 Sign, Vector4 Back, Vector4 Line);
+
+    private sealed class Entry
+    {
+        public string Name = "";
+        public nint Part; // the window part our pieces are in
+        public readonly OwnPiece?[] Frame = new OwnPiece?[Enum.GetValues<Piece>().Length];
+        public Seen? Last;
+        public OwnPiece? Cross;
+        public CrossLook? CrossShown;
+        // Ours shows now, and: the game's has been hidden by us.
+        public bool FrameOn, CrossOn, FrameHidden, CrossHidden;
+
+        public bool AnyGone => Cross is { Gone: true } || Array.Exists(Frame, p => p is { Gone: true });
+    }
+
+    private readonly Plugin plugin;
+    private readonly Dictionary<nint, Entry> entries = []; // by window
+    private readonly HashSet<string> listening = [];
+    private readonly HashSet<string> loggedErrors = [];
+
+    // For the settings: the windows on screen now whose frame we can replace.
+    public IReadOnlyList<string> OnScreen { get; private set; } = [];
+
+    public WindowSkin(Plugin plugin)
+    {
+        this.plugin = plugin;
+        Plugin.Framework.Update += OnUpdate;
+    }
+
+    // Must run on the game's main thread, before KamiToolKit shuts down (Plugin.Dispose takes care of that).
+    public void Dispose()
+    {
+        Plugin.Framework.Update -= OnUpdate;
+        Plugin.AddonLifecycle.UnregisterListener(OnWindow);
+        Plugin.AddonLifecycle.UnregisterListener(OnClosing);
+        RemoveAll();
+    }
+
+    private static AtkUnitManager* Manager()
+    {
+        var manager = RaptureAtkUnitManager.Instance();
+        return manager == null ? null : &manager->AtkUnitManager;
+    }
+
+    private void OnUpdate(IFramework framework)
+    {
+        var look = plugin.Configuration.ReskinWindows;
+        if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
+        {
+            RemoveAll();
+            OnScreen = [];
+            return;
+        }
+        try
+        {
+            var manager = Manager();
+            if (manager == null)
+                return;
+            var stage = AtkStage.Instance();
+            var under = stage == null || stage->AtkCollisionManager == null ? null : (AtkResNode*)stage->AtkCollisionManager->IntersectingCollisionNode;
+            var names = new List<string>();
+            var newLeft = NewWindowsPerFrame;
+            var units = manager->AllLoadedUnitsList.Entries;
+            var count = Math.Min((int)manager->AllLoadedUnitsList.Count, units.Length);
+            for (var i = 0; i < count; i++)
+            {
+                var addon = units[i].Value;
+                // Closed windows that stay in memory keep our pieces: opening them again shows ours at once.
+                if (addon == null || addon->WindowNode == null || !addon->IsVisible || !addon->IsReady)
+                    continue;
+                Update(addon, look, under, names, ref newLeft);
+            }
+            OnScreen = names;
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "WindowSkin: update failed.");
+        }
+    }
+
+    private void Update(AtkUnitBase* addon, WindowLook look, AtkResNode* under, List<string> names, ref int newLeft)
+    {
+        var key = (nint)addon;
+        var parts = Find(addon);
+        if (parts.Grid == null && parts.Cross == null)
+            return;
+        // Once per window: its real pieces, to find out why ours does not fit it.
+        if (parts.Grid == null && loggedErrors.Add("pieces " + addon->NameString))
+            Plugin.Log.Information($"WindowSkin pieces of {addon->NameString}: {PiecesOf(addon)}");
+        var part = (nint)addon->WindowNode->Component;
+        var name = addon->NameString;
+        if (parts.Grid != null)
+            names.Add(name);
+
+        if (entries.TryGetValue(key, out var entry) && (entry.AnyGone || entry.Part != part || entry.Name != name))
+        {
+            Remove(key);
+            entry = null;
+        }
+        if (entry == null)
+        {
+            if (newLeft-- <= 0)
+                return;
+            // Before anything of ours goes in: we must hear about it when the game takes this window apart.
+            if (listening.Add(name))
+            {
+                Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, name, OnWindow);
+                Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, name, OnWindow);
+                Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, name, OnClosing);
+            }
+            entries[key] = entry = new Entry { Name = name, Part = part };
+        }
+
+        try
+        {
+            var wanted = !look.Skip.Contains(name);
+            entry.FrameOn = wanted && look.Frame && parts.Grid != null && UpdateFrame(entry, parts, look);
+            if (!entry.FrameOn)
+                HideFrame(entry);
+            entry.CrossOn = wanted && look.Close && parts.HasCross && UpdateCross(entry, parts.Cross, under, look);
+            if (!entry.CrossOn && entry.Cross is { Gone: false })
+                entry.Cross.IsVisible = false;
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, $"WindowSkin: {name} failed.");
+            entry.FrameOn = entry.CrossOn = false;
+            HideFrame(entry);
+            if (entry.Cross is { Gone: false })
+                entry.Cross.IsVisible = false;
+        }
+    }
+
+    // ---------- What is in a window ----------
+
+    private static Parts Find(AtkUnitBase* addon)
+    {
+        var parts = new Parts();
+        var component = NodeLab.ComponentOf((AtkResNode*)addon->WindowNode);
+        if (component == null || component->GetComponentType() != ComponentType.Window)
+            return parts;
+
+        const int most = 13;
+        var nodes = stackalloc AtkResNode*[most + 1];
+        for (var i = 0; i <= most; i++)
+            nodes[i] = null;
+        var highest = 0u;
+        for (var i = 0; i < component->UldManager.NodeListCount; i++)
+        {
+            var node = component->UldManager.NodeList[i];
+            if (node == null || node->NodeId >= MostNodeId)
+                continue;
+            highest = Math.Max(highest, node->NodeId);
+            if (node->NodeId <= most)
+                nodes[node->NodeId] = node;
+        }
+
+        // #7 = the X, a button with one picture of 28x28. Also in many windows with another frame.
+        var button = NodeLab.ComponentOf(nodes[7]);
+        if (button != null && button->GetComponentType() == ComponentType.Button)
+        {
+            var picture = NodeLab.FindNode(&button->UldManager, 2);
+            if (picture != null && picture->Type == NodeType.Image && picture->Width == 28)
+            {
+                parts.Cross = picture;
+                parts.HasCross = nodes[7]->IsVisible() && picture->IsVisible() && (nodes[2] == null || nodes[2]->IsVisible());
+            }
+        }
+
+        // The normal frame. 13 pieces: with a line (#8) under the title; 12: without.
+        if (highest is not (12 or 13))
+            return parts;
+        var first = (int)highest - 4; // the gradation, then the two frames, then the two click zones
+        // Piece #1 of the files, the container, is the window part itself in game: not in the list.
+        if (Is(nodes[2], NodeType.Res) && Is(nodes[3], NodeType.Text) && Is(nodes[4], NodeType.Text)
+            && NodeLab.ComponentOf(nodes[5]) != null && NodeLab.ComponentOf(nodes[6]) != null && button != null
+            && (highest == 12 || Is(nodes[8], NodeType.NineGrid))
+            && Is(nodes[first], NodeType.Image) && Is(nodes[first + 1], NodeType.NineGrid) && Is(nodes[first + 2], NodeType.NineGrid)
+            && Is(nodes[first + 3], NodeType.Collision) && Is(nodes[first + 4], NodeType.Collision))
+        {
+            parts.Gradation = nodes[first];
+            parts.ActiveGrid = nodes[first + 1];
+            parts.Grid = nodes[first + 2];
+            parts.TitleLine = highest == 13 ? nodes[8] : null;
+            parts.TitleText = nodes[2]->IsVisible() ? nodes[3] : null;
+        }
+        return parts;
+    }
+
+    private static string PiecesOf(AtkUnitBase* addon)
+    {
+        var text = "";
+        var manager = &addon->WindowNode->Component->UldManager;
+        for (var i = 0; i < manager->NodeListCount; i++)
+        {
+            var node = manager->NodeList[i];
+            text += node == null ? " null" : $" #{node->NodeId}t{(ushort)node->Type}({node->X},{node->Y} {node->Width}x{node->Height} v{(node->IsVisible() ? 1 : 0)} a{node->Color.A})";
+        }
+        return text;
+    }
+
+    private static bool Is(AtkResNode* node, NodeType type) => node != null && node->Type == type;
+
+    // ---------- Ours ----------
+
+    // False: the place on screen is not known yet.
+    private static bool UpdateFrame(Entry entry, Parts parts, WindowLook look)
+    {
+        var grid = parts.Grid;
+        var parent = grid->ParentNode;
+        if (parent == null)
+            return false;
+        var scale = new Vector2(parent->Transform.M11, parent->Transform.M22);
+        var size = new Vector2(grid->Width - 2f * Side, grid->Height - Top - Bottom);
+        if (!(scale.X > 0.1f && scale.X < 20f && scale.Y > 0.1f && scale.Y < 20f) || size.X < 8f || size.Y < 8f)
+            return false;
+        var (position, _, w, h) = BagSkin.Pixels(new Vector2(parent->ScreenX, parent->ScreenY), scale, new Vector2(grid->X + Side, grid->Y + Top), size);
+
+        // The game shows its golden frame on the window you are using, and we only ever change Alpha_2, never Color.A.
+        var active = parts.ActiveGrid->IsVisible() && parts.ActiveGrid->Color.A > 0;
+        var hasTitle = parts.TitleText != null && parts.TitleText->IsVisible() && ((AtkTextNode*)parts.TitleText)->NodeText.AsSpan().Length > 0;
+        var titleHeight = hasTitle ? Math.Min((int)MathF.Round(TitleHeight * scale.Y), h) : 0;
+        var tint = TintAround(parent);
+        var now = new Seen(position, scale, w, h, titleHeight, Math.Clamp(look.Border, 0, 10), look.BackColor, look.TitleColor, active ? look.ActiveBorderColor : look.BorderColor, tint);
+        if (entry.Last == now)
+            return true; // nothing has changed: ours is still right
+
+        for (var i = 0; i < entry.Frame.Length; i++)
+        {
+            if (entry.Frame[i] != null)
+                continue;
+            var piece = entry.Frame[i] = NewPiece(); // first, so it is cleaned up if attaching fails
+            piece.IsVisible = false;
+            // In front of the game's background, each in front of the one before, all behind the title and buttons.
+            piece.AttachNode(i == 0 ? parts.Gradation : (AtkResNode*)entry.Frame[i - 1]!.Node, NodePosition.AfterTarget);
+        }
+
+        // Everything counted in screen pixels from the corner of the visible part; the border goes around it.
+        void Put(Piece which, int x, int y, int width, int height, Vector4 color)
+        {
+            var piece = entry.Frame[(int)which]!;
+            var show = width > 0 && height > 0 && color.W > 0f;
+            if (show)
+            {
+                Look(piece, position + new Vector2(x, y) / scale, new Vector2(width, height), 1f, color);
+                piece.Scale = Vector2.One / scale;
+                WithoutTint(piece, tint);
+            }
+            piece.IsVisible = show;
+        }
+
+        var border = now.Border;
+        Put(Piece.Back, 0, titleHeight, w, h - titleHeight, look.BackColor);
+        Put(Piece.Title, 0, 0, w, titleHeight - 1, look.TitleColor);
+        Put(Piece.Line, 0, titleHeight - 1, w, titleHeight > 0 ? 1 : 0, look.BorderColor);
+        Put(Piece.Above, -border, -border, w + 2 * border, border, now.Line);
+        Put(Piece.Below, -border, h, w + 2 * border, border, now.Line);
+        Put(Piece.Left, -border, 0, border, h, now.Line);
+        Put(Piece.Right, w, 0, border, h, now.Line);
+        entry.Last = now;
+        return true;
+    }
+
+    private static bool UpdateCross(Entry entry, AtkResNode* picture, AtkResNode* under, WindowLook look)
+    {
+        var parent = picture->ParentNode;
+        if (parent == null)
+            return false;
+        var scale = new Vector2(parent->Transform.M11, parent->Transform.M22);
+        if (!(scale.X > 0.1f && scale.X < 20f && scale.Y > 0.1f && scale.Y < 20f))
+            return false;
+        var side = Math.Clamp(look.CloseSize, 10, 28);
+        var corner = new Vector2(picture->X, picture->Y) + new Vector2((28f - side) / 2f);
+        var (position, _, pixels, _) = BagSkin.Pixels(new Vector2(parent->ScreenX, parent->ScreenY), scale, corner, new Vector2(side));
+
+        if (entry.Cross == null)
+        {
+            entry.Cross = NewPiece(); // first, so it is cleaned up if attaching fails
+            entry.Cross.IsVisible = false;
+            entry.Cross.AttachNode(picture, NodePosition.AfterTarget);
+        }
+        var sign = under != null && under->ParentNode == parent ? look.CloseHighlight : look.CloseColor;
+        var wanted = new CrossLook(pixels, Math.Clamp(look.CloseBorder, 0, 6), look.CloseRounding, sign, look.CloseBack, look.CloseBorderColor);
+        if (entry.CrossShown != wanted)
+        {
+            // A fresh texture: the piece takes it over, and frees the one it had.
+            var drawn = MinimapIcons.DrawButton(MinimapButton.Close, pixels, wanted.Border, wanted.Rounding, wanted.Sign, wanted.Back, wanted.Line);
+            entry.Cross.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(pixels, pixels), drawn, "N'yar'pit close"));
+            entry.Cross.TextureSize = new Vector2(pixels, pixels);
+            entry.CrossShown = wanted;
+        }
+        entry.Cross.Position = position;
+        entry.Cross.Size = new Vector2(pixels, pixels) / scale;
+        HotbarReskin.CopyColors(picture, entry.Cross);
+        WithoutTint(entry.Cross, TintAround(parent));
+        entry.Cross.IsVisible = true;
+        return true;
+    }
+
+    private static void HideFrame(Entry entry)
+    {
+        foreach (var piece in entry.Frame)
+            if (piece is { Gone: false })
+                piece.IsVisible = false;
+        entry.Last = null;
+    }
+
+    // ---------- The game's pieces ----------
+
+    // After the game's update (which works out Alpha_2 again) and right before drawing.
+    private void OnWindow(AddonEvent type, AddonArgs args)
+    {
+        var addon = (AtkUnitBase*)args.Addon.Address;
+        if (addon == null || !entries.TryGetValue((nint)addon, out var entry))
+            return;
+        try
+        {
+            if (addon->IsReady && addon->IsVisible && addon->WindowNode != null)
+                HideGamePieces(addon, entry);
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "WindowSkin: hiding the game's pieces failed.");
+        }
+    }
+
+    // Hides or puts back. The pieces are looked up every time, never kept between frames.
+    private static void HideGamePieces(AtkUnitBase* addon, Entry entry)
+    {
+        if (!entry.FrameOn && !entry.CrossOn && !entry.FrameHidden && !entry.CrossHidden)
+            return;
+        var parts = Find(addon);
+        if (parts.Grid != null)
+        {
+            HideOrRestore(parts.Grid, entry.FrameOn, entry.FrameHidden);
+            HideOrRestore(parts.ActiveGrid, entry.FrameOn, entry.FrameHidden);
+            HideOrRestore(parts.Gradation, entry.FrameOn, entry.FrameHidden);
+            HideOrRestore(parts.TitleLine, entry.FrameOn, entry.FrameHidden);
+        }
+        HideOrRestore(parts.Cross, entry.CrossOn, entry.CrossHidden);
+        entry.FrameHidden = entry.FrameOn;
+        entry.CrossHidden = entry.CrossOn;
+    }
+
+    private static void HideOrRestore(AtkResNode* node, bool hide, bool hidden)
+    {
+        if (node == null)
+            return;
+        if (hide)
+        {
+            node->Alpha_2 = 0;
+        }
+        else if (hidden && node->Alpha_2 == 0)
+        {
+            var around = node->ParentNode == null ? 255 : node->ParentNode->Alpha_2;
+            node->Alpha_2 = (byte)(node->Color.A * around / 255);
+        }
+    }
+
+    // ---------- Cleaning up ----------
+
+    // The game is about to take this window apart.
+    private void OnClosing(AddonEvent type, AddonArgs args) => Remove(args.Addon.Address);
+
+    // Every window that is still there gets the game's pieces back.
+    private void RemoveAll()
+    {
+        if (entries.Count == 0)
+            return;
+        try
+        {
+            var manager = Manager();
+            if (manager != null)
+            {
+                var units = manager->AllLoadedUnitsList.Entries;
+                var count = Math.Min((int)manager->AllLoadedUnitsList.Count, units.Length);
+                for (var i = 0; i < count; i++)
+                {
+                    var addon = units[i].Value;
+                    if (addon == null || addon->WindowNode == null || !entries.TryGetValue((nint)addon, out var entry) || entry.Part != (nint)addon->WindowNode->Component)
+                        continue;
+                    entry.FrameOn = entry.CrossOn = false;
+                    HideGamePieces(addon, entry);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "WindowSkin: putting the game's pieces back failed.");
+        }
+        foreach (var key in entries.Keys.ToList())
+            Remove(key);
+    }
+
+    private void Remove(nint key)
+    {
+        if (!entries.Remove(key, out var entry))
+            return;
+        try
+        {
+            if (entry.Cross is { Gone: false })
+                entry.Cross.Dispose();
+            for (var i = entry.Frame.Length - 1; i >= 0; i--)
+                if (entry.Frame[i] is { Gone: false } piece)
+                    piece.Dispose();
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "WindowSkin: removing pieces failed.");
+        }
+    }
+
+    private void LogOnce(Exception ex, string what)
+    {
+        if (loggedErrors.Add(what + ex.Message))
+            Plugin.Log.Error(ex, what);
+    }
+}

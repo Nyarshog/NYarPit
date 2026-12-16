@@ -24,7 +24,20 @@ public sealed class JobSigns
     private readonly float[] distance; // to the sign, in steps
 
     // pixels: 4 bytes each (blue, green, red, alpha).
-    public JobSigns(byte[] pixels, int width, int height)
+    public JobSigns(byte[] pixels, int width, int height) : this(DarkParts(pixels, width, height), width, height)
+    {
+    }
+
+    // The same for a light sign with nothing around it. Its dark lines stay open.
+    public static JobSigns FromLight(byte[] pixels, int width, int height)
+    {
+        var light = new float[width * height];
+        for (var i = 0; i < light.Length; i++)
+            light[i] = Math.Clamp((Brightness(pixels, i) - 0.1f) / 0.36f, 0f, 1f);
+        return new JobSigns(light, width, height);
+    }
+
+    private static float[] DarkParts(byte[] pixels, int width, int height)
     {
         // How much darker than the square at that height: the square gets darker downwards.
         var dark = new float[width * height];
@@ -35,7 +48,12 @@ public sealed class JobSigns
             for (var x = near; x <= far && ground > 0.1f && y >= height / 16 && y < height - height / 16; x++)
                 dark[y * width + x] = Math.Clamp((ground - Brightness(pixels, y * width + x)) / MathF.Max(ground - 0.2f, 0.1f), 0f, 1f);
         }
+        return dark;
+    }
 
+    // dark: how much of each pixel is sign, 0 to 1.
+    private JobSigns(float[] dark, int width, int height)
+    {
         int w = width * Fine, h = height * Fine;
         var large = new bool[w * h];
         int left = w, top = h, right = -1, bottom = -1;
