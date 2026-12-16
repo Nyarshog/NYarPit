@@ -86,6 +86,8 @@ public sealed class Plugin : IDalamudPlugin
     public WindowSkin WindowSkin { get; init; }
     public ChatSkin ChatSkin { get; init; }
     public MenuSkin MenuSkin { get; init; }
+    public ScenarioSkin ScenarioSkin { get; init; }
+    public ClickMenuSkin ClickMenuSkin { get; init; }
     public BagSpeedTest BagSpeedTest { get; init; }
     public HotbarLayout HotbarLayout { get; init; }
 
@@ -114,6 +116,8 @@ public sealed class Plugin : IDalamudPlugin
         WindowSkin = new WindowSkin(this);
         ChatSkin = new ChatSkin(this);
         MenuSkin = new MenuSkin(this);
+        ScenarioSkin = new ScenarioSkin(this);
+        ClickMenuSkin = new ClickMenuSkin(this);
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
         CostHider = new CostHider(this);
         OverlayWindows = new OverlayWindows();
@@ -231,6 +235,8 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => WindowSkin.Dispose(), "game windows");
         RunOnMainThread(() => ChatSkin.Dispose(), "chat");
         RunOnMainThread(() => MenuSkin.Dispose(), "main menu");
+        RunOnMainThread(() => ScenarioSkin.Dispose(), "main scenario");
+        RunOnMainThread(() => ClickMenuSkin.Dispose(), "click menus");
         RunOnMainThread(() => JobIconWindows.Dispose(), "job icons in game windows");
         RunOnMainThread(() => HotbarLayout.Dispose(), "hotbar places");
         RunOnMainThread(() => MinimapSkin.Dispose(), "minimap");

@@ -11,6 +11,7 @@ namespace SamplePlugin;
 public static class MenuSigns
 {
     public const int Count = 7; // the game's pictures 1 to 7
+    public const int Check = 8; // not on a button: the channel in use, in the chat's menu
     private const float Grid = 24f;
 
     // sign: 1 character, 2 duty, 3 logs, 4 travel, 5 party, 6 social, 7 system. 4 bytes per pixel: red, green, blue, alpha.
@@ -89,6 +90,9 @@ public static class MenuSigns
                 g.CompositingMode = CompositingMode.SourceOver;
                 Face(g, 10.8f, 10.4f, 12, false);
                 break;
+            case Check:
+                DrawCheck(g);
+                break;
             case 7: // XIV
                 using (var pen = new Pen(Color.White, 2.2f))
                 {
@@ -99,6 +103,12 @@ public static class MenuSigns
                 }
                 break;
         }
+    }
+
+    private static void DrawCheck(Graphics g)
+    {
+        using var pen = new Pen(Color.White, 3.4f);
+        g.DrawLines(pen, [new PointF(3, 12), new PointF(9.4f, 18.4f), new PointF(21, 5.6f)]);
     }
 
     private static void Face(Graphics g, float x, float y, float size, bool happy)

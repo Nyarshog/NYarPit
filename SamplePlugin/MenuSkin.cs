@@ -16,6 +16,7 @@ namespace SamplePlugin;
 public class MenuLook
 {
     public bool Enabled { get; set; } = true;
+    public SkinPlace Place { get; set; } = new();
     public int Border { get; set; } = 1;
     public int Gap { get; set; } = 0; // 0: side by side, sharing a line like the chat's boxes
     public int SignPercent { get; set; } = 68; // of a button
@@ -51,11 +52,20 @@ public sealed unsafe class MenuSkin : IDisposable
     private readonly Entry[] entries = [new(), new(), new(), new(), new(), new(), new()];
     private readonly HashSet<nint> replaced = [], hidden = [];
     private readonly HashSet<string> loggedErrors = [];
+    private readonly WindowPlacer placer = new();
     private OwnHolder? holder;
+
+    // Our boxes: the first starts 1 inside the window, and they are 30 apart. In the window's own units.
+    private static readonly Vector2 Corner = new(1f, 1f);
+    public static readonly Vector2 BoxesSize = new(210f, 30f);
+
+    // Not a setting: off again after a reload. TrackerMover draws the handle.
+    public bool Unlocked;
 
     public MenuSkin(Plugin plugin)
     {
         this.plugin = plugin;
+        Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreUpdate, Window, OnBeforeUpdate);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, Window, OnWindow);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, Window, OnWindow);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, Window, OnClosing);
@@ -66,6 +76,7 @@ public sealed unsafe class MenuSkin : IDisposable
     public void Dispose()
     {
         Plugin.Framework.Update -= OnUpdate;
+        Plugin.AddonLifecycle.UnregisterListener(OnBeforeUpdate);
         Plugin.AddonLifecycle.UnregisterListener(OnWindow);
         Plugin.AddonLifecycle.UnregisterListener(OnClosing);
         PutBack();
@@ -78,7 +89,7 @@ public sealed unsafe class MenuSkin : IDisposable
         var look = plugin.Configuration.ReskinMainMenu;
         if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
         {
-            if (holder != null || hidden.Count > 0)
+            if (holder != null || hidden.Count > 0 || placer.Moved)
                 PutBack();
             return;
         }
@@ -225,6 +236,23 @@ public sealed unsafe class MenuSkin : IDisposable
         }
     }
 
+    // Before the game works out where everything is on screen.
+    private void OnBeforeUpdate(AddonEvent type, AddonArgs args)
+    {
+        var look = plugin.Configuration.ReskinMainMenu;
+        if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
+            return; // OnUpdate puts it back
+        try
+        {
+            if (placer.Apply((AtkUnitBase*)args.Addon.Address, look.Place, Corner))
+                plugin.Configuration.Save();
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "MenuSkin: moving the window failed.");
+        }
+    }
+
     // After the game's update (which works out Alpha_2 again) and right before drawing.
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
@@ -249,6 +277,7 @@ public sealed unsafe class MenuSkin : IDisposable
     {
         replaced.Clear();
         hidden.Clear();
+        placer.Forget();
         Remove();
     }
 
@@ -257,7 +286,8 @@ public sealed unsafe class MenuSkin : IDisposable
         replaced.Clear();
         try
         {
-            var addon = hidden.Count == 0 ? null : Addon();
+            var addon = hidden.Count == 0 && !placer.Moved ? null : Addon();
+            placer.PutBack(addon);
             if (addon != null)
                 BagSkin.HideGamePieces(&addon->UldManager, replaced, hidden, 0);
         }

@@ -366,8 +366,16 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
 - All windows are found in `AllLoadedUnitsList` each frame, visible ones only. Listeners are added per window name the first time one is seen. Writes ONLY `Alpha_2` of the replaced pieces. ASSUMED: the golden frame is visible only on the window in use.
 - `Skip` = windows that keep the game's look (ticked in the tab). The X settings were copied once from the bags (`MakeWindows`, flag `ReskinWindowsMade`).
 
-## Main Menu (2026-12-16, NOT yet verified in game)
-- Reskin > Main Menu, `MenuSkin.cs`, settings `ReskinMainMenu` (`MenuLook`), UI `Windows\Tabs\MainMenuTab.cs`. Window `_MainCommand` (`MainCommand.uld`): buttons #2 to #8 (picture #5, green "something new" dot #3), shadows #9 to #15. Boxes share a line like the chat's, or have a gap.
+## Reskin > Misc. (2026-12-16)
+- The simple reskins, each in a fold with its own switch (`Windows\Tabs\ReskinMiscTab.cs`). New simple ones go here.
+- `SkinBoxes.cs`: boxes, texts and signs of ours in one game window, in whole screen pixels, and hiding the game's (`Alpha_2` only). Use it for new ones; the chat has its own older version.
+- FREEZE (2026-12-16, first version of Click Menus): never add own pieces while looping over a window's `NodeList`. Every attached piece goes into that same list, so the loop never ends and the game hangs. Find everything first, then add (`RowsOf`).
+- Owner's rule (2026-12-16): everything in Misc. that Edit HUD can move gets its own X/Y and scale, and Edit HUD has no hold on it while its switch is on. `WindowPlacer.cs` + `SkinPlace` (`Place` in the look), like the minimap: X, Y and scale of the window's top piece in PreUpdate, never the window's own values; starts from the game's place (`Filled`). X/Y = top left corner of OUR boxes from the middle of the screen. Main Menu and Main Scenario have it (NOT yet verified in game; to check: where the main menu's lists open).
+- Main Scenario (works in game): `ScenarioSkin.cs`, settings `ReskinScenario`. Window `ScenarioTree`. The meteor is lifted from the game's picture as a flat sign; the meteor with a number in it (#4) and the balloon #10 keep the game's look (owner has finished the main scenario, so never seen in game). The white bar under the name (nodes 1000003xx) is another plugin's.
+- Click Menus (work in game; the chat's channel menu, a drop down inside `ChatLog` and not a window, added after, NOT yet verified): `ClickMenuSkin.cs`, settings `ReskinClickMenus`. Windows `ContextMenu`, `AddonContextSub`, `AddonContextMenuTitle` (names from the program file). Lines with colors or symbols (other plugins') keep the game's text. `ContextIconMenu` is not done. While a menu is closed our pieces are hidden and the game's stay hidden, so opening one shows neither old lines nor the game's look.
+
+## Main Menu (2026-12-16, works in game and committed by the owner)
+- Reskin > Misc. > Main Menu, `MenuSkin.cs`, settings `ReskinMainMenu` (`MenuLook`), UI `Windows\Tabs\ReskinMiscTab.cs`. Window `_MainCommand` (`MainCommand.uld`): buttons #2 to #8 (picture #5, green "something new" dot #3), shadows #9 to #15. Boxes share a line like the chat's, or have a gap.
 - `MenuSigns.cs`: seven flat signs of our own, drawn after the game's shapes (its golden pictures are too shiny to lift a sign from).
 
 ## Chat (2026-12-16, works in game and committed by the owner)

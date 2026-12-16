@@ -23,6 +23,18 @@ public sealed class TrackerMover(Plugin plugin)
         DrawMinimap();
         DrawCurrency();
         DrawMeter();
+        var config = plugin.Configuration;
+        DrawSkin("mainMenu", plugin.MenuSkin.Unlocked && config.ReskinMainMenu.Enabled, config.ReskinMainMenu.Place, MenuSkin.BoxesSize);
+        DrawSkin("scenario", plugin.ScenarioSkin.Unlocked && config.ReskinScenario.Enabled, config.ReskinScenario.Place, ScenarioSkin.BoxesSize);
+    }
+
+    // Reskin > Misc.
+    private void DrawSkin(string id, bool unlocked, SkinPlace place, Vector2 size)
+    {
+        if (!unlocked || !plugin.Configuration.ReskinEnabled || !place.Filled)
+            return;
+        size *= place.Size();
+        Handle(id, "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + new Vector2(place.X, place.Y) + size / 2f, size, FrameColor, (x, y) => { place.X += x; place.Y += y; });
     }
 
     private void DrawMeter()
