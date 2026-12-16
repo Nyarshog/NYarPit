@@ -65,7 +65,7 @@ public partial class MainWindow : Window, IDisposable
             return;
         }
 
-        string[] mainTabs = { "Hotbars", "Unit Frames", "Auras", "Nameplates", "Trackers", "Misc.", "Profiles" };
+        string[] mainTabs = { "Hotbars", "Unit Frames", "Auras", "Nameplates", "Trackers", "Reskin", "Misc.", "Profiles" };
         string[] toolTabs = { "Inspector", "Lab" };
         var spacerLabel = RightEdgeSpacer(mainTabs, toolTabs);
 
@@ -96,6 +96,11 @@ public partial class MainWindow : Window, IDisposable
         if (ImGui.BeginTabItem("Trackers"))
         {
             DrawTrackers(currentJob);
+            ImGui.EndTabItem();
+        }
+        if (ImGui.BeginTabItem("Reskin"))
+        {
+            DrawReskin();
             ImGui.EndTabItem();
         }
         if (ImGui.BeginTabItem("Misc."))

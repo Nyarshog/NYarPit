@@ -203,7 +203,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             }
 
             var ours = Ours.None;
-            if (UpdateSwipe(entry, slot, component, holder, config.CooldownSwipe))
+            if (UpdateSwipe(entry, slot, component, holder, config.CooldownSwipe, plugin.HotbarReskin.ReplacesFrame(key.Hotbar, key.Slot)))
                 ours |= Ours.Swipe;
 
             if (config.CooldownText.Enabled)
@@ -238,7 +238,8 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     }
 
     // True = the game's sweep and ring are replaced on this button.
-    private bool UpdateSwipe(Entry entry, RaptureHotbarModule.HotbarSlot* slot, AtkComponentBase* component, AtkResNode* holder, CooldownSwipeLook look)
+    // ownFrame: the slot has the border of our reskin, so the copy of the game's frame stays off.
+    private bool UpdateSwipe(Entry entry, RaptureHotbarModule.HotbarSlot* slot, AtkComponentBase* component, AtkResNode* holder, CooldownSwipeLook look, bool ownFrame)
     {
         Timer? blocking = null, recharge = null;
         var spent = false;
@@ -254,7 +255,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             // Actions: we know there is no cooldown. Anything else: we may just not be able to read it, so the game's stays.
             var ours = known && slot->ApparentSlotType == RaptureHotbarModule.HotbarSlotType.Action;
             // The game's sweep can last a moment longer than the timer: keep the border until the game's is back.
-            UpdateFrame(entry, component, ours, false);
+            UpdateFrame(entry, component, ours && !ownFrame, false);
             return ours;
         }
 
@@ -289,7 +290,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
                 entry.Icon.Size = size;
         }
         entry.Icon.IsVisible = bright;
-        UpdateFrame(entry, component, true, blocking != null);
+        UpdateFrame(entry, component, !ownFrame, blocking != null);
 
         // With charges left, only the edge shows the next charge (and the GCD, if it runs, covers without an edge).
         if (blocking is { } covered)

@@ -174,6 +174,10 @@ public class Configuration : IPluginConfiguration
         _ => UnitFramePlayer,
     };
 
+    // Reskin: our own look for parts of the game's interface.
+    public bool ReskinEnabled { get; set; } = true;
+    public HotbarSkin ReskinHotbar { get; set; } = new();
+
     // Misc. tab: the module switch, and actions on the character under the mouse (MouseoverCast).
     public bool MiscEnabled { get; set; } = true;
     public bool MiscMouseoverCast { get; set; } = false;

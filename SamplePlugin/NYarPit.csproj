@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="DefaultSettings.json" LogicalName="DefaultSettings.json" />
+    <EmbeddedResource Include="HotbarSkin.png" LogicalName="HotbarSkin.png" />
   </ItemGroup>
 
   <ItemGroup>

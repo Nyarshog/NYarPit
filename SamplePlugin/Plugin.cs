@@ -72,6 +72,7 @@ public sealed class Plugin : IDalamudPlugin
     public UiSceneRecorder UiSceneRecorder { get; init; }
     public UiReloader UiReloader { get; init; }
     public HotbarCooldowns HotbarCooldowns { get; init; }
+    public HotbarReskin HotbarReskin { get; init; }
 
     // KamiToolKit (own native pieces) starts in the background. Nothing may use it before this task has finished.
     public static Task? KamiInit { get; private set; }
@@ -90,6 +91,7 @@ public sealed class Plugin : IDalamudPlugin
         NativeHighlight = new NativeHighlight(this);
         HotbarInspector = new HotbarInspector(this);
         HotbarBars = new HotbarBars(this); // after NativeHighlight: glows first each frame
+        HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
         CostHider = new CostHider(this);
         OverlayWindows = new OverlayWindows();
@@ -193,6 +195,7 @@ public sealed class Plugin : IDalamudPlugin
         // Put the cost numbers back (writes to game memory: main thread, early).
         RunOnMainThread(() => CostHider.Dispose(), "hidden resource costs");
         RunOnMainThread(() => HotbarCooldowns.Dispose(), "hotbar cooldowns");
+        RunOnMainThread(() => HotbarReskin.Dispose(), "hotbar reskin");
         RunOnMainThread(() => TooltipActionId.Dispose(), "tooltip action ID");
         RunOnMainThread(() => TargetArrowHider.Dispose(), "target arrow");
         RunOnMainThread(() => BossCastHider.Dispose(), "game's boss castbars");

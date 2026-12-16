@@ -21,6 +21,7 @@ public partial class MainWindow
     private bool loadHotbars;
     private bool loadTrackers;
     private bool loadMisc;
+    private bool loadReskin;
     private bool loadUnitFrames;
 
     private void DrawProfiles()
@@ -72,6 +73,8 @@ public partial class MainWindow
         ImGui.Checkbox("Misc.", ref loadMisc);
         ImGui.SameLine();
         ImGui.Checkbox("Unit Frames", ref loadUnitFrames);
+        ImGui.SameLine();
+        ImGui.Checkbox("Reskin", ref loadReskin);
 
         ImGui.TextColored(Cyan, profileMessage);
         ImGui.Separator();
@@ -93,11 +96,11 @@ public partial class MainWindow
     {
         using var id = ImRaii.PushId(isDefault ? "default" : profile.File);
 
-        using (ImRaii.Disabled(!loadNameplates && !loadHotbars && !loadTrackers && !loadMisc && !loadUnitFrames))
+        using (ImRaii.Disabled(!loadNameplates && !loadHotbars && !loadTrackers && !loadMisc && !loadUnitFrames && !loadReskin))
             if (ImGui.Button("Load"))
                 Try(() =>
                 {
-                    profiles!.Load(profile, plugin.Configuration, loadNameplates, loadHotbars, loadTrackers, loadMisc, loadUnitFrames);
+                    profiles!.Load(profile, plugin.Configuration, loadNameplates, loadHotbars, loadTrackers, loadMisc, loadUnitFrames, loadReskin);
                     return $"Loaded \"{profile.Name}\". Your settings from before are in Backups.";
                 });
 
