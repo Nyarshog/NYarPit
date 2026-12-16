@@ -74,6 +74,8 @@ public partial class MainWindow
             var made = new Tracker { GroupId = pickedGroup?.Id ?? picked?.GroupId ?? "" };
             config.Trackers.Add(made);
             pickedTracker = made.Id;
+            if (config.TrackerGroups.Find(g => g.Id == made.GroupId) is { } into)
+                into.Folded = false; // so you see it
             config.Save();
         }
         ImGui.SameLine();
@@ -88,7 +90,15 @@ public partial class MainWindow
 
         foreach (var group in config.TrackerGroups)
         {
+            if (ImGui.ArrowButton($"fold{group.Id}", group.Folded ? ImGuiDir.Right : ImGuiDir.Down))
+            {
+                group.Folded = !group.Folded;
+                config.Save();
+            }
+            ImGui.SameLine();
             ListRow(group.Id, group.Name, () => group.Enabled, v => group.Enabled = v, true, false);
+            if (group.Folded)
+                continue;
             using var indent = ImRaii.PushIndent();
             foreach (var tracker in config.Trackers.Where(t => t.GroupId == group.Id))
                 ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, !group.Enabled);

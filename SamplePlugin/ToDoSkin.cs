@@ -45,6 +45,9 @@ public class DutyListLook
 // behind the game's pieces, so a sign or text of the game stays in front. A bar's value is the ScaleX of its fill (read in the
 // game's program file).
 //
+// NEVER put a piece of ours in this window: that crashed the game (CopiedLines). Ours are in KamiToolKit's overlay window, in screen
+// pixels, behind everything.
+//
 // The game makes a line for each quest, objective, timer... as a copy of one of its templates #2 to #12, and every template holds
 // a left and a right aligned form of its text. So the texts are looked up each frame instead of by number.
 //
@@ -57,6 +60,7 @@ public sealed unsafe class ToDoSkin : IDisposable
 
     private const string Window = "_ToDoList";
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
+    private static readonly string[] OverlayNames = ["NamePlate", "KTK_Overlay_Back", "KTK_Overlay_Middle", "KTK_Overlay_Higher", "KTK_Overlay_Front"];
     private const int NewTextsPerFrame = 3;
     private const int MostTries = 3;
     private const uint ButtonKind = 12, LongBarKind = 11;
@@ -66,7 +70,8 @@ public sealed unsafe class ToDoSkin : IDisposable
 
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();
-    private readonly SkinBoxes boxes, behind; // in front of the game's pieces: texts; behind them: button and bars
+    private readonly SkinBoxes boxes, behind; // texts; behind them: button and bars
+    private TrackerNode? holder; // of both
     private readonly WindowPlacer placer = new();
     private readonly Dictionary<string, Words> known = [];
     private readonly HashSet<string> loggedErrors = [];
@@ -84,6 +89,9 @@ public sealed unsafe class ToDoSkin : IDisposable
         this.plugin = plugin;
         boxes = new SkinBoxes(texts);
         behind = new SkinBoxes(texts);
+        // Registered before KamiToolKit's own listeners (made later), so our pieces are gone before its windows are.
+        foreach (var name in OverlayNames)
+            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, name, OnOverlayClosing);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreRequestedUpdate, Window, OnListChanging);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, Window, OnListChanged);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreUpdate, Window, OnBeforeUpdate);
@@ -97,6 +105,7 @@ public sealed unsafe class ToDoSkin : IDisposable
     public void Dispose()
     {
         Plugin.Framework.Update -= OnUpdate;
+        Plugin.AddonLifecycle.UnregisterListener(OnOverlayClosing);
         Plugin.AddonLifecycle.UnregisterListener(OnListChanging);
         Plugin.AddonLifecycle.UnregisterListener(OnListChanged);
         Plugin.AddonLifecycle.UnregisterListener(OnBeforeUpdate);
@@ -118,8 +127,12 @@ public sealed unsafe class ToDoSkin : IDisposable
             PutBack(addon);
             return;
         }
-        if (addon == null || !addon->IsVisible || !addon->IsReady)
+        if (addon == null || !addon->IsReady || !addon->IsVisible || !SkinBoxes.IsShown(addon->RootNode))
+        {
+            if (holder != null)
+                holder.IsVisible = false;
             return;
+        }
         try
         {
             texts.NewFrame(NewTextsPerFrame);
@@ -130,17 +143,28 @@ public sealed unsafe class ToDoSkin : IDisposable
             LogOnce(ex, "ToDoSkin failed.");
             boxes.PutBack(addon);
             behind.PutBack(addon);
+            RemoveHolder();
         }
     }
 
     private void Update(AtkUnitBase* addon, DutyListLook look)
     {
         var root = addon->RootNode;
-        if (PixelSpace.Of(root) is not { } at)
+        if (PixelSpace.Of(root) is not { } window || plugin.OverlayWindows.Failed || Plugin.ObjectTable.LocalPlayer == null)
             return;
+        if (holder == null)
+        {
+            holder = new TrackerNode(OverlayLayer.BehindUserInterface) { Size = new Vector2(Wide, 80f) };
+            plugin.OverlayWindows.Add(holder);
+        }
+        holder.IsVisible = true;
+        // As soon as KamiToolKit's window is ready.
+        var ours = (AtkResNode*)holder.Node;
+        if (ours == null || ours->ParentNode == null || PixelSpace.Of(ours) is not { } at)
+            return;
+        var zoom = window.Scale.Y; // how large the game's window is drawn
         BoxesSize = new Vector2(Wide, Math.Max((int)root->Height, 30));
 
-        // All found first: our own pieces go into the same lists.
         var found = new List<(string Id, nint Text)>();
         Find(&addon->UldManager, "", 0, found);
         var parts = new List<(string Id, uint Kind, nint Part)>();
@@ -151,16 +175,16 @@ public sealed unsafe class ToDoSkin : IDisposable
         if (found.Count > 0 && loggedErrors.Add("pieces"))
             Plugin.Log.Information($"ToDoSkin: right {((AddonToDoList*)addon)->RightAligned}, pieces: {SkinBoxes.PiecesOf(&addon->UldManager)}");
 
-        boxes.Begin(root, NodePosition.AsLastChild); // in front of the bars that have a number on them
+        boxes.Begin(ours, NodePosition.AsLastChild);
         foreach (var (id, text) in found)
-            PutText(at, id, (AtkTextNode*)text, root, look);
-        behind.Begin(root, NodePosition.AsFirstChild);
+            PutText(at, id, (AtkTextNode*)text, zoom, look);
+        behind.Begin(ours, NodePosition.AsFirstChild);
         foreach (var (id, kind, part) in parts)
         {
             if (kind == ButtonKind)
                 PutButton(at, id, (AtkComponentBase*)part, look);
             else
-                PutBar(at, id, kind, (AtkComponentBase*)part, look);
+                PutBar(at, id, kind, (AtkComponentBase*)part, zoom, look);
         }
         boxes.End();
         behind.End();
@@ -205,14 +229,14 @@ public sealed unsafe class ToDoSkin : IDisposable
             Replace(&part->UldManager, number);
     }
 
-    private void PutBar(PixelSpace at, string id, uint kind, AtkComponentBase* row, DutyListLook look)
+    private void PutBar(PixelSpace at, string id, uint kind, AtkComponentBase* row, float zoom, DutyListLook look)
     {
         var fill = NodeLab.FindNode(&row->UldManager, 2);
         var frame = NodeLab.FindNode(&row->UldManager, kind == LongBarKind ? 4u : 3u);
         if (fill == null || frame == null || fill->Type != NodeType.NineGrid || frame->Type != NodeType.NineGrid || !SkinBoxes.IsShown(frame) || BoxOf(frame) is not { } place)
             return;
         var border = Math.Clamp(look.Border, 0, 4);
-        var tall = Math.Max(2 * border + 1, (int)MathF.Round(Math.Clamp(look.BarHeight, 4, 30) * at.Scale.Y));
+        var tall = Math.Max(2 * border + 1, (int)MathF.Round(Math.Clamp(look.BarHeight, 4, 30) * zoom));
         var top = (place.Top + place.Bottom - tall) / 2;
         var box = new PixelBox(place.Left, top, place.Right, top + tall);
         var part = fill->IsVisible() ? Math.Clamp(fill->ScaleX, 0f, 1f) : 0f;
@@ -226,7 +250,7 @@ public sealed unsafe class ToDoSkin : IDisposable
             return; // the game's own number is on those, and is in our font already
         var percent = (int)MathF.Round(part * 100f);
         var words = (look.BarNumber ? NumberOf(percent) : null) ?? (look.BarPercent ? $"{percent}%" : "");
-        boxes.Label(at, id + " number", words, box, look.BarTextSize, look.Font, look.Bold, Vector4.One, PixelTint.None, 0f, AlignmentType.Center, look.OutlineColor);
+        boxes.Label(at, id + " number", words, box, (int)MathF.Round(look.BarTextSize * zoom), look.Font, look.Bold, Vector4.One, PixelTint.None, 0f, AlignmentType.Center, look.OutlineColor);
     }
 
     private void Replace(AtkUldManager* manager, uint number)
@@ -268,7 +292,7 @@ public sealed unsafe class ToDoSkin : IDisposable
         }
     }
 
-    private void PutText(PixelSpace at, string id, AtkTextNode* text, AtkResNode* root, DutyListLook look)
+    private void PutText(PixelSpace at, string id, AtkTextNode* text, float zoom, DutyListLook look)
     {
         var node = &text->AtkResNode;
         var scale = new Vector2(node->Transform.M11, node->Transform.M22);
@@ -293,8 +317,8 @@ public sealed unsafe class ToDoSkin : IDisposable
             right += Wide * scale.X;
         var top = node->ScreenY + (height switch { 0 => 0f, 1 => (tall - step * lines.Length) / 2f, _ => tall - step * lines.Length });
 
-        var size = (int)MathF.Round(text->FontSize * Math.Clamp(look.TextSize, 50, 200) / 100f);
-        var tint = PixelTint.Of(node, root);
+        var size = (int)MathF.Round(text->FontSize * Math.Clamp(look.TextSize, 50, 200) / 100f * zoom);
+        var tint = PixelTint.Of(node, null); // with the whole window's: ours are not inside it
         var all = true;
         for (var i = 0; i < lines.Length; i++)
         {
@@ -413,6 +437,24 @@ public sealed unsafe class ToDoSkin : IDisposable
         }
     }
 
+    private void OnOverlayClosing(AddonEvent type, AddonArgs args) => PutBack(Addon());
+
+    private void RemoveHolder()
+    {
+        if (holder == null)
+            return;
+        var old = holder;
+        holder = null;
+        try
+        {
+            plugin.OverlayWindows.Remove(old);
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "ToDoSkin: removing our pieces failed.");
+        }
+    }
+
     // The game is about to take the window apart.
     private void OnClosing(AddonEvent type, AddonArgs args)
     {
@@ -429,6 +471,7 @@ public sealed unsafe class ToDoSkin : IDisposable
             placer.PutBack(addon);
             boxes.PutBack(addon);
             behind.PutBack(addon);
+            RemoveHolder();
             known.Clear();
             if (turned)
             {

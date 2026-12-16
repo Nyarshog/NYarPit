@@ -102,7 +102,7 @@ public sealed unsafe class WindowSkin : IDisposable
         Plugin.Framework.Update -= OnUpdate;
         Plugin.AddonLifecycle.UnregisterListener(OnWindow);
         Plugin.AddonLifecycle.UnregisterListener(OnClosing);
-        RemoveAll();
+        RemoveAll(true);
     }
 
     private static AtkUnitManager* Manager()
@@ -134,6 +134,8 @@ public sealed unsafe class WindowSkin : IDisposable
             for (var i = 0; i < count; i++)
             {
                 var addon = units[i].Value;
+                if (addon != null && addon->IsVisible && addon->IsReady)
+                    CopiedLines.Report(addon);
                 // Closed windows that stay in memory keep our pieces: opening them again shows ours at once.
                 if (addon == null || addon->WindowNode == null || !addon->IsVisible || !addon->IsReady)
                     continue;
@@ -168,7 +170,8 @@ public sealed unsafe class WindowSkin : IDisposable
         }
         if (entry == null)
         {
-            if (newLeft-- <= 0)
+            // Adding pieces now could crash the game: it keeps its own look.
+            if (CopiedLines.Unsafe(addon) || newLeft-- <= 0)
                 return;
             // Before anything of ours goes in: we must hear about it when the game takes this window apart.
             if (listening.Add(name))
@@ -183,10 +186,11 @@ public sealed unsafe class WindowSkin : IDisposable
         try
         {
             var wanted = !look.Skip.Contains(name);
-            entry.FrameOn = wanted && look.Frame && parts.Grid != null && UpdateFrame(entry, parts, look);
+            var canAdd = !CopiedLines.Unsafe(addon);
+            entry.FrameOn = wanted && look.Frame && (canAdd || entry.Frame[^1] != null) && parts.Grid != null && UpdateFrame(entry, parts, look);
             if (!entry.FrameOn)
                 HideFrame(entry);
-            entry.CrossOn = wanted && look.Close && parts.HasCross && UpdateCross(entry, parts.Cross, under, look);
+            entry.CrossOn = wanted && look.Close && (canAdd || entry.Cross != null) && parts.HasCross && UpdateCross(entry, parts.Cross, under, look);
             if (!entry.CrossOn && entry.Cross is { Gone: false })
                 entry.Cross.IsVisible = false;
         }
@@ -432,10 +436,12 @@ public sealed unsafe class WindowSkin : IDisposable
     private void OnClosing(AddonEvent type, AddonArgs args) => Remove(args.Addon.Address);
 
     // Every window that is still there gets the game's pieces back.
-    private void RemoveAll()
+    // Ours stay, hidden, where removing them could crash the game (CopiedLines), except when the plugin unloads.
+    private void RemoveAll(bool unloading = false)
     {
         if (entries.Count == 0)
             return;
+        var keep = new HashSet<nint>();
         try
         {
             var manager = Manager();
@@ -450,6 +456,12 @@ public sealed unsafe class WindowSkin : IDisposable
                         continue;
                     entry.FrameOn = entry.CrossOn = false;
                     HideGamePieces(addon, entry);
+                    if (unloading || !CopiedLines.Unsafe(addon))
+                        continue;
+                    keep.Add((nint)addon);
+                    HideFrame(entry);
+                    if (entry.Cross is { Gone: false })
+                        entry.Cross.IsVisible = false;
                 }
             }
         }
@@ -457,7 +469,7 @@ public sealed unsafe class WindowSkin : IDisposable
         {
             LogOnce(ex, "WindowSkin: putting the game's pieces back failed.");
         }
-        foreach (var key in entries.Keys.ToList())
+        foreach (var key in entries.Keys.Where(k => !keep.Contains(k)).ToList())
             Remove(key);
     }
 

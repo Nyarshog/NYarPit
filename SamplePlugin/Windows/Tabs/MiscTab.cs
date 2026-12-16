@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
 namespace SamplePlugin.Windows;
@@ -29,7 +30,30 @@ public partial class MainWindow
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.Spacing();
+        if (ElementFold("Boss castbars", () => config.MiscBossCasts.Enabled, v => config.MiscBossCasts.Enabled = v, () => DrawBossCasts(config.MiscBossCasts)))
+            config.Save();
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
         DrawUiReload();
+    }
+
+    // BossCastbars.cs
+    private bool DrawBossCasts(BossCastLook look)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var bars = plugin.BossCastbars;
+        ImGui.TextDisabled("One castbar for each boss that is casting. Bosses are the enemies that get a big castbar from the game.");
+        ImGui.Checkbox("Unlock position", ref bars.Unlocked);
+        Tip("Shows test casts, and the first one can be dragged with the mouse. Off again when this window closes.");
+        var changed = Choice("Grow downward", false, () => look.Upward, v => look.Upward = v);
+        ImGui.SameLine();
+        changed |= Choice("Grow upward", true, () => look.Upward, v => look.Upward = v);
+        Tip("Where the next one goes. The first one stays where it is.");
+        changed |= SliderInt("Gap", () => look.Gap, v => look.Gap = Math.Clamp(v, -1, 200), -1, 50, scale);
+        changed |= SliderInt("Shading (%)", () => look.ShadePercent, v => look.ShadePercent = Math.Clamp(v, 0, 100), 0, 100, scale);
+        return changed | DrawCastbar(look.Castbar, () => bars.Test, v => bars.Test = v, "(three at once)", 2000, 1200, 1000);
     }
 
     private void DrawMouseoverNotes()

@@ -23,10 +23,10 @@ public static class CastReader
     }
 
     // Made-up casts for setting up the look: one that cannot be interrupted, then one that can, over and over.
-    public static ShownCast ReadTest()
+    public static ShownCast ReadTest(float secondsAhead = 0f)
     {
         const float Total = 5f;
-        var time = Environment.TickCount64 / 1000f % (2 * Total);
+        var time = (float)((Environment.TickCount64 / 1000.0 + secondsAhead) % (2 * Total));
         return time < Total
             ? new ShownCast("Test Cast", time, Total, false)
             : new ShownCast("Interruptible Test Cast", time - Total, Total, true);

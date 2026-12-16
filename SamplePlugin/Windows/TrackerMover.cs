@@ -23,6 +23,7 @@ public sealed class TrackerMover(Plugin plugin)
         DrawMinimap();
         DrawCurrency();
         DrawMeter();
+        DrawBossCasts();
         var config = plugin.Configuration;
         DrawSkin("mainMenu", plugin.MenuSkin.Unlocked && config.ReskinMainMenu.Enabled, config.ReskinMainMenu.Place, MenuSkin.BoxesSize * config.ReskinMainMenu.Place.Size(), Vector2.Zero);
         DrawSkin("scenario", plugin.ScenarioSkin.Unlocked && config.ReskinScenario.Enabled, config.ReskinScenario.Place, ScenarioSkin.BoxesSize * config.ReskinScenario.Place.Size(), Vector2.Zero);
@@ -36,6 +37,16 @@ public sealed class TrackerMover(Plugin plugin)
         if (!unlocked || !plugin.Configuration.ReskinEnabled || !place.Filled || size.X < 1f || size.Y < 1f)
             return;
         Handle(id, "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + new Vector2(place.X, place.Y) + size * (new Vector2(0.5f) - corner), size, FrameColor, (x, y) => { place.X += x; place.Y += y; });
+    }
+
+    // The first one: the others follow it.
+    private void DrawBossCasts()
+    {
+        var config = plugin.Configuration;
+        var look = config.MiscBossCasts;
+        if (!plugin.BossCastbars.Unlocked || !config.MiscEnabled || !look.Enabled)
+            return;
+        Handle("bossCasts", "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + look.PlaceOf(0), UnitCastbar.SizeOf(look.Castbar), FrameColor, (x, y) => { look.Castbar.X += x; look.Castbar.Y += y; });
     }
 
     private void DrawMeter()

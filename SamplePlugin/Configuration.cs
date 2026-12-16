@@ -215,6 +215,7 @@ public class Configuration : IPluginConfiguration
     // Misc. tab: the module switch, and actions on the character under the mouse (MouseoverCast).
     public bool MiscEnabled { get; set; } = true;
     public bool MiscMouseoverCast { get; set; } = false;
+    public BossCastLook MiscBossCasts { get; set; } = new(); // BossCastbars
 
     // Misc.: the plugins (internal names) that are off while the game's UI is reloaded (UiReloader). An array: a saved list would be added to the default.
     public string[] MiscReloadPlugins { get; set; } = ["WayneQoLBar"];

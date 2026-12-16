@@ -189,7 +189,7 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
         var most = box.W / at.Scale.X - 2f * gap;
         var shown = shortened.TryGetValue(id, out var cut) && cut.Words == words && cut.Most == most ? cut.Shown : words;
         var width = texts.Update(text, at.In(box.Left, box.Top) + new Vector2(gap, 0f), new Vector2(most, box.H / at.Scale.Y), 1f, alignment, shown,
-            Math.Clamp(size, 6, 30), font, bold, color, outline ?? new Vector4(0f, 0f, 0f, 1f));
+            Math.Clamp(size, 6, 64), font, bold, color, outline ?? new Vector4(0f, 0f, 0f, 1f));
         if (width <= 0f)
             return 0f;
         said[id] = words;

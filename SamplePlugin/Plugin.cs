@@ -66,6 +66,7 @@ public sealed class Plugin : IDalamudPlugin
     public HotbarBars HotbarBars { get; init; }
     public OverlayWindows OverlayWindows { get; init; }
     public Trackers Trackers { get; init; }
+    public BossCastbars BossCastbars { get; init; }
     public UnitFrames UnitFrames { get; init; }
     public LimitBreakBars LimitBreakBars { get; init; }
     public CurrencyDisplay CurrencyDisplay { get; init; }
@@ -89,6 +90,7 @@ public sealed class Plugin : IDalamudPlugin
     public ScenarioSkin ScenarioSkin { get; init; }
     public ClickMenuSkin ClickMenuSkin { get; init; }
     public ToDoSkin ToDoSkin { get; init; }
+    public CopiedLines CopiedLines { get; init; }
     public BagSpeedTest BagSpeedTest { get; init; }
     public HotbarLayout HotbarLayout { get; init; }
 
@@ -100,6 +102,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? Configuration.FirstStart();
         Configuration.EnsureDefaults();
+        CopiedLines = new CopiedLines(); // before anything puts pieces in the game's windows
         RuleEngine = new RuleEngine(Configuration);
         HotbarGlow = new HotbarGlow(this);
         GlowPieces = new GlowPieces();
@@ -119,12 +122,13 @@ public sealed class Plugin : IDalamudPlugin
         MenuSkin = new MenuSkin(this);
         ScenarioSkin = new ScenarioSkin(this);
         ClickMenuSkin = new ClickMenuSkin(this);
-        ToDoSkin = new ToDoSkin(this);
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
         CostHider = new CostHider(this);
         OverlayWindows = new OverlayWindows();
+        ToDoSkin = new ToDoSkin(this); // in the overlay windows
         Trackers = new Trackers(this);
         UnitFrames = new UnitFrames(this);
+        BossCastbars = new BossCastbars(this);
         LimitBreakBars = new LimitBreakBars(this);
         CurrencyDisplay = new CurrencyDisplay(this);
         MinimapSkin = new MinimapSkin(this);
@@ -256,6 +260,7 @@ public sealed class Plugin : IDalamudPlugin
             LimitBreakBars.Dispose();
             MeterBars.Dispose();
             UnitFrames.Dispose();
+            BossCastbars.Dispose();
             JobIcons.Dispose();
             Trackers.Dispose();
             OverlayWindows.Dispose();
@@ -266,6 +271,8 @@ public sealed class Plugin : IDalamudPlugin
             if (KamiReady)
                 KamiToolKitLibrary.Dispose();
         }, "own glow pieces");
+        // The one hook that goes last: removing our pieces above still needs it.
+        RunOnMainThread(() => CopiedLines.Dispose(), "copied lines repair");
 
         TooltipInspector.Dispose();
         UiSceneRecorder.Dispose();

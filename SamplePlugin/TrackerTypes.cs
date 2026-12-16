@@ -22,6 +22,7 @@ public class TrackerGroup
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Name { get; set; } = "New group";
     public bool Enabled { get; set; } = true;
+    public bool Folded { get; set; } = false; // in the list of the settings window
     // Job abbreviation; "" = every job. Comes on top of each tracker's own job.
     public string Job { get; set; } = "";
     // From the middle of the screen, in pixels.
