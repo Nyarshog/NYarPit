@@ -67,6 +67,7 @@ public sealed class Plugin : IDalamudPlugin
     public OverlayWindows OverlayWindows { get; init; }
     public Trackers Trackers { get; init; }
     public UnitFrames UnitFrames { get; init; }
+    public LimitBreakBars LimitBreakBars { get; init; }
     public GameFramesHider GameFramesHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
     public StatusInfoInspector StatusInfoInspector { get; init; }
@@ -101,7 +102,8 @@ public sealed class Plugin : IDalamudPlugin
         OverlayWindows = new OverlayWindows();
         Trackers = new Trackers(this);
         UnitFrames = new UnitFrames(this);
-        GameFramesHider = new GameFramesHider(this);
+        LimitBreakBars = new LimitBreakBars(this);
+        GameFramesHider = new GameFramesHider(this); // after UnitFrames and LimitBreakBars, which it asks
         MouseoverCast = new MouseoverCast(this);
         StatusInfoInspector = new StatusInfoInspector();
         UiSceneRecorder = new UiSceneRecorder();
@@ -212,6 +214,7 @@ public sealed class Plugin : IDalamudPlugin
         // Our own native pieces next: remove them, then shut KamiToolKit down. Both must run on the game's main thread.
         RunOnMainThread(() =>
         {
+            LimitBreakBars.Dispose();
             UnitFrames.Dispose();
             Trackers.Dispose();
             OverlayWindows.Dispose();

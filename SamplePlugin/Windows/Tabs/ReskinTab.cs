@@ -33,6 +33,15 @@ public partial class MainWindow
         }
         foreach (var name in new[] { "Minimap", "Limit Break", "Currency", "Bags" })
         {
+            if (name == "Limit Break")
+            {
+                if (!ImGui.BeginTabItem(name))
+                    continue;
+                if (DrawLimitBreak(config.ReskinLimitBreak))
+                    config.Save();
+                ImGui.EndTabItem();
+                continue;
+            }
             if (!ImGui.BeginTabItem(name))
                 continue;
             ImGui.TextDisabled("Nothing here yet.");
@@ -53,6 +62,62 @@ public partial class MainWindow
             ImGui.EndTabItem();
         }
         ImGui.EndTabBar();
+    }
+
+    private static readonly string[] LimitBreakGrowNames = ["Centered, side by side", "To the right", "To the left", "Centered, stacked", "Downward", "Upward"];
+    private static readonly string[] LimitBreakTextNames = ["Percent (73.5%)", "Amount (7,350)", "Amount and full (7,350 / 10,000)"];
+
+    private bool DrawLimitBreak(LimitBreakLook look)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var bars = plugin.LimitBreakBars;
+        ImGui.Spacing();
+        if (plugin.OverlayWindows.Failed)
+            ImGui.TextColored(Orange, "The limit break bars could not start, see /xllog.");
+        var changed = Checkbox("Enable", () => look.Enabled, v => look.Enabled = v);
+        using var off = ImRaii.Disabled(!look.Enabled);
+        changed |= Checkbox("Hide the game's limit break", () => look.HideGameBars, v => look.HideGameBars = v);
+        // Not settings: off again after a reload.
+        Checkbox("Show test limit break", () => bars.Test, v => bars.Test = v);
+        Tip("Three bars that fill up again and again.");
+        ImGui.SameLine();
+        Checkbox("Unlock position", () => bars.Unlocked, v => bars.Unlocked = v);
+        Tip("Shows the test bars, to drag with the mouse. Locked again when this window closes.");
+        ImGui.Spacing();
+
+        changed |= ElementFold("Position and size", null, null, () =>
+        {
+            var c = SliderInt("X", () => look.X, v => look.X = v, -2000, 2000, scale);
+            c |= SliderInt("Y", () => look.Y, v => look.Y = v, -1200, 1200, scale);
+            Tip("From the middle of the screen. Centered: the middle of all bars together. Otherwise: the middle of the first bar, which stays there.");
+            c |= SliderInt("Bar width", () => look.Width, v => look.Width = Math.Clamp(v, 10, 2000), 20, 600, scale);
+            c |= SliderInt("Bar height", () => look.Height, v => look.Height = Math.Clamp(v, 4, 400), 4, 100, scale);
+            c |= SliderInt("Spacing", () => look.Spacing, v => look.Spacing = Math.Clamp(v, -20, 1000), -1, 50, scale);
+            return c | Dropdown("Grow direction", LimitBreakGrowNames, () => look.Grow, v => look.Grow = v, scale);
+        });
+        changed |= ElementFold("Look", null, null, () =>
+        {
+            var c = SliderInt("Border", () => look.Border, v => look.Border = Math.Clamp(v, 0, 20), 0, 5, scale);
+            c |= SliderInt("Shading (%)", () => look.ShadePercent, v => look.ShadePercent = Math.Clamp(v, 0, 100), 0, 100, scale);
+            c |= Color("Filling", () => look.ChargingColor, v => look.ChargingColor = v);
+            ImGui.SameLine();
+            c |= Color("Full", () => look.FullColor, v => look.FullColor = v);
+            ImGui.SameLine();
+            c |= Color("Background", () => look.BackColor, v => look.BackColor = v);
+            ImGui.SameLine();
+            return c | Color("Border color", () => look.BorderColor, v => look.BorderColor = v);
+        });
+        changed |= ElementFold("Progress text", () => look.Text.Show, v => look.Text.Show = v, () =>
+        {
+            var c = Dropdown("Shows", LimitBreakTextNames, () => look.TextContent, v => look.TextContent = v, scale);
+            if (look.TextContent == LimitBreakTextContent.Percent)
+                c |= SliderInt("Decimals", () => look.Decimals, v => look.Decimals = Math.Clamp(v, 0, 2), 0, 2, scale);
+            c |= Dropdown("Place", UnitTextPlaceNames, () => look.TextPlace, v => look.TextPlace = v, scale);
+            c |= SliderInt("X##text", () => look.TextX, v => look.TextX = v, -200, 200, scale);
+            c |= SliderInt("Y##text", () => look.TextY, v => look.TextY = v, -100, 100, scale);
+            return c | DrawTextLook(look.Text);
+        });
+        return changed;
     }
 
     private bool DrawQolBar()

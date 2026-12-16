@@ -19,6 +19,17 @@ public sealed class TrackerMover(Plugin plugin)
     {
         DrawUnitFrames();
         DrawTrackers();
+        DrawLimitBreak();
+    }
+
+    private void DrawLimitBreak()
+    {
+        var limitBreak = plugin.LimitBreakBars;
+        if (!limitBreak.Unlocked || !limitBreak.IsShown || limitBreak.Count == 0)
+            return;
+        var look = plugin.Configuration.ReskinLimitBreak;
+        var (from, to) = LimitBreakBars.Box(look.Corners(limitBreak.Count), look.BarSize());
+        Handle("limitBreak", "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + (from + to) / 2f, to - from, FrameColor, (x, y) => { look.X += x; look.Y += y; });
     }
 
     private void DrawUnitFrames()
