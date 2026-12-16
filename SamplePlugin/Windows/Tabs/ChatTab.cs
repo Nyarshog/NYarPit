@@ -17,10 +17,18 @@ public partial class MainWindow
         using var off = ImRaii.Disabled(!look.Enabled);
         ImGui.Spacing();
 
-        changed |= ElementFold("Position", null, null, () =>
+        changed |= ElementFold("Position and size", null, null, () =>
         {
             var c = DrawPlace(look.Place, ref plugin.ChatSkin.Unlocked, "The bottom left corner", false, "the game");
-            ImGui.TextDisabled("Locked: dragging the chat does not move it. The size is still the game's, with the handle in its corner.");
+            ImGui.Spacing();
+            c |= Checkbox("Lock size", () => look.SizeLocked, v => look.SizeLocked = v);
+            Tip("The game's handle in the corner of the chat is gone. Off: the handle is back, and the numbers below follow it.");
+            c |= PixelField("Width", () => look.Width, v => look.Width = Math.Max(v, 100));
+            c |= PixelField("Height", () => look.Height, v => look.Height = Math.Max(v, 60));
+            Tip("Of all boxes together with their lines, in pixels. The bottom left corner stays where it is.");
+            var now = plugin.ChatSkin.BoxesSize;
+            if (look.SizeFilled && ((int)now.X != look.Width || (int)now.Y != look.Height))
+                ImGui.TextDisabled($"Now {now.X:0} x {now.Y:0}: the game has a smallest and a largest size.");
             return c;
         });
         changed |= ElementFold("Boxes", null, null, () =>

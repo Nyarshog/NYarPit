@@ -46,6 +46,25 @@ public partial class MainWindow
         changed |= SliderInt("Text size (%)", () => look.TextSize, v => look.TextSize = Math.Clamp(v, 50, 200), 60, 150, scale);
         Tip("Only the text. The game uses several sizes in this list, 100 = the same as the game's. Scale above makes everything larger.");
         changed |= Color("Outline", () => look.OutlineColor, v => look.OutlineColor = v);
+
+        ImGui.Spacing();
+        ImGui.TextUnformatted("Level Sync button and progress bars");
+        changed |= SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 4), 0, 4, scale);
+        changed |= Color("Background", () => look.BackColor, v => look.BackColor = v);
+        ImGui.SameLine();
+        changed |= Color("Border color", () => look.LineColor, v => look.LineColor = v);
+        changed |= Color("Mouse over", () => look.HoverColor, v => look.HoverColor = v);
+        ImGui.SameLine();
+        changed |= Color("Button while synced", () => look.SyncedColor, v => look.SyncedColor = v);
+        changed |= SliderInt("Bar height", () => look.BarHeight, v => look.BarHeight = Math.Clamp(v, 4, 30), 4, 22, scale);
+        changed |= Checkbox("Bar in the game's color", () => look.GameBarColor, v => look.GameBarColor = v);
+        Tip("The game colors some bars by what they mean. Bars without a color of their own use the one next to this.");
+        ImGui.SameLine();
+        changed |= Color("Bar", () => look.BarColor, v => look.BarColor = v);
+        changed |= Checkbox("Percentage on the bar", () => look.BarPercent, v => look.BarPercent = v);
+        changed |= Checkbox("Number instead of the percentage, if there is one", () => look.BarNumber, v => look.BarNumber = v);
+        Tip("Only FATEs where you hand in items have one: how many you handed in. For all others the game only gets the percentage.");
+        changed |= SliderInt("Text size on the bar", () => look.BarTextSize, v => look.BarTextSize = Math.Clamp(v, 6, 24), 6, 18, scale);
         return changed;
     }
 

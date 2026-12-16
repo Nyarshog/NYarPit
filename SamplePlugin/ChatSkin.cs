@@ -25,6 +25,13 @@ public class ChatLook
 {
     public bool Enabled { get; set; } = true;
     public SkinPlace Place { get; set; } = new(); // of the bottom left corner. Its scale is not used
+
+    // Of everything together, in screen pixels. Not locked: they follow the game's handle.
+    public bool SizeFilled { get; set; } = false; // false: starts from the game's
+    public bool SizeLocked { get; set; } = true;
+    public int Width { get; set; } = 500;
+    public int Height { get; set; } = 400;
+
     public int Border { get; set; } = 1;
     public Vector4 LineColor { get; set; } = new(0f, 0f, 0f, 1f);
     public Vector4 LogColor { get; set; } = new(0.06f, 0.06f, 0.06f, 0.85f);
@@ -62,6 +69,9 @@ public class OwnHolder : ResNode
 //
 // Its place: WindowPlacer moves the chat's top piece. The game puts the open tab's messages next to that piece itself, every frame
 // (read in its program file: AtkAddonControl.Update); tabs taken out as a window of their own stay where they are.
+//
+// Its size: the game's own SetSizeFromConfig (read in its program file: it does all that the handle does, with the same limits).
+// While the size is locked the handle is switched off (visible flag). The game's size is put back like the rest.
 public sealed unsafe class ChatSkin : IDisposable
 {
     private const string Chat = "ChatLog";
@@ -131,6 +141,12 @@ public sealed unsafe class ChatSkin : IDisposable
     private (string Words, float Most, string Shown)? shortened;
     private (int Left, int Right, int Bottom)? log; // the place of the log above the prompt
     private readonly WindowPlacer placer = new();
+
+    private (int W, int H)? gameSize; // before ours. In the window's own units, like the next two
+    private (int W, int H) asked, got;
+    private (int W, int H) settled; // the settings that the chat has now
+    private long nextResize, saveAt;
+    private nint handle; // switched off by us
 
     // Not a setting: off again after a reload. TrackerMover draws the handle.
     public bool Unlocked;
@@ -643,10 +659,14 @@ public sealed unsafe class ChatSkin : IDisposable
         try
         {
             var addon = (AddonChatLog*)args.Addon.Address;
-            MovePrompt(addon, promptX);
             var look = plugin.Configuration.ReskinChat;
-            if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled || addon->TabBarStartImageNode == null)
+            var on = Plugin.KamiReady && plugin.Configuration.ReskinEnabled && look.Enabled && addon->TabBarStartImageNode != null;
+            if (on)
+                KeepSize(addon, look); // first: the prompt is as wide as the chat
+            MovePrompt(addon, promptX);
+            if (!on)
                 return; // OnUpdate puts it back
+            SwitchHandle(addon, look.SizeLocked);
             // The bottom: making the chat higher or lower does not move it.
             if (placer.Apply((AtkUnitBase*)addon, look.Place, new Vector2(Side, addon->TabBarStartImageNode->AtkResNode.Y + 26f), false))
                 plugin.Configuration.Save();
@@ -654,6 +674,71 @@ public sealed unsafe class ChatSkin : IDisposable
         catch (Exception ex)
         {
             LogOnce(ex, "ChatSkin: moving the chat or its prompt failed.");
+        }
+    }
+
+    private void KeepSize(AddonChatLog* addon, ChatLook look)
+    {
+        var window = (AtkUnitBase*)addon;
+        var root = window->RootNode;
+        var time = Environment.TickCount64;
+        if (saveAt != 0 && time > saveAt)
+        {
+            saveAt = 0;
+            plugin.Configuration.Save();
+        }
+        if (root == null || !window->IsVisible || !window->IsReady || !(root->Transform.M11 > 0.1f))
+            return;
+        // What is around our boxes: the window is that much larger.
+        var scale = root->Transform.M11;
+        var line = Math.Clamp(look.Border, 0, 4);
+        var beside = (int)(2f * Side);
+        var above = (int)MathF.Round(root->Height - addon->TabBarStartImageNode->AtkResNode.Y - 26f + Side);
+        (int W, int H) now = (root->Width, root->Height);
+        (int W, int H) wanted = ((int)MathF.Round(look.Width / scale) + beside, (int)MathF.Round((look.Height - line) / scale) + above);
+
+        if (!look.SizeFilled || (now != wanted && !look.SizeLocked && settled == (look.Width, look.Height)))
+        {
+            // The first time, or the handle was dragged.
+            look.Width = (int)MathF.Round((now.W - beside) * scale);
+            look.Height = (int)MathF.Round((now.H - above) * scale) + line;
+            if (!look.SizeFilled || settled != (look.Width, look.Height))
+                saveAt = time + 500; // not for every step of the mouse
+            look.SizeFilled = true;
+            settled = (look.Width, look.Height);
+            return;
+        }
+        if (now == wanted || (asked == wanted && got == now)) // the second: as near as the game allows
+        {
+            settled = (look.Width, look.Height);
+            return;
+        }
+        if (time < nextResize)
+            return; // all messages get their lines again: not every frame while a setting is dragged
+        nextResize = time + 100;
+        gameSize ??= now;
+        window->SetSizeFromConfig(wanted.W, wanted.H);
+        asked = wanted;
+        got = (root->Width, root->Height);
+        settled = (look.Width, look.Height);
+    }
+
+    private void SwitchHandle(AddonChatLog* addon, bool off)
+    {
+        var button = addon == null ? null : (AtkComponentBase*)addon->ResizeButton;
+        var node = button == null ? null : (AtkResNode*)button->OwnerNode;
+        if (node == null)
+            return;
+        if (off && node->IsVisible())
+        {
+            node->ToggleVisibility(false);
+            handle = (nint)node;
+        }
+        else if (!off && handle != 0)
+        {
+            if (handle == (nint)node)
+                node->ToggleVisibility(true);
+            handle = 0;
         }
     }
 
@@ -721,6 +806,8 @@ public sealed unsafe class ChatSkin : IDisposable
             return;
         try
         {
+            if (args.AddonName == Chat && handle != 0) // if the game switched it on again
+                SwitchHandle((AddonChatLog*)args.Addon.Address, plugin.Configuration.ReskinChat.SizeLocked);
             var addon = (AtkUnitBase*)args.Addon.Address;
             if (addon == null || !addon->IsReady || !addon->IsVisible)
                 return;
@@ -760,6 +847,9 @@ public sealed unsafe class ChatSkin : IDisposable
         {
             (prompt, promptX) = (null, null);
             placer.Forget();
+            gameSize = null;
+            asked = got = default;
+            handle = 0;
         }
     }
 
@@ -771,7 +861,7 @@ public sealed unsafe class ChatSkin : IDisposable
             state.Replaced.Clear();
             try
             {
-                var addon = state.Hidden.Count == 0 && (name != Chat || (prompt == null && !placer.Moved)) ? null : Window(name);
+                var addon = state.Hidden.Count == 0 && (name != Chat || (prompt == null && !placer.Moved && gameSize == null && handle == 0)) ? null : Window(name);
                 if (addon != null)
                 {
                     BagSkin.HideGamePieces(&addon->UldManager, state.Replaced, state.Hidden, 0);
@@ -779,6 +869,9 @@ public sealed unsafe class ChatSkin : IDisposable
                     {
                         MovePrompt((AddonChatLog*)addon, null);
                         placer.PutBack(addon);
+                        SwitchHandle((AddonChatLog*)addon, false);
+                        if (gameSize is { } size)
+                            addon->SetSizeFromConfig(size.W, size.H);
                     }
                 }
             }
@@ -790,6 +883,9 @@ public sealed unsafe class ChatSkin : IDisposable
             Remove(state);
         }
         prompt = null;
+        gameSize = null;
+        asked = got = default;
+        handle = 0;
     }
 
     private void Remove(State state)

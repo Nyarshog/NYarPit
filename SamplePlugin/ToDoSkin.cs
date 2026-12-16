@@ -6,6 +6,7 @@ using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game.Fate;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
@@ -24,9 +25,25 @@ public class DutyListLook
     public bool Bold { get; set; } = false;
     public int TextSize { get; set; } = 100; // percent of the game's, which has several sizes
     public Vector4 OutlineColor { get; set; } = new(0f, 0f, 0f, 1f);
+
+    // The Level Sync button and the bars. Borders in screen pixels.
+    public int Border { get; set; } = 1;
+    public Vector4 LineColor { get; set; } = new(0f, 0f, 0f, 1f);
+    public Vector4 BackColor { get; set; } = new(0.12f, 0.12f, 0.12f, 0.9f);
+    public Vector4 HoverColor { get; set; } = new(0.25f, 0.25f, 0.25f, 1f);
+    public Vector4 SyncedColor { get; set; } = new(0.13f, 0.32f, 0.45f, 1f); // the button while you are synced
+    public int BarHeight { get; set; } = 14;
+    public bool GameBarColor { get; set; } = true; // the game uses several, such as for who is winning
+    public Vector4 BarColor { get; set; } = new(0.17f, 0.72f, 0.9f, 1f);
+    public bool BarPercent { get; set; } = true;
+    public bool BarNumber { get; set; } = false; // what you handed in, where a FATE counts that
+    public int BarTextSize { get; set; } = 11;
 }
 
-// The duty list (window "_ToDoList", ToDoList.uld): its texts in our font, in the game's colors. No boxes.
+// The duty list (window "_ToDoList", ToDoList.uld): its texts in our font, in the game's colors. No boxes, except for the Level
+// Sync button (template #12) and the bars (#11 the long one of FATEs, #2 and #3 short ones with their number on them). Those are
+// behind the game's pieces, so a sign or text of the game stays in front. A bar's value is the ScaleX of its fill (read in the
+// game's program file).
 //
 // The game makes a line for each quest, objective, timer... as a copy of one of its templates #2 to #12, and every template holds
 // a left and a right aligned form of its text. So the texts are looked up each frame instead of by number.
@@ -42,13 +59,14 @@ public sealed unsafe class ToDoSkin : IDisposable
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
     private const int NewTextsPerFrame = 3;
     private const int MostTries = 3;
+    private const uint ButtonKind = 12, LongBarKind = 11;
 
     // Lines null: something our fonts cannot show (colors, icons), so the game's text stays.
     private sealed record Words(byte[] Raw, int Width, string[]? Lines);
 
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();
-    private readonly SkinBoxes boxes;
+    private readonly SkinBoxes boxes, behind; // in front of the game's pieces: texts; behind them: button and bars
     private readonly WindowPlacer placer = new();
     private readonly Dictionary<string, Words> known = [];
     private readonly HashSet<string> loggedErrors = [];
@@ -65,6 +83,7 @@ public sealed unsafe class ToDoSkin : IDisposable
     {
         this.plugin = plugin;
         boxes = new SkinBoxes(texts);
+        behind = new SkinBoxes(texts);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreRequestedUpdate, Window, OnListChanging);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, Window, OnListChanged);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreUpdate, Window, OnBeforeUpdate);
@@ -110,6 +129,7 @@ public sealed unsafe class ToDoSkin : IDisposable
         {
             LogOnce(ex, "ToDoSkin failed.");
             boxes.PutBack(addon);
+            behind.PutBack(addon);
         }
     }
 
@@ -123,13 +143,109 @@ public sealed unsafe class ToDoSkin : IDisposable
         // All found first: our own pieces go into the same lists.
         var found = new List<(string Id, nint Text)>();
         Find(&addon->UldManager, "", 0, found);
+        var parts = new List<(string Id, uint Kind, nint Part)>();
+        FindParts(&addon->UldManager, parts);
+        foreach (var kind in parts.Select(p => p.Kind).Distinct())
+            if (loggedErrors.Add($"part {kind}"))
+                Plugin.Log.Information($"ToDoSkin: template {kind}: {string.Concat(parts.Where(p => p.Kind == kind).Select(p => SkinBoxes.PiecesOf(&((AtkComponentBase*)p.Part)->UldManager) + " |"))}");
         if (found.Count > 0 && loggedErrors.Add("pieces"))
             Plugin.Log.Information($"ToDoSkin: right {((AddonToDoList*)addon)->RightAligned}, pieces: {SkinBoxes.PiecesOf(&addon->UldManager)}");
 
         boxes.Begin(root, NodePosition.AsLastChild); // in front of the bars that have a number on them
         foreach (var (id, text) in found)
             PutText(at, id, (AtkTextNode*)text, root, look);
+        behind.Begin(root, NodePosition.AsFirstChild);
+        foreach (var (id, kind, part) in parts)
+        {
+            if (kind == ButtonKind)
+                PutButton(at, id, (AtkComponentBase*)part, look);
+            else
+                PutBar(at, id, kind, (AtkComponentBase*)part, look);
+        }
         boxes.End();
+        behind.End();
+    }
+
+    // Copies of a template: its number, then four more digits.
+    private static void FindParts(AtkUldManager* manager, List<(string, uint, nint)> parts)
+    {
+        for (var i = 0; i < manager->NodeListCount; i++)
+        {
+            var node = manager->NodeList[i];
+            if (node == null || node->NodeId >= MostNodeId || !SkinBoxes.IsShown(node))
+                continue;
+            var kind = node->NodeId >= 10000 ? node->NodeId / 10000 : node->NodeId;
+            var part = kind is ButtonKind or LongBarKind or 2 or 3 ? NodeLab.ComponentOf(node) : null;
+            if (part != null)
+                parts.Add(($"part {node->NodeId}", kind, (nint)part));
+        }
+    }
+
+    // Where a piece is on screen. Null: not known yet.
+    private static PixelBox? BoxOf(AtkResNode* node)
+    {
+        var (x, y) = (node->Transform.M11, node->Transform.M22);
+        if (!(x > 0.1f) || !(y > 0.1f))
+            return null;
+        return new PixelBox((int)MathF.Round(node->ScreenX), (int)MathF.Round(node->ScreenY),
+            (int)MathF.Round(node->ScreenX + node->Width * x), (int)MathF.Round(node->ScreenY + node->Height * y));
+    }
+
+    private void PutButton(PixelSpace at, string id, AtkComponentBase* row, DutyListLook look)
+    {
+        var part = NodeLab.ComponentOf(NodeLab.FindNode(&row->UldManager, 4));
+        var zone = part == null ? null : NodeLab.FindNode(&part->UldManager, 7); // what answers the mouse
+        if (zone == null || part->GetComponentType() != ComponentType.CheckBox || !SkinBoxes.IsShown((AtkResNode*)part->OwnerNode) || BoxOf(zone) is not { } box)
+            return;
+        var color = ((AtkComponentCheckBox*)part)->IsChecked ? look.SyncedColor : look.BackColor;
+        if (SkinBoxes.IsOver((AtkResNode*)part->OwnerNode))
+            color = look.HoverColor;
+        behind.Box(at, id, box, Math.Clamp(look.Border, 0, 4), color, look.LineColor);
+        foreach (var number in new uint[] { 2, 4, 6 })
+            Replace(&part->UldManager, number);
+    }
+
+    private void PutBar(PixelSpace at, string id, uint kind, AtkComponentBase* row, DutyListLook look)
+    {
+        var fill = NodeLab.FindNode(&row->UldManager, 2);
+        var frame = NodeLab.FindNode(&row->UldManager, kind == LongBarKind ? 4u : 3u);
+        if (fill == null || frame == null || fill->Type != NodeType.NineGrid || frame->Type != NodeType.NineGrid || !SkinBoxes.IsShown(frame) || BoxOf(frame) is not { } place)
+            return;
+        var border = Math.Clamp(look.Border, 0, 4);
+        var tall = Math.Max(2 * border + 1, (int)MathF.Round(Math.Clamp(look.BarHeight, 4, 30) * at.Scale.Y));
+        var top = (place.Top + place.Bottom - tall) / 2;
+        var box = new PixelBox(place.Left, top, place.Right, top + tall);
+        var part = fill->IsVisible() ? Math.Clamp(fill->ScaleX, 0f, 1f) : 0f;
+        behind.Box(at, id, box, border, look.BackColor, look.LineColor);
+        var inside = new PixelBox(box.Left + border, box.Top + border, box.Left + border + (int)MathF.Round((box.W - 2 * border) * part), box.Bottom - border);
+        behind.Fill(at, id + " fill", inside, look.GameBarColor && ColorOfGame(frame) is { } own ? own : look.BarColor);
+        foreach (var number in new uint[] { 2, 3, 4 })
+            Replace(&row->UldManager, number);
+
+        if (kind != LongBarKind)
+            return; // the game's own number is on those, and is in our font already
+        var percent = (int)MathF.Round(part * 100f);
+        var words = (look.BarNumber ? NumberOf(percent) : null) ?? (look.BarPercent ? $"{percent}%" : "");
+        boxes.Label(at, id + " number", words, box, look.BarTextSize, look.Font, look.Bold, Vector4.One, PixelTint.None, 0f, AlignmentType.Center, look.OutlineColor);
+    }
+
+    private void Replace(AtkUldManager* manager, uint number)
+    {
+        var node = NodeLab.FindNode(manager, number);
+        if (node != null && node->Type == NodeType.NineGrid)
+            behind.Replaced.Add((nint)node);
+    }
+
+    // Null: the game did not color it.
+    private static Vector4? ColorOfGame(AtkResNode* node)
+        => node->Color is { R: > 250, G: > 250, B: > 250 } ? null : new Vector4(node->Color.R / 255f, node->Color.G / 255f, node->Color.B / 255f, 1f);
+
+    // The only number besides the percentage that the game gets for a FATE: the items you handed in. Null: this bar has none.
+    private static string? NumberOf(int percent)
+    {
+        var manager = FateManager.Instance();
+        var fate = manager == null ? null : manager->CurrentFate;
+        return fate == null || fate->Progress != percent || (fate->EventItem == 0 && fate->TurnInEventItem == 0) ? null : $"{fate->HandInCount}";
     }
 
     private static void Find(AtkUldManager* manager, string path, int depth, List<(string, nint)> found)
@@ -289,6 +405,7 @@ public sealed unsafe class ToDoSkin : IDisposable
         try
         {
             boxes.HideGamePieces((AtkUnitBase*)args.Addon.Address);
+            behind.HideGamePieces((AtkUnitBase*)args.Addon.Address);
         }
         catch (Exception ex)
         {
@@ -311,6 +428,7 @@ public sealed unsafe class ToDoSkin : IDisposable
         {
             placer.PutBack(addon);
             boxes.PutBack(addon);
+            behind.PutBack(addon);
             known.Clear();
             if (turned)
             {
