@@ -164,19 +164,16 @@ public static unsafe class GroupReader
             var manager = GroupManager.Instance();
             if (manager == null)
                 return 0;
-            letter = manager->MainGroup.GetAllianceGroupIndexBySlot(block);
+            // The game's first slot is our own alliance, then come the others (owner, 2026-12-16: in C, the others were A and B).
+            letter = manager->MainGroup.GetAllianceGroupIndexBySlot(block + 1);
         }
         return IconOfLetter(letter);
     }
 
-    // Our own alliance: the first letter that none of the others has.
-    public static uint OwnLetterIcon(int others)
+    public static uint OwnLetterIcon()
     {
         var manager = GroupManager.Instance();
-        if (manager == null)
-            return 0;
-        var taken = Enumerable.Range(0, others).Select(i => (int)manager->MainGroup.GetAllianceGroupIndexBySlot(i)).ToList();
-        return IconOfLetter(Enumerable.Range(0, others + 1).First(letter => !taken.Contains(letter)));
+        return manager == null ? 0 : IconOfLetter(manager->MainGroup.GetAllianceGroupIndexBySlot(0));
     }
 
     // 0 = A.

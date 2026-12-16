@@ -67,6 +67,13 @@ public partial class MainWindow
             ImGui.TextDisabled("Total | per second. Axis is the lightest font here: the others are drawn again at every change.");
             return DrawTextLook(look.Numbers);
         });
+        changed |= ElementFold("Combat timer", () => look.ShowTimer, v => look.ShowTimer = v, () =>
+        {
+            ImGui.TextDisabled("A bar on top of the others. After the fight it stays on the length of that fight.");
+            var c = SliderInt("Height", () => look.TimerHeight, v => look.TimerHeight = Math.Clamp(v, 8, 100), 10, 50, scale);
+            c |= Color("Background", () => look.TimerColor, v => look.TimerColor = v);
+            return c | DrawTextLook(look.Timer);
+        });
         changed |= ElementFold("Tabs", null, null, () =>
         {
             var c = SliderInt("Height", () => look.TabHeight, v => look.TabHeight = Math.Clamp(v, 8, 100), 10, 50, scale);

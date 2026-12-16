@@ -89,6 +89,15 @@ public sealed class MeterFight
     // After the fight the time stops at the last hit or heal. At least a second, so the first hit shows no nonsense.
     public long LengthMs(long now) => Math.Max(1000, (Active ? now : last) - start);
 
+    // For the timer: 0 before the first fight.
+    public long TimeMs(long now) => start == 0 ? 0 : Math.Max(0, (Active ? now : last) - start);
+
+    public static string TimeText(long ms)
+    {
+        var time = TimeSpan.FromMilliseconds(ms);
+        return time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : $"{time.Minutes}:{time.Seconds:00}";
+    }
+
     // Most first. People who did nothing of this kind are not in it.
     public List<MeterRow> Rows(MeterKind kind, long now)
     {

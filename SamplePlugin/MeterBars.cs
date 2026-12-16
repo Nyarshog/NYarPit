@@ -30,8 +30,12 @@ public class MeterLook
     public Vector4 FillColor { get; set; } = new(0.3f, 0.5f, 0.8f, 1f);
     public Vector4 BackColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.7f);
     public NameplateText Name { get; set; } = new() { Size = 9, Font = NameplateFont.Overpass };
-    // The game's own font: these change all the time, and a text in one of our fonts has to be drawn each time.
-    public NameplateText Numbers { get; set; } = new() { Size = 12 };
+    public NameplateText Numbers { get; set; } = new() { Size = 9, Font = NameplateFont.Overpass };
+
+    public bool ShowTimer { get; set; } = true; // a bar of its own on top
+    public int TimerHeight { get; set; } = 20;
+    public Vector4 TimerColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.7f);
+    public NameplateText Timer { get; set; } = new() { Size = 9, Font = NameplateFont.Overpass };
 
     public int TabHeight { get; set; } = 20;
     public Vector4 TabColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.7f);
@@ -49,6 +53,8 @@ public class MeterLook
     public Vector4 BarPlace(int bar, int count)
         => new(0f, -TabHeight - (count - bar) * (Height + Spacing), Width, Height);
 
+    public Vector4 TimerPlace(int count) => new(0f, -TabHeight - count * (Height + Spacing) - Spacing - TimerHeight, Width, TimerHeight);
+
     public Vector4 TabPlace(int tab) => tab == 0 ? new(0f, -TabHeight, Width / 2, TabHeight) : new(Width / 2, -TabHeight, Width - Width / 2, TabHeight);
 }
 
@@ -58,7 +64,7 @@ public sealed unsafe class MeterBars : IDisposable
 {
     private static readonly string[] WindowNames = ["NamePlate", "KTK_Overlay_Back", "KTK_Overlay_Middle", "KTK_Overlay_Higher", "KTK_Overlay_Front"];
     private static readonly string[] TabNames = ["Damage", "Heal"];
-    private const int ReadEveryMs = 500, NewBarsPerFrame = 4, NewPicturesPerFrame = 2, TextGap = 4;
+    private const int ReadEveryMs = 500, NewBarsPerFrame = 4, NewPicturesPerFrame = 2, TextGap = 4, MadeUpSeconds = 300;
 
     private sealed class Bar
     {
@@ -84,6 +90,8 @@ public sealed unsafe class MeterBars : IDisposable
     private readonly List<Bar> bars = [];
     private readonly List<Tab> tabs = [];
     private List<MeterRow> rows = [];
+    private OwnPiece? timerBack;
+    private OwnText? timerText;
     private TrackerNode? node;
     private long readAt;
     private MeterKind? clicked;
@@ -118,7 +126,8 @@ public sealed unsafe class MeterBars : IDisposable
             if (node is not { IsVisible: true })
                 return null;
             var look = plugin.Configuration.Meter;
-            return (new Vector2(0f, rows.Count == 0 ? -look.TabHeight : look.BarPlace(0, rows.Count).Y), new Vector2(look.Width, 0f));
+            var top = look.ShowTimer ? look.TimerPlace(rows.Count).Y : rows.Count == 0 ? -look.TabHeight : look.BarPlace(0, rows.Count).Y;
+            return (new Vector2(0f, top), new Vector2(look.Width, 0f));
         }
     }
 
@@ -134,7 +143,7 @@ public sealed unsafe class MeterBars : IDisposable
         }
         try
         {
-            if (bars.Exists(b => b.AnyGone) || tabs.Exists(t => t.AnyGone))
+            if (bars.Exists(b => b.AnyGone) || tabs.Exists(t => t.AnyGone) || timerBack is { Gone: true } || timerText is { AnyGone: true })
                 Remove();
             texts.NewFrame(NewPicturesPerFrame);
             if (clicked is { } kind && kind != config.Meter.Shown)
@@ -186,6 +195,7 @@ public sealed unsafe class MeterBars : IDisposable
             return;
         for (var i = 0; i < tabs.Count; i++)
             LayoutTab(node, tabs[i], look, i);
+        LayoutTimer(node, look, Test || TestRaid || Unlocked ? MadeUpSeconds * 1000 : plugin.MeterReader.Fight.TimeMs(now));
         for (var made = 0; bars.Count < rows.Count && made < NewBarsPerFrame; made++)
             Make(node);
         for (var i = 0; i < bars.Count; i++)
@@ -205,7 +215,7 @@ public sealed unsafe class MeterBars : IDisposable
         {
             var member = people[i % people.Count].Values;
             var total = (long)((look.Shown == MeterKind.Damage ? 9_876_543 : 1_234_567) * Math.Pow(0.93, i));
-            return new MeterRow((uint)i + 1, new MeterPerson($"Member {i + 1}", member.Job, raid ? GroupReader.IconOfLetter(i % 3) : 0), total, total / 300);
+            return new MeterRow((uint)i + 1, new MeterPerson($"Member {i + 1}", member.Job, raid ? GroupReader.IconOfLetter(i % 3) : 0), total, total / MadeUpSeconds);
         }).ToList();
     }
 
@@ -241,6 +251,34 @@ public sealed unsafe class MeterBars : IDisposable
         Write(tab.Text, at, size, AlignmentType.Center, TabNames[index], look.Tabs);
     }
 
+    // Right above the bars.
+    private void LayoutTimer(TrackerNode holder, MeterLook look, long ms)
+    {
+        if (!look.ShowTimer)
+        {
+            if (timerBack != null)
+                timerBack.IsVisible = false;
+            timerText?.Hide();
+            return;
+        }
+        if (timerBack == null)
+        {
+            timerBack = NewPiece();
+            timerBack.AttachNode(holder);
+        }
+        if (timerText == null)
+        {
+            timerText = NewText();
+            timerText.KeepsOld = true;
+            timerText.AttachNode(holder);
+        }
+        var place = look.TimerPlace(rows.Count);
+        var (at, size) = (new Vector2(place.X, place.Y), new Vector2(place.Z, place.W));
+        Look(timerBack, at, size, 1f, look.TimerColor);
+        timerBack.IsVisible = true;
+        Write(timerText, at, size, AlignmentType.Center, MeterFight.TimeText(ms), look.Timer);
+    }
+
     private void Make(TrackerNode holder)
     {
         var bar = new Bar
@@ -250,6 +288,8 @@ public sealed unsafe class MeterBars : IDisposable
             Name = NewText(), Numbers = NewText(),
         };
         bars.Add(bar); // first, so it is cleaned up if attaching fails
+        // In our fonts only a few texts are drawn per frame: the last number stays until its turn, or they all blink.
+        bar.Numbers.KeepsOld = true;
         bar.Back.IsVisible = bar.Fill.IsVisible = bar.Job.IsVisible = false;
         bar.Back.AttachNode(holder);
         bar.Fill.AttachNode(holder);
@@ -336,6 +376,9 @@ public sealed unsafe class MeterBars : IDisposable
                     if (!piece.Gone)
                         piece.Dispose();
             }
+            timerText?.DisposeAll();
+            if (timerBack is { Gone: false })
+                timerBack.Dispose();
             foreach (var tab in tabs)
             {
                 tab.Text?.DisposeAll();
@@ -349,6 +392,8 @@ public sealed unsafe class MeterBars : IDisposable
         {
             Plugin.Log.Error(ex, "Meter: removing it failed.");
         }
+        timerText = null;
+        timerBack = null;
         bars.Clear();
         tabs.Clear();
         rows = [];

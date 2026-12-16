@@ -109,7 +109,7 @@ public sealed unsafe class MeterReader : IDisposable
         groupReadAt = now;
         group.Clear();
         var others = GroupReader.Alliance(Everyone, me);
-        var own = others.Count > 0 ? GroupReader.OwnLetterIcon(others.Max(o => o.Block) + 1) : 0;
+        var own = others.Count > 0 ? GroupReader.OwnLetterIcon() : 0;
         foreach (var other in others)
             Put(other, GroupReader.LetterIcon(other.Block, false));
         foreach (var member in GroupReader.Party(Everyone, me))
