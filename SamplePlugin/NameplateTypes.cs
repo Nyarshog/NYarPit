@@ -112,6 +112,13 @@ public class NameplateTextOnly
     public int ServiceScalePercent { get; set; } = 200;
     public int ServiceX { get; set; } = 5;
     public int ServiceY { get; set; } = 0;
+
+    // Player tabs only: the online status (busy, away...) when the game shows one, between the name and the icon.
+    public bool ShowStatus { get; set; } = true;
+    public bool StatusAfter { get; set; } = false;
+    public int StatusScalePercent { get; set; } = 130;
+    public int StatusX { get; set; } = 0;
+    public int StatusY { get; set; } = 0;
 }
 
 // Everything one kind of nameplate can look like (one Nameplates sub-tab).
@@ -234,6 +241,8 @@ public class NameplateStyle
     public NameplateText LeftText { get; set; } = new() { Content = NameplateTextContent.Name };
     public NameplateText RightText { get; set; } = new() { Content = NameplateTextContent.Level };
     public NameplateIcon Icon { get; set; } = new();
+    // Player tabs only: the online status (busy, away...) when the game shows one.
+    public NameplateIcon Status { get; set; } = new() { Anchor = NameplateIconAnchor.LeftTextLeft };
     public NameplateTextOnly TextOnly { get; set; } = new();
     public NameplateDebuffs Debuffs { get; set; } = new();
 

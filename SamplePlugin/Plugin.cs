@@ -53,6 +53,7 @@ public sealed class Plugin : IDalamudPlugin
     public NameplateLab NameplateLab { get; init; }
     public NameplateBars NameplateBars { get; init; }
     public TargetArrowHider TargetArrowHider { get; init; }
+    public BossCastHider BossCastHider { get; init; }
     public SlotLocator SlotLocator { get; init; }
     public NodeLab NodeLab { get; init; }
     public GlowPieceLab GlowPieceLab { get; init; }
@@ -97,6 +98,7 @@ public sealed class Plugin : IDalamudPlugin
         NameplateLab = new NameplateLab(this);
         NameplateBars = new NameplateBars(this);
         TargetArrowHider = new TargetArrowHider(this);
+        BossCastHider = new BossCastHider(this);
         NodeLab = new NodeLab(this);
         GlowPieceLab = new GlowPieceLab();
 
@@ -174,6 +176,7 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => HotbarCooldowns.Dispose(), "hotbar cooldowns");
         RunOnMainThread(() => TooltipActionId.Dispose(), "tooltip action ID");
         RunOnMainThread(() => TargetArrowHider.Dispose(), "target arrow");
+        RunOnMainThread(() => BossCastHider.Dispose(), "game's boss castbars");
         RunOnMainThread(() => GameFramesHider.Dispose(), "game's own unit frames");
         RunOnMainThread(() => NameplateBars.Dispose(), "nameplate bars");
 

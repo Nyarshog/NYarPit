@@ -118,7 +118,7 @@ public unsafe class NameplateBars : IDisposable
         public OwnPiece? Back;
         public OwnPiece? Fill;
         public OwnIcon? Icon;
-        // Friendly NPCs: what they do (shop, repairs...).
+        // Friendly NPCs: what they do (shop, repairs...). Players: their online status (busy, away...).
         public OwnIcon? Service;
         // Debuffs: made as needed, then kept for the next ones.
         public readonly List<DebuffSlot> Debuffs = [];
@@ -206,9 +206,15 @@ public unsafe class NameplateBars : IDisposable
     // Our Targeted corners are on the target's nameplate right now (TargetArrowHider).
     public bool TargetCornersShown { get; private set; }
 
+    // Characters whose nameplate is ours right now, with our castbar switched on (BossCastHider).
+    private readonly HashSet<uint> castbarsOf = [];
+    public bool HasCastbars => castbarsOf.Count > 0;
+    public bool ReplacesCastbarOf(uint entityId) => castbarsOf.Contains(entityId);
+
     private void OnUpdate(IFramework framework)
     {
         TargetCornersShown = false;
+        castbarsOf.Clear();
         try
         {
             texts.NewFrame(PicturesPerFrame);
@@ -303,7 +309,8 @@ public unsafe class NameplateBars : IDisposable
         var iconShown = gameIcon != null && gameIcon->IsVisible();
         bar.IconId = !iconShown ? 0 : isNpc ? plugin.NameplateInspector.MarkerOf(key) : plugin.NameplateInspector.IconOf(key);
         bar.MarkerMoved = isNpc && style!.TextOnly.ShowIcon && bar.IconId > 0;
-        bar.ServiceId = isNpc && style.TextOnly.ShowService && owner!.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc ? NpcServices.IconOf(owner.BaseId) : 0;
+        bar.ServiceId = isNpc && style.TextOnly.ShowService && owner!.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc ? NpcServices.IconOf(owner.BaseId)
+            : owner is IPlayerCharacter && plugin.NameplateInspector.HasStatus(key) ? (int)(owner.OnlineStatus.ValueNullable?.Icon ?? 0) : 0;
         bar.SimpleShown = true;
 
         // The game scales the whole plate with distance (seen 0.77 to 1.26). To keep ours the same size, each of our
@@ -321,6 +328,8 @@ public unsafe class NameplateBars : IDisposable
         LayoutDebuffs(plate, bar, owner!, kind!.Value, style.Debuffs);
         LayoutCastbar(plate, bar, owner!, kind!.Value, style.Castbar);
         LayoutCorners(plate, bar, owner!);
+        if (style.Castbar.Show && kind != NameplateType.FriendlyNpc)
+            castbarsOf.Add(owner!.EntityId);
     }
 
     // Corners around the healthbar, or around everything shown in Text only. Targeted wins over hovered.
@@ -356,7 +365,6 @@ public unsafe class NameplateBars : IDisposable
     // Nameplate: healthbar, left and right text inside it, icon where it is anchored.
     private void LayoutNameplate(nint key, PlateBar bar, ICharacter owner, NameplateStyle style)
     {
-        bar.Service!.IsVisible = false; // friendly NPCs only, and they are text only
         var w = Math.Max(1, style.Width);
         var h = Math.Max(1, style.Height);
         var pad = Math.Clamp(style.Padding, 0, Math.Min(w, h) / 2);
@@ -374,29 +382,38 @@ public unsafe class NameplateBars : IDisposable
         bar.Back!.IsVisible = true;
         bar.Fill!.IsVisible = fillWidth >= 0.5f;
 
-        // An icon on the outer side of a text takes the text's place at the edge: the text moves over to make room.
+        // The icon, and the online status. An icon on the outer side of a text takes the text's place at the edge: the text
+        // moves over to make room. Both in the same place: the status comes between the icon and the text (or the bar).
         var icon = style.Icon;
         var iconId = icon.Show ? bar.IconId : 0;
+        var status = style.Status;
+        var statusId = status.Show ? bar.ServiceId : 0;
         var iconSize = MathF.Max(1f, MathF.Round(h * icon.ScalePercent / 100f));
-        var room = iconSize + NameplateStyle.BaseIconGap;
-        var left = -w / 2f + style.LeftText.Inset;
-        var right = w / 2f - style.RightText.Inset;
-        var leftStart = left + (iconId > 0 && style.LeftText.Show && icon.Anchor == NameplateIconAnchor.LeftTextLeft ? room : 0f);
-        var rightEnd = right - (iconId > 0 && style.RightText.Show && icon.Anchor == NameplateIconAnchor.RightTextRight ? room : 0f);
+        var statusSize = MathF.Max(1f, MathF.Round(h * status.ScalePercent / 100f));
+        var leftStart = -w / 2f + style.LeftText.Inset + Room(NameplateIconAnchor.LeftTextLeft);
+        var rightEnd = w / 2f - style.RightText.Inset - Room(NameplateIconAnchor.RightTextRight);
 
         var leftWidth = BarText(bar.TextA!, style.LeftText, owner, Place(c, k, leftStart, -h / 2f), new Vector2(MathF.Max(1f, w / 2f - leftStart), h), k, AlignmentType.Left);
         var rightWidth = BarText(bar.TextB!, style.RightText, owner, Place(c, k, -w / 2f, -h / 2f), new Vector2(MathF.Max(1f, rightEnd + w / 2f), h), k, AlignmentType.Right);
 
-        var iconX = icon.Anchor switch
+        var statusRoom = statusId > 0 && status.Anchor == icon.Anchor ? statusSize + NameplateStyle.BaseIconGap : 0f;
+        UpdateIcon(bar.Icon!, iconId, Place(c, k, AnchorX(icon.Anchor, iconSize, statusRoom) + icon.X, -iconSize / 2f + icon.Y), iconSize, k);
+        UpdateIcon(bar.Service!, statusId, Place(c, k, AnchorX(status.Anchor, statusSize, 0f) + status.X, -statusSize / 2f + status.Y), statusSize, k);
+
+        float Room(NameplateIconAnchor anchor)
+            => (iconId > 0 && icon.Anchor == anchor ? iconSize + NameplateStyle.BaseIconGap : 0f)
+             + (statusId > 0 && status.Anchor == anchor ? statusSize + NameplateStyle.BaseIconGap : 0f);
+
+        // Left side of an icon; further = the room of what comes between it and its anchor.
+        float AnchorX(NameplateIconAnchor anchor, float size, float further) => anchor switch
         {
-            NameplateIconAnchor.BarRight => w / 2f + NameplateStyle.BaseIconGap,
-            NameplateIconAnchor.LeftTextLeft => left,
-            NameplateIconAnchor.LeftTextRight => leftStart + leftWidth + NameplateStyle.BaseIconGap,
-            NameplateIconAnchor.RightTextLeft => rightEnd - rightWidth - room,
-            NameplateIconAnchor.RightTextRight => right - iconSize,
-            _ => -w / 2f - room,
+            NameplateIconAnchor.BarRight => w / 2f + NameplateStyle.BaseIconGap + further,
+            NameplateIconAnchor.LeftTextLeft => leftStart - NameplateStyle.BaseIconGap - size - further,
+            NameplateIconAnchor.LeftTextRight => leftStart + leftWidth + NameplateStyle.BaseIconGap + further,
+            NameplateIconAnchor.RightTextLeft => rightEnd - rightWidth - NameplateStyle.BaseIconGap - size - further,
+            NameplateIconAnchor.RightTextRight => rightEnd + NameplateStyle.BaseIconGap + further,
+            _ => -w / 2f - NameplateStyle.BaseIconGap - size - further,
         };
-        UpdateIcon(bar.Icon!, iconId, Place(c, k, iconX + icon.X, -iconSize / 2f + icon.Y), iconSize, k);
     }
 
     // Text only: the name (with FC tag) centered on X/Y, the title above or below it like the game, the icon beside the name.
@@ -436,9 +453,15 @@ public unsafe class NameplateBars : IDisposable
             bar.TextB!.Hide();
         }
 
+        // Players: the online status is right beside the name, and the icon beyond it when both are on the same side.
+        var statusSize = MathF.Max(1f, MathF.Round(line * style.StatusScalePercent / 100f));
+        var statusId = isPlayer && style.ShowStatus ? bar.ServiceId : 0;
+        var besideName = nameWidth / 2f + NameplateStyle.BaseIconGap;
+        var iconFrom = besideName + (statusId > 0 && style.StatusAfter == style.IconAfter ? statusSize + NameplateStyle.BaseIconGap : 0f);
+
         var iconId = style.ShowIcon ? bar.IconId : 0;
         var iconSize = MathF.Max(1f, MathF.Round(line * style.IconScalePercent / 100f));
-        var iconX = (style.IconAfter ? nameWidth / 2f + NameplateStyle.BaseIconGap : -nameWidth / 2f - NameplateStyle.BaseIconGap - iconSize) + style.IconX;
+        var iconX = (style.IconAfter ? iconFrom : -iconFrom - iconSize) + style.IconX;
         var iconY = -iconSize / 2f + style.IconY;
         UpdateIcon(bar.Icon!, iconId, Place(c, k, iconX, iconY), iconSize, k);
         if (iconId > 0)
@@ -448,14 +471,17 @@ public unsafe class NameplateBars : IDisposable
         }
 
         // What the NPC does: beside the name, or beyond the head marker when that is on the same side.
-        var serviceSize = MathF.Max(1f, MathF.Round(line * style.ServiceScalePercent / 100f));
+        var serviceId = isPlayer ? statusId : bar.ServiceId;
+        var serviceSize = isPlayer ? statusSize : MathF.Max(1f, MathF.Round(line * style.ServiceScalePercent / 100f));
         var beyondMarker = iconId > 0 && style.IconAfter == style.ServiceAfter;
         var serviceX = (style.ServiceAfter
             ? (beyondMarker ? iconX + iconSize : nameWidth / 2f) + NameplateStyle.BaseIconGap
             : (beyondMarker ? iconX : -nameWidth / 2f) - NameplateStyle.BaseIconGap - serviceSize) + style.ServiceX;
-        var serviceY = -serviceSize / 2f + style.ServiceY;
-        UpdateIcon(bar.Service!, bar.ServiceId, Place(c, k, serviceX, serviceY), serviceSize, k);
-        if (bar.ServiceId > 0)
+        var serviceY = -serviceSize / 2f + (isPlayer ? style.StatusY : style.ServiceY);
+        if (isPlayer)
+            serviceX = (style.StatusAfter ? besideName : -besideName - statusSize) + style.StatusX;
+        UpdateIcon(bar.Service!, serviceId, Place(c, k, serviceX, serviceY), serviceSize, k);
+        if (serviceId > 0)
         {
             min = Vector2.Min(min, new Vector2(serviceX, serviceY));
             max = Vector2.Max(max, new Vector2(serviceX + serviceSize, serviceY + serviceSize));

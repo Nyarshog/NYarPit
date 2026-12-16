@@ -147,7 +147,7 @@ public sealed unsafe class GameFramesHider : IDisposable
         return main;
     }
 
-    private static void HideOrRestore(AtkResNode* node, bool hide, Dictionary<nint, (byte Alpha, byte Drawn)> pieces, HashSet<nint> seen, int level)
+    internal static void HideOrRestore(AtkResNode* node, bool hide, Dictionary<nint, (byte Alpha, byte Drawn)> pieces, HashSet<nint> seen, int level)
     {
         if (!seen.Add((nint)node))
             return;

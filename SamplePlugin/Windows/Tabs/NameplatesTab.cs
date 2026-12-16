@@ -341,6 +341,12 @@ public partial class MainWindow
         changed |= ElementFold("Left text", () => style.LeftText.Show, v => style.LeftText.Show = v, () => DrawBarText(style.LeftText));
         changed |= ElementFold("Right text", () => style.RightText.Show, v => style.RightText.Show = v, () => DrawBarText(style.RightText));
         changed |= ElementFold("Icon", () => style.Icon.Show, v => style.Icon.Show = v, () => DrawBarIcon(style.Icon));
+        if (isPlayer)
+            changed |= ElementFold("Online Status", () => style.Status.Show, v => style.Status.Show = v, () =>
+            {
+                ImGui.TextDisabled(StatusHint);
+                return DrawBarIcon(style.Status);
+            });
         return changed;
     }
 
@@ -399,6 +405,8 @@ public partial class MainWindow
         return changed;
     }
 
+    private const string StatusHint = "Busy, away... when the game shows one. Sits between the name and the icon when both are on the same side.";
+
     private static bool DrawBarIcon(NameplateIcon icon)
     {
         var scale = ImGuiHelpers.GlobalScale;
@@ -449,6 +457,19 @@ public partial class MainWindow
             ImGui.TextDisabled("100% = as tall as the name. X and Y move it from its place beside the name.");
             return c;
         });
+        if (isPlayer)
+            changed |= ElementFold("Online Status", () => style.ShowStatus, v => style.ShowStatus = v, () =>
+            {
+                var c = Choice("Before the name", false, () => style.StatusAfter, v => style.StatusAfter = v);
+                ImGui.SameLine();
+                c |= Choice("After the name", true, () => style.StatusAfter, v => style.StatusAfter = v);
+                var scale = ImGuiHelpers.GlobalScale;
+                c |= SliderInt("Scale (%)", () => style.StatusScalePercent, v => style.StatusScalePercent = Math.Max(1, v), 10, 400, scale);
+                c |= SliderInt("X", () => style.StatusX, v => style.StatusX = v, -200, 200, scale);
+                c |= SliderInt("Y", () => style.StatusY, v => style.StatusY = v, -100, 100, scale);
+                ImGui.TextDisabled(StatusHint);
+                return c;
+            });
         if (isFriendlyNpc)
             changed |= ElementFold("NPC Type", () => style.ShowService, v => style.ShowService = v, () =>
             {

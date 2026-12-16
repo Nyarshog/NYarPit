@@ -34,9 +34,6 @@ public sealed unsafe class UnitFrames : IDisposable
     private const float FarAwayAlpha = 0.4f;
     private const int LetterSlot = 10_000; // + the block: a piece of its own, not a member
     private const uint FirstJobIcon = 62100; // + the job's row (checked for all 23 jobs, 2026-12-15)
-    // The enmity signs of the game's enemy list (EnemyList.uld): green, yellow, orange, red, next to each other.
-    private const string EnmityTexture = "ui/uld/EnemyList.tex";
-    private const float EnmitySide = 24f, EnmityTop = 80f;
     private static readonly UnitKind[] Groups = [UnitKind.Party, UnitKind.Alliance, UnitKind.Enemies];
 
     private sealed class Entry
@@ -50,6 +47,7 @@ public sealed unsafe class UnitFrames : IDisposable
         // Back to front.
         public OwnPiece? Border, HealthBack, Health, ManaBack, Mana, Enmity;
         public (int Height, int Percent) HealthShade, ManaShade;
+        public (int Size, int Border, int Rounding) EnmityDrawn;
         public OwnIcon? Icon; // the job, or the letter of an alliance
         public readonly List<OwnText> Texts = [];
 
@@ -339,11 +337,7 @@ public sealed unsafe class UnitFrames : IDisposable
             entry.ManaBack = Attached(entry);
             entry.Mana = Attached(entry);
             if (key.Kind == UnitKind.Enemies)
-            {
                 entry.Enmity = Attached(entry);
-                entry.Enmity.TexturePath = EnmityTexture;
-                entry.Enmity.TextureSize = new Vector2(EnmitySide);
-            }
             entry.Made = true;
         }
 
@@ -366,11 +360,21 @@ public sealed unsafe class UnitFrames : IDisposable
             var shown = enmity is >= 0 and <= 3 && group.EnmityIcon.Show;
             if (shown)
             {
-                Look(entry.Enmity, group.EnmityIcon.PlaceOn(size), new Vector2(group.EnmityIcon.Size), 1f, Vector4.One);
-                // Its own colors, not Look's single one.
+                var sign = group.EnmityIcon;
+                var wanted = (Math.Clamp(sign.Size, 4, 200), group.EnmityBorder, group.EnmityRounding);
+                if (entry.EnmityDrawn != wanted)
+                {
+                    // A fresh texture: the piece takes it over, and frees the one it had.
+                    var side = wanted.Item1 * EnmitySheet.Detail;
+                    entry.Enmity.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(side, side), EnmitySheet.Draw(wanted.Item1, wanted.Item2, wanted.Item3), "N'yar'pit enmity"));
+                    entry.Enmity.TextureSize = new Vector2(side);
+                    entry.EnmityDrawn = wanted;
+                }
+                var color = group.EnmityColors[enmity];
+                Look(entry.Enmity, sign.PlaceOn(size), new Vector2(wanted.Item1), 1f, color);
+                // Multiply instead of Look's "add": the white part takes the color, the border stays black.
                 entry.Enmity.AddColor = Vector3.Zero;
-                entry.Enmity.MultiplyColor = Vector3.One;
-                entry.Enmity.TextureCoordinates = new Vector2(enmity * EnmitySide, EnmityTop);
+                entry.Enmity.MultiplyColor = new Vector3(color.X, color.Y, color.Z);
             }
             entry.Enmity.IsVisible = shown;
         }

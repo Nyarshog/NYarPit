@@ -121,7 +121,21 @@ public partial class MainWindow
                 changed |= ElementFold("Alliance letter (A, B, C)", () => group.LetterIcon.Show, v => group.LetterIcon.Show = v, () => DrawUnitIcon(group.LetterIcon, scale));
         }
         if (group != null && kind == UnitKind.Enemies)
-            changed |= ElementFold("Enmity sign", () => group.EnmityIcon.Show, v => group.EnmityIcon.Show = v, () => DrawUnitIcon(group.EnmityIcon, scale));
+            changed |= ElementFold("Enmity sign", () => group.EnmityIcon.Show, v => group.EnmityIcon.Show = v, () =>
+            {
+                var c = DrawUnitIcon(group.EnmityIcon, scale);
+                c |= SliderInt("Round corners (%)", () => group.EnmityRounding, v => group.EnmityRounding = Math.Clamp(v, 0, 100), 0, 100, scale);
+                c |= SliderInt("Border (black)", () => group.EnmityBorder, v => group.EnmityBorder = Math.Clamp(v, 0, 20), 0, 10, scale);
+                for (var i = 0; i < EnmityNames.Length; i++)
+                {
+                    var level = i;
+                    if (i > 0)
+                        ImGui.SameLine();
+                    c |= Color(EnmityNames[i], () => group.EnmityColors[level], v => group.EnmityColors[level] = v);
+                }
+                ImGui.TextDisabled("From the least enmity (Low) to attacking you (You).");
+                return c;
+            });
         if (group == null || kind == UnitKind.Enemies)
             changed |= ElementFold("Castbar", () => frame.ActiveCastbar.Show, v => frame.ActiveCastbar.Show = v, () =>
         {
@@ -192,6 +206,8 @@ public partial class MainWindow
         changed |= Checkbox("Show your chocobo", () => group.ShowChocobo, v => group.ShowChocobo = v);
         return changed;
     }
+
+    private static readonly string[] EnmityNames = ["Low", "Medium", "High", "You"];
 
     private static bool DrawUnitIcon(UnitIcon icon, float scale)
     {

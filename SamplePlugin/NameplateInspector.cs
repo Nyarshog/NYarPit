@@ -15,7 +15,7 @@ namespace SamplePlugin;
 // It never follows image/texture pointers (that crashed the hotbar Inspector, 2026-12-14).
 public unsafe class NameplateInspector : IDisposable
 {
-    private readonly record struct PlateInfo(ulong ObjectId, string Name, string Kind, nint PlateAddress, int IconId, int MarkerId, string Title, bool TitleAbove, string Tag);
+    private readonly record struct PlateInfo(ulong ObjectId, string Name, string Kind, nint PlateAddress, int IconId, int MarkerId, string Title, bool TitleAbove, string Tag, bool HasStatus);
 
     // Plate address -> who it belongs to. Refreshed by the nameplate service.
     private Dictionary<nint, PlateInfo> plates = new();
@@ -40,7 +40,8 @@ public unsafe class NameplateInspector : IDisposable
             {
                 var name = h.GameObject?.Name.TextValue ?? "(no object)";
                 next[h.NamePlateObjectAddress] = new PlateInfo(h.GameObjectId, name, h.NamePlateKind.ToString(), h.NamePlateObjectAddress, h.NameIconId, h.MarkerIconId,
-                                                                h.DisplayTitle ? h.Title.TextValue.Trim() : "", h.IsPrefixTitle, h.FreeCompanyTag.TextValue.Trim());
+                                                                h.DisplayTitle ? h.Title.TextValue.Trim() : "", h.IsPrefixTitle, h.FreeCompanyTag.TextValue.Trim(),
+                                                                h.GetFieldAsSpan(NamePlateStringField.StatusPrefix).Length > 0);
             }
             plates = next;
         }
@@ -69,6 +70,9 @@ public unsafe class NameplateInspector : IDisposable
 
     // The big marker above the head (quests and so on), 0 = none. The game writes it again every frame.
     public int MarkerOf(nint plate) => plates.TryGetValue(plate, out var info) ? info.MarkerId : 0;
+
+    // The game shows an online status icon (busy, away...) before the name on that plate.
+    public bool HasStatus(nint plate) => plates.TryGetValue(plate, out var info) && info.HasStatus;
 
     // The title the game shows for that plate ("" = none), and whether it goes above the name.
     public (string Text, bool Above) TitleOf(nint plate) => plates.TryGetValue(plate, out var info) ? (info.Title, info.TitleAbove) : ("", false);
@@ -181,7 +185,7 @@ public unsafe class NameplateInspector : IDisposable
         var sb = new StringBuilder();
         sb.AppendLine($"Plate #{index}: {info.Name} ({info.Kind}), object id {info.ObjectId:X}");
         sb.AppendLine(TypeLine(p, info.ObjectId));
-        sb.AppendLine($"  title=\"{info.Title}\" above={info.TitleAbove} fcTag=\"{info.Tag}\" iconId={info.IconId} markerId={info.MarkerId} npcId={Plugin.ObjectTable.SearchById(info.ObjectId)?.BaseId} typeIcon={(Plugin.ObjectTable.SearchById(info.ObjectId) is { ObjectKind: Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc } npc ? NpcServices.IconOf(npc.BaseId) : 0)}");
+        sb.AppendLine($"  title=\"{info.Title}\" above={info.TitleAbove} fcTag=\"{info.Tag}\" iconId={info.IconId} markerId={info.MarkerId} statusIcon={info.HasStatus} onlineStatus={(Plugin.ObjectTable.SearchById(info.ObjectId) as Dalamud.Game.ClientState.Objects.Types.ICharacter)?.OnlineStatus.RowId} npcId={Plugin.ObjectTable.SearchById(info.ObjectId)?.BaseId} typeIcon={(Plugin.ObjectTable.SearchById(info.ObjectId) is { ObjectKind: Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc } npc ? NpcServices.IconOf(npc.BaseId) : 0)}");
         sb.AppendLine($"  kind={p->NamePlateKind} visible={p->IsVisible} clickThrough={p->ClickThrough} attackCursor={p->UseAttackCursor} pvpEnemy={p->IsPvpEnemy} textW/H={p->TextW}x{p->TextH} hpLabelState={p->HPLabelState}");
         sb.AppendLine("Named parts:");
         Line(sb, "  Name container", p->NameContainer);

@@ -218,6 +218,10 @@ public class GroupFrame : UnitFrame
 
     // Enemy list only: the game's sign for how much the enemy is after you.
     public UnitIcon EnmityIcon { get; set; } = new() { Place = UnitIconPlace.OutsideLeft };
+    // Our own square, only its color changes: from calm to attacking you (the game's green, yellow, orange, red).
+    public Vector4[] EnmityColors { get; set; } = [new(0.25f, 0.8f, 0.3f, 1f), new(1f, 0.85f, 0.2f, 1f), new(1f, 0.5f, 0.1f, 1f), new(0.9f, 0.15f, 0.15f, 1f)];
+    public int EnmityBorder { get; set; } = 1;   // black, pixels
+    public int EnmityRounding { get; set; } = 0; // %: 0 = square, 100 = a circle
 
     private bool IsColumn => Direction is GroupDirection.Down or GroupDirection.Up;
     private int Sign => Direction is GroupDirection.Up or GroupDirection.Left ? -1 : 1;
