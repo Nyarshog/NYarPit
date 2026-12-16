@@ -68,6 +68,7 @@ public sealed class Plugin : IDalamudPlugin
     public Trackers Trackers { get; init; }
     public UnitFrames UnitFrames { get; init; }
     public LimitBreakBars LimitBreakBars { get; init; }
+    public MinimapSkin MinimapSkin { get; init; }
     public GameFramesHider GameFramesHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
     public StatusInfoInspector StatusInfoInspector { get; init; }
@@ -103,6 +104,7 @@ public sealed class Plugin : IDalamudPlugin
         Trackers = new Trackers(this);
         UnitFrames = new UnitFrames(this);
         LimitBreakBars = new LimitBreakBars(this);
+        MinimapSkin = new MinimapSkin(this);
         GameFramesHider = new GameFramesHider(this); // after UnitFrames and LimitBreakBars, which it asks
         MouseoverCast = new MouseoverCast(this);
         StatusInfoInspector = new StatusInfoInspector();
@@ -205,6 +207,7 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => HotbarCooldowns.Dispose(), "hotbar cooldowns");
         RunOnMainThread(() => HotbarReskin.Dispose(), "hotbar reskin");
         RunOnMainThread(() => HotbarLayout.Dispose(), "hotbar places");
+        RunOnMainThread(() => MinimapSkin.Dispose(), "minimap");
         RunOnMainThread(() => TooltipActionId.Dispose(), "tooltip action ID");
         RunOnMainThread(() => TargetArrowHider.Dispose(), "target arrow");
         RunOnMainThread(() => BossCastHider.Dispose(), "game's boss castbars");

@@ -33,18 +33,22 @@ public partial class MainWindow
         }
         foreach (var name in new[] { "Minimap", "Limit Break", "Currency", "Bags" })
         {
-            if (name == "Limit Break")
-            {
-                if (!ImGui.BeginTabItem(name))
-                    continue;
-                if (DrawLimitBreak(config.ReskinLimitBreak))
-                    config.Save();
-                ImGui.EndTabItem();
-                continue;
-            }
             if (!ImGui.BeginTabItem(name))
                 continue;
-            ImGui.TextDisabled("Nothing here yet.");
+            switch (name)
+            {
+                case "Minimap":
+                    if (DrawMinimap(config.ReskinMinimap))
+                        config.Save();
+                    break;
+                case "Limit Break":
+                    if (DrawLimitBreak(config.ReskinLimitBreak))
+                        config.Save();
+                    break;
+                default:
+                    ImGui.TextDisabled("Nothing here yet.");
+                    break;
+            }
             ImGui.EndTabItem();
         }
         if (BeginPresetsTab("Reskin"))

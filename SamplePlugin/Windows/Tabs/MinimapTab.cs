@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Textures;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
+
+namespace SamplePlugin.Windows;
+
+// Reskin > Minimap (MinimapSkin.cs).
+public partial class MainWindow
+{
+    private List<(uint Icon, string Name)>? mapIcons;
+    private string mapIconSearch = "";
+
+    private bool DrawMinimap(MinimapLook look)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        ImGui.Spacing();
+        var changed = Checkbox("Enable", () => look.Enabled, v => look.Enabled = v);
+        ImGui.TextDisabled("Switch off \"Minimap Adjustments\" in Simple Tweaks, both change the same things.");
+        using var off = ImRaii.Disabled(!look.Enabled);
+        ImGui.Spacing();
+
+        changed |= ElementFold("Own position and scale", () => look.OwnPlace, v => look.OwnPlace = v, () =>
+        {
+            ImGui.TextDisabled("Edit HUD no longer moves the minimap; it still shows its frame at the game's place.");
+            ImGui.Checkbox("Unlock position", ref plugin.MinimapSkin.Unlocked);
+            Tip("Drag the minimap with the mouse. Off again when this window closes.");
+            var c = SliderInt("X", () => look.X, v => look.X = v, -2000, 2000, scale);
+            c |= SliderInt("Y", () => look.Y, v => look.Y = v, -1200, 1200, scale);
+            Tip("The middle of the map, from the middle of the screen, in pixels.");
+            c |= SliderInt("Scale (%)", () => look.Scale, v => look.Scale = Math.Clamp(v, 30, 400), 50, 300, scale);
+            if (ImGui.Button("Use the game's place and size"))
+            {
+                look.OwnPlace = look.PlaceFilled = false;
+                c = true;
+            }
+            Tip("Switches this off. Switched on again, it starts from the game's place.");
+            return c;
+        });
+
+        changed |= ElementFold("Square map and border", () => look.Square, v => look.Square = v, () =>
+        {
+            var c = SliderInt("Map size", () => look.MapSize, v => look.MapSize = Math.Clamp(v, 60, 176), 100, 176, scale);
+            Tip("How much of the map shows. The game's own circle is 156.");
+            c |= SliderInt("Round corners (%)", () => look.Rounding, v => look.Rounding = Math.Clamp(v, 0, 100), 0, 100, scale);
+            Tip("0 = square, 100 = a circle.");
+            c |= SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 20), 0, 5, scale);
+            return c | Color("Border color", () => look.BorderColor, v => look.BorderColor = v);
+        });
+
+        ImGui.Spacing();
+        ImGui.Text("Symbols around the map");
+        foreach (var (name, symbol) in new[]
+                 {
+                     ("Zoom in (+)", look.ZoomIn), ("Zoom out (-)", look.ZoomOut), ("North lock (cog)", look.NorthLock),
+                     ("Coordinates", look.Coordinates), ("Weather", look.Weather),
+                 })
+        {
+            changed |= ElementFold(name, () => symbol.Show, v => symbol.Show = v, () =>
+            {
+                var c = SliderInt("X", () => symbol.X, v => symbol.X = v, -250, 250, scale);
+                c |= SliderInt("Y", () => symbol.Y, v => symbol.Y = v, -250, 250, scale);
+                Tip("From the game's own place.");
+                c |= SliderInt("Size (%)", () => symbol.Size, v => symbol.Size = Math.Clamp(v, 20, 400), 50, 200, scale);
+                if (symbol != look.Coordinates)
+                    return c;
+                c |= Checkbox("Our own font", () => look.CoordinatesOwnFont, v => look.CoordinatesOwnFont = v);
+                Tip("Axis is the game's font: with Axis the coordinates stay as the game shows them.");
+                using var noFont = ImRaii.Disabled(!look.CoordinatesOwnFont);
+                var text = look.CoordinatesText;
+                c |= SliderInt("Text size", () => text.Size, v => text.Size = Math.Clamp(v, 6, 64), 6, 40, scale);
+                c |= DrawFont(() => text.Font, v => text.Font = v, () => text.Bold, v => text.Bold = v);
+                c |= Color("Text", () => text.Color, v => text.Color = v);
+                ImGui.SameLine();
+                return c | Color("Text outline", () => text.OutlineColor, v => text.OutlineColor = v);
+            });
+        }
+        changed |= Checkbox("Compass letters (N, E, S, W)", () => look.Compass.Show, v => look.Compass.Show = v);
+        changed |= Checkbox("Sun", () => look.Sun.Show, v => look.Sun.Show = v);
+        ImGui.Spacing();
+
+        return changed | ElementFold("Icons inside the map", null, null, () => DrawMapIcons(look));
+    }
+
+    private bool DrawMapIcons(MinimapLook look)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        mapIcons ??= MinimapSkin.KnownIcons();
+        var resized = SliderInt("Icon scale (%)", () => look.IconScale, v => look.IconScale = Math.Clamp(v, 30, 300), 50, 200, scale);
+        Tip("All icons at once. Icons with a circle around them (FATE and quest areas) and the arrows at the edge keep their size.");
+        ImGui.TextDisabled("Untick an icon to hide it on the minimap. The large map is not changed.");
+        var hidden = look.HiddenIcons;
+        if (ImGui.Button("Show all"))
+            hidden = [];
+        ImGui.SameLine();
+        if (ImGui.Button("Hide all in this list"))
+            hidden = [.. hidden.Union(mapIcons.Select(i => i.Icon))];
+        Tip("Only the named ones, not the quests and others below.");
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(180 * scale);
+        ImGui.InputTextWithHint("##mapIconSearch", "Search", ref mapIconSearch, 50);
+
+        hidden = DrawMapIconList("named", mapIcons, hidden, scale);
+
+        // Quests, FATEs, flags...: the game has no names for these pictures.
+        var named = mapIcons.Select(i => i.Icon).ToHashSet();
+        var others = plugin.MinimapSkin.SeenIcons.Union(look.HiddenIcons).Where(i => !named.Contains(i)).Order().Select(i => (i, $"Icon {i}")).ToList();
+        if (others.Count > 0)
+        {
+            ImGui.Spacing();
+            ImGui.TextDisabled("Others your minimap showed so far (quests, FATEs, ...). These have no name in the game:");
+            hidden = DrawMapIconList("others", others, hidden, scale);
+        }
+
+        if (hidden == look.HiddenIcons)
+            return resized;
+        look.HiddenIcons = hidden; // a new array each time: that is how MinimapSkin notices
+        return true;
+    }
+
+    private uint[] DrawMapIconList(string id, List<(uint Icon, string Name)> icons, uint[] hidden, float scale)
+    {
+        var columns = Math.Max(1, (int)(ImGui.GetContentRegionAvail().X / (240 * scale)));
+        using var table = ImRaii.Table($"mapIcons{id}", columns);
+        if (!table.Success)
+            return hidden;
+        var side = new Vector2(ImGui.GetFrameHeight());
+        foreach (var (icon, name) in icons)
+        {
+            if (!name.Contains(mapIconSearch, StringComparison.OrdinalIgnoreCase))
+                continue;
+            ImGui.TableNextColumn();
+            using var push = ImRaii.PushId((int)icon);
+            var show = !hidden.Contains(icon);
+            var clicked = ImGui.Checkbox("##show", ref show);
+            ImGui.SameLine();
+            if (Plugin.TextureProvider.TryGetFromGameIcon(new GameIconLookup(icon), out var picture))
+                ImGui.Image(picture.GetWrapOrEmpty().Handle, side);
+            else
+                ImGui.Dummy(side);
+            ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted(name);
+            if (clicked)
+                hidden = show ? hidden.Where(i => i != icon).ToArray() : [.. hidden, icon];
+        }
+        return hidden;
+    }
+}
