@@ -82,7 +82,8 @@ public sealed class JobSigns
         var size = style == JobIconStyle.Sign ? small - 2f * line : small * SignPart;
         var step = Longest / MathF.Max(size, 1f); // steps per pixel
         var tint = new Vector3(color.X, color.Y, color.Z);
-        var bright = Vector3.Dot(tint, new Vector3(0.299f, 0.587f, 0.114f)) > 0.62f;
+        // Only on nearly white colors: all the role colors get a light sign (owner, 2026-12-16).
+        var bright = Vector3.Dot(tint, new Vector3(0.299f, 0.587f, 0.114f)) > 0.8f;
         var front = style == JobIconStyle.ColorSquare ? bright ? Ink : Light : tint;
         var back = style == JobIconStyle.ColorSquare ? tint : Dark;
         for (var y = 0; y < height; y++)

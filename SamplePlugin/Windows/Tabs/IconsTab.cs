@@ -21,7 +21,7 @@ public partial class MainWindow
         var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
         if (job == 0)
             job = 19;
-        var changed = DrawJobIcon("Job 1", "Unit frames (ours: party and alliance, where \"Job icon\" is on)", icons.Job1, job, JobIcons.Framed, JobIconStyle.Sign);
+        var changed = DrawJobIcon("Job 1", "Unit frames (party and alliance) and nameplates", icons.Job1, job, JobIcons.Framed, JobIconStyle.Sign);
         changed |= DrawJobIcon("Job 2", "Hotbars and cross hotbars (gearsets)", icons.Job2, job, JobIcons.Gearset, JobIconStyle.DarkSquare);
         changed |= DrawJobIcon("Job 3", "Character window, Classes/Jobs", icons.Job3, job, JobIcons.Framed, JobIconStyle.ColorSquare);
         return changed;

@@ -50,7 +50,7 @@ public readonly record struct JobPicture(uint Job, JobIconStyle Style, int Width
 public sealed class JobIcons : IDisposable
 {
     // The game's job icons, each + the job's row (checked in the game files, 2026-12-16).
-    public const uint Plain = 62000, Framed = 62100, Gearset = 62800;
+    public const uint Plain = 62000, Framed = 62100, Nameplate = 62225, Gearset = 62800;
     private const int MostPictures = 400;
 
     private readonly Dictionary<uint, Task<JobSigns>> signs = [];
@@ -78,7 +78,7 @@ public sealed class JobIcons : IDisposable
     // 0: not a job icon.
     public uint JobOf(uint icon)
     {
-        foreach (var first in new[] { Plain, Framed, Gearset })
+        foreach (var first in new[] { Plain, Framed, Nameplate, Gearset })
             if (icon > first && jobs.Contains(icon - first))
                 return icon - first;
         return 0;

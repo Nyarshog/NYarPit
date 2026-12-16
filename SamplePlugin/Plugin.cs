@@ -100,7 +100,7 @@ public sealed class Plugin : IDalamudPlugin
         NativeHighlight = new NativeHighlight(this);
         HotbarInspector = new HotbarInspector(this);
         HotbarBars = new HotbarBars(this); // after NativeHighlight: glows first each frame
-        JobIcons = new JobIcons(); // before the three that show them: HotbarReskin, CharacterJobIcons, UnitFrames
+        JobIcons = new JobIcons(); // before all that show them: HotbarReskin, CharacterJobIcons, UnitFrames, NameplateBars
         CharacterJobIcons = new CharacterJobIcons(this);
         HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)

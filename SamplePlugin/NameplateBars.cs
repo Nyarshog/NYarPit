@@ -120,6 +120,9 @@ public unsafe class NameplateBars : IDisposable
         public OwnPiece? Back;
         public OwnPiece? Fill;
         public OwnIcon? Icon;
+        // Our own job icon (Reskin > Icons > Job 1), in the same place as Icon and instead of it.
+        public OwnPiece? Job;
+        public JobPicture? JobShown;
         // Friendly NPCs: what they do (shop, repairs...). Players: their online status (busy, away...).
         public OwnIcon? Service;
         // Debuffs: made as needed, then kept for the next ones.
@@ -397,7 +400,7 @@ public unsafe class NameplateBars : IDisposable
         var rightWidth = BarText(bar.TextB!, style.RightText, owner, Place(c, k, -w / 2f, -h / 2f), new Vector2(MathF.Max(1f, rightEnd + w / 2f), h), k, AlignmentType.Right);
 
         var statusRoom = statusId > 0 && status.Anchor == icon.Anchor ? statusSize + NameplateStyle.BaseIconGap : 0f;
-        UpdateIcon(bar.Icon!, iconId, Place(c, k, AnchorX(icon.Anchor, iconSize, statusRoom) + icon.X, -iconSize / 2f + icon.Y), iconSize, k);
+        ShowNameIcon(bar, iconId, new Vector2(AnchorX(icon.Anchor, iconSize, statusRoom) + icon.X, -iconSize / 2f + icon.Y), iconSize);
         UpdateIcon(bar.Service!, statusId, Place(c, k, AnchorX(status.Anchor, statusSize, 0f) + status.X, -statusSize / 2f + status.Y), statusSize, k);
 
         float Room(NameplateIconAnchor anchor)
@@ -463,7 +466,7 @@ public unsafe class NameplateBars : IDisposable
         var iconSize = MathF.Max(1f, MathF.Round(line * style.IconScalePercent / 100f));
         var iconX = (style.IconAfter ? iconFrom : -iconFrom - iconSize) + style.IconX;
         var iconY = -iconSize / 2f + style.IconY;
-        UpdateIcon(bar.Icon!, iconId, Place(c, k, iconX, iconY), iconSize, k);
+        ShowNameIcon(bar, iconId, new Vector2(iconX, iconY), iconSize);
         if (iconId > 0)
         {
             min = Vector2.Min(min, new Vector2(iconX, iconY));
@@ -490,6 +493,26 @@ public unsafe class NameplateBars : IDisposable
         bar.ZoneOffset = (min + max) / 2f;
         bar.ZoneSize = max - min;
         bar.Corner = Vector2.Zero;
+    }
+
+    // The icon beside the name or bar. A job's: ours, when that is on and drawn already.
+    private void ShowNameIcon(PlateBar bar, int iconId, Vector2 from, float size)
+    {
+        var look = plugin.Configuration.ReskinIcons.Job1;
+        var job = iconId > 0 && plugin.Configuration.ReskinEnabled && look.Enabled ? plugin.JobIcons.JobOf((uint)iconId) : 0;
+        // Without "same size at any distance" it can get larger than set: drawn with more pixels then.
+        var side = (int)size * (bar.Style.IsFixedSize() ? 1 : 2);
+        var ours = job != 0 && plugin.JobIcons.Put(bar.Job!, ref bar.JobShown, new JobPicture(job, JobIconStyle.Sign, side, side, 0, look.ColorOf(job)));
+        UpdateIcon(bar.Icon!, ours ? 0 : iconId, Place(bar.Center, bar.K, from.X, from.Y), size, bar.K);
+        bar.Job!.IsVisible = ours;
+        if (!ours)
+            return;
+        // Whole pixels away from the corner that FixDrawnSize keeps on a whole pixel, so the thin lines stay sharp.
+        var steps = from - bar.Corner;
+        var at = bar.Corner + new Vector2(MathF.Round(steps.X), MathF.Round(steps.Y));
+        bar.Job.Position = Place(bar.Center, bar.K, at.X, at.Y);
+        bar.Job.Size = new Vector2(size);
+        bar.Job.Scale = new Vector2(bar.K);
     }
 
     public static void UpdateIcon(OwnIcon node, int iconId, Vector2 position, float size, float k)
@@ -775,7 +798,7 @@ public unsafe class NameplateBars : IDisposable
 
     private static bool IsBroken(PlateBar bar)
         => bar.Glow == null || bar.Glow.Gone || bar.Cast is { AnyGone: true } || bar.Corners is { AnyGone: true } || bar.Back == null || bar.Back.Gone || bar.Fill == null || bar.Fill.Gone ||
-           bar.Icon == null || bar.Icon.Gone || bar.Service == null || bar.Service.Gone || bar.TextA == null || bar.TextA.AnyGone || bar.TextB == null || bar.TextB.AnyGone ||
+           bar.Icon == null || bar.Icon.Gone || bar.Job == null || bar.Job.Gone || bar.Service == null || bar.Service.Gone || bar.TextA == null || bar.TextA.AnyGone || bar.TextB == null || bar.TextB.AnyGone ||
            bar.Debuffs.Exists(d => d.AnyGone);
 
     private PlateBar? CreateBar(AddonNamePlate.NamePlateObject* plate)
@@ -793,6 +816,7 @@ public unsafe class NameplateBars : IDisposable
             Back = NewPiece(),
             Fill = NewPiece(),
             Icon = new OwnIcon { IsVisible = false },
+            Job = NewPiece(),
             Service = new OwnIcon { IsVisible = false },
             TextA = NewText(),
             TextB = NewText(),
@@ -802,6 +826,8 @@ public unsafe class NameplateBars : IDisposable
         bar.Back.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.Fill.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.Icon.AttachNode(first, NodePosition.AfterAllSiblings);
+        bar.Job.IsVisible = false;
+        bar.Job.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.Service.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.TextA.AttachNode(first, NodePosition.AfterAllSiblings);
         bar.TextB.AttachNode(first, NodePosition.AfterAllSiblings);
@@ -821,6 +847,8 @@ public unsafe class NameplateBars : IDisposable
             bar.Fill.IsVisible = false;
         if (bar.Icon is { Gone: false })
             bar.Icon.IsVisible = false;
+        if (bar.Job is { Gone: false })
+            bar.Job.IsVisible = false;
         if (bar.Service is { Gone: false })
             bar.Service.IsVisible = false;
         bar.TextA?.Hide();
@@ -843,6 +871,8 @@ public unsafe class NameplateBars : IDisposable
             bar.Fill.Dispose();
         if (bar.Icon is { Gone: false })
             bar.Icon.Dispose();
+        if (bar.Job is { Gone: false })
+            bar.Job.Dispose();
         if (bar.Service is { Gone: false })
             bar.Service.Dispose();
         bar.TextA?.DisposeAll();
@@ -852,6 +882,7 @@ public unsafe class NameplateBars : IDisposable
         bar.Debuffs.Clear();
         bar.Glow = bar.Back = bar.Fill = null;
         bar.Icon = bar.Service = null;
+        bar.Job = null;
         bar.TextA = bar.TextB = null;
     }
 
@@ -976,6 +1007,7 @@ public unsafe class NameplateBars : IDisposable
             foreach (var piece in corners.All)
                 if (!piece.Gone) Redraw((AtkResNode*)piece.Node, root, bar.Pivot, kOld, kNow, shift);
         if (bar.Fill is { Gone: false }) Redraw((AtkResNode*)bar.Fill.Node, root, bar.Pivot, kOld, kNow, shift);
+        if (bar.Job is { Gone: false }) Redraw((AtkResNode*)bar.Job.Node, root, bar.Pivot, kOld, kNow, shift);
         if (bar.Icon is { Gone: false }) Redraw((AtkResNode*)bar.Icon.Node, root, bar.Pivot, kOld, kNow, shift);
         if (bar.Service is { Gone: false }) Redraw((AtkResNode*)bar.Service.Node, root, bar.Pivot, kOld, kNow, shift);
         RedrawText(bar.TextA, root, bar.Pivot, kOld, kNow, shift);
@@ -1040,6 +1072,7 @@ public unsafe class NameplateBars : IDisposable
             foreach (var piece in corners.All)
                 if (!piece.Gone) Unfade((AtkResNode*)piece.Node, inFront);
         if (bar.Fill is { Gone: false }) Unfade((AtkResNode*)bar.Fill.Node, inFront);
+        if (bar.Job is { Gone: false }) Unfade((AtkResNode*)bar.Job.Node, inFront);
         if (bar.Icon is { Gone: false }) Unfade((AtkResNode*)bar.Icon.Node, inFront);
         if (bar.Service is { Gone: false }) Unfade((AtkResNode*)bar.Service.Node, inFront);
         UnfadeText(bar.TextA, inFront);
