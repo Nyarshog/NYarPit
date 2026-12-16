@@ -66,6 +66,7 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
     private readonly Dictionary<string, Plate> plates = [];
     private readonly Dictionary<string, OwnText> labels = [];
     private readonly Dictionary<string, (string Words, float Most, string Shown)> shortened = [];
+    private readonly Dictionary<string, string> said = []; // what each label showed last
     private readonly HashSet<string> used = [];
     private readonly HashSet<nint> hidden = [];
     private OwnHolder? back, front; // boxes; texts and signs
@@ -76,7 +77,9 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
     // ---------- Every frame ----------
 
     // Our pieces go right in front of this game piece, or with inside: in it, behind everything else it holds.
-    public void Begin(AtkResNode* place, bool inside)
+    public void Begin(AtkResNode* place, bool inside) => Begin(place, inside ? NodePosition.AsFirstChild : NodePosition.AfterTarget);
+
+    public void Begin(AtkResNode* place, NodePosition where)
     {
         if (anchor != 0 && (anchor != (nint)place || back is null or { Gone: true } || front is null or { Gone: true }
             || plates.Values.Any(p => p.Piece.Gone) || labels.Values.Any(t => t.AnyGone)))
@@ -85,7 +88,7 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
         {
             anchor = (nint)place;
             back = new OwnHolder { IsVisible = true };
-            back.AttachNode(place, inside ? NodePosition.AsFirstChild : NodePosition.AfterTarget);
+            back.AttachNode(place, where);
             front = new OwnHolder { IsVisible = true };
             front.AttachNode((AtkResNode*)back.Node, NodePosition.AfterTarget);
         }
@@ -169,7 +172,8 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
     }
 
     // The text's width (not in screen pixels). 0: not drawn yet, or nothing to show: the game's own should stay.
-    public float Label(PixelSpace at, string id, string words, PixelBox box, int size, NameplateFont font, bool bold, Vector4 color, PixelTint tint, float gap)
+    public float Label(PixelSpace at, string id, string words, PixelBox box, int size, NameplateFont font, bool bold, Vector4 color, PixelTint tint, float gap,
+        AlignmentType alignment = AlignmentType.Left, Vector4? outline = null)
     {
         if (words == "" || box.W <= 0)
             return 0f;
@@ -178,14 +182,17 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
             labels[id] = text = NewText();
             text.AttachNode(front!);
         }
+        // A number that counts (a timer) keeps its old picture until the new one is drawn, so it never blinks.
+        text.KeepsOld = said.TryGetValue(id, out var before) && (before == words || WithoutDigits(before) == WithoutDigits(words));
         if (font == NameplateFont.Axis) // the game's own kind of text: its color is all there is to change
             color = new Vector4(Vector3.Clamp(new Vector3(color.X, color.Y, color.Z) * tint.Multiply, Vector3.Zero, Vector3.One), color.W * Math.Clamp(tint.Alpha, 0f, 1f));
         var most = box.W / at.Scale.X - 2f * gap;
         var shown = shortened.TryGetValue(id, out var cut) && cut.Words == words && cut.Most == most ? cut.Shown : words;
-        var width = texts.Update(text, at.In(box.Left, box.Top) + new Vector2(gap, 0f), new Vector2(most, box.H / at.Scale.Y), 1f, AlignmentType.Left, shown,
-            Math.Clamp(size, 6, 30), font, bold, color, new Vector4(0f, 0f, 0f, 1f));
+        var width = texts.Update(text, at.In(box.Left, box.Top) + new Vector2(gap, 0f), new Vector2(most, box.H / at.Scale.Y), 1f, alignment, shown,
+            Math.Clamp(size, 6, 30), font, bold, color, outline ?? new Vector4(0f, 0f, 0f, 1f));
         if (width <= 0f)
             return 0f;
+        said[id] = words;
         if (width > most + 1f && shown.Length > 4)
             shortened[id] = (words, most, shown[..Math.Max(3, (int)(shown.Length * most / width) - 2)].TrimEnd('.', ' ') + "...");
         if (text.Picture is { Gone: false, IsVisible: true } picture)
@@ -193,6 +200,8 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
         used.Add("label " + id);
         return width;
     }
+
+    private static string WithoutDigits(string words) => string.Concat(words.Where(c => !char.IsAsciiDigit(c)));
 
     // ---------- The game's pieces ----------
 
@@ -236,6 +245,7 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
         labels.Clear();
         plates.Clear();
         shortened.Clear();
+        said.Clear();
         front = back = null;
     }
 

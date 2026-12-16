@@ -13,27 +13,61 @@ public partial class MainWindow
         var changed = ElementFold("Main Menu", () => config.ReskinMainMenu.Enabled, v => config.ReskinMainMenu.Enabled = v, () => DrawMainMenu(config.ReskinMainMenu));
         changed |= ElementFold("Main Scenario", () => config.ReskinScenario.Enabled, v => config.ReskinScenario.Enabled = v, () => DrawScenario(config.ReskinScenario));
         changed |= ElementFold("Click Menus", () => config.ReskinClickMenus.Enabled, v => config.ReskinClickMenus.Enabled = v, () => DrawClickMenus(config.ReskinClickMenus));
+        changed |= ElementFold("Duty List", () => config.ReskinDutyList.Enabled, v => config.ReskinDutyList.Enabled = v, () => DrawDutyList(config.ReskinDutyList));
         return changed;
     }
 
-    // Instead of Edit HUD's place. unlocked: not a setting.
-    private bool DrawPlace(SkinPlace place, ref bool unlocked)
+    // ToDoSkin.cs
+    private bool DrawDutyList(DutyListLook look)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        ImGui.TextDisabled("Quests, duties and FATEs, in our font. The colors are the game's.");
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted("The text runs:");
+        ImGui.SameLine();
+        var toRight = look.ToRight;
+        if (ImGui.RadioButton("To the left", !look.ToRight))
+            toRight = false;
+        Tip("The icons are on the right.");
+        ImGui.SameLine();
+        if (ImGui.RadioButton("To the right", look.ToRight))
+            toRight = true;
+        Tip("The icons are on the left.");
+        var changed = toRight != look.ToRight;
+        if (changed)
+        {
+            // X is the edge with the icons: the list turns around without leaving its place.
+            look.ToRight = toRight;
+            look.Place.X += (int)MathF.Round((toRight ? -1f : 1f) * ToDoSkin.Wide * look.Place.Size());
+        }
+        changed |= DrawPlace(look.Place, ref plugin.ToDoSkin.Unlocked, look.ToRight ? "The top left corner" : "The top right corner");
+        ImGui.Spacing();
+        changed |= DrawFont(() => look.Font, v => look.Font = v, () => look.Bold, v => look.Bold = v);
+        changed |= SliderInt("Text size (%)", () => look.TextSize, v => look.TextSize = Math.Clamp(v, 50, 200), 60, 150, scale);
+        Tip("Only the text. The game uses several sizes in this list, 100 = the same as the game's. Scale above makes everything larger.");
+        changed |= Color("Outline", () => look.OutlineColor, v => look.OutlineColor = v);
+        return changed;
+    }
+
+    // Instead of Edit HUD's place. unlocked: not a setting. source: who else could move it.
+    private bool DrawPlace(SkinPlace place, ref bool unlocked, string corner = "The top left corner", bool withScale = true, string source = "Edit HUD")
     {
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.Checkbox("Unlock position", ref unlocked);
         Tip("Drag it with the mouse. Off again when this window closes.");
         ImGui.SameLine();
         var changed = false;
-        if (ImGui.Button("Copy the place from Edit HUD"))
+        if (ImGui.Button($"Copy the place from {source}"))
         {
             place.Filled = false;
             changed = true;
         }
-        Tip("Edit HUD does not move it while this is on. This takes over the game's place and size once.");
+        Tip(withScale ? $"{source} does not move it while this is on. This takes over the game's place and size once." : $"{source} does not move it while this is on. This takes over the game's place once.");
         changed |= SliderInt("X", () => place.X, v => place.X = v, -2000, 2000, scale);
         changed |= SliderInt("Y", () => place.Y, v => place.Y = v, -1200, 1200, scale);
-        Tip("The top left corner, from the middle of the screen, in pixels.");
-        changed |= SliderInt("Scale (%)", () => place.Scale, v => place.Scale = Math.Clamp(v, 30, 400), 50, 300, scale);
+        Tip($"{corner}, from the middle of the screen, in pixels.");
+        if (withScale)
+            changed |= SliderInt("Scale (%)", () => place.Scale, v => place.Scale = Math.Clamp(v, 30, 400), 50, 300, scale);
         return changed;
     }
 

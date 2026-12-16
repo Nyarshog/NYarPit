@@ -24,17 +24,18 @@ public sealed class TrackerMover(Plugin plugin)
         DrawCurrency();
         DrawMeter();
         var config = plugin.Configuration;
-        DrawSkin("mainMenu", plugin.MenuSkin.Unlocked && config.ReskinMainMenu.Enabled, config.ReskinMainMenu.Place, MenuSkin.BoxesSize);
-        DrawSkin("scenario", plugin.ScenarioSkin.Unlocked && config.ReskinScenario.Enabled, config.ReskinScenario.Place, ScenarioSkin.BoxesSize);
+        DrawSkin("mainMenu", plugin.MenuSkin.Unlocked && config.ReskinMainMenu.Enabled, config.ReskinMainMenu.Place, MenuSkin.BoxesSize * config.ReskinMainMenu.Place.Size(), Vector2.Zero);
+        DrawSkin("scenario", plugin.ScenarioSkin.Unlocked && config.ReskinScenario.Enabled, config.ReskinScenario.Place, ScenarioSkin.BoxesSize * config.ReskinScenario.Place.Size(), Vector2.Zero);
+        DrawSkin("dutyList", plugin.ToDoSkin.Unlocked && config.ReskinDutyList.Enabled, config.ReskinDutyList.Place, plugin.ToDoSkin.BoxesSize * config.ReskinDutyList.Place.Size(), new Vector2(config.ReskinDutyList.ToRight ? 0f : 1f, 0f));
+        DrawSkin("chat", plugin.ChatSkin.Unlocked && config.ReskinChat.Enabled, config.ReskinChat.Place, plugin.ChatSkin.BoxesSize, new Vector2(0f, 1f));
     }
 
-    // Reskin > Misc.
-    private void DrawSkin(string id, bool unlocked, SkinPlace place, Vector2 size)
+    // Reskin > Misc. and Chat. size: in pixels. corner: the one X and Y stand for, 0,0 = top left and 1,1 = bottom right.
+    private void DrawSkin(string id, bool unlocked, SkinPlace place, Vector2 size, Vector2 corner)
     {
-        if (!unlocked || !plugin.Configuration.ReskinEnabled || !place.Filled)
+        if (!unlocked || !plugin.Configuration.ReskinEnabled || !place.Filled || size.X < 1f || size.Y < 1f)
             return;
-        size *= place.Size();
-        Handle(id, "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + new Vector2(place.X, place.Y) + size / 2f, size, FrameColor, (x, y) => { place.X += x; place.Y += y; });
+        Handle(id, "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + new Vector2(place.X, place.Y) + size * (new Vector2(0.5f) - corner), size, FrameColor, (x, y) => { place.X += x; place.Y += y; });
     }
 
     private void DrawMeter()

@@ -24,6 +24,7 @@ namespace SamplePlugin;
 public class ChatLook
 {
     public bool Enabled { get; set; } = true;
+    public SkinPlace Place { get; set; } = new(); // of the bottom left corner. Its scale is not used
     public int Border { get; set; } = 1;
     public Vector4 LineColor { get; set; } = new(0f, 0f, 0f, 1f);
     public Vector4 LogColor { get; set; } = new(0.06f, 0.06f, 0.06f, 0.85f);
@@ -58,6 +59,9 @@ public class OwnHolder : ResNode
 // What it writes to game pieces: Alpha_2 (what is really drawn) of those that ours replace, like BagSkin; and, to make room for
 // the channel, the X and width of the prompt with the width of its text and click zone. The game's values are put back when
 // switched off and in Dispose.
+//
+// Its place: WindowPlacer moves the chat's top piece. The game puts the open tab's messages next to that piece itself, every frame
+// (read in its program file: AtkAddonControl.Update); tabs taken out as a window of their own stay where they are.
 public sealed unsafe class ChatSkin : IDisposable
 {
     private const string Chat = "ChatLog";
@@ -126,6 +130,13 @@ public sealed unsafe class ChatSkin : IDisposable
     private float? promptX; // where the prompt should be now. Null: where the game has it
     private (string Words, float Most, string Shown)? shortened;
     private (int Left, int Right, int Bottom)? log; // the place of the log above the prompt
+    private readonly WindowPlacer placer = new();
+
+    // Not a setting: off again after a reload. TrackerMover draws the handle.
+    public bool Unlocked;
+
+    // Everything together, in screen pixels.
+    public Vector2 BoxesSize { get; private set; }
 
     public ChatSkin(Plugin plugin)
     {
@@ -220,6 +231,7 @@ public sealed unsafe class ChatSkin : IDisposable
         int left = at.X(Side), right = at.X(root->Width - Side) - line;
         int top = at.Y(input->OwnerNode->AtkResNode.Y + 1f), middle = at.Y(bar->Y + 2f), bottom = at.Y(bar->Y + 26f);
         log = (left, right, top);
+        BoxesSize = new Vector2(right + line - left, bottom + line - at.Y(Side));
         // The line on the right and below is shared with the next box.
         Box Cell(int from, int to, int above, int below) => new(from, above, to + line, below + line);
 
@@ -630,11 +642,18 @@ public sealed unsafe class ChatSkin : IDisposable
     {
         try
         {
-            MovePrompt((AddonChatLog*)args.Addon.Address, promptX);
+            var addon = (AddonChatLog*)args.Addon.Address;
+            MovePrompt(addon, promptX);
+            var look = plugin.Configuration.ReskinChat;
+            if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled || addon->TabBarStartImageNode == null)
+                return; // OnUpdate puts it back
+            // The bottom: making the chat higher or lower does not move it.
+            if (placer.Apply((AtkUnitBase*)addon, look.Place, new Vector2(Side, addon->TabBarStartImageNode->AtkResNode.Y + 26f), false))
+                plugin.Configuration.Save();
         }
         catch (Exception ex)
         {
-            LogOnce(ex, "ChatSkin: moving the prompt failed.");
+            LogOnce(ex, "ChatSkin: moving the chat or its prompt failed.");
         }
     }
 
@@ -738,7 +757,10 @@ public sealed unsafe class ChatSkin : IDisposable
         state.Hidden.Clear();
         Remove(state);
         if (args.AddonName == Chat)
+        {
             (prompt, promptX) = (null, null);
+            placer.Forget();
+        }
     }
 
     private void RemoveAll()
@@ -749,12 +771,15 @@ public sealed unsafe class ChatSkin : IDisposable
             state.Replaced.Clear();
             try
             {
-                var addon = state.Hidden.Count == 0 && (name != Chat || prompt == null) ? null : Window(name);
+                var addon = state.Hidden.Count == 0 && (name != Chat || (prompt == null && !placer.Moved)) ? null : Window(name);
                 if (addon != null)
                 {
                     BagSkin.HideGamePieces(&addon->UldManager, state.Replaced, state.Hidden, 0);
                     if (name == Chat)
+                    {
                         MovePrompt((AddonChatLog*)addon, null);
+                        placer.PutBack(addon);
+                    }
                 }
             }
             catch (Exception ex)

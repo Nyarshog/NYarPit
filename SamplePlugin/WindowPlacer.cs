@@ -31,7 +31,8 @@ public sealed unsafe class WindowPlacer
     public bool Moved => moved != null;
 
     // In PreUpdate of the window. corner: of our boxes, in the window's own units. True: the place was just filled in, to be saved.
-    public bool Apply(AtkUnitBase* addon, SkinPlace place, Vector2 corner)
+    // ownSize false: as large as the game has it.
+    public bool Apply(AtkUnitBase* addon, SkinPlace place, Vector2 corner, bool ownSize = true)
     {
         var root = addon == null ? null : addon->RootNode;
         if (root == null)
@@ -55,7 +56,7 @@ public sealed unsafe class WindowPlacer
         }
         var now = Of(root);
         var game = GameOf(root, now);
-        var scale = place.Size();
+        var scale = ownSize ? place.Size() : game.ScaleX;
         var top = middle + new Vector2(place.X, place.Y) - corner * scale;
         // The game scales a piece around its origin.
         var ours = new Values(top.X - root->OriginX * (1f - scale), top.Y - root->OriginY * (1f - scale), scale, scale);

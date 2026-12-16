@@ -17,6 +17,12 @@ public partial class MainWindow
         using var off = ImRaii.Disabled(!look.Enabled);
         ImGui.Spacing();
 
+        changed |= ElementFold("Position", null, null, () =>
+        {
+            var c = DrawPlace(look.Place, ref plugin.ChatSkin.Unlocked, "The bottom left corner", false, "the game");
+            ImGui.TextDisabled("Locked: dragging the chat does not move it. The size is still the game's, with the handle in its corner.");
+            return c;
+        });
         changed |= ElementFold("Boxes", null, null, () =>
         {
             var c = SliderInt("Line between them (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 4), 0, 4, scale);

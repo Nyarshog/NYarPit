@@ -54,7 +54,7 @@ public partial class MainWindow : Window, IDisposable
         jumpedToCurrentJob.Clear();
     }
 
-    public override void OnClose() => plugin.Trackers.Unlocked = plugin.UnitFrames.Unlocked = plugin.LimitBreakBars.Unlocked = plugin.CurrencyDisplay.Unlocked = plugin.MeterBars.Unlocked = plugin.MinimapSkin.Unlocked = plugin.MenuSkin.Unlocked = plugin.ScenarioSkin.Unlocked = false;
+    public override void OnClose() => plugin.Trackers.Unlocked = plugin.UnitFrames.Unlocked = plugin.LimitBreakBars.Unlocked = plugin.CurrencyDisplay.Unlocked = plugin.MeterBars.Unlocked = plugin.MinimapSkin.Unlocked = plugin.MenuSkin.Unlocked = plugin.ScenarioSkin.Unlocked = plugin.ToDoSkin.Unlocked = plugin.ChatSkin.Unlocked = false;
 
     public override void Draw()
     {
