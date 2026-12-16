@@ -265,6 +265,13 @@ public partial class MainWindow : Window, IDisposable
         ImGui.Unindent();
 
         ImGui.Spacing();
+        if (Checkbox("Hide shortcut text", () => config.HideShortcutText, v => config.HideShortcutText = v))
+            config.Save();
+        ImGui.Indent();
+        ImGui.TextDisabled("Hides the key in the top-left of hotbar buttons. The keys keep working.");
+        ImGui.Unindent();
+
+        ImGui.Spacing();
         var showId = config.ShowActionIdInTooltip;
         if (ImGui.Checkbox("Show action ID in tooltips", ref showId))
         {

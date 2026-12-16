@@ -32,6 +32,11 @@ public partial class MainWindow
             ImGui.TextDisabled("Plate and brackets are those of the buttons.");
             return Color("Icon", () => look.BoardColor, v => look.BoardColor = v);
         });
+        changed |= ElementFold("Armoury Chest panel", () => look.Panel, v => look.Panel = v, () =>
+        {
+            ImGui.TextDisabled("The panel around the slots. Its border is that of the buttons.");
+            return Color("Background", () => look.PanelColor, v => look.PanelColor = v);
+        });
         changed |= ElementFold("Our font for all texts", () => look.Texts, v => look.Texts = v, () =>
         {
             var c = DrawFont(() => look.Font, v => look.Font = v, () => look.Bold, v => look.Bold = v);

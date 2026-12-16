@@ -33,6 +33,10 @@ public class BagLook
     public bool Board { get; set; } = true;
     public Vector4 BoardColor { get; set; } = new(0.88f, 0.88f, 0.88f, 1f);
 
+    // The panel around the Armoury Chest's slots, with the border of the buttons.
+    public bool Panel { get; set; } = true;
+    public Vector4 PanelColor { get; set; } = new(0.12f, 0.12f, 0.12f, 1f);
+
     // The X: only copied once into Reskin > Windows, which now draws it on every window (WindowSkin).
     public bool Close { get; set; } = true;
     public int CloseSize { get; set; } = 20;
@@ -61,9 +65,10 @@ public sealed unsafe class BagSkin : IDisposable
     private const string SignSheet = "ui/uld/Inventory.tex";
 
     private const float BoardSign = 30f; // of 40
+    private const uint PanelId = 122, PanelTitleId = 121; // ArmouryBoard.uld
 
-    // Tab: Items, Key Items, pages. Toggle: the small bags' single button. Button: one with a text. Board: the Armoury Chest's icons.
-    private enum Kind { Text, Tab, Toggle, Button, Board }
+    // Tab: Items, Key Items, pages. Toggle: the small bags' single button. Button: one with a text. Board: the Armoury Chest's icons. Panel: the one around its slots.
+    private enum Kind { Text, Tab, Toggle, Button, Board, Panel }
 
     // A game piece that gets ours. Other: hidden together with it.
     private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Shown, nint Other = 0);
@@ -188,6 +193,17 @@ public sealed unsafe class BagSkin : IDisposable
         Collect(&addon->UldManager, true, 0, look, found);
         if (look.Tabs && (name == "Inventory" || name == "InventoryEvent"))
             CollectToggle(addon, found);
+        AtkTextNode* titleLook = null;
+        if (name == BagWindows.Armoury)
+        {
+            var panel = NodeLab.FindNode(&addon->UldManager, PanelId);
+            if (look.Panel && panel != null && panel->Type == NodeType.NineGrid)
+                found.Add(new Found(Kind.Panel, (nint)panel, 0, panel->IsVisible()));
+            var frame = addon->WindowNode == null ? null : addon->WindowNode->Component;
+            var title = frame == null ? null : NodeLab.FindNode(&frame->UldManager, 3);
+            if (title != null && title->Type == NodeType.Text)
+                titleLook = (AtkTextNode*)title;
+        }
 
         var stage = AtkStage.Instance();
         var under = stage == null || stage->AtkCollisionManager == null ? null : (AtkResNode*)stage->AtkCollisionManager->IntersectingCollisionNode;
@@ -213,7 +229,8 @@ public sealed unsafe class BagSkin : IDisposable
             var node = (AtkResNode*)item.Node;
             var ours = item.Kind switch
             {
-                Kind.Text => UpdateText(entry, (AtkTextNode*)node, look),
+                Kind.Text => UpdateText(entry, (AtkTextNode*)node, titleLook != null && node->NodeId == PanelTitleId ? titleLook : (AtkTextNode*)node, look),
+                Kind.Panel => UpdatePanel(entry, node, look),
                 Kind.Board => UpdateBoard(entry, node, item, under, look),
                 _ => UpdateTab(entry, node, item, under, look, name),
             };
@@ -400,6 +417,17 @@ public sealed unsafe class BagSkin : IDisposable
         return true;
     }
 
+    // The visible part of the game's panel inside its picture: 6 from the left and right, 3 from the top, 9 from the bottom.
+    private static bool UpdatePanel(Entry entry, AtkResNode* panel, BagLook look)
+    {
+        var size = new Vector2(panel->Width - 12f, panel->Height - 12f);
+        if (panel->ParentNode == null || size.X < 10f || size.Y < 10f || PlaceOf(panel->ParentNode, new Vector2(panel->X + 6f, panel->Y + 3f), size) is not { } place)
+            return false;
+        var wanted = new PlateLook(place.W, place.H, Math.Clamp(look.TabBorder, 0, 6), look.PanelColor, look.TabBorderColor);
+        Plate(entry, panel, wanted, place, false, () => HotbarReskin.DrawSlot(wanted.W, wanted.H, wanted.Border, wanted.Line, wanted.Back));
+        return true;
+    }
+
     private static void PlateAndCorners(Entry entry, AtkResNode* node, PixelPlace place, BagLook look, bool selected, bool hovered, bool gameColors)
     {
         var wanted = new PlateLook(place.W, place.H, Math.Clamp(look.TabBorder, 0, 6), look.TabColor, look.TabBorderColor);
@@ -464,8 +492,9 @@ public sealed unsafe class BagSkin : IDisposable
         return ((from - screen) / scale, new Vector2(w, h) / scale, w, h);
     }
 
+    // style: the text whose colors and outline it gets (the category above the Armoury Chest's slots looks like the window's title).
     // False: the game's text stays.
-    private bool UpdateText(Entry entry, AtkTextNode* node, BagLook look)
+    private bool UpdateText(Entry entry, AtkTextNode* node, AtkTextNode* style, BagLook look)
     {
         var raw = node->NodeText.AsSpan();
         if (!raw.SequenceEqual(entry.Raw))
@@ -477,7 +506,7 @@ public sealed unsafe class BagSkin : IDisposable
         if (entry.Words == "" || look.Font == NameplateFont.Axis || node->AtkResNode.ScaleX != 1f || node->AtkResNode.ScaleY != 1f)
             return false;
 
-        var now = new TextSeen(node->TextColor.RGBA, node->EdgeColor.RGBA, node->FontSize, node->AlignmentFontType, node->TextFlags,
+        var now = new TextSeen(style->TextColor.RGBA, style->EdgeColor.RGBA, node->FontSize, node->AlignmentFontType, style->TextFlags,
             new Vector4(node->AtkResNode.X, node->AtkResNode.Y, node->AtkResNode.Width, node->AtkResNode.Height), HotbarReskin.TintOf(&node->AtkResNode), look.Font, look.Bold, look.SizePercent);
         if (entry.Last == now)
             return true; // nothing has changed: ours is still right
@@ -491,10 +520,10 @@ public sealed unsafe class BagSkin : IDisposable
         }
         var size = SizeOf(node->FontSize, node->FontType is FontType.TrumpGothic or FontType.Jupiter or FontType.JupiterLarge, look.SizePercent);
         var (position, box, alignment) = BoxOf(new Vector2(node->AtkResNode.X, node->AtkResNode.Y), new Vector2(node->AtkResNode.Width, node->AtkResNode.Height), (int)node->AlignmentType, node->FontSize);
-        var outlined = (node->TextFlags & (TextFlags.Edge | TextFlags.Emboss | TextFlags.Glare)) != 0;
+        var outlined = (style->TextFlags & (TextFlags.Edge | TextFlags.Emboss | TextFlags.Glare)) != 0;
         // Glare: the orange glow of "66/140". Black like the item amounts (the owner's choice).
-        var outline = (node->TextFlags & TextFlags.Glare) != 0 ? new Vector4(0f, 0f, 0f, 1f) : outlined ? ColorOf(node->EdgeColor.R, node->EdgeColor.G, node->EdgeColor.B, node->EdgeColor.A) : Vector4.Zero;
-        var color = ColorOf(node->TextColor.R, node->TextColor.G, node->TextColor.B, node->TextColor.A);
+        var outline = (style->TextFlags & TextFlags.Glare) != 0 ? new Vector4(0f, 0f, 0f, 1f) : outlined ? ColorOf(style->EdgeColor.R, style->EdgeColor.G, style->EdgeColor.B, style->EdgeColor.A) : Vector4.Zero;
+        var color = ColorOf(style->TextColor.R, style->TextColor.G, style->TextColor.B, style->TextColor.A);
         var width = texts.Update(entry.Text, position, box, 1f, alignment, entry.Words, size, look.Font, look.Bold, color, outline);
         // Still waiting for its turn to be drawn, or not in our font.
         if (width <= 0f || entry.Text.Picture is not { Gone: false, IsVisible: true } picture)

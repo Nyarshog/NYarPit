@@ -49,6 +49,12 @@ public partial class MainWindow
             changed |= ElementFold("Charges text", () => look.Enabled, v => look.Enabled = v, () => DrawSlotText(look, "Replaces the game's number of charges.", true, scale));
         }
 
+        using (ImRaii.PushId("shortcut"))
+        {
+            var look = config.ShortcutText;
+            changed |= ElementFold("Shortcut text", () => look.Enabled, v => look.Enabled = v, () => DrawSlotText(look, config.HideShortcutText ? "Hidden now: \"Hide shortcut text\" above is on." : "Replaces the game's text for the key.", false, scale));
+        }
+
         using (ImRaii.PushId("range"))
             changed |= ElementFold("Out of range color", () => config.OutOfRangeOverlay, v => config.OutOfRangeOverlay = v, () =>
             {

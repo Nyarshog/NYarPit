@@ -29,6 +29,7 @@ namespace SamplePlugin;
 // What it writes to game pieces: ONLY the alpha (Color.A, and Alpha_2 = what is really drawn) of the cooldown sweep
 // (#17), the charge ring (#15) and the charges number (#10). Originals are remembered and written back when an option
 // is switched off and in Dispose. The countdown text (#8) shares its piece with the resource cost: CostHider hides it.
+// The same for the shortcut text (#2 of the whole button, hotbars 1 to 10 only: cross hotbars have none).
 // A piece is only hidden on buttons where ours works; everywhere else the game's stays.
 public sealed unsafe class HotbarCooldowns : IDisposable
 {
@@ -40,6 +41,8 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     private const uint HolderId = 12;
     private const uint ChargesId = 10; // an image: picture 0 to 9 = the number (ActionBar.uld)
     private const uint CountdownId = 8;
+    private const uint ShortcutId = 2; // in the whole button, not in the icon part
+    private static readonly Vector2 HolderInButton = new(12f, 14f); // the icon is at 4, 3 in the holder and at 16, 17 in the button
     private const string FrameTexture = "ui/uld/IconA_Frame.tex"; // by its game path, so Penumbra mods apply
     private const float FrameSize = 48f;
     private const int PicturesPerFrame = 2;
@@ -54,6 +57,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         public OwnPiece? Range;
         public OwnText? Countdown;
         public OwnText? Charges;
+        public OwnText? Shortcut;
         // The newest glow and bar below our texts.
         public long GlowStamp;
         public long BarStamp;
@@ -65,11 +69,11 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         public int FramePicture = -1;
         public (Vector2, Vector2) IconCut;
 
-        public bool AnyGone => Swipe is { Gone: true } || Edge is { Gone: true } || Frame is { Gone: true } || Icon is { Gone: true } || Range is { Gone: true } || Countdown is { AnyGone: true } || Charges is { AnyGone: true };
+        public bool AnyGone => Swipe is { Gone: true } || Edge is { Gone: true } || Frame is { Gone: true } || Icon is { Gone: true } || Range is { Gone: true } || Countdown is { AnyGone: true } || Charges is { AnyGone: true } || Shortcut is { AnyGone: true };
     }
 
     [Flags]
-    private enum Ours { None = 0, Swipe = 1, Countdown = 2, Charges = 4 }
+    private enum Ours { None = 0, Swipe = 1, Countdown = 2, Charges = 4, Shortcut = 8 }
 
     // A running timer: seconds left, and how much of it is done (0 to 1).
     private readonly record struct Timer(float Left, float Done);
@@ -134,7 +138,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     {
         replaced.Clear();
         var config = plugin.Configuration;
-        var on = Plugin.KamiReady && config.HotbarsEnabled && (config.CooldownSwipe.Enabled || config.CooldownText.Enabled || config.ChargesText.Enabled || config.OutOfRangeOverlay);
+        var on = Plugin.KamiReady && config.HotbarsEnabled && (config.CooldownSwipe.Enabled || config.CooldownText.Enabled || config.ChargesText.Enabled || config.OutOfRangeOverlay || config.HideShortcutText || config.ShortcutText.Enabled);
         if (!on && entries.Count == 0)
             return;
 
@@ -160,7 +164,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
                         if (holder == null)
                             continue;
                         var key = (hotbar, buttons[i].Slot);
-                        if (UpdateButton(key, slot, component, holder, config))
+                        if (UpdateButton(key, slot, component, holder, ShortcutOf(hotbar, addon, buttons[i].Slot), config))
                             seen.Add(key);
                     }
                 }
@@ -179,7 +183,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     }
 
     // False = something went wrong: the caller removes our pieces, and the game's stay.
-    private bool UpdateButton((int Hotbar, uint Slot) key, RaptureHotbarModule.HotbarSlot* slot, AtkComponentBase* component, AtkResNode* holder, Configuration config)
+    private bool UpdateButton((int Hotbar, uint Slot) key, RaptureHotbarModule.HotbarSlot* slot, AtkComponentBase* component, AtkResNode* holder, AtkTextNode* shortcut, Configuration config)
     {
         try
         {
@@ -228,6 +232,19 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             else
             {
                 RemoveText(ref entry.Charges);
+            }
+
+            if (shortcut != null && (config.HideShortcutText || config.ShortcutText.Enabled))
+            {
+                var keys = config.HideShortcutText || !shortcut->AtkResNode.IsVisible() ? "" : shortcut->NodeText.ToString().Trim();
+                // Signs for Ctrl, Alt... that our fonts may not have: in the game's font.
+                var font = IsPlain(keys) ? config.ShortcutText.Font : NameplateFont.Axis;
+                UpdateText(ref entry.Shortcut, holder, keys, config.ShortcutText, config.ShortcutText.Color, fix, &shortcut->AtkResNode, font);
+                ours |= Ours.Shortcut;
+            }
+            else
+            {
+                RemoveText(ref entry.Shortcut);
             }
 
             replaced[key] = ours;
@@ -424,7 +441,8 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         entry.FramePicture = picture;
     }
 
-    private void UpdateText(ref OwnText? node, AtkResNode* holder, string text, SlotTextLook look, Vector4 color, Vector2 fix)
+    // beside: right in front of that piece of the button, instead of in the holder.
+    private void UpdateText(ref OwnText? node, AtkResNode* holder, string text, SlotTextLook look, Vector4 color, Vector2 fix, AtkResNode* beside = null, NameplateFont? font = null)
     {
         if (text == "")
         {
@@ -435,13 +453,18 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         {
             node = NewText();
             node.KeepsOld = true; // a timer: better the last number for a moment than nothing
-            node.AttachNode(holder);
+            if (beside != null)
+                node.AttachNode(beside, NodePosition.AfterTarget);
+            else
+                node.AttachNode(holder);
         }
 
         node.Unstretch = fix;
         var h = MathF.Round(Math.Clamp(look.Size, 6, 64) * 1.2f);
         var corner = new Vector2(HotbarBars.IconMiddle.X - HotbarBars.IconSize / 2f + look.X, MathF.Round(HotbarBars.TopOf(look.Anchor, h) + look.Y));
-        texts.Update(node, corner, new Vector2(HotbarBars.IconSize, h), 1f, HotbarBars.AlignmentOf(look.Place), text, look.Size, look.Font, look.Bold, color, look.OutlineColor);
+        if (beside != null)
+            corner += HolderInButton;
+        texts.Update(node, corner, new Vector2(HotbarBars.IconSize, h), 1f, HotbarBars.AlignmentOf(look.Place), text, look.Size, font ?? look.Font, look.Bold, color, look.OutlineColor);
     }
 
     private static void RemoveText(ref OwnText? node)
@@ -459,6 +482,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         {
             RemoveText(ref entry.Countdown);
             RemoveText(ref entry.Charges);
+            RemoveText(ref entry.Shortcut);
             if (entry.Frame is { Gone: false }) entry.Frame.Dispose();
             if (entry.Range is { Gone: false }) entry.Range.Dispose();
             if (entry.Icon is { Gone: false }) entry.Icon.Dispose();
@@ -527,6 +551,23 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         return true;
     }
 
+    // Null: none (cross hotbars).
+    private static AtkTextNode* ShortcutOf(int hotbar, AtkUnitBase* addon, uint slot)
+    {
+        var whole = hotbar > HotbarSlots.Normal ? null : NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, slot));
+        var node = whole == null ? null : NodeLab.FindNode(&whole->UldManager, ShortcutId);
+        return node == null || node->Type != NodeType.Text ? null : (AtkTextNode*)node;
+    }
+
+    // Only normal letters, digits and signs.
+    private static bool IsPlain(string text)
+    {
+        foreach (var c in text)
+            if (c is not ((>= ' ' and < '\u007F') or (>= '\u00C0' and <= '\u017F')))
+                return false;
+        return true;
+    }
+
     // The game's own countdown, with 90 as 1:30. "" = none. The same piece shows the resource cost in a smaller form.
     private static string CountdownOf(AtkComponentBase* component)
     {
@@ -579,6 +620,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             if (component == null)
                 continue;
             var ours = replaced.GetValueOrDefault((hotbar, id));
+            HideOrRestore((AtkResNode*)ShortcutOf(hotbar, addon, id), NodeType.Text, hotbar, (ours & Ours.Shortcut) != 0, seen);
             HideOrRestore(component, SweepId, hotbar, (ours & Ours.Swipe) != 0, seen);
             HideOrRestore(component, RingId, hotbar, (ours & Ours.Swipe) != 0, seen);
             HideOrRestore(component, ChargesId, hotbar, (ours & Ours.Charges) != 0, seen);
@@ -593,9 +635,11 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     }
 
     private void HideOrRestore(AtkComponentBase* component, uint id, int hotbar, bool hide, HashSet<nint> seen)
+        => HideOrRestore(NodeLab.FindNode(&component->UldManager, id), NodeType.Image, hotbar, hide, seen);
+
+    private void HideOrRestore(AtkResNode* node, NodeType type, int hotbar, bool hide, HashSet<nint> seen)
     {
-        var node = NodeLab.FindNode(&component->UldManager, id);
-        if (node == null || node->Type != NodeType.Image)
+        if (node == null || node->Type != type)
             return;
 
         var address = (nint)node;
