@@ -73,6 +73,7 @@ public sealed class Plugin : IDalamudPlugin
     public UiReloader UiReloader { get; init; }
     public HotbarCooldowns HotbarCooldowns { get; init; }
     public HotbarReskin HotbarReskin { get; init; }
+    public HotbarLayout HotbarLayout { get; init; }
 
     // KamiToolKit (own native pieces) starts in the background. Nothing may use it before this task has finished.
     public static Task? KamiInit { get; private set; }
@@ -88,6 +89,7 @@ public sealed class Plugin : IDalamudPlugin
         // The game keeps running while this is being made: whatever NativeHighlight uses every frame comes before it.
         SlotLocator = new SlotLocator();
         NativeTint = new NativeTint();
+        HotbarLayout = new HotbarLayout(this); // asked by everything inside hotbar buttons, so before it
         NativeHighlight = new NativeHighlight(this);
         HotbarInspector = new HotbarInspector(this);
         HotbarBars = new HotbarBars(this); // after NativeHighlight: glows first each frame
@@ -196,6 +198,7 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => CostHider.Dispose(), "hidden resource costs");
         RunOnMainThread(() => HotbarCooldowns.Dispose(), "hotbar cooldowns");
         RunOnMainThread(() => HotbarReskin.Dispose(), "hotbar reskin");
+        RunOnMainThread(() => HotbarLayout.Dispose(), "hotbar places");
         RunOnMainThread(() => TooltipActionId.Dispose(), "tooltip action ID");
         RunOnMainThread(() => TargetArrowHider.Dispose(), "target arrow");
         RunOnMainThread(() => BossCastHider.Dispose(), "game's boss castbars");

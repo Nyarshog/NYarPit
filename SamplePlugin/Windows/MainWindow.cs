@@ -309,7 +309,7 @@ public partial class MainWindow : Window, IDisposable
             ImGui.EndTabItem();
         }
 
-        if (ImGui.BeginTabItem($"Presets###{id}Presets"))
+        if (BeginPresetsTab(id))
         {
             drawPresets();
             ImGui.EndTabItem();
@@ -317,6 +317,13 @@ public partial class MainWindow : Window, IDisposable
 
         ImGui.EndTabBar();
         jumpedToCurrentJob.Add(id);
+    }
+
+    // Every Presets tab has a cyan name. Only the tab's own text, not what is inside.
+    private static bool BeginPresetsTab(string id)
+    {
+        using var color = Dalamud.Interface.Utility.Raii.ImRaii.PushColor(ImGuiCol.Text, Cyan);
+        return ImGui.BeginTabItem($"Presets###{id}Presets");
     }
 
     // A tab with the job's icon left of its name. A tab can only hold text: spaces make room, the icon is drawn over them.

@@ -9,9 +9,6 @@ namespace SamplePlugin;
 // Recolors the game's own marching ants on slots requested by rules. Only touches those slots.
 public unsafe class NativeTint : IDisposable
 {
-    // Path inside a hotbar slot, as seen in the inspector: slot -> #3 -> #2 -> image #13 (the ants).
-    private const uint MiddleNodeId = 3;
-    private const uint InnerNodeId = 2;
     private const uint AntsNodeId = 13;
 
     private struct Saved
@@ -25,8 +22,8 @@ public unsafe class NativeTint : IDisposable
 
     public NativeTint()
     {
-        for (var i = 1; i <= 10; i++)
-            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, HotbarGlow.AddonName(i), OnPreDraw);
+        for (var i = 1; i <= HotbarSlots.All; i++)
+            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, HotbarSlots.WindowOf(i), OnPreDraw);
     }
 
     // Called once per frame by NativeHighlight with the slots that should be tinted right now.
@@ -41,9 +38,9 @@ public unsafe class NativeTint : IDisposable
 
         foreach (var key in new List<(int Hotbar, int Slot)>(applied.Keys))
         {
-            var address = Plugin.GameGui.GetAddonByName(HotbarGlow.AddonName(key.Hotbar)).Address;
-            if (address != nint.Zero)
-                Restore((AtkUnitBase*)address, key);
+            var addon = HotbarSlots.Window(key.Hotbar);
+            if (addon != null)
+                Restore(addon, key);
         }
 
         applied.Clear();
@@ -53,7 +50,7 @@ public unsafe class NativeTint : IDisposable
     {
         try
         {
-            var hotbar = HotbarFromName(args.AddonName);
+            var hotbar = HotbarSlots.HotbarOf(args.AddonName);
             if (hotbar == 0)
                 return;
 
@@ -90,7 +87,7 @@ public unsafe class NativeTint : IDisposable
 
     private void Apply(AtkUnitBase* addon, (int Hotbar, int Slot) key, AppearancePreset preset)
     {
-        var node = FindAnts(addon, (uint)key.Slot);
+        var node = FindAnts(addon, key);
         if (node == null)
             return;
 
@@ -125,7 +122,7 @@ public unsafe class NativeTint : IDisposable
         if (!applied.TryGetValue(key, out var saved))
             return;
 
-        var node = FindAnts(addon, (uint)key.Slot);
+        var node = FindAnts(addon, key);
         if (node != null)
         {
             node->Color.A = saved.Alpha;
@@ -140,50 +137,9 @@ public unsafe class NativeTint : IDisposable
         applied.Remove(key);
     }
 
-    private static int HotbarFromName(string name)
+    private static AtkResNode* FindAnts(AtkUnitBase* addon, (int Hotbar, int Slot) key)
     {
-        for (var i = 1; i <= 10; i++)
-        {
-            if (HotbarGlow.AddonName(i) == name)
-                return i;
-        }
-
-        return 0;
-    }
-
-    private static AtkResNode* FindAnts(AtkUnitBase* addon, uint slotId)
-    {
-        var c1 = ComponentOf(FindNode(&addon->UldManager, slotId));
-        if (c1 == null)
-            return null;
-
-        var c2 = ComponentOf(FindNode(&c1->UldManager, MiddleNodeId));
-        if (c2 == null)
-            return null;
-
-        var c3 = ComponentOf(FindNode(&c2->UldManager, InnerNodeId));
-        if (c3 == null)
-            return null;
-
-        return FindNode(&c3->UldManager, AntsNodeId);
-    }
-
-    private static AtkComponentBase* ComponentOf(AtkResNode* node)
-    {
-        if (node == null || (ushort)node->Type < 1000)
-            return null;
-        return ((AtkComponentNode*)node)->Component;
-    }
-
-    private static AtkResNode* FindNode(AtkUldManager* uld, uint id)
-    {
-        for (var i = 0; i < uld->NodeListCount; i++)
-        {
-            var node = uld->NodeList[i];
-            if (node != null && node->NodeId == id)
-                return node;
-        }
-
-        return null;
+        var inside = HotbarSlots.Inside(key.Hotbar, addon, (uint)key.Slot);
+        return inside == null ? null : NodeLab.FindNode(&inside->UldManager, AntsNodeId);
     }
 }

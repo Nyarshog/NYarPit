@@ -114,17 +114,18 @@ public sealed unsafe class OwnTexts : IDisposable
         }
 
         var picture = node.Drawn!;
+        var fix = node.Unstretch;
         var left = alignment switch
         {
-            AlignmentType.Right => size.X - picture.TextWidth,
-            AlignmentType.Center => (size.X - picture.TextWidth) / 2f,
+            AlignmentType.Right => size.X - picture.TextWidth * fix.X,
+            AlignmentType.Center => (size.X - picture.TextWidth * fix.X) / 2f,
             _ => 0f,
         };
-        var place = position + new Vector2(left - picture.Margin, size.Y / 2f - picture.MiddleY) * k;
+        var place = position + new Vector2(left - picture.Margin * fix.X, size.Y / 2f - picture.MiddleY * fix.Y) * k;
         if (node.Picture!.Position != place)
             node.Picture.Position = place;
-        if (node.Picture.Scale != new Vector2(k, k))
-            node.Picture.Scale = new Vector2(k, k);
+        if (node.Picture.Scale != fix * k)
+            node.Picture.Scale = fix * k;
         node.Picture.IsVisible = true;
         return picture.TextWidth;
     }
@@ -132,12 +133,15 @@ public sealed unsafe class OwnTexts : IDisposable
     // The game's own font (Axis). No bold: the game ignores its own Bold flag here.
     private static float SetText(OwnText node, Vector2 position, Vector2 size, float k, AlignmentType alignment, string text, int textSize, TextFlags flags, Vector4 color, Vector4 outline)
     {
+        var fix = node.Unstretch;
+        var side = alignment switch { AlignmentType.Right => 1f, AlignmentType.Center => 0.5f, _ => 0f };
+        position += size * (Vector2.One - fix) * new Vector2(side, 0.5f) * k;
         if (node.Position != position)
             node.Position = position;
         if (node.Size != size)
             node.Size = size;
-        if (node.Scale != new Vector2(k, k))
-            node.Scale = new Vector2(k, k);
+        if (node.Scale != fix * k)
+            node.Scale = fix * k;
         if (node.AlignmentType != alignment)
             node.AlignmentType = alignment;
         node.TextColor = color;

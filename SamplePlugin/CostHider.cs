@@ -20,9 +20,7 @@ namespace SamplePlugin;
 // when emotes grey out while moving), after Framework.Update, so one frame was drawn visible (owner, 2026-12-14).
 public unsafe class CostHider : IDisposable
 {
-    private const string CostTextPath = "3/2/8";
-    private const int Hotbars = 10;
-    private const int SlotsPerHotbar = 12;
+    private const uint CostTextId = 8;
 
     private readonly Plugin plugin;
 
@@ -33,15 +31,15 @@ public unsafe class CostHider : IDisposable
     public CostHider(Plugin plugin)
     {
         this.plugin = plugin;
-        for (var i = 1; i <= Hotbars; i++)
-            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, HotbarGlow.AddonName(i), OnPreDraw);
+        for (var i = 1; i <= HotbarSlots.All; i++)
+            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, HotbarSlots.WindowOf(i), OnPreDraw);
     }
 
     private void OnPreDraw(AddonEvent type, AddonArgs args)
     {
         try
         {
-            var hotbar = HotbarFromName(args.AddonName);
+            var hotbar = HotbarSlots.HotbarOf(args.AddonName);
             var addon = (AtkUnitBase*)args.Addon.Address;
             if (hotbar == 0 || addon == null)
                 return;
@@ -132,16 +130,12 @@ public unsafe class CostHider : IDisposable
     private List<(uint Slot, nint Address)> CostTexts(int hotbar, AtkUnitBase* addon)
     {
         var result = new List<(uint, nint)>();
-        var slotIds = plugin.SlotLocator.SlotNodeIds(hotbar);
-        for (var i = 0; i < slotIds.Count && i < SlotsPerHotbar; i++)
+        foreach (var (slot, part) in HotbarSlots.Of(hotbar, addon))
         {
-            var slot = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, slotIds[i]));
-            if (slot == null)
-                continue;
-
-            var node = NodeLab.FindByPath(slot, CostTextPath);
+            var inside = HotbarSlots.Inside((AtkComponentBase*)part);
+            var node = inside == null ? null : NodeLab.FindNode(&inside->UldManager, CostTextId);
             if (node != null && node->Type == NodeType.Text)
-                result.Add((slotIds[i], (nint)node));
+                result.Add((slot, (nint)node));
         }
 
         return result;
@@ -150,28 +144,17 @@ public unsafe class CostHider : IDisposable
     // Cost line = the small 48x12 form (seen in dumps); the cooldown countdown form is 40x35.
     public static bool IsCostLine(AtkResNode* node) => node->Height <= 20;
 
-    public static int HotbarFromName(string name)
-    {
-        for (var i = 1; i <= Hotbars; i++)
-        {
-            if (HotbarGlow.AddonName(i) == name)
-                return i;
-        }
-
-        return 0;
-    }
-
     // Called on the main thread by Plugin.Dispose.
     public void Dispose()
     {
         Plugin.AddonLifecycle.UnregisterListener(OnPreDraw);
         try
         {
-            for (var hotbar = 1; hotbar <= Hotbars && hidden.Count > 0; hotbar++)
+            for (var hotbar = 1; hotbar <= HotbarSlots.All && hidden.Count > 0; hotbar++)
             {
-                var address = Plugin.GameGui.GetAddonByName(HotbarGlow.AddonName(hotbar)).Address;
-                if (address != nint.Zero)
-                    Restore(hotbar, (AtkUnitBase*)address);
+                var addon = HotbarSlots.Window(hotbar);
+                if (addon != null)
+                    Restore(hotbar, addon);
             }
             hidden.Clear();
         }

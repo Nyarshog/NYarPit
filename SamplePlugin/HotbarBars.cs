@@ -154,10 +154,11 @@ public sealed unsafe class HotbarBars : IDisposable
                 entry.Text.AttachNode(holder);
             }
 
+            var fix = plugin.HotbarLayout.TextFix(key.Hotbar);
             if (barLook != null)
-                LayoutBar(entry, value, barLook);
+                LayoutBar(entry, value, barLook, fix);
             else if (textLook != null)
-                LayoutText(entry, value, textLook);
+                LayoutText(entry, value, textLook, fix);
             return true;
         }
         catch (Exception ex)
@@ -190,7 +191,7 @@ public sealed unsafe class HotbarBars : IDisposable
         return newest;
     }
 
-    private void LayoutText(Entry entry, BarValue value, TextPreset look)
+    private void LayoutText(Entry entry, BarValue value, TextPreset look, Vector2 fix)
     {
         var text = TextOf(value, look.Tenths);
         if (text == "")
@@ -205,6 +206,7 @@ public sealed unsafe class HotbarBars : IDisposable
         var color = look.UseJobColor && Plugin.PlayerState.IsLoaded
             ? JobColors.Of(Plugin.PlayerState.ClassJob.RowId, look.JobColorMode) ?? look.Color
             : look.Color;
+        entry.Text.Unstretch = fix;
         texts.Update(entry.Text, corner, new Vector2(IconSize, h), 1f, AlignmentOf(look.Place), text, look.Size, look.Font, look.Bold, color, look.OutlineColor);
     }
 
@@ -222,7 +224,7 @@ public sealed unsafe class HotbarBars : IDisposable
         _ => AlignmentType.Center,
     };
 
-    private void LayoutBar(Entry entry, BarValue value, BarPreset look)
+    private void LayoutBar(Entry entry, BarValue value, BarPreset look, Vector2 fix)
     {
         var back = entry.Back!;
         var fillPiece = entry.Fill!;
@@ -251,6 +253,7 @@ public sealed unsafe class HotbarBars : IDisposable
         }
 
         var inset = look.TextPlace == BarTextPlace.Center ? 0 : Math.Clamp(text.Inset, 0, w / 2);
+        entry.Text.Unstretch = fix;
         texts.Update(entry.Text, corner + new Vector2(inset + look.TextX, look.TextY), new Vector2(MathF.Max(1f, w - 2 * inset), h), 1f, AlignmentOf(look.TextPlace), shownText,
             text.Size, text.Font, text.Bold, text.Color, text.OutlineColor);
     }

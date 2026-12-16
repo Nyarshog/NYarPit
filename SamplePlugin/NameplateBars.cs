@@ -44,6 +44,8 @@ public class OwnText : TextNode
     public FontPictures.Picture? Drawn;
     // While a new picture waits for its turn: keep showing the last one (timers), instead of nothing (names).
     public bool KeepsOld;
+    // On a stretched hotbar button: the opposite, so letters keep their shape.
+    public System.Numerics.Vector2 Unstretch = System.Numerics.Vector2.One;
 
     public bool AnyGone => Gone || Picture is { Gone: true };
 

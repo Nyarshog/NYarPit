@@ -42,7 +42,6 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     private const uint CountdownId = 8;
     private const string FrameTexture = "ui/uld/IconA_Frame.tex"; // by its game path, so Penumbra mods apply
     private const float FrameSize = 48f;
-    private const int Hotbars = 10;
     private const int PicturesPerFrame = 2;
 
     private sealed class Entry
@@ -63,6 +62,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         public int EdgeWidth;
         public int EdgeFrame = -1;
         public int FramePicture = -1;
+        public (Vector2, Vector2) IconCut;
 
         public bool AnyGone => Swipe is { Gone: true } || Edge is { Gone: true } || Frame is { Gone: true } || Icon is { Gone: true } || Countdown is { AnyGone: true } || Charges is { AnyGone: true };
     }
@@ -87,10 +87,10 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     {
         this.plugin = plugin;
         Plugin.Framework.Update += OnUpdate;
-        for (var i = 1; i <= Hotbars; i++)
+        for (var i = 1; i <= HotbarSlots.All; i++)
         {
-            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, HotbarGlow.AddonName(i), OnHotbar);
-            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, HotbarGlow.AddonName(i), OnHotbar);
+            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, HotbarSlots.WindowOf(i), OnHotbar);
+            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, HotbarSlots.WindowOf(i), OnHotbar);
         }
     }
 
@@ -105,11 +105,11 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         replaced.Clear();
         try
         {
-            for (var hotbar = 1; hotbar <= Hotbars && hidden.Count > 0; hotbar++)
+            for (var hotbar = 1; hotbar <= HotbarSlots.All && hidden.Count > 0; hotbar++)
             {
-                var address = Plugin.GameGui.GetAddonByName(HotbarGlow.AddonName(hotbar)).Address;
-                if (address != nint.Zero)
-                    HideGamePieces(hotbar, (AtkUnitBase*)address);
+                var addon = HotbarSlots.Window(hotbar);
+                if (addon != null)
+                    HideGamePieces(hotbar, addon);
             }
         }
         catch (Exception ex)
@@ -140,26 +140,25 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         var seen = new HashSet<(int, uint)>();
         try
         {
-            var module = on ? UIModule.Instance()->GetRaptureHotbarModule() : null;
-            if (module != null)
+            if (on)
             {
                 texts.NewFrame(PicturesPerFrame);
-                for (var hotbar = 1; hotbar <= Hotbars; hotbar++)
+                for (var hotbar = 1; hotbar <= HotbarSlots.All; hotbar++)
                 {
-                    var addon = (AtkUnitBase*)Plugin.GameGui.GetAddonByName(HotbarGlow.AddonName(hotbar)).Address;
+                    var addon = HotbarSlots.Window(hotbar);
                     if (addon == null || !addon->IsVisible)
                         continue;
-                    var ids = plugin.SlotLocator.SlotNodeIds(hotbar);
-                    for (var i = 0; i < ids.Count; i++)
+                    var buttons = HotbarSlots.Of(hotbar, addon);
+                    for (var i = 0; i < buttons.Count; i++)
                     {
-                        var slot = module->GetSlotById((uint)(hotbar - 1), (uint)i);
-                        var component = InsideOf(addon, ids[i]);
+                        var slot = HotbarSlots.Content(hotbar, addon, hotbar <= HotbarSlots.Normal ? i : (int)buttons[i].Slot - 1);
+                        var component = HotbarSlots.Inside((AtkComponentBase*)buttons[i].Part);
                         if (slot == null || component == null)
                             continue;
                         var holder = NodeLab.FindNode(&component->UldManager, HolderId);
                         if (holder == null)
                             continue;
-                        var key = (hotbar, ids[i]);
+                        var key = (hotbar, buttons[i].Slot);
                         if (UpdateButton(key, slot, component, holder, config))
                             seen.Add(key);
                     }
@@ -203,12 +202,13 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             }
 
             var ours = Ours.None;
-            if (UpdateSwipe(entry, slot, component, holder, config.CooldownSwipe, plugin.HotbarReskin.ReplacesFrame(key.Hotbar, key.Slot)))
+            if (UpdateSwipe(entry, slot, component, holder, config.CooldownSwipe, plugin.HotbarReskin.ReplacesFrame(key.Hotbar, key.Slot), plugin.HotbarReskin.CutOf(key.Hotbar)))
                 ours |= Ours.Swipe;
 
+            var fix = plugin.HotbarLayout.TextFix(key.Hotbar);
             if (config.CooldownText.Enabled)
             {
-                UpdateText(ref entry.Countdown, holder, CountdownOf(component), config.CooldownText, config.CooldownText.Color);
+                UpdateText(ref entry.Countdown, holder, CountdownOf(component), config.CooldownText, config.CooldownText.Color, fix);
                 ours |= Ours.Countdown;
             }
             else
@@ -219,7 +219,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             if (config.ChargesText.Enabled)
             {
                 var charges = ChargesOf(component);
-                UpdateText(ref entry.Charges, holder, charges, config.ChargesText, charges == "0" ? config.ChargesText.EmptyColor : config.ChargesText.Color);
+                UpdateText(ref entry.Charges, holder, charges, config.ChargesText, charges == "0" ? config.ChargesText.EmptyColor : config.ChargesText.Color, fix);
                 ours |= Ours.Charges;
             }
             else
@@ -238,8 +238,8 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     }
 
     // True = the game's sweep and ring are replaced on this button.
-    // ownFrame: the slot has the border of our reskin, so the copy of the game's frame stays off.
-    private bool UpdateSwipe(Entry entry, RaptureHotbarModule.HotbarSlot* slot, AtkComponentBase* component, AtkResNode* holder, CooldownSwipeLook look, bool ownFrame)
+    // ownFrame: the slot has the border of our reskin, so the copy of the game's frame stays off. cut: the part of the icon to show.
+    private bool UpdateSwipe(Entry entry, RaptureHotbarModule.HotbarSlot* slot, AtkComponentBase* component, AtkResNode* holder, CooldownSwipeLook look, bool ownFrame, (Vector2 Corner, Vector2 Size) cut)
     {
         Timer? blocking = null, recharge = null;
         var spent = false;
@@ -270,7 +270,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             entry.Edge.AttachNode(holder, NodePosition.AsFirstChild);
             entry.Swipe = NewPiece();
             entry.Swipe.AttachNode(holder, NodePosition.AsFirstChild);
-            entry.Icon = new OwnIcon { IsVisible = false, TextureSize = new Vector2(HotbarBars.IconSize), FitTexture = true };
+            entry.Icon = new OwnIcon { IsVisible = false, WrapMode = WrapMode.Stretch };
             entry.Icon.AttachNode(holder, NodePosition.AsFirstChild);
         }
 
@@ -284,6 +284,12 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         {
             if (entry.Icon.IconId != slot->IconId)
                 entry.Icon.IconId = slot->IconId;
+            if (entry.IconCut != cut)
+            {
+                entry.Icon.TextureCoordinates = cut.Corner;
+                entry.Icon.TextureSize = cut.Size;
+                entry.IconCut = cut;
+            }
             if (entry.Icon.Position != corner)
                 entry.Icon.Position = corner;
             if (entry.Icon.Size != size)
@@ -383,7 +389,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         entry.FramePicture = picture;
     }
 
-    private void UpdateText(ref OwnText? node, AtkResNode* holder, string text, SlotTextLook look, Vector4 color)
+    private void UpdateText(ref OwnText? node, AtkResNode* holder, string text, SlotTextLook look, Vector4 color, Vector2 fix)
     {
         if (text == "")
         {
@@ -397,6 +403,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             node.AttachNode(holder);
         }
 
+        node.Unstretch = fix;
         var h = MathF.Round(Math.Clamp(look.Size, 6, 64) * 1.2f);
         var corner = new Vector2(HotbarBars.IconMiddle.X - HotbarBars.IconSize / 2f + look.X, MathF.Round(HotbarBars.TopOf(look.Anchor, h) + look.Y));
         texts.Update(node, corner, new Vector2(HotbarBars.IconSize, h), 1f, HotbarBars.AlignmentOf(look.Place), text, look.Size, look.Font, look.Bold, color, look.OutlineColor);
@@ -516,7 +523,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
-            var hotbar = CostHider.HotbarFromName(args.AddonName);
+            var hotbar = HotbarSlots.HotbarOf(args.AddonName);
             if (addon != null && hotbar != 0)
                 HideGamePieces(hotbar, addon);
         }
@@ -526,21 +533,13 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         }
     }
 
-    // The part of a button that holds the pieces above. Looked up every time: never kept between frames.
-    private static AtkComponentBase* InsideOf(AtkUnitBase* addon, uint slot)
-    {
-        var outer = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, slot));
-        var middle = outer == null ? null : NodeLab.ComponentOf(NodeLab.FindNode(&outer->UldManager, 3));
-        return middle == null ? null : NodeLab.ComponentOf(NodeLab.FindNode(&middle->UldManager, 2));
-    }
-
     // Hides or puts back, whichever each button needs now.
     private void HideGamePieces(int hotbar, AtkUnitBase* addon)
     {
         var seen = new HashSet<nint>();
-        foreach (var id in plugin.SlotLocator.SlotNodeIds(hotbar))
+        foreach (var (id, part) in HotbarSlots.Of(hotbar, addon))
         {
-            var component = InsideOf(addon, id);
+            var component = HotbarSlots.Inside((AtkComponentBase*)part);
             if (component == null)
                 continue;
             var ours = replaced.GetValueOrDefault((hotbar, id));

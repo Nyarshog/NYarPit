@@ -9,6 +9,7 @@ using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using Lumina.Data.Files;
@@ -16,10 +17,14 @@ using static SamplePlugin.OwnPieces;
 
 namespace SamplePlugin;
 
-// Reskin > Hotbar.
+// Reskin > Presets > Slots: one look for slots. The class keeps its first name: it is written in the saved settings.
 [Serializable]
 public class HotbarSkin
 {
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "New slot look";
+    // How much of the icon's 40 units is cut off on each side; the rest fills the same square.
+    public int Zoom { get; set; } = 2;
     public bool Slots { get; set; } = true;
     public Vector4 BorderColor { get; set; } = new(0.07f, 0.07f, 0.07f, 1f);
     public int BorderWidth { get; set; } = 1; // in screen pixels
@@ -27,9 +32,25 @@ public class HotbarSkin
     public bool Brackets { get; set; } = true;
     public Vector4 BracketsColor { get; set; } = new(1f, 1f, 1f, 1f);
     public bool Glow { get; set; } = true;
+
+    public HotbarSkin CopyAs(string id, string name)
+    {
+        var copy = (HotbarSkin)MemberwiseClone();
+        copy.Id = id;
+        copy.Name = name;
+        return copy;
+    }
 }
 
-// Reskin > Hotbar: our own look for the keyboard hotbar slots, without texture mods.
+// Reskin > Hotbar: which look a kind of hotbar has.
+[Serializable]
+public class SlotSkinChoice
+{
+    public bool Enabled { get; set; } = true;
+    public string PresetId { get; set; } = "slots";
+}
+
+// Reskin > Hotbar: our own look for the slots of hotbars and cross hotbars (the same parts inside), without texture mods.
 //
 // - The slot: one own piece BEHIND the icon, the same on empty and busy slots: a dark background with a border just outside
 //   the icon. Drawn for the exact size on screen and placed on whole pixels, so the border is always sharp.
@@ -37,9 +58,10 @@ public class HotbarSkin
 //   "CornerHotbarFrame" (HotbarSkin.png, inside the DLL). They copy what the game's piece does: alpha, picture, colors.
 // - The small marks in the bottom left (out of range crosses, the round sign) are part of the game's frame picture: cut out
 //   of the game's own file and shown on their own.
+// - Zoom: our own copy of the icon, without its outer edge (some icons have rounded corners), dimmed like the game's.
 //
-// What it writes to game pieces: ONLY Alpha_2 (= what is really drawn) of the slot picture, the frame, the hover picture and
-// the ants. Color.A is left alone: it keeps telling what the game wants to show. The game works Alpha_2 out from it, so
+// What it writes to game pieces: ONLY Alpha_2 (= what is really drawn) of the slot picture, the frame, the hover picture,
+// the ants and the icon. Color.A is left alone: it keeps telling what the game wants to show. The game works Alpha_2 out from it, so
 // putting it back is doing that same sum.
 public sealed unsafe class HotbarReskin : IDisposable
 {
@@ -47,9 +69,9 @@ public sealed unsafe class HotbarReskin : IDisposable
     private const uint SlotPictureId = 3;
     private const uint FrameId = 18;
     private const uint AntsId = 13;
-    private const uint HolderId = 12;
     private const uint HoverId = 11;
-    private const int Hotbars = 10;
+    private const uint IconId = 20;
+    private const int MostSlotPictures = 64;
     private const int NewSlotsPerFrame = 24;
 
     // The 40x40 icon, counted from the slot picture's corner (ui/uld/ActionBar.uld).
@@ -61,16 +83,19 @@ public sealed unsafe class HotbarReskin : IDisposable
     private const int MarkSide = 40; // pixels of the game's file (2 per unit): the bottom left of a frame picture
 
     [Flags]
-    private enum Ours { None = 0, Slot = 1, Brackets = 2, Glow = 4 }
+    private enum Ours { None = 0, Slot = 1, Brackets = 2, Glow = 4, Icon = 8 }
 
     private sealed class Entry
     {
         public nint Outer, Inner; // the two parts of the slot our pieces are in
-        public OwnPiece? Slot, Brackets, Ants, Mark;
+        public OwnPiece? Slot, Brackets, Ants, Mark, Icon;
         public (int, int) SlotPixels;
-        public int LookNumber = -1, AntsPicture = -1, MarkShown = -1;
+        public SlotLook? Look;
+        public int AntsPicture = -1, MarkShown = -1;
+        public (Vector2, Vector2) IconCut;
+        public (uint, IconSubFolder) IconShown;
 
-        public bool AnyGone => Slot is { Gone: true } || Brackets is { Gone: true } || Ants is { Gone: true } || Mark is { Gone: true };
+        public bool AnyGone => Icon is { Gone: true } || Slot is { Gone: true } || Brackets is { Gone: true } || Ants is { Gone: true } || Mark is { Gone: true };
     }
 
     private readonly record struct SlotLook(Vector4 Border, Vector4 Back, int Width);
@@ -79,21 +104,41 @@ public sealed unsafe class HotbarReskin : IDisposable
     private readonly Dictionary<(int Hotbar, uint Slot), Entry> entries = new();
     private readonly Dictionary<(int Hotbar, uint Slot), Ours> replaced = new();
     private readonly Dictionary<nint, int> hidden = new(); // game piece -> its hotbar
-    private readonly Dictionary<(int, int), IDalamudTextureWrap> slotPictures = new(); // per size in pixels
+    private readonly Dictionary<(int W, int H, SlotLook Look), IDalamudTextureWrap> slotPictures = new();
     private readonly HashSet<string> loggedErrors = new();
-    private SlotLook look;
-    private int lookNumber;
     private IDalamudTextureWrap? skin, marks;
 
     public HotbarReskin(Plugin plugin)
     {
         this.plugin = plugin;
         Plugin.Framework.Update += OnUpdate;
-        for (var i = 1; i <= Hotbars; i++)
+        for (var i = 1; i <= HotbarSlots.All; i++)
         {
-            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, HotbarGlow.AddonName(i), OnHotbar);
-            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, HotbarGlow.AddonName(i), OnHotbar);
+            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, HotbarSlots.WindowOf(i), OnHotbar);
+            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, HotbarSlots.WindowOf(i), OnHotbar);
         }
+    }
+
+    // The look of a hotbar now. Null: the game's own.
+    private HotbarSkin? SkinOf(int hotbar)
+    {
+        var config = plugin.Configuration;
+        var choice = hotbar <= HotbarSlots.Normal ? config.ReskinHotbars : config.ReskinCrossHotbars;
+        if (!config.ReskinEnabled || !choice.Enabled || config.ReskinSlotPresets.Count == 0)
+            return null;
+        return config.ReskinSlotPresets.Find(p => p.Id == choice.PresetId) ?? config.ReskinSlotPresets[0];
+    }
+
+    // For HotbarCooldowns: its own copy of the icon is cut the same way.
+    public (Vector2 Corner, Vector2 Size) CutOf(int hotbar)
+        => CutOf(SkinOf(hotbar) is { } skinNow ? Math.Clamp(skinNow.Zoom, 0, 12) : 0, plugin.HotbarLayout.StretchOf(hotbar));
+
+    // The part of an icon to show: without its edge (zoom), and on a stretched button only as much as keeps its shape.
+    public static (Vector2 Corner, Vector2 Size) CutOf(int zoom, Vector2 stretch)
+    {
+        var size = new Vector2(IconSide - 2 * zoom) * stretch / MathF.Max(stretch.X, stretch.Y);
+        size = new Vector2(MathF.Round(size.X / 2f) * 2f, MathF.Round(size.Y / 2f) * 2f); // whole numbers, also for the corner
+        return ((new Vector2(IconSide) - size) / 2f, size);
     }
 
     // For HotbarCooldowns: its copy of the game's frame is not needed there.
@@ -107,11 +152,11 @@ public sealed unsafe class HotbarReskin : IDisposable
         replaced.Clear();
         try
         {
-            for (var hotbar = 1; hotbar <= Hotbars && hidden.Count > 0; hotbar++)
+            for (var hotbar = 1; hotbar <= HotbarSlots.All && hidden.Count > 0; hotbar++)
             {
-                var address = Plugin.GameGui.GetAddonByName(HotbarGlow.AddonName(hotbar)).Address;
-                if (address != nint.Zero)
-                    HideGamePieces(hotbar, (AtkUnitBase*)address);
+                var addon = HotbarSlots.Window(hotbar);
+                if (addon != null)
+                    HideGamePieces(hotbar, addon);
             }
         }
         catch (Exception ex)
@@ -132,9 +177,7 @@ public sealed unsafe class HotbarReskin : IDisposable
     private void OnUpdate(IFramework framework)
     {
         replaced.Clear();
-        var config = plugin.Configuration;
-        var settings = config.ReskinHotbar;
-        var on = Plugin.KamiReady && config.ReskinEnabled && (settings.Slots || settings.Brackets || settings.Glow);
+        var on = Plugin.KamiReady && plugin.Configuration.ReskinEnabled;
         if (!on && entries.Count == 0)
             return;
 
@@ -143,27 +186,26 @@ public sealed unsafe class HotbarReskin : IDisposable
         {
             try
             {
-                var now = new SlotLook(settings.BorderColor, settings.BackColor, Math.Clamp(settings.BorderWidth, 1, 6));
-                if (look != now)
-                {
-                    look = now;
-                    lookNumber++;
+                // A changing color or an animated cross hotbar leaves old ones behind.
+                if (slotPictures.Count > MostSlotPictures)
                     ForgetSlotPictures();
-                }
 
                 var newLeft = NewSlotsPerFrame;
-                for (var hotbar = 1; hotbar <= Hotbars; hotbar++)
+                for (var hotbar = 1; hotbar <= HotbarSlots.All; hotbar++)
                 {
-                    var addon = (AtkUnitBase*)Plugin.GameGui.GetAddonByName(HotbarGlow.AddonName(hotbar)).Address;
+                    if (SkinOf(hotbar) is not { } settings)
+                        continue;
+                    var addon = HotbarSlots.Window(hotbar);
                     if (addon == null || !addon->IsVisible)
                         continue;
-                    foreach (var id in plugin.SlotLocator.SlotNodeIds(hotbar))
+                    foreach (var (id, part) in HotbarSlots.Of(hotbar, addon))
                     {
                         var key = (hotbar, id);
                         if (!entries.ContainsKey(key) && newLeft-- <= 0)
                             continue;
-                        FindParts(addon, id, out var outer, out var inner);
-                        if (outer != null && inner != null && UpdateSlot(key, outer, inner, settings))
+                        var outer = (AtkComponentBase*)part;
+                        var inner = HotbarSlots.Inside(outer);
+                        if (inner != null && UpdateSlot(key, outer, inner, settings))
                             seen.Add(key);
                     }
                 }
@@ -199,9 +241,16 @@ public sealed unsafe class HotbarReskin : IDisposable
             var frame = ImageOf(inner, FrameId);
             var ants = ImageOf(inner, AntsId);
             var hover = ImageOf(inner, HoverId);
-            var holder = NodeLab.FindNode(&inner->UldManager, HolderId);
+            var icon = ImageOf(inner, IconId);
 
-            if (settings.Slots && picture != null && UpdateBack(entry, picture, inner))
+            var cut = CutOf(key.Hotbar);
+            if (cut.Size != new Vector2(IconSide) && icon != null && UpdateIcon(entry, icon, inner, cut))
+                ours |= Ours.Icon;
+            else
+                Hide(entry.Icon);
+
+            var look = new SlotLook(settings.BorderColor, settings.BackColor, Math.Clamp(settings.BorderWidth, 1, 6));
+            if (settings.Slots && picture != null && UpdateBack(entry, picture, inner, look))
             {
                 ours |= Ours.Slot;
                 UpdateMark(entry, frame, ants);
@@ -212,9 +261,9 @@ public sealed unsafe class HotbarReskin : IDisposable
                 Hide(entry.Mark);
             }
 
-            if (settings.Brackets && hover != null && holder != null)
+            if (settings.Brackets && hover != null)
             {
-                UpdateBrackets(entry, hover, holder, settings.BracketsColor);
+                UpdateBrackets(entry, hover, settings.BracketsColor);
                 ours |= Ours.Brackets;
             }
             else
@@ -243,11 +292,11 @@ public sealed unsafe class HotbarReskin : IDisposable
     }
 
     // False: the place on screen is not known yet.
-    private bool UpdateBack(Entry entry, AtkImageNode* picture, AtkComponentBase* inner)
+    private bool UpdateBack(Entry entry, AtkImageNode* picture, AtkComponentBase* inner, SlotLook look)
     {
         // The game has worked out where its own picture is on screen, and how large.
-        var scale = picture->AtkResNode.Transform.M11;
-        if (!(scale > 0.2f && scale < 8f))
+        var scale = new Vector2(picture->AtkResNode.Transform.M11, picture->AtkResNode.Transform.M22);
+        if (!(scale.X > 0.1f && scale.X < 20f && scale.Y > 0.1f && scale.Y < 20f))
             return false;
         var x = picture->AtkResNode.ScreenX;
         var y = picture->AtkResNode.ScreenY;
@@ -259,12 +308,12 @@ public sealed unsafe class HotbarReskin : IDisposable
             // In front of the game's slot picture, so still behind the icon.
             entry.Slot.AttachNode(&picture->AtkResNode, NodePosition.AfterTarget);
         }
-        if (entry.SlotPixels != pixels || entry.LookNumber != lookNumber)
+        if (entry.SlotPixels != pixels || entry.Look != look)
         {
-            entry.Slot.LoadTexture(SlotPicture(pixels).CreateWrapSharingLowLevelResource());
+            entry.Slot.LoadTexture(SlotPicture(pixels, look).CreateWrapSharingLowLevelResource());
             entry.Slot.TextureSize = new Vector2(pixels.W, pixels.H);
             entry.SlotPixels = pixels;
-            entry.LookNumber = lookNumber;
+            entry.Look = look;
         }
         var position = new Vector2(left - x, top - y) / scale;
         if (entry.Slot.Position != position)
@@ -277,17 +326,66 @@ public sealed unsafe class HotbarReskin : IDisposable
     }
 
     // Whole screen pixels around the icon, with the border outside of those. x and y: the slot picture's corner on screen.
-    public static (float Left, float Top, (int W, int H) Size) PixelsAround(float x, float y, float scale, int border)
+    public static (float Left, float Top, (int W, int H) Size) PixelsAround(float x, float y, Vector2 scale, int border)
     {
-        var left = MathF.Floor(x + IconX * scale + 0.01f);
-        var top = MathF.Floor(y + IconY * scale + 0.01f);
-        var right = MathF.Ceiling(x + (IconX + IconSide) * scale - 0.01f);
-        var bottom = MathF.Ceiling(y + (IconY + IconSide) * scale - 0.01f);
+        var left = MathF.Floor(x + IconX * scale.X + 0.02f);
+        var top = MathF.Floor(y + IconY * scale.Y + 0.02f);
+        var right = MathF.Ceiling(x + (IconX + IconSide) * scale.X - 0.02f);
+        var bottom = MathF.Ceiling(y + (IconY + IconSide) * scale.Y - 0.02f);
         return (left - border, top - border, ((int)(right - left) + 2 * border, (int)(bottom - top) + 2 * border));
     }
 
+    // Our copy of the icon, in front of the game's and behind everything else. False: no such picture, the game's stays.
+    private static bool UpdateIcon(Entry entry, AtkImageNode* icon, AtkComponentBase* inner, (Vector2 Corner, Vector2 Size) cut)
+    {
+        var component = (AtkComponentIcon*)inner;
+        (uint IconId, IconSubFolder IconSubFolder) shown = (component->IconId, component->IconSubFolder);
+        if (shown.IconId == 0 || !icon->AtkResNode.IsVisible())
+            return false;
+        if (entry.Icon == null)
+        {
+            entry.Icon = new OwnPiece { IsVisible = false, WrapMode = WrapMode.Stretch, Size = new Vector2(IconSide), Position = new Vector2(IconX, IconY) };
+            entry.Icon.AttachNode(&icon->AtkResNode, NodePosition.AfterTarget);
+        }
+        if (entry.IconShown != shown)
+        {
+            // High quality items: their own folder, or 1 million added to the number.
+            var lookup = new GameIconLookup(shown.IconId % 1_000_000, shown.IconSubFolder == IconSubFolder.HighQuality || shown.IconId >= 1_000_000, false);
+            if (!Plugin.TextureProvider.TryGetIconPath(lookup, out var path))
+                return false;
+            entry.Icon.TexturePath = path;
+            entry.IconShown = shown;
+            entry.IconCut = default;
+        }
+        if (entry.IconCut != cut)
+        {
+            entry.Icon.TextureCoordinates = cut.Corner;
+            entry.Icon.TextureSize = cut.Size;
+            entry.IconCut = cut;
+        }
+        // Still loading: the game's own icon stays until ours is there.
+        var parts = ((AtkImageNode*)entry.Icon.Node)->PartsList;
+        if (parts == null || parts->Parts == null || parts->Parts[0].UldAsset == null || !parts->Parts[0].UldAsset->AtkTexture.IsTextureReady())
+            return false;
+        CopyColors(&icon->AtkResNode, entry.Icon);
+        entry.Icon.IsVisible = true;
+        return true;
+    }
+
+    private static void CopyColors(AtkResNode* from, OwnPiece piece)
+    {
+        var to = (AtkResNode*)piece.Node;
+        to->MultiplyRed = from->MultiplyRed;
+        to->MultiplyGreen = from->MultiplyGreen;
+        to->MultiplyBlue = from->MultiplyBlue;
+        to->AddRed = from->AddRed;
+        to->AddGreen = from->AddGreen;
+        to->AddBlue = from->AddBlue;
+        piece.Alpha = from->Color.A / 255f;
+    }
+
     // Shown exactly as much as the game shows its own hover picture.
-    private void UpdateBrackets(Entry entry, AtkImageNode* hover, AtkResNode* holder, Vector4 color)
+    private void UpdateBrackets(Entry entry, AtkImageNode* hover, Vector4 color)
     {
         var alpha = hover->AtkResNode.IsVisible() ? hover->AtkResNode.Color.A / 255f : 0f;
         if (alpha <= 0f)
@@ -302,8 +400,9 @@ public sealed unsafe class HotbarReskin : IDisposable
             entry.Brackets.TextureSize = new Vector2(BracketsSide);
             entry.Brackets.TextureCoordinates = new Vector2(BracketsLeft, 0);
             entry.Brackets.Size = new Vector2(BracketsSide / 2f);
-            entry.Brackets.Position = new Vector2(-12f); // the game's place for it, around the 48x48 holder
-            entry.Brackets.AttachNode(holder, NodePosition.AsFirstChild);
+            entry.Brackets.Position = new Vector2(-12f);
+            // The game's own place for it: in front of the ants.
+            entry.Brackets.AttachNode(&hover->AtkResNode, NodePosition.AfterTarget);
         }
         entry.Brackets.MultiplyColor = new Vector3(color.X, color.Y, color.Z);
         entry.Brackets.Alpha = alpha * Math.Clamp(color.W, 0f, 1f);
@@ -340,15 +439,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             entry.Ants.TextureCoordinates = new Vector2(u, v);
             entry.AntsPicture = picture;
         }
-        var from = &ants->AtkResNode;
-        var to = (AtkResNode*)entry.Ants.Node;
-        to->MultiplyRed = from->MultiplyRed;
-        to->MultiplyGreen = from->MultiplyGreen;
-        to->MultiplyBlue = from->MultiplyBlue;
-        to->AddRed = from->AddRed;
-        to->AddGreen = from->AddGreen;
-        to->AddBlue = from->AddBlue;
-        entry.Ants.Alpha = from->Color.A / 255f;
+        CopyColors(&ants->AtkResNode, entry.Ants);
         entry.Ants.IsVisible = true;
         return true;
     }
@@ -401,7 +492,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             return;
         try
         {
-            foreach (var piece in new[] { entry.Mark, entry.Ants, entry.Brackets, entry.Slot })
+            foreach (var piece in new[] { entry.Mark, entry.Ants, entry.Brackets, entry.Icon, entry.Slot })
                 if (piece is { Gone: false })
                     piece.Dispose();
         }
@@ -413,10 +504,11 @@ public sealed unsafe class HotbarReskin : IDisposable
 
     // ---------- Pictures ----------
 
-    private IDalamudTextureWrap SlotPicture((int W, int H) pixels)
+    private IDalamudTextureWrap SlotPicture((int W, int H) pixels, SlotLook look)
     {
-        if (!slotPictures.TryGetValue(pixels, out var picture))
-            slotPictures[pixels] = picture = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(pixels.W, pixels.H), DrawSlot(pixels.W, pixels.H, look.Width, look.Border, look.Back), "N'yar'pit slot");
+        var key = (pixels.W, pixels.H, look);
+        if (!slotPictures.TryGetValue(key, out var picture))
+            slotPictures[key] = picture = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(pixels.W, pixels.H), DrawSlot(pixels.W, pixels.H, look.Width, look.Border, look.Back), "N'yar'pit slot");
         return picture;
     }
 
@@ -517,7 +609,7 @@ public sealed unsafe class HotbarReskin : IDisposable
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
-            var hotbar = CostHider.HotbarFromName(args.AddonName);
+            var hotbar = HotbarSlots.HotbarOf(args.AddonName);
             if (addon != null && hotbar != 0)
                 HideGamePieces(hotbar, addon);
         }
@@ -531,11 +623,10 @@ public sealed unsafe class HotbarReskin : IDisposable
     private void HideGamePieces(int hotbar, AtkUnitBase* addon)
     {
         var seen = new HashSet<nint>();
-        foreach (var id in plugin.SlotLocator.SlotNodeIds(hotbar))
+        foreach (var (id, part) in HotbarSlots.Of(hotbar, addon))
         {
-            FindParts(addon, id, out var outer, out var inner);
-            if (outer == null)
-                continue;
+            var outer = (AtkComponentBase*)part;
+            var inner = HotbarSlots.Inside(outer);
             var ours = replaced.GetValueOrDefault((hotbar, id));
             HideOrRestore(ImageOf(outer, SlotPictureId), hotbar, (ours & Ours.Slot) != 0, seen);
             if (inner == null)
@@ -543,6 +634,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             HideOrRestore(ImageOf(inner, FrameId), hotbar, (ours & Ours.Slot) != 0, seen);
             HideOrRestore(ImageOf(inner, HoverId), hotbar, (ours & Ours.Brackets) != 0, seen);
             HideOrRestore(ImageOf(inner, AntsId), hotbar, (ours & Ours.Glow) != 0, seen);
+            HideOrRestore(ImageOf(inner, IconId), hotbar, (ours & Ours.Icon) != 0, seen);
         }
 
         // Pieces that no longer exist (hotbar rebuilt): forget them, never write to their old address.
@@ -569,13 +661,6 @@ public sealed unsafe class HotbarReskin : IDisposable
             var around = node->ParentNode == null ? 255 : node->ParentNode->Alpha_2;
             node->Alpha_2 = (byte)(node->Color.A * around / 255);
         }
-    }
-
-    private static void FindParts(AtkUnitBase* addon, uint slot, out AtkComponentBase* outer, out AtkComponentBase* inner)
-    {
-        var whole = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, slot));
-        outer = whole == null ? null : NodeLab.ComponentOf(NodeLab.FindNode(&whole->UldManager, 3));
-        inner = outer == null ? null : NodeLab.ComponentOf(NodeLab.FindNode(&outer->UldManager, 2));
     }
 
     private static AtkImageNode* ImageOf(AtkComponentBase* component, uint id)

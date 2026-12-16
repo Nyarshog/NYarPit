@@ -13,10 +13,9 @@ namespace SamplePlugin;
 public unsafe class SlotLocator
 {
     private const int SlotsPerHotbar = 12;
-    private const uint FirstSlotNodeId = 8;
     private int debugHotbar = 1;
 
-    // Returns (hotbar 1-10, slot node ID) for every slot that holds one of the given actions.
+    // Returns (hotbar, button) for every button that holds one of the given actions, cross hotbars included (see HotbarSlots).
     // alsoShown: also slots that only LOOK like one of them right now (Fight or Flight while it shows Goring Blade).
     public List<(int Hotbar, uint NodeId)> Find(HashSet<uint> actionIds, bool alsoShown = false)
     {
@@ -28,19 +27,14 @@ public unsafe class SlotLocator
         if (module == null)
             return result;
 
-        for (var hotbar = 0; hotbar < 10; hotbar++)
+        for (var hotbar = 0; hotbar < HotbarSlots.Normal; hotbar++)
         {
             List<uint>? nodeIds = null;
 
             for (var slotIndex = 0; slotIndex < SlotsPerHotbar; slotIndex++)
             {
                 var slot = module->GetSlotById((uint)hotbar, (uint)slotIndex);
-                if (slot == null)
-                    continue;
-
-                var holds = slot->CommandType == RaptureHotbarModule.HotbarSlotType.Action && actionIds.Contains(slot->CommandId);
-                var shows = alsoShown && slot->ApparentSlotType == RaptureHotbarModule.HotbarSlotType.Action && actionIds.Contains(slot->ApparentActionId);
-                if (!holds && !shows)
+                if (slot == null || !Matches(slot, actionIds, alsoShown))
                     continue;
 
                 nodeIds ??= SlotNodeIds(hotbar + 1);
@@ -49,34 +43,32 @@ public unsafe class SlotLocator
             }
         }
 
+        for (var hotbar = HotbarSlots.Normal + 1; hotbar <= HotbarSlots.All; hotbar++)
+        {
+            var addon = HotbarSlots.Window(hotbar);
+            if (addon == null || !addon->IsVisible)
+                continue;
+            var buttons = HotbarSlots.Of(hotbar, addon);
+            foreach (var (button, _) in buttons)
+            {
+                var slot = HotbarSlots.Content(hotbar, addon, (int)button - 1);
+                if (slot != null && Matches(slot, actionIds, alsoShown))
+                    result.Add((hotbar, button));
+            }
+        }
+
         return result;
     }
 
-    // The component nodes of a hotbar, sorted by ID. Assumed: smallest ID = slot 1.
+    private static bool Matches(RaptureHotbarModule.HotbarSlot* slot, HashSet<uint> actionIds, bool alsoShown)
+        => (slot->CommandType == RaptureHotbarModule.HotbarSlotType.Action && actionIds.Contains(slot->CommandId))
+        || (alsoShown && slot->ApparentSlotType == RaptureHotbarModule.HotbarSlotType.Action && actionIds.Contains(slot->ApparentActionId));
+
     // The component nodes of a hotbar, sorted by ID. Assumed: smallest ID = slot 1.
     public List<uint> SlotNodeIds(int hotbar)
     {
-        var ids = new List<uint>();
-
-        var address = Plugin.GameGui.GetAddonByName(HotbarGlow.AddonName(hotbar)).Address;
-        if (address == nint.Zero)
-            return ids;
-
-        var addon = (AtkUnitBase*)address;
-
-        for (var i = 0; i < addon->UldManager.NodeListCount; i++)
-        {
-            var node = addon->UldManager.NodeList[i];
-            if (node != null && (ushort)node->Type >= 1000 && node->NodeId >= FirstSlotNodeId)
-                ids.Add(node->NodeId);
-        }
-
-        ids.Sort();
-
-        if (ids.Count > SlotsPerHotbar)
-            ids.RemoveRange(SlotsPerHotbar, ids.Count - SlotsPerHotbar);
-
-        return ids;
+        var addon = HotbarSlots.Window(hotbar);
+        return addon == null ? [] : HotbarSlots.NodeIds(addon);
     }
 
     public void DrawDebug()

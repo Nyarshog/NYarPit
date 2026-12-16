@@ -176,7 +176,13 @@ public class Configuration : IPluginConfiguration
 
     // Reskin: our own look for parts of the game's interface.
     public bool ReskinEnabled { get; set; } = true;
-    public HotbarSkin ReskinHotbar { get; set; } = new();
+    public HotbarSkin ReskinHotbar { get; set; } = new() { Id = "" }; // the first version, only copied once into the presets
+    public List<HotbarSkin> ReskinSlotPresets { get; set; } = new(); // at least one, see EnsureDefaults
+    public SlotSkinChoice ReskinHotbars { get; set; } = new();
+    public SlotSkinChoice ReskinCrossHotbars { get; set; } = new();
+    // Position and size of hotbars 1 to 10 (HotbarLayout).
+    public HotbarPlace[] ReskinHotbarPlaces { get; set; } = NewHotbarPlaces();
+    private static HotbarPlace[] NewHotbarPlaces() => [new(), new(), new(), new(), new(), new(), new(), new(), new(), new()];
 
     // Misc. tab: the module switch, and actions on the character under the mouse (MouseoverCast).
     public bool MiscEnabled { get; set; } = true;
@@ -361,6 +367,12 @@ public class Configuration : IPluginConfiguration
         if (BarPresets.Count == 0)
         {
             BarPresets.Add(new BarPreset { Id = "bar", Name = "Top Bar" }); // fixed ID: the same in every profile
+            Save();
+        }
+
+        if (ReskinSlotPresets.Count == 0)
+        {
+            ReskinSlotPresets.Add(ReskinHotbar.CopyAs("slots", "Clean slots"));
             Save();
         }
 

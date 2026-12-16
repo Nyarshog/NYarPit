@@ -20,7 +20,7 @@ public class OwnPiece : ImGuiImageNode
 public unsafe class GlowPieces : IDisposable
 {
     // Inside a slot: slot -> #3 -> #2 -> Res #12 (48x48), which holds the ants (#13). Our piece goes in there too.
-    private const string AntsHolderPath = "3/2/12";
+    private const uint AntsHolderId = 12;
     private const float HolderSize = 48f;
     // The icon's middle is 1 above the holder's middle (HotbarBars.IconMiddle).
     private const float IconNudge = -1f;
@@ -264,18 +264,11 @@ public unsafe class GlowPieces : IDisposable
 
     public static AtkResNode* FindHolder(int hotbar, uint slotNodeId)
     {
-        var address = Plugin.GameGui.GetAddonByName(HotbarGlow.AddonName(hotbar)).Address;
-        if (address == nint.Zero)
+        var addon = HotbarSlots.Window(hotbar);
+        if (addon == null || !addon->IsVisible)
             return null;
 
-        var addon = (AtkUnitBase*)address;
-        if (!addon->IsVisible)
-            return null;
-
-        var slotComponent = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, slotNodeId));
-        if (slotComponent == null)
-            return null;
-
-        return NodeLab.FindByPath(slotComponent, AntsHolderPath);
+        var inside = HotbarSlots.Inside(hotbar, addon, slotNodeId);
+        return inside == null ? null : NodeLab.FindNode(&inside->UldManager, AntsHolderId);
     }
 }
