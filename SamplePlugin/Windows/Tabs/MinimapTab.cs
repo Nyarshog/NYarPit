@@ -66,6 +66,15 @@ public partial class MainWindow
                 c |= SliderInt("Y", () => symbol.Y, v => symbol.Y = v, -250, 250, scale);
                 Tip("From the game's own place.");
                 c |= SliderInt("Size (%)", () => symbol.Size, v => symbol.Size = Math.Clamp(v, 20, 400), 50, 200, scale);
+                if (symbol == look.Weather)
+                {
+                    c |= Checkbox("Our own round border", () => look.WeatherOwnBorder, v => look.WeatherOwnBorder = v);
+                    using var noBorder = ImRaii.Disabled(!look.WeatherOwnBorder);
+                    c |= SliderInt("Icon zoom (%)", () => look.WeatherZoom, v => look.WeatherZoom = Math.Clamp(v, 100, 300), 100, 200, scale);
+                    Tip("100 = the whole icon, with its own dark edge.");
+                    c |= SliderInt("Border (pixels)", () => look.WeatherBorder, v => look.WeatherBorder = Math.Clamp(v, 0, 20), 0, 6, scale);
+                    return c | Color("Border color", () => look.WeatherBorderColor, v => look.WeatherBorderColor = v);
+                }
                 if (symbol != look.Coordinates)
                     return c;
                 c |= Checkbox("Our own font", () => look.CoordinatesOwnFont, v => look.CoordinatesOwnFont = v);
@@ -79,7 +88,23 @@ public partial class MainWindow
                 return c | Color("Text outline", () => text.OutlineColor, v => text.OutlineColor = v);
             });
         }
-        changed |= Checkbox("Compass letters (N, E, S, W)", () => look.Compass.Show, v => look.Compass.Show = v);
+        changed |= ElementFold("Compass letters (N, E, S, W)", () => look.Compass.Show, v => look.Compass.Show = v, () =>
+        {
+            var text = look.CompassText;
+            var c = DrawFont(() => text.Font, v => text.Font = v, () => text.Bold, v => text.Bold = v);
+            Tip("Axis is the game's font: with Axis the game's own letters show, and the settings below do nothing.");
+            using var gameLetters = ImRaii.Disabled(text.Font == NameplateFont.Axis);
+            c |= SliderInt("Text size", () => text.Size, v => text.Size = Math.Clamp(v, 6, 64), 6, 40, scale);
+            c |= SliderInt("Offset from the border", () => look.CompassOffset, v => look.CompassOffset = Math.Clamp(v, -80, 80), -40, 40, scale);
+            Tip("0 = on the border, above 0 = outside of it, below 0 = inside the map.");
+            c |= Color("Text", () => text.Color, v => text.Color = v);
+            ImGui.SameLine();
+            c |= Color("Text outline", () => text.OutlineColor, v => text.OutlineColor = v);
+            c |= Checkbox("Different color for north", () => look.CompassNorthOwnColor, v => look.CompassNorthOwnColor = v);
+            using var noNorth = ImRaii.Disabled(!look.CompassNorthOwnColor);
+            ImGui.SameLine();
+            return c | Color("North", () => look.CompassNorthColor, v => look.CompassNorthColor = v);
+        });
         changed |= Checkbox("Sun", () => look.Sun.Show, v => look.Sun.Show = v);
         ImGui.Spacing();
 

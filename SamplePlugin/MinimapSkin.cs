@@ -47,7 +47,15 @@ public class MinimapLook
     public bool CoordinatesOwnFont { get; set; } = false;
     public NameplateText CoordinatesText { get; set; } = new() { Font = NameplateFont.Overpass, Size = 12 };
     public MinimapSymbol Weather { get; set; } = new() { Show = true };
+    public bool WeatherOwnBorder { get; set; } = true;
+    public int WeatherBorder { get; set; } = 2; // in screen pixels
+    public Vector4 WeatherBorderColor { get; set; } = new(0.07f, 0.07f, 0.07f, 1f);
+    public int WeatherZoom { get; set; } = 115; // 100 = the whole icon, with its own dark edge
     public MinimapSymbol Compass { get; set; } = new();
+    public NameplateText CompassText { get; set; } = new() { Font = NameplateFont.Overpass, Size = 16 }; // Axis: the game's letters
+    public bool CompassNorthOwnColor { get; set; } = true;
+    public Vector4 CompassNorthColor { get; set; } = new(0.9f, 0.3f, 0.2f, 1f);
+    public int CompassOffset { get; set; } = 12; // middle of the letters, outside the border
     public MinimapSymbol Sun { get; set; } = new();
     // Icons inside the map that do not show, by the game's icon number. An array: saved entries would be added to a list.
     public uint[] HiddenIcons { get; set; } = [];
@@ -59,8 +67,10 @@ public class MinimapLook
 // (#18) is drawn into a picture; one image piece (#17) then shows that picture, cut out by its own texture, a white circle.
 // - Shape: #17 gets the parts list (= which texture) of a piece of ours with a white square. The game's texture and parts list
 //   stay as they are. Put back when switched off, before the window closes, and in Dispose (Borrowed).
-// - Border: the same with the game's plain ring (#15), which also gets our size and place, in whole pixels. A piece of our own
-//   in front of #17 did not show in game (2026-12-16, cause unknown).
+// - Border: the same with the sun's piece (#16), and the sun is shown by the game's plain ring (#15), which is drawn after it:
+//   so the sun is in front of the border. A piece of our own in front of #17 did not show in game (2026-12-16, cause unknown).
+// - Compass letters (#9 to #12) and the weather's bronze ring (#2 inside #14) show our pictures too. Only their place ON SCREEN
+//   is written, every frame after the game's update; their own X, Y and rotation stay the game's, so we can read the angle.
 // - Coordinates in our font: the same with the picture behind the coordinates (#7); the game's text (#6) is made invisible.
 // - Symbols: visibility, place and scale of the game's pieces.
 // - Place and size of everything: place and scale of the window's top piece (#1). The window's own values, which Edit HUD
@@ -70,23 +80,41 @@ public class MinimapLook
 public sealed unsafe class MinimapSkin : IDisposable
 {
     private const string Window = "_NaviMap";
-    private const uint RootId = 1, MaskId = 17, RingId = 15, FancyRingId = 13, CoordinatesId = 5, CoordinatesTextId = 6, CoordinatesBackId = 7;
+    private const uint RootId = 1, MaskId = 17, RingId = 15, SunId = 16, WeatherId = 14, WeatherFrameId = 2, WeatherIconId = 3, WeatherBackId = 4,
+         FancyRingId = 13, CoordinatesId = 5, CoordinatesTextId = 6, CoordinatesBackId = 7;
     private static readonly Vector2 MapMiddle = new(21f + 88f, 18f + 88f); // of #17, in the window
     private const float IconSide = 32f;
     private const float MaskSide = 176f;
     // The game smooths the mask over its neighboring dots: with 4 dots for each screen pixel that stays within one pixel.
     private const int MaskDetail = 4;
+    private const ushort SunPart = 2;   // of the window's pictures (NaviMap.uld)
+    private const float SunSide = 36f;
+    private static readonly Vector2 WeatherMiddle = new(18f, 17f); // of its icon, in #14
+    private const float WeatherSide = 30f;
+    private const float WeatherDisc = 27.5f; // all 98 weather icons (64x64) are round with a radius of 29, the last bit soft
+    // Letter, piece, and where the game has it at rest, from the middle of the map (NaviMap.uld).
+    private static readonly (uint Id, string Letter, Vector2 Game, Vector2 Straight)[] Letters =
+    [
+        (9, "N", new(-1f, -79f), new(0f, -1f)), (10, "W", new(-86f, -1f), new(-1f, 0f)),
+        (11, "S", new(0f, 79f), new(0f, 1f)), (12, "E", new(80f, -1f), new(1f, 0f)),
+    ];
     private const int ArrowStep = 0x30; // each icon also has an arrow at the edge of the map, in a list of its own
 
     private readonly record struct MaskLook(int Side, float X, float Y, float Scale, Vector4 Map, float Radius);
     private readonly record struct RingLook(int Side, int Border, float Radius, Vector4 Color);
     private readonly record struct TextKey(string Text, NameplateFont Font, int Size, bool Bold, Vector4 Color, Vector4 Outline);
     private readonly record struct Place(float X, float Y, float ScaleX, float ScaleY);
+    private readonly record struct WeatherLook(uint Icon, int Side, int Border, Vector4 Color, int Zoom);
+    // The map on screen, without its border.
+    private readonly record struct MapShape(float Left, float Top, float Size, float Radius, float Scale);
 
     // A game piece that shows a picture of ours, and what it had before.
-    private sealed class Borrowed(uint id)
+    private sealed class Borrowed(uint id, uint inside = 0, bool placed = true)
     {
-        public readonly uint Id = id;
+        public readonly uint Id = id, Inside = inside; // inside: the part of the window it is in
+        public readonly bool Placed = placed;          // false: X, Y and scale are left alone
+        public TextKey Text;
+        public FontPictures.Picture? Drawn;
         public OwnPiece? Piece; // never in the window itself: it only holds the picture
         public nint Node;       // the game's piece while it uses ours
         public AtkUldPartsList* Parts;
@@ -97,7 +125,9 @@ public sealed unsafe class MinimapSkin : IDisposable
 
     private readonly Plugin plugin;
     private readonly FontPictures fontPictures = new(System.IO.Path.Combine(Plugin.PluginInterface.AssemblyLocation.DirectoryName ?? "", "Fonts"));
-    private readonly Borrowed mask = new(MaskId), ring = new(RingId), coordinates = new(CoordinatesBackId);
+    private readonly Borrowed mask = new(MaskId), ring = new(SunId, 0, false), sun = new(RingId, 0, false), coordinates = new(CoordinatesBackId), weather = new(WeatherFrameId, WeatherId, false);
+    private readonly Borrowed[] compass = Letters.Select(l => new Borrowed(l.Id, 0, false)).ToArray();
+    private readonly Dictionary<uint, byte[]?> weatherIcons = [];
     private readonly Dictionary<nint, (Vector2 Origin, Vector2 Scale, float Ours)> scaledIcons = [];
     private readonly HashSet<nint> invisible = [];                        // pieces we made invisible
     private readonly Dictionary<nint, (Place Game, Place Ours)> moved = [];
@@ -109,8 +139,7 @@ public sealed unsafe class MinimapSkin : IDisposable
 
     private MaskLook maskLook;
     private RingLook ringLook;
-    private TextKey textLook;
-    private FontPictures.Picture? textPicture;
+    private WeatherLook weatherLook;
 
     // Not a setting: off again after a reload. TrackerMover draws the handle.
     public bool Unlocked;
@@ -152,7 +181,7 @@ public sealed unsafe class MinimapSkin : IDisposable
         return config.ReskinEnabled && config.ReskinMinimap.Enabled ? config.ReskinMinimap : null;
     }
 
-    private bool Touched => mask.Piece != null || ring.Piece != null || coordinates.Piece != null || invisible.Count > 0 || moved.Count > 0
+    private bool Touched => mask.Piece != null || ring.Piece != null || coordinates.Piece != null || weather.Piece != null || compass.Any(c => c.Piece != null) || invisible.Count > 0 || moved.Count > 0
                             || fadedIcons.Count > 0 || scaledIcons.Count > 0;
 
     private void OnClosing(AddonEvent type, AddonArgs args) => RestoreAll((AddonNaviMap*)args.Addon.Address);
@@ -194,6 +223,8 @@ public sealed unsafe class MinimapSkin : IDisposable
             LogOnce(ex, "the shape");
             Try("the game's shape", () => RestoreShape(addon));
         }
+        Try("the compass", () => ShowCompass(addon, look));
+        Try("the weather", () => ShowWeather(addon, look));
     }
 
     private void Try(string what, Action action)
@@ -218,6 +249,8 @@ public sealed unsafe class MinimapSkin : IDisposable
     {
         Try("the game's shape", () => RestoreShape(addon));
         Try("the game's coordinates", () => RestoreCoordinates(addon));
+        Try("the game's weather", () => RestoreWeather(addon));
+        Try("the game's compass", () => RestoreCompass(addon));
         if (addon != null)
         {
             Try("the game's icon size", () => ScaleIcons(addon, 100));
@@ -245,21 +278,30 @@ public sealed unsafe class MinimapSkin : IDisposable
 
     // ---------- Shape and border ----------
 
-    private void Shape(AddonNaviMap* addon, MinimapLook look)
+    // False: not worked out yet.
+    private static bool ShapeOf(AddonNaviMap* addon, MinimapLook look, out MapShape shape)
     {
+        shape = default;
         var node = Find(addon, MaskId);
         if (node == null || node->Type != NodeType.Image || node->ParentNode == null)
-            return;
+            return false;
         var scale = node->Transform.M11;
         if (!(scale > 0.1f && scale < 10f))
-            return; // not worked out yet
+            return false;
+        // In whole pixels around the middle of the game's. The game's own: a circle of 156.
+        var size = MathF.Round((look.Square ? Math.Clamp(look.MapSize, 60, (int)MaskSide) : 156f) * scale);
+        shape = new MapShape(MathF.Round(node->ScreenX + MaskSide / 2f * scale - size / 2f), MathF.Round(node->ScreenY + MaskSide / 2f * scale - size / 2f), size,
+            look.Square ? MathF.Round(size / 2f * Math.Clamp(look.Rounding, 0, 100) / 100f) : size / 2f, scale);
+        return true;
+    }
 
-        // The map on screen, in whole pixels around the middle of the game's.
+    private void Shape(AddonNaviMap* addon, MinimapLook look)
+    {
+        if (!ShapeOf(addon, look, out var shape))
+            return;
+        var node = Find(addon, MaskId);
+        var (left, top, size, radius, scale) = shape;
         var corner = new Vector2(node->ScreenX, node->ScreenY);
-        var size = MathF.Round(Math.Clamp(look.MapSize, 60, (int)MaskSide) * scale);
-        var left = MathF.Round(corner.X + MaskSide / 2f * scale - size / 2f);
-        var top = MathF.Round(corner.Y + MaskSide / 2f * scale - size / 2f);
-        var radius = MathF.Round(size / 2f * Math.Clamp(look.Rounding, 0, 100) / 100f);
         var border = Math.Clamp(look.Border, 0, 20);
 
         // With a border, the map ends in the middle of its first pixel, so no gap and nothing sticking out.
@@ -274,6 +316,7 @@ public sealed unsafe class MinimapSkin : IDisposable
 
         if (border == 0)
         {
+            GiveBack(addon, sun);
             GiveBack(addon, ring);
             return;
         }
@@ -284,8 +327,16 @@ public sealed unsafe class MinimapSkin : IDisposable
             Load(ring, outside, outside, Tint(DrawRing(outside, border, radius), look.BorderColor), false);
             ringLook = wantedRing;
         }
-        if (Take(addon, ring))
-            PutPicture((AtkResNode*)ring.Node, new Vector2(left - border, top - border), outside, outside, 1f);
+        if (!Take(addon, ring))
+            return;
+        // Where the game has its sun, read before our border goes on that piece.
+        var sunNode = (AtkResNode*)ring.Node;
+        var (sunPlace, sunTurn) = GameScreen(sunNode);
+        PutOnScreen(sunNode, new Vector2(left - border, top - border), outside, outside, Matrix3x2.Identity);
+        if (look.Sun.Show && ring.Shown && Take(addon, sun, ring.Parts, SunPart))
+            PutOnScreen((AtkResNode*)sun.Node, sunPlace, (int)SunSide, (int)SunSide, sunTurn);
+        else
+            GiveBack(addon, sun);
     }
 
     // Small changes of a moving or fading window are not worth a new picture.
@@ -306,6 +357,7 @@ public sealed unsafe class MinimapSkin : IDisposable
     private void RestoreShape(AddonNaviMap* addon)
     {
         GiveBack(addon, mask);
+        GiveBack(addon, sun);
         GiveBack(addon, ring);
     }
 
@@ -319,28 +371,54 @@ public sealed unsafe class MinimapSkin : IDisposable
         borrowed.Piece.TextureSize = new Vector2(width, height);
     }
 
-    // True: the game's piece shows our picture.
-    private static bool Take(AddonNaviMap* addon, Borrowed borrowed)
+    private static AtkImageNode* PieceOf(AddonNaviMap* addon, Borrowed borrowed)
     {
-        var node = (AtkImageNode*)Find(addon, borrowed.Id);
-        if (node == null || node->AtkResNode.Type != NodeType.Image || borrowed.Piece == null)
+        var node = Find(addon, borrowed.Inside == 0 ? borrowed.Id : borrowed.Inside);
+        if (borrowed.Inside != 0)
+        {
+            var part = NodeLab.ComponentOf(node);
+            node = part == null ? null : NodeLab.FindNode(&part->UldManager, borrowed.Id);
+        }
+        return node == null || node->Type != NodeType.Image ? null : (AtkImageNode*)node;
+    }
+
+    // True: the game's piece shows our picture. others: one of the game's own pictures instead.
+    private bool Take(AddonNaviMap* addon, Borrowed borrowed, AtkUldPartsList* others = null, ushort part = 0)
+    {
+        var node = PieceOf(addon, borrowed);
+        if (node == null)
             return false;
-        var ours = ((AtkImageNode*)borrowed.Piece.Node)->PartsList;
-        if (node->PartsList == ours)
-            return true;
-        // Only once our picture is really there.
-        if (node->PartsList == null || ours == null || ours->PartCount == 0 || ours->Parts == null || ours->Parts[0].UldAsset == null || !ours->Parts[0].UldAsset->AtkTexture.IsTextureReady())
+        var ours = others;
+        if (ours == null)
+        {
+            // Only once our picture is really there.
+            ours = borrowed.Piece == null ? null : ((AtkImageNode*)borrowed.Piece.Node)->PartsList;
+            if (ours == null || ours->PartCount == 0 || ours->Parts == null || ours->Parts[0].UldAsset == null || !ours->Parts[0].UldAsset->AtkTexture.IsTextureReady())
+                return false;
+        }
+        if (part >= ours->PartCount)
             return false;
-        var plain = &node->AtkResNode;
-        borrowed.Node = (nint)node;
-        borrowed.Parts = node->PartsList;
-        borrowed.PartId = node->PartId;
-        borrowed.Width = plain->Width;
-        borrowed.Height = plain->Height;
-        borrowed.Place = PlaceOf(plain);
-        borrowed.Shown = plain->IsVisible();
-        node->PartId = 0; // ours has one picture
-        node->PartsList = ours;
+        if (borrowed.Node != (nint)node)
+        {
+            if (node->PartsList == null)
+                return false;
+            var plain = &node->AtkResNode;
+            borrowed.Node = (nint)node;
+            borrowed.Parts = node->PartsList;
+            borrowed.PartId = node->PartId;
+            borrowed.Width = plain->Width;
+            borrowed.Height = plain->Height;
+            borrowed.Place = PlaceOf(plain);
+            borrowed.Shown = plain->IsVisible() || invisible.Contains((nint)node);
+            invisible.Remove((nint)node); // from now on it shows or hides here
+        }
+        if (node->PartsList != ours || node->PartId != part)
+        {
+            // Never a number the list does not have, not even for a moment.
+            node->PartId = 0;
+            node->PartsList = ours;
+            node->PartId = part;
+        }
         return true;
     }
 
@@ -348,9 +426,10 @@ public sealed unsafe class MinimapSkin : IDisposable
     private static void GiveBack(AddonNaviMap* addon, Borrowed borrowed)
     {
         // Only if it is still the same piece of a window that exists.
-        if (borrowed.Node != 0 && addon != null && (nint)Find(addon, borrowed.Id) == borrowed.Node && borrowed.Parts != null)
+        if (borrowed.Node != 0 && addon != null && (nint)PieceOf(addon, borrowed) == borrowed.Node && borrowed.Parts != null)
         {
             var node = (AtkImageNode*)borrowed.Node;
+            node->PartId = 0;
             node->PartsList = borrowed.Parts;
             node->PartId = borrowed.PartId;
             if (borrowed.Id != MaskId)
@@ -358,15 +437,242 @@ public sealed unsafe class MinimapSkin : IDisposable
                 var plain = &node->AtkResNode;
                 plain->SetWidth(borrowed.Width);
                 plain->SetHeight(borrowed.Height);
-                Put(plain, borrowed.Place);
+                var place = borrowed.Placed ? borrowed.Place : PlaceOf(plain);
+                // Moved and moved back: the game works out its place on screen again.
+                Put(plain, place with { X = place.X + 1f });
+                Put(plain, place);
                 plain->ToggleVisibility(borrowed.Shown);
             }
         }
         borrowed.Node = 0;
         borrowed.Parts = null;
+        borrowed.Drawn = null;
         if (borrowed.Piece is { Gone: false })
             borrowed.Piece.Dispose();
         borrowed.Piece = null;
+    }
+
+    private static Matrix3x2 TurnOf(AtkResNode* node)
+        => new(node->Transform.M11, node->Transform.M12, node->Transform.M21, node->Transform.M22, 0f, 0f);
+
+    // Where the game has a piece on screen (its top left corner, and how it is turned and scaled), worked out from its own
+    // X, Y, scale and rotation: what it says about the screen may be ours.
+    private static (Vector2 Corner, Matrix3x2 Turn) GameScreen(AtkResNode* node)
+    {
+        var around = TurnOf(node->ParentNode);
+        var (corner, turn) = InsidePlace(new Vector2(node->X, node->Y), new Vector2(node->OriginX, node->OriginY), new Vector2(node->ScaleX, node->ScaleY), node->Rotation);
+        return (new Vector2(node->ParentNode->ScreenX, node->ParentNode->ScreenY) + Vector2.Transform(corner, around), turn * around);
+    }
+
+    // A piece turns and grows around its origin.
+    public static (Vector2 Corner, Matrix3x2 Turn) InsidePlace(Vector2 position, Vector2 origin, Vector2 scale, float rotation)
+    {
+        var turn = Matrix3x2.CreateScale(scale) * Matrix3x2.CreateRotation(rotation);
+        return (position + origin - Vector2.Transform(origin, turn), turn);
+    }
+
+    // Only the place on screen, after the game's update. Its own X, Y and rotation stay the game's.
+    private static void PutOnScreen(AtkResNode* node, Vector2 corner, int width, int height, Matrix3x2 turn)
+    {
+        if (node->Width != width)
+            node->SetWidth((ushort)width);
+        if (node->Height != height)
+            node->SetHeight((ushort)height);
+        if (!node->IsVisible())
+            node->ToggleVisibility(true);
+        node->Transform.M11 = turn.M11;
+        node->Transform.M12 = turn.M12;
+        node->Transform.M21 = turn.M21;
+        node->Transform.M22 = turn.M22;
+        node->ScreenX = corner.X;
+        node->ScreenY = corner.Y;
+    }
+
+    // Our font's picture of a text, loaded into a borrowed piece. Drawn again only when something changed.
+    private FontPictures.Picture LoadText(Borrowed borrowed, string text, NameplateText style, Vector4 color)
+    {
+        var wanted = new TextKey(text, style.Font, Math.Clamp(style.Size, 6, 64), style.Bold, color, style.OutlineColor);
+        if (borrowed.Piece != null && borrowed.Drawn != null && borrowed.Text == wanted)
+            return borrowed.Drawn;
+        if (!fontPictures.TryGetKept(wanted.Text, wanted.Font, wanted.Size, wanted.Bold, wanted.Color, wanted.Outline, out var drawn) || drawn == null)
+            drawn = fontPictures.Draw(wanted.Text, wanted.Font, wanted.Size, wanted.Bold, wanted.Color, wanted.Outline);
+        Load(borrowed, drawn.PixelWidth, drawn.PixelHeight, drawn.Pixels, true);
+        (borrowed.Drawn, borrowed.Text) = (drawn, wanted);
+        return drawn;
+    }
+
+    // ---------- Compass letters ----------
+
+    private void ShowCompass(AddonNaviMap* addon, MinimapLook look)
+    {
+        var style = look.CompassText;
+        if (!look.Compass.Show || !Plugin.KamiReady || !fontPictures.CanShow(style.Font, "N"))
+        {
+            RestoreCompass(addon);
+            return;
+        }
+        if (!ShapeOf(addon, look, out var shape))
+            return;
+        var border = look.Square ? Math.Clamp(look.Border, 0, 20) : 0;
+        var middle = new Vector2(shape.Left, shape.Top) + new Vector2(shape.Size / 2f);
+        for (var i = 0; i < Letters.Length; i++)
+        {
+            var (_, letter, rest, straight) = Letters[i];
+            var picture = LoadText(compass[i], letter, style, i == 0 && look.CompassNorthOwnColor ? look.CompassNorthColor : style.Color);
+            if (!Take(addon, compass[i]))
+                continue;
+            var node = (AtkResNode*)compass[i].Node;
+            if (node->ParentNode == null)
+                continue;
+            var (corner, turn) = GameScreen(node);
+            var game = corner + Vector2.Transform(new Vector2(compass[i].Width, compass[i].Height) / 2f, turn) - middle;
+            // The game's letters are a little off their exact direction, even when north is up.
+            var angle = MathF.Atan2(game.Y, game.X) - MathF.Atan2(rest.Y, rest.X) + MathF.Atan2(straight.Y, straight.X);
+            var at = middle + OnEdge(new Vector2(MathF.Cos(angle), MathF.Sin(angle)), shape.Size, shape.Radius, border + look.CompassOffset * shape.Scale);
+
+            var pixel = picture.Size.X / picture.PixelWidth * shape.Scale;
+            var place = at - new Vector2(picture.Margin + picture.TextWidth / 2f, picture.MiddleY) * shape.Scale;
+            // Sharp when it stands still; in between pixels while it turns, or it would shake.
+            if (MathF.Abs(MathF.Sin(2f * angle)) < 0.01f)
+                place = new Vector2(MathF.Round(place.X), MathF.Round(place.Y));
+            PutOnScreen(node, place, picture.PixelWidth, picture.PixelHeight, Matrix3x2.CreateScale(pixel));
+        }
+    }
+
+    // From the middle of the map in this direction, until `outside` pixels past its edge (below 0: inside it).
+    public static Vector2 OnEdge(Vector2 direction, float size, float radius, float outside)
+    {
+        var (near, far) = (0f, size * 2f + MathF.Abs(outside) * 2f);
+        for (var i = 0; i < 24; i++)
+        {
+            var half = (near + far) / 2f;
+            if (Distance(new Vector2(size / 2f) + direction * half, size, radius) < outside)
+                near = half;
+            else
+                far = half;
+        }
+        return direction * near;
+    }
+
+    private void RestoreCompass(AddonNaviMap* addon)
+    {
+        foreach (var letter in compass)
+            GiveBack(addon, letter);
+    }
+
+    // ---------- Weather ----------
+
+    // One picture for all: the weather's icon, cut round, with our border. It goes on the game's bronze ring; the game's icon
+    // and the disc behind it are invisible meanwhile.
+    private void ShowWeather(AddonNaviMap* addon, MinimapLook look)
+    {
+        var whole = Find(addon, WeatherId);
+        var part = NodeLab.ComponentOf(whole);
+        var manager = FFXIVClientStructs.FFXIV.Client.Game.WeatherManager.Instance();
+        var scale = whole == null ? 0f : whole->Transform.M11;
+        var icon = look.Weather.Show && look.WeatherOwnBorder && Plugin.KamiReady && part != null && manager != null && scale > 0.1f && scale < 20f
+            ? WeatherIcon(manager->GetCurrentWeather()) : (0, null);
+        if (icon.Pixels == null || part == null)
+        {
+            RestoreWeather(addon);
+            return;
+        }
+        var border = Math.Clamp(look.WeatherBorder, 0, 20);
+        var side = (int)MathF.Max(8f, MathF.Round(WeatherSide * scale));
+        var wanted = new WeatherLook(icon.Icon, side, border, look.WeatherBorderColor, Math.Clamp(look.WeatherZoom, 100, 300));
+        if (weather.Piece == null || weatherLook != wanted)
+        {
+            Load(weather, side + 2 * border, side + 2 * border, DrawWeather(icon.Pixels, side, border, wanted.Color, wanted.Zoom), false);
+            weatherLook = wanted;
+        }
+        if (!Take(addon, weather))
+            return;
+        var corner = new Vector2(whole->ScreenX, whole->ScreenY) + WeatherMiddle * scale - new Vector2(side / 2f + border);
+        PutOnScreen((AtkResNode*)weather.Node, new Vector2(MathF.Round(corner.X), MathF.Round(corner.Y)), side + 2 * border, side + 2 * border, Matrix3x2.Identity);
+        SetShown(NodeLab.FindNode(&part->UldManager, WeatherIconId), false);
+        SetShown(NodeLab.FindNode(&part->UldManager, WeatherBackId), false);
+    }
+
+    private void RestoreWeather(AddonNaviMap* addon)
+    {
+        if (weather.Piece == null)
+            return;
+        GiveBack(addon, weather);
+        var part = addon == null ? null : NodeLab.ComponentOf(Find(addon, WeatherId));
+        if (part == null)
+            return;
+        SetShown(NodeLab.FindNode(&part->UldManager, WeatherIconId), true);
+        SetShown(NodeLab.FindNode(&part->UldManager, WeatherBackId), true);
+    }
+
+    // The large version, 64x64, straight from the game's files: blue, green, red, alpha.
+    private (uint Icon, byte[]? Pixels) WeatherIcon(byte id)
+    {
+        var icon = (uint)(Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Weather>().GetRowOrDefault(id)?.Icon ?? 0);
+        if (icon == 0)
+            return (0, null);
+        if (!weatherIcons.TryGetValue(icon, out var pixels))
+        {
+            var file = Plugin.DataManager.GetFile<Lumina.Data.Files.TexFile>($"ui/icon/{icon / 1000 * 1000:D6}/{icon:D6}_hr1.tex");
+            weatherIcons[icon] = pixels = file is { Header: { Width: 64, Height: 64 } } ? file.ImageData : null;
+        }
+        return (icon, pixels);
+    }
+
+    // side: of the icon, the border comes outside of it.
+    public static byte[] DrawWeather(byte[] icon, int side, int border, Vector4 color, int zoom)
+    {
+        const int fine = 4; // samples per pixel, in both directions
+        var whole = side + 2 * border;
+        var pixels = new byte[whole * whole * 4];
+        var step = WeatherDisc / (zoom / 100f) / (side / 2f);
+        for (var v = 0; v < whole; v++)
+        {
+            for (var u = 0; u < whole; u++)
+            {
+                var middle = new Vector2(u + 0.5f, v + 0.5f);
+                var outer = Cover(Distance(middle, whole, whole / 2f));
+                var inner = Cover(Distance(middle - new Vector2(border), side, side / 2f));
+                var line = border > 0 ? Math.Clamp(outer - inner, 0f, 1f) * Math.Clamp(color.W, 0f, 1f) : 0f;
+                var sum = Vector4.Zero; // color times alpha, and alpha
+                for (var y = 0; y < fine; y++)
+                {
+                    for (var x = 0; x < fine; x++)
+                    {
+                        var from = (new Vector2(u + (x + 0.5f) / fine, v + (y + 0.5f) / fine) - new Vector2(whole / 2f)) * step + new Vector2(32f);
+                        sum += Sample(icon, from.X, from.Y);
+                    }
+                }
+                // Half a pixel under the border, so nothing shines through between them.
+                sum *= (border > 0 ? Cover(Distance(middle - new Vector2(border), side, side / 2f) - 0.5f) : inner) / (fine * fine);
+                // Our border over the icon.
+                var mixed = sum * (1f - line) + new Vector4(color.X, color.Y, color.Z, 1f) * line;
+                var at = (v * whole + u) * 4;
+                if (mixed.W <= 0f)
+                    continue;
+                pixels[at] = (byte)MathF.Round(255f * Math.Clamp(mixed.X / mixed.W, 0f, 1f));
+                pixels[at + 1] = (byte)MathF.Round(255f * Math.Clamp(mixed.Y / mixed.W, 0f, 1f));
+                pixels[at + 2] = (byte)MathF.Round(255f * Math.Clamp(mixed.Z / mixed.W, 0f, 1f));
+                pixels[at + 3] = (byte)MathF.Round(255f * Math.Clamp(mixed.W, 0f, 1f));
+            }
+        }
+        return pixels;
+    }
+
+    // Between the four nearest dots of a 64x64 icon.
+    private static Vector4 Sample(byte[] icon, float x, float y)
+    {
+        var (left, top) = (MathF.Floor(x - 0.5f), MathF.Floor(y - 0.5f));
+        var (right, down) = (x - 0.5f - left, y - 0.5f - top);
+        return Vector4.Lerp(Vector4.Lerp(Dot(icon, (int)left, (int)top), Dot(icon, (int)left + 1, (int)top), right),
+            Vector4.Lerp(Dot(icon, (int)left, (int)top + 1), Dot(icon, (int)left + 1, (int)top + 1), right), down);
+    }
+
+    private static Vector4 Dot(byte[] icon, int x, int y)
+    {
+        var at = (Math.Clamp(y, 0, 63) * 64 + Math.Clamp(x, 0, 63)) * 4;
+        var alpha = icon[at + 3] / 255f;
+        return new Vector4(icon[at + 2] / 255f * alpha, icon[at + 1] / 255f * alpha, icon[at] / 255f * alpha, alpha);
     }
 
     // corner: on screen. pixel: how large one pixel of the picture is on screen.
@@ -407,14 +713,7 @@ public sealed unsafe class MinimapSkin : IDisposable
             RestoreCoordinates(addon);
             return;
         }
-        var wanted = new TextKey(shown, style.Font, Math.Clamp(style.Size, 6, 64), style.Bold, style.Color, style.OutlineColor);
-        if (coordinates.Piece == null || textPicture == null || textLook != wanted)
-        {
-            if (!fontPictures.TryGetKept(wanted.Text, wanted.Font, wanted.Size, wanted.Bold, wanted.Color, wanted.Outline, out var drawn) || drawn == null)
-                drawn = fontPictures.Draw(wanted.Text, wanted.Font, wanted.Size, wanted.Bold, wanted.Color, wanted.Outline);
-            Load(coordinates, drawn.PixelWidth, drawn.PixelHeight, drawn.Pixels, true);
-            (textPicture, textLook) = (drawn, wanted);
-        }
+        var textPicture = LoadText(coordinates, shown, style, style.Color);
         if (!Take(addon, coordinates))
             return;
         var zoom = group->Transform.M11;
@@ -436,7 +735,6 @@ public sealed unsafe class MinimapSkin : IDisposable
         if (coordinates.Piece == null)
             return;
         GiveBack(addon, coordinates);
-        textPicture = null;
         if (addon != null)
             SetShown(Find(addon, CoordinatesTextId), true);
     }
@@ -497,12 +795,14 @@ public sealed unsafe class MinimapSkin : IDisposable
     {
         foreach (var (id, symbol) in Movable(look))
             SetShown(Find(addon, id), symbol.Show);
-        for (var id = 9u; id <= 12; id++)
-            SetShown(Find(addon, id), look.Compass.Show);
-        SetShown(Find(addon, 16), look.Sun.Show);
+        for (var i = 0; i < Letters.Length; i++)
+            if (compass[i].Node == 0) // else it is our letter
+                SetShown(Find(addon, Letters[i].Id), look.Compass.Show);
+        if (ring.Node == 0) // else it is our border
+            SetShown(Find(addon, SunId), look.Sun.Show);
         // The game's rings, only while our shape is really there.
         var ours = look.Square && mask.Node != 0;
-        if (ring.Node == 0) // else it is our border
+        if (sun.Node == 0) // else it is the sun
             SetShown(Find(addon, RingId), !ours);
         SetShown(Find(addon, FancyRingId), !ours);
     }
