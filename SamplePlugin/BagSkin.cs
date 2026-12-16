@@ -24,9 +24,10 @@ public class BagLook
     public bool Tabs { get; set; } = true;
     public int TabBorder { get; set; } = 1; // in screen pixels
     public Vector4 TabColor { get; set; } = new(0.12f, 0.12f, 0.12f, 1f);
-    public Vector4 TabSelected { get; set; } = new(0.34f, 0.34f, 0.34f, 1f);
-    public Vector4 TabHighlight { get; set; } = new(0.23f, 0.23f, 0.23f, 1f);
     public Vector4 TabBorderColor { get; set; } = new(0f, 0f, 0f, 1f);
+    // Brackets like on our nameplates, sizes in screen pixels: half inside on the selected one, just outside under the mouse.
+    public NameplateCorners TabSelectedCorners { get; set; } = new() { Size = 8 };
+    public NameplateCorners TabHoverCorners { get; set; } = new() { Size = 8 };
 
     public bool Close { get; set; } = true;
     public int CloseSize { get; set; } = 20;
@@ -64,6 +65,7 @@ public sealed unsafe class BagSkin : IDisposable
     private sealed class Entry
     {
         public OwnPiece? Piece, Sign;
+        public CornerPieces? Corners;
         public PlateLook? Look;
         public OwnText? Text;
         public byte[] Raw = [];
@@ -71,7 +73,7 @@ public sealed unsafe class BagSkin : IDisposable
         // The text as it was when ours was last updated. Null: ours does not show, or is not right yet.
         public TextSeen? Last;
 
-        public bool AnyGone => Piece is { Gone: true } || Sign is { Gone: true } || Text is { AnyGone: true };
+        public bool AnyGone => Piece is { Gone: true } || Sign is { Gone: true } || Corners is { AnyGone: true } || Text is { AnyGone: true };
     }
 
     // Everything a text of ours depends on, besides its words.
@@ -297,16 +299,26 @@ public sealed unsafe class BagSkin : IDisposable
         var parent = node->ParentNode;
         if (part->OwnerNode == null || parent == null)
             return false;
-        // The game's overlap a bit: ours are narrower, so there is a gap between them.
+        // The game's overlap a bit: ours are narrower, so there is a gap between them, with room for the brackets.
         var size = new Vector2(part->OwnerNode->AtkResNode.Width, part->OwnerNode->AtkResNode.Height);
-        var corner = item.Kind == Kind.Tab ? new Vector2(4f, 1f) : new Vector2(3f, 2f);
+        var corner = item.Kind == Kind.Tab ? new Vector2(6f, 1f) : new Vector2(3f, 2f);
         if (PlaceOf(parent, corner, size - 2f * corner) is not { } place)
             return false;
 
         var selected = item.Kind == Kind.Tab && ((AtkComponentRadioButton*)part)->IsSelected;
-        var back = selected ? look.TabSelected : under != null && under->ParentNode == parent ? look.TabHighlight : look.TabColor;
-        var wanted = new PlateLook(place.W, place.H, Math.Clamp(look.TabBorder, 0, 6), 0, back, look.TabBorderColor, default);
+        var wanted = new PlateLook(place.W, place.H, Math.Clamp(look.TabBorder, 0, 6), 0, look.TabColor, look.TabBorderColor, default);
         Plate(entry, node, wanted, place, () => HotbarReskin.DrawSlot(wanted.W, wanted.H, wanted.Border, wanted.Line, wanted.Back));
+        var corners = selected ? look.TabSelectedCorners : look.TabHoverCorners;
+        if (corners.Show && (selected || (under != null && under->ParentNode == parent)))
+        {
+            // Counted in screen pixels from the button's corner, so they are as sharp as its border.
+            entry.Corners ??= new CornerPieces(node);
+            entry.Corners.Layout(place.Position, place.Size.X / place.W, Vector2.Zero, new Vector2(place.W, place.H), selected, corners);
+        }
+        else
+        {
+            entry.Corners?.Hide();
+        }
         if (item.Kind == Kind.Tab)
             return true;
 
@@ -529,6 +541,7 @@ public sealed unsafe class BagSkin : IDisposable
             entry.Piece.IsVisible = false;
         if (entry.Sign is { Gone: false })
             entry.Sign.IsVisible = false;
+        entry.Corners?.Hide();
         entry.Text?.Hide();
         entry.Last = null;
     }
@@ -546,6 +559,7 @@ public sealed unsafe class BagSkin : IDisposable
         try
         {
             entry.Text?.DisposeAll();
+            entry.Corners?.DisposeAll();
             if (entry.Sign is { Gone: false })
                 entry.Sign.Dispose();
             if (entry.Piece is { Gone: false })

@@ -23,11 +23,9 @@ public partial class MainWindow
             var c = SliderInt("Border (pixels)", () => look.TabBorder, v => look.TabBorder = Math.Clamp(v, 0, 6), 0, 4, scale);
             c |= Color("Background", () => look.TabColor, v => look.TabColor = v);
             ImGui.SameLine();
-            c |= Color("Selected", () => look.TabSelected, v => look.TabSelected = v);
-            ImGui.SameLine();
-            c |= Color("Mouse over", () => look.TabHighlight, v => look.TabHighlight = v);
-            ImGui.SameLine();
-            return c | Color("Border color", () => look.TabBorderColor, v => look.TabBorderColor = v);
+            c |= Color("Border color", () => look.TabBorderColor, v => look.TabBorderColor = v);
+            c |= ElementFold("Brackets on the selected one (half inside, half outside)", () => look.TabSelectedCorners.Show, v => look.TabSelectedCorners.Show = v, () => DrawCorners(look.TabSelectedCorners));
+            return c | ElementFold("Brackets under the mouse (just outside)", () => look.TabHoverCorners.Show, v => look.TabHoverCorners.Show = v, () => DrawCorners(look.TabHoverCorners));
         });
         changed |= ElementFold("Close button (X)", () => look.Close, v => look.Close = v, () =>
         {
