@@ -20,6 +20,12 @@ public partial class MainWindow
         using var off = ImRaii.Disabled(!config.ReskinEnabled);
         if (!ImGui.BeginTabBar("ReskinTabs"))
             return;
+        if (ImGui.BeginTabItem("Icons"))
+        {
+            if (DrawIcons(config.ReskinIcons))
+                config.Save();
+            ImGui.EndTabItem();
+        }
         if (ImGui.BeginTabItem("Hotbar"))
         {
             ImGui.Spacing();

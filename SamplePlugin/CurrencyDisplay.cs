@@ -18,6 +18,7 @@ namespace SamplePlugin;
 // Saved by number: never reorder.
 public enum CurrencySide { Right = 0, Left = 1 }
 public enum CurrencyRows { Down = 0, Up = 1 }
+public enum CurrencySeparator { Apostrophes = 0, Commas = 1 } // 10'573'549 or 10,573,549
 
 [Serializable]
 public class CurrencyEntry
@@ -47,7 +48,7 @@ public class CurrencyLook
     public int Gap { get; set; } = 4; // between icon and text
     public NameplateText Text { get; set; } = new() { Font = NameplateFont.Overpass, Size = 14 };
     public CurrencySide TextAlign { get; set; } = CurrencySide.Right;
-    public bool Thousands { get; set; } = true; // 10,573,549
+    public CurrencySeparator Separator { get; set; } = CurrencySeparator.Apostrophes;
     public int PerColumn { get; set; } = 5;
     public CurrencyRows Rows { get; set; } = CurrencyRows.Down;
     public CurrencySide Columns { get; set; } = CurrencySide.Right;
@@ -399,7 +400,7 @@ public sealed unsafe class CurrencyDisplay : IDisposable
                 entry.Amount = AmountOf(entry.Item);
                 entry.Text.Hide(); // never the amount of another one
                 entry.HasWeek = CurrencyInfo.WeekOf(entry.Item) != null;
-                entry.Tooltip = TooltipOf(entry);
+                entry.Tooltip = TooltipOf(entry, look.Separator);
             }
             else if (due)
             {
@@ -407,16 +408,19 @@ public sealed unsafe class CurrencyDisplay : IDisposable
                 var changed = amount != entry.Amount;
                 entry.Amount = amount;
                 if (changed || (zones.Count > i && zones[i].Hovered))
-                    entry.Tooltip = TooltipOf(entry);
+                    entry.Tooltip = TooltipOf(entry, look.Separator);
             }
-            entry.Shown = TextOf(entry.Amount, look.Thousands);
+            entry.Shown = TextOf(entry.Amount, look.Separator);
         }
     }
 
-    private static string TooltipOf(Entry entry)
-        => CurrencyInfo.TextOf(entry.Amount, CurrencyInfo.MostOf(entry.Item), entry.HasWeek ? CurrencyInfo.WeekOf(entry.Item) : null);
+    private static string TooltipOf(Entry entry, CurrencySeparator separator)
+        => CurrencyInfo.TextOf(entry.Amount, CurrencyInfo.MostOf(entry.Item), entry.HasWeek ? CurrencyInfo.WeekOf(entry.Item) : null, separator);
 
-    public static string TextOf(int amount, bool thousands) => amount.ToString(thousands ? "N0" : "0", CultureInfo.InvariantCulture);
+    private static readonly NumberFormatInfo WithApostrophes = new() { NumberGroupSeparator = "'" };
+
+    public static string TextOf(int amount, CurrencySeparator separator)
+        => amount.ToString("N0", separator == CurrencySeparator.Commas ? NumberFormatInfo.InvariantInfo : WithApostrophes);
 
     // Currencies are 36 large, other items 40.
     private static float IconFileSide(uint icon)

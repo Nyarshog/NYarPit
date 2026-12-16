@@ -77,10 +77,10 @@ public sealed unsafe class CurrencyInfo
         return cap <= 0 ? null : (inventory->GetWeeklyAcquiredTomestoneCount(), cap);
     }
 
-    // "641/2,000 (450/900)"
-    public static string TextOf(int amount, int most, (int Now, int Cap)? week)
+    // "641/2'000 (450/900)"
+    public static string TextOf(int amount, int most, (int Now, int Cap)? week, CurrencySeparator separator)
     {
-        static string N(int number) => CurrencyDisplay.TextOf(number, true);
+        string N(int number) => CurrencyDisplay.TextOf(number, separator);
         return N(amount) + (most > 0 ? $"/{N(most)}" : "") + (week is { } w ? $" ({N(w.Now)}/{N(w.Cap)})" : "");
     }
 

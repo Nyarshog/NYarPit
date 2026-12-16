@@ -49,10 +49,12 @@ public sealed unsafe class UnitFrames : IDisposable
         public (int Height, int Percent) HealthShade, ManaShade;
         public (int Size, int Border, int Rounding) EnmityDrawn;
         public OwnIcon? Icon; // the job, or the letter of an alliance
+        public OwnPiece? Job; // our own job icon, right in front of Icon
+        public JobPicture? JobShown;
         public readonly List<OwnText> Texts = [];
 
         public IEnumerable<OwnPiece> Pieces => new[] { Border, HealthBack, Health, ManaBack, Mana, Enmity }.OfType<OwnPiece>();
-        public bool AnyGone => Pieces.Any(p => p.Gone) || Texts.Exists(t => t.AnyGone) || Castbar is { AnyGone: true } || Icon is { Gone: true };
+        public bool AnyGone => Pieces.Any(p => p.Gone) || Texts.Exists(t => t.AnyGone) || Castbar is { AnyGone: true } || Icon is { Gone: true } || Job is { Gone: true };
     }
 
     private readonly Plugin plugin;
@@ -244,6 +246,29 @@ public sealed unsafe class UnitFrames : IDisposable
         ShowIcon(entry, icon, Vector2.Zero, size);
     }
 
+    // Ours (Reskin > Icons > Job 1), or the game's. 0: none.
+    private void ShowJob(Entry entry, uint job, Vector2 place, int size)
+    {
+        ShowIcon(entry, job == 0 ? 0 : FirstJobIcon + job, place, size);
+        var look = plugin.Configuration.ReskinIcons.Job1;
+        var ours = job != 0 && plugin.Configuration.ReskinEnabled && look.Enabled && entry.Icon != null;
+        if (ours && entry.Job == null)
+        {
+            entry.Job = NewPiece(); // first, so it is cleaned up if attaching fails
+            entry.Job.IsVisible = false;
+            entry.Job.AttachNode((AtkResNode*)entry.Icon!.Node, NodePosition.AfterTarget);
+        }
+        ours = ours && plugin.JobIcons.Put(entry.Job!, ref entry.JobShown, new JobPicture(job, JobIconStyle.Sign, size, size, 0, look.ColorOf(job)));
+        if (entry.Job != null)
+        {
+            entry.Job.Position = place;
+            entry.Job.Size = new Vector2(size);
+            entry.Job.IsVisible = ours;
+        }
+        if (ours)
+            entry.Icon!.IsVisible = false;
+    }
+
     private static void ShowIcon(Entry entry, uint icon, Vector2 place, int size)
     {
         var native = (AtkResNode*)entry.Node.Node;
@@ -381,7 +406,7 @@ public sealed unsafe class UnitFrames : IDisposable
 
         // Before the texts: they go on top of it.
         if (group != null)
-            ShowIcon(entry, group.JobIcon.Show && values.Job != 0 ? FirstJobIcon + values.Job : 0, group.JobIcon.PlaceOn(size), group.JobIcon.Size);
+            ShowJob(entry, group.JobIcon.Show ? values.Job : 0, group.JobIcon.PlaceOn(size), group.JobIcon.Size);
         LayoutTexts(entry, frame, values, places.Health);
 
         if (cast is not { } casting || !frame.ActiveCastbar.Show)
@@ -597,6 +622,8 @@ public sealed unsafe class UnitFrames : IDisposable
             entry.Castbar?.DisposeAll();
             foreach (var text in entry.Texts)
                 text.DisposeAll();
+            if (entry.Job is { Gone: false })
+                entry.Job.Dispose();
             if (entry.Icon is { Gone: false })
                 entry.Icon.Dispose();
             foreach (var piece in entry.Pieces.Reverse().Where(p => !p.Gone))

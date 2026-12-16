@@ -88,14 +88,15 @@ public sealed unsafe class HotbarReskin : IDisposable
     private sealed class Entry
     {
         public nint Outer, Inner; // the two parts of the slot our pieces are in
-        public OwnPiece? Slot, Brackets, Ants, Mark, Icon;
+        public OwnPiece? Slot, Brackets, Ants, Mark, Icon, Job;
+        public JobPicture? JobShown;
         public (int, int) SlotPixels;
         public SlotLook? Look;
         public int AntsPicture = -1, MarkShown = -1;
         public (Vector2, Vector2) IconCut;
         public (uint, IconSubFolder) IconShown;
 
-        public bool AnyGone => Icon is { Gone: true } || Slot is { Gone: true } || Brackets is { Gone: true } || Ants is { Gone: true } || Mark is { Gone: true };
+        public bool AnyGone => Job is { Gone: true } || Icon is { Gone: true } || Slot is { Gone: true } || Brackets is { Gone: true } || Ants is { Gone: true } || Mark is { Gone: true };
     }
 
     private readonly record struct SlotLook(Vector4 Border, Vector4 Back, int Width);
@@ -193,7 +194,8 @@ public sealed unsafe class HotbarReskin : IDisposable
                 var newLeft = NewSlotsPerFrame;
                 for (var hotbar = 1; hotbar <= HotbarSlots.All; hotbar++)
                 {
-                    if (SkinOf(hotbar) is not { } settings)
+                    var settings = SkinOf(hotbar);
+                    if (settings == null && !plugin.Configuration.ReskinIcons.Job2.Enabled)
                         continue;
                     var addon = HotbarSlots.Window(hotbar);
                     if (addon == null || !addon->IsVisible)
@@ -201,10 +203,12 @@ public sealed unsafe class HotbarReskin : IDisposable
                     foreach (var (id, part) in HotbarSlots.Of(hotbar, addon))
                     {
                         var key = (hotbar, id);
-                        if (!entries.ContainsKey(key) && newLeft-- <= 0)
-                            continue;
                         var outer = (AtkComponentBase*)part;
                         var inner = HotbarSlots.Inside(outer);
+                        if (settings == null && JobOn(inner) == 0)
+                            continue;
+                        if (!entries.ContainsKey(key) && newLeft-- <= 0)
+                            continue;
                         if (inner != null && UpdateSlot(key, outer, inner, settings))
                             seen.Add(key);
                     }
@@ -224,7 +228,7 @@ public sealed unsafe class HotbarReskin : IDisposable
     }
 
     // False = something went wrong: the caller removes our pieces, and the game's stay.
-    private bool UpdateSlot((int Hotbar, uint Slot) key, AtkComponentBase* outer, AtkComponentBase* inner, HotbarSkin settings)
+    private bool UpdateSlot((int Hotbar, uint Slot) key, AtkComponentBase* outer, AtkComponentBase* inner, HotbarSkin? settings)
     {
         try
         {
@@ -244,13 +248,22 @@ public sealed unsafe class HotbarReskin : IDisposable
             var icon = ImageOf(inner, IconId);
 
             var cut = CutOf(key.Hotbar);
-            if (cut.Size != new Vector2(IconSide) && icon != null && UpdateIcon(entry, icon, inner, cut))
+            if (JobOn(inner) is var job and not 0 && icon != null && UpdateJob(entry, icon, job))
+            {
                 ours |= Ours.Icon;
-            else
                 Hide(entry.Icon);
+            }
+            else
+            {
+                Hide(entry.Job);
+                if (cut.Size != new Vector2(IconSide) && icon != null && UpdateIcon(entry, icon, inner, cut))
+                    ours |= Ours.Icon;
+                else
+                    Hide(entry.Icon);
+            }
 
-            var look = new SlotLook(settings.BorderColor, settings.BackColor, Math.Clamp(settings.BorderWidth, 1, 6));
-            if (settings.Slots && picture != null && UpdateBack(entry, picture, inner, look))
+            var look = settings == null ? default : new SlotLook(settings.BorderColor, settings.BackColor, Math.Clamp(settings.BorderWidth, 1, 6));
+            if (settings is { Slots: true } && picture != null && UpdateBack(entry, picture, inner, look))
             {
                 ours |= Ours.Slot;
                 UpdateMark(entry, frame, ants);
@@ -261,7 +274,7 @@ public sealed unsafe class HotbarReskin : IDisposable
                 Hide(entry.Mark);
             }
 
-            if (settings.Brackets && hover != null)
+            if (settings is { Brackets: true } && hover != null)
             {
                 UpdateBrackets(entry, hover, settings.BracketsColor);
                 ours |= Ours.Brackets;
@@ -271,7 +284,7 @@ public sealed unsafe class HotbarReskin : IDisposable
                 Hide(entry.Brackets);
             }
 
-            if (settings.Glow && ants != null)
+            if (settings is { Glow: true } && ants != null)
             {
                 if (UpdateAnts(entry, ants))
                     ours |= Ours.Glow;
@@ -372,7 +385,32 @@ public sealed unsafe class HotbarReskin : IDisposable
         return true;
     }
 
-    private static void CopyColors(AtkResNode* from, OwnPiece piece)
+    // Reskin > Icons > Job 2: the job a button's icon stands for. 0: none, or not replaced.
+    private uint JobOn(AtkComponentBase* inner)
+        => inner != null && plugin.Configuration.ReskinIcons.Job2.Enabled ? plugin.JobIcons.JobOf(((AtkComponentIcon*)inner)->IconId) : 0;
+
+    // Our own job icon, drawn for the exact size (no zoom, so the sign keeps its place). False: the game's stays.
+    private bool UpdateJob(Entry entry, AtkImageNode* icon, uint job)
+    {
+        if (!icon->AtkResNode.IsVisible() || JobIcons.PixelsOf(&icon->AtkResNode, new Vector2(IconSide)) is not { } place)
+            return false;
+        if (entry.Job == null)
+        {
+            entry.Job = NewPiece();
+            entry.Job.IsVisible = false;
+            entry.Job.AttachNode(&icon->AtkResNode, NodePosition.AfterTarget);
+        }
+        var color = plugin.Configuration.ReskinIcons.Job2.ColorOf(job);
+        if (!plugin.JobIcons.Put(entry.Job, ref entry.JobShown, new JobPicture(job, JobIconStyle.DarkSquare, place.Width, place.Height, 0, color)))
+            return false;
+        entry.Job.Position = new Vector2(icon->AtkResNode.X, icon->AtkResNode.Y) + place.Corner;
+        entry.Job.Size = place.Size;
+        CopyColors(&icon->AtkResNode, entry.Job);
+        entry.Job.IsVisible = true;
+        return true;
+    }
+
+    public static void CopyColors(AtkResNode* from, OwnPiece piece)
     {
         var to = (AtkResNode*)piece.Node;
         to->MultiplyRed = from->MultiplyRed;
@@ -492,7 +530,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             return;
         try
         {
-            foreach (var piece in new[] { entry.Mark, entry.Ants, entry.Brackets, entry.Icon, entry.Slot })
+            foreach (var piece in new[] { entry.Mark, entry.Ants, entry.Brackets, entry.Job, entry.Icon, entry.Slot })
                 if (piece is { Gone: false })
                     piece.Dispose();
         }

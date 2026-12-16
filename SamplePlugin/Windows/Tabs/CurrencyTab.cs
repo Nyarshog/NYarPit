@@ -23,6 +23,8 @@ public partial class MainWindow
     private List<(uint Id, string Name)> foundItems = [];
     private string itemSearch = "";
 
+    private static readonly string[] SeparatorNames = ["Apostrophes (10'573'549)", "Commas (10,573,549)"];
+
     private bool DrawCurrency(CurrencyLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
@@ -81,7 +83,7 @@ public partial class MainWindow
             c |= Color("Text", () => text.Color, v => text.Color = v);
             ImGui.SameLine();
             c |= Color("Text outline", () => text.OutlineColor, v => text.OutlineColor = v);
-            return c | Checkbox("Commas (10,573,549)", () => look.Thousands, v => look.Thousands = v);
+            return c | Dropdown("Separator", SeparatorNames, () => look.Separator, v => look.Separator = v, scale);
         });
     }
 
@@ -155,7 +157,7 @@ public partial class MainWindow
         return ImGui.Button(icon.ToIconString());
     }
 
-    private static void DrawItem(uint item, string name)
+    private void DrawItem(uint item, string name)
     {
         var side = new Vector2(ImGui.GetFrameHeight());
         var icon = Plugin.DataManager.GetExcelSheet<LuminaItem>().GetRowOrDefault(item)?.Icon ?? 0;
@@ -167,7 +169,7 @@ public partial class MainWindow
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(name);
         ImGui.SameLine();
-        ImGui.TextDisabled(CurrencyDisplay.TextOf(CurrencyDisplay.AmountOf(item), true));
+        ImGui.TextDisabled(CurrencyDisplay.TextOf(CurrencyDisplay.AmountOf(item), plugin.Configuration.ReskinCurrency.Separator));
     }
 
     private static string ItemName(uint item) => Plugin.DataManager.GetExcelSheet<LuminaItem>().GetRowOrDefault(item)?.Name.ExtractText() ?? $"Item {item}";
