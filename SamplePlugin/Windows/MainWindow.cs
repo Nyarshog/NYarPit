@@ -11,7 +11,7 @@ using ClassJob = Lumina.Excel.Sheets.ClassJob;
 namespace SamplePlugin.Windows;
 
 // The main window: the tab structure. Each tab's content lives in Windows\Tabs\.
-//   Hotbars | Unit Frames | Auras | Nameplates | Trackers | Misc. | Profiles  ............  Inspector | Lab   (tools on the right edge)
+//   Hotbars | Unit Frames | Auras | Nameplates | Trackers | Reskin | Meter | Misc. | Profiles  ............  Inspector | Lab   (tools on the right edge)
 //     Hotbars: Ants & Glows | Texts | Bars | Misc.
 //       Ants & Glows, Texts, Bars: Tank | Healer | Melee | Ranged | Caster | Limited Job | Presets
 //         each role: one tab per job.
@@ -54,7 +54,7 @@ public partial class MainWindow : Window, IDisposable
         jumpedToCurrentJob.Clear();
     }
 
-    public override void OnClose() => plugin.Trackers.Unlocked = plugin.UnitFrames.Unlocked = plugin.LimitBreakBars.Unlocked = plugin.CurrencyDisplay.Unlocked = plugin.MinimapSkin.Unlocked = false;
+    public override void OnClose() => plugin.Trackers.Unlocked = plugin.UnitFrames.Unlocked = plugin.LimitBreakBars.Unlocked = plugin.CurrencyDisplay.Unlocked = plugin.MeterBars.Unlocked = plugin.MinimapSkin.Unlocked = false;
 
     public override void Draw()
     {
@@ -65,7 +65,7 @@ public partial class MainWindow : Window, IDisposable
             return;
         }
 
-        string[] mainTabs = { "Hotbars", "Unit Frames", "Auras", "Nameplates", "Trackers", "Reskin", "Misc.", "Profiles" };
+        string[] mainTabs = { "Hotbars", "Unit Frames", "Auras", "Nameplates", "Trackers", "Reskin", "Meter", "Misc.", "Profiles" };
         string[] toolTabs = { "Inspector", "Lab" };
         var spacerLabel = RightEdgeSpacer(mainTabs, toolTabs);
 
@@ -101,6 +101,11 @@ public partial class MainWindow : Window, IDisposable
         if (ImGui.BeginTabItem("Reskin"))
         {
             DrawReskin();
+            ImGui.EndTabItem();
+        }
+        if (ImGui.BeginTabItem("Meter"))
+        {
+            DrawMeter();
             ImGui.EndTabItem();
         }
         if (ImGui.BeginTabItem("Misc."))

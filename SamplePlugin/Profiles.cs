@@ -103,13 +103,13 @@ public sealed class Profiles
     }
 
     // Puts a profile's settings into the running ones, and keeps a backup of what was there.
-    public void Load(Profile profile, Configuration config, bool nameplates, bool hotbars, bool trackers = false, bool misc = false, bool unitFrames = false, bool reskin = false)
+    public void Load(Profile profile, Configuration config, bool nameplates, bool hotbars, bool trackers = false, bool misc = false, bool unitFrames = false, bool reskin = false, bool meter = false)
     {
         // First read everything, so a damaged profile changes nothing.
         var values = new List<(PropertyInfo Property, object Value)>();
         foreach (var property in typeof(Configuration).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (!property.CanWrite || property.Name == nameof(Configuration.Version) || !(IsNameplates(property.Name) ? nameplates : IsTrackers(property.Name) ? trackers : IsMisc(property.Name) ? misc : IsUnitFrames(property.Name) ? unitFrames : IsReskin(property.Name) ? reskin : hotbars))
+            if (!property.CanWrite || property.Name == nameof(Configuration.Version) || !(IsNameplates(property.Name) ? nameplates : IsTrackers(property.Name) ? trackers : IsMisc(property.Name) ? misc : IsUnitFrames(property.Name) ? unitFrames : IsReskin(property.Name) ? reskin : IsMeter(property.Name) ? meter : hotbars))
                 continue;
             if (profile.Settings[property.Name]?.ToObject(property.PropertyType) is { } value)
                 values.Add((property, value));
@@ -130,6 +130,8 @@ public sealed class Profiles
     private static bool IsMisc(string setting) => setting.StartsWith("Misc", StringComparison.Ordinal);
 
     private static bool IsReskin(string setting) => setting.StartsWith("Reskin", StringComparison.Ordinal);
+
+    private static bool IsMeter(string setting) => setting.StartsWith("Meter", StringComparison.Ordinal);
 
     private static bool IsUnitFrames(string setting) => setting.StartsWith("UnitFrame", StringComparison.Ordinal);
 

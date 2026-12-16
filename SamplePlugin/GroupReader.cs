@@ -166,6 +166,22 @@ public static unsafe class GroupReader
                 return 0;
             letter = manager->MainGroup.GetAllianceGroupIndexBySlot(block);
         }
+        return IconOfLetter(letter);
+    }
+
+    // Our own alliance: the first letter that none of the others has.
+    public static uint OwnLetterIcon(int others)
+    {
+        var manager = GroupManager.Instance();
+        if (manager == null)
+            return 0;
+        var taken = Enumerable.Range(0, others).Select(i => (int)manager->MainGroup.GetAllianceGroupIndexBySlot(i)).ToList();
+        return IconOfLetter(Enumerable.Range(0, others + 1).First(letter => !taken.Contains(letter)));
+    }
+
+    // 0 = A.
+    public static uint IconOfLetter(int letter)
+    {
         // FieldMarker rows: 1 to 4 = A to D, then the numbers.
         return letter is >= 0 and < 4 && Plugin.DataManager.GetExcelSheet<LuminaFieldMarker>().TryGetRow((uint)letter + 1, out var row) ? (uint)row.UiIcon : 0;
     }

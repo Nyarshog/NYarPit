@@ -22,6 +22,17 @@ public sealed class TrackerMover(Plugin plugin)
         DrawLimitBreak();
         DrawMinimap();
         DrawCurrency();
+        DrawMeter();
+    }
+
+    private void DrawMeter()
+    {
+        var meter = plugin.MeterBars;
+        if (!meter.Unlocked || meter.ShownBox is not { } box)
+            return;
+        var look = plugin.Configuration.Meter;
+        var middle = ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + new Vector2(look.X, look.Y) + (box.From + box.To) / 2f;
+        Handle("meter", "", middle, box.To - box.From, FrameColor, (x, y) => { look.X += x; look.Y += y; });
     }
 
     private void DrawCurrency()

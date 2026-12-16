@@ -189,6 +189,10 @@ public class Configuration : IPluginConfiguration
     public HotbarPlace[] ReskinHotbarPlaces { get; set; } = NewHotbarPlaces();
     private static HotbarPlace[] NewHotbarPlaces() => [new(), new(), new(), new(), new(), new(), new(), new(), new(), new()];
 
+    // Meter: damage and healing of the group (MeterReader counts, MeterBars shows).
+    public bool MeterEnabled { get; set; } = true;
+    public MeterLook Meter { get; set; } = new();
+
     // Misc. tab: the module switch, and actions on the character under the mouse (MouseoverCast).
     public bool MiscEnabled { get; set; } = true;
     public bool MiscMouseoverCast { get; set; } = false;

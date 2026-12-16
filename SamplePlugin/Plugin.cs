@@ -72,6 +72,8 @@ public sealed class Plugin : IDalamudPlugin
     public MinimapSkin MinimapSkin { get; init; }
     public GameFramesHider GameFramesHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
+    public MeterReader MeterReader { get; init; }
+    public MeterBars MeterBars { get; init; }
     public StatusInfoInspector StatusInfoInspector { get; init; }
     public UiSceneRecorder UiSceneRecorder { get; init; }
     public UiReloader UiReloader { get; init; }
@@ -113,6 +115,8 @@ public sealed class Plugin : IDalamudPlugin
         MinimapSkin = new MinimapSkin(this);
         GameFramesHider = new GameFramesHider(this); // after UnitFrames, LimitBreakBars and CurrencyDisplay, which it asks
         MouseoverCast = new MouseoverCast(this);
+        MeterReader = new MeterReader(this); // before MeterBars, which shows its numbers
+        MeterBars = new MeterBars(this);
         StatusInfoInspector = new StatusInfoInspector();
         UiSceneRecorder = new UiSceneRecorder();
         UiReloader = new UiReloader(this);
@@ -205,6 +209,7 @@ public sealed class Plugin : IDalamudPlugin
         // Unregister all actions to not leak anything during disposal of plugin
         NativeHighlight.Dispose();
         MouseoverCast.Dispose();
+        MeterReader.Dispose();
 
         RunOnMainThread(() => GameNameplateSettings.Dispose(), "game's nameplate settings");
 
@@ -226,6 +231,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             CurrencyDisplay.Dispose();
             LimitBreakBars.Dispose();
+            MeterBars.Dispose();
             UnitFrames.Dispose();
             JobIcons.Dispose();
             Trackers.Dispose();
