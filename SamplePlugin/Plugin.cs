@@ -16,6 +16,7 @@ public sealed class Plugin : IDalamudPlugin
 {
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
+    [PluginService] internal static ITextureSubstitutionProvider TextureSubstitution { get; private set; } = null!;
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IPlayerState PlayerState { get; private set; } = null!;
@@ -71,6 +72,7 @@ public sealed class Plugin : IDalamudPlugin
     public StatusInfoInspector StatusInfoInspector { get; init; }
     public UiSceneRecorder UiSceneRecorder { get; init; }
     public UiReloader UiReloader { get; init; }
+    public QolBarSkin QolBarSkin { get; init; }
     public HotbarCooldowns HotbarCooldowns { get; init; }
     public HotbarReskin HotbarReskin { get; init; }
     public HotbarLayout HotbarLayout { get; init; }
@@ -104,6 +106,7 @@ public sealed class Plugin : IDalamudPlugin
         StatusInfoInspector = new StatusInfoInspector();
         UiSceneRecorder = new UiSceneRecorder();
         UiReloader = new UiReloader(this);
+        QolBarSkin = new QolBarSkin(this); // after UiReloader, which it asks
         TooltipInspector = new TooltipInspector();
         TooltipActionId = new TooltipActionId(this);
         NameplateInspector = new NameplateInspector();
@@ -187,6 +190,7 @@ public sealed class Plugin : IDalamudPlugin
         // First: a UI reload that is running must finish, the player cannot be left without an interface.
         CommandManager.RemoveHandler(ReloadCommandName);
         UiReloader.Dispose();
+        RunOnMainThread(() => QolBarSkin.Dispose(), "QoL Bar frame");
 
         // Unregister all actions to not leak anything during disposal of plugin
         NativeHighlight.Dispose();

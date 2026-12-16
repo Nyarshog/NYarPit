@@ -81,10 +81,12 @@ public sealed unsafe class UiReloader : IDisposable
             return "the Misc. module is off";
         if (Busy)
             return "a reload is already running";
+        if (plugin.QolBarSkin.Busy)
+            return "QoL Bar is being restarted, try again in a few seconds";
         return GameBlocked();
     }
 
-    private static string? GameBlocked()
+    internal static string? GameBlocked()
     {
         try
         {

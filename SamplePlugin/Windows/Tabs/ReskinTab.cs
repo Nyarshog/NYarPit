@@ -25,6 +25,7 @@ public partial class MainWindow
             ImGui.Spacing();
             var changed = ElementFold("Hotbars", () => config.ReskinHotbars.Enabled, v => config.ReskinHotbars.Enabled = v, () => DrawSlotChoice(config.ReskinHotbars));
             changed |= ElementFold("Cross hotbars", () => config.ReskinCrossHotbars.Enabled, v => config.ReskinCrossHotbars.Enabled = v, () => DrawSlotChoice(config.ReskinCrossHotbars));
+            changed |= ElementFold("QoL Bar", () => config.ReskinQolBar.Enabled, v => config.ReskinQolBar.Enabled = v, DrawQolBar);
             changed |= DrawHotbarPlaces(config.ReskinHotbarPlaces);
             if (changed)
                 config.Save();
@@ -52,6 +53,27 @@ public partial class MainWindow
             ImGui.EndTabItem();
         }
         ImGui.EndTabBar();
+    }
+
+    private bool DrawQolBar()
+    {
+        var qolBar = plugin.QolBarSkin;
+        ImGui.TextDisabled("The buttons of the plugin QoL Bar: border and brackets. Zoom is set per button in QoL Bar itself.");
+        var changed = DrawSlotChoice(plugin.Configuration.ReskinQolBar);
+        if (qolBar.Busy)
+            ImGui.TextDisabled("Restarting QoL Bar...");
+        else if (!qolBar.Found)
+            ImGui.TextDisabled("QoL Bar is not running.");
+        else
+        {
+            using (ImRaii.Disabled(!qolBar.Outdated))
+                if (ImGui.Button("Update QoL Bar"))
+                    qolBar.Refresh();
+            Tip("QoL Bar takes a new look only when it starts: this restarts it. Waits until your character is free (not in combat).");
+            ImGui.SameLine();
+            ImGui.TextDisabled(qolBar.Outdated ? "QoL Bar still has another look." : "QoL Bar has this look.");
+        }
+        return changed;
     }
 
     private bool DrawHotbarPlaces(HotbarPlace[] places)
@@ -129,7 +151,7 @@ public partial class MainWindow
         var config = plugin.Configuration;
         var presets = config.ReskinSlotPresets;
         ImGui.Spacing();
-        ImGui.TextDisabled("How slots look. Hotbars and cross hotbars each pick one of these.");
+        ImGui.TextDisabled("How slots look. Hotbars, cross hotbars and QoL Bar each pick one of these.");
         ImGui.Separator();
 
         HotbarSkin? remove = null, copy = null;
