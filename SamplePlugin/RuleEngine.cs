@@ -13,7 +13,7 @@ namespace SamplePlugin;
 
 public readonly record struct GlowResult(bool ShouldGlow, string Explanation);
 
-public unsafe partial class RuleEngine
+public unsafe partial class RuleEngine(Configuration config)
 {
     // Names are looked up in the game data once and remembered.
     private readonly Dictionary<string, HashSet<uint>> statusIds = new(StringComparer.OrdinalIgnoreCase);
@@ -67,6 +67,42 @@ public unsafe partial class RuleEngine
     public static string ActionNameOf(uint id) =>
         Plugin.DataManager.GetExcelSheet<LuminaAction>().GetRowOrDefault(id)?.Name.ToString() ?? "";
 
+    // False: above your level now (level sync), and it does not turn into something lower. Not an action of a job: true.
+    public static bool ReachesLevel(uint actionId)
+    {
+        var level = Plugin.PlayerState.EffectiveLevel;
+        if (level <= 0 || LevelOf(actionId) <= level)
+            return true;
+        var manager = ActionManager.Instance();
+        var now = manager == null ? actionId : manager->GetAdjustedActionId(actionId);
+        return now != actionId && LevelOf(now) is > 0 and var other && other <= level;
+    }
+
+    // 0: not an action that is learned.
+    private static int LevelOf(uint actionId) => Plugin.DataManager.GetExcelSheet<LuminaAction>().GetRowOrDefault(actionId)?.ClassJobLevel ?? 0;
+
+    // Hotbars > Ants & Glows: the rule is for actions you cannot use at your level now.
+    public bool IsAboveLevel(GlowRule rule)
+    {
+        if (!config.BlockGlowAboveLevel)
+            return false;
+        // Duty actions of the same name have no level: they say nothing about the one on your hotbar.
+        var ids = rule.HighlightActionName.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .SelectMany(GetActionIds).Where(id => LevelOf(id) > 0).ToList();
+        if (ids.Count == 0 && rule.Mode == GlowMode.Overlay && OnSlot(rule.Hotbar, rule.SlotNodeId) is var held and not 0)
+            ids.Add(held);
+        return ids.Count > 0 && !ids.Exists(ReachesLevel);
+    }
+
+    private static uint OnSlot(int hotbar, int node)
+    {
+        var addon = hotbar is >= 1 and <= HotbarSlots.Normal ? HotbarSlots.Window(hotbar) : null;
+        if (addon == null)
+            return 0;
+        var slot = HotbarSlots.Content(hotbar, addon, HotbarSlots.NodeIds(addon).IndexOf((uint)node));
+        return slot != null && slot->CommandType == FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule.HotbarSlotType.Action ? slot->CommandId : 0;
+    }
+
     public GlowResult Evaluate(GlowRule rule)
     {
         if (Plugin.ObjectTable.LocalPlayer == null)
@@ -77,6 +113,9 @@ public unsafe partial class RuleEngine
 
         if (rule.Conditions.Count == 0)
             return new GlowResult(false, "No conditions: add one.");
+
+        if (IsAboveLevel(rule))
+            return new GlowResult(false, $"Blocked: not usable at level {Plugin.PlayerState.EffectiveLevel}.");
 
         return EvaluateList(rule.Conditions, "");
     }

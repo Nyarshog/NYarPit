@@ -206,6 +206,9 @@ public partial class MainWindow : Window, IDisposable
 
         if (ImGui.BeginTabItem("Ants & Glows"))
         {
+            if (Checkbox("Block rules for actions above your level", () => config.BlockGlowAboveLevel, v => config.BlockGlowAboveLevel = v))
+                config.Save();
+            Tip("No glow on actions you cannot use because a duty lowered your level (level sync).");
             DrawRolesAndPresets("Ants", currentJob, DrawJobTab, DrawPresetsTab);
             ImGui.EndTabItem();
         }

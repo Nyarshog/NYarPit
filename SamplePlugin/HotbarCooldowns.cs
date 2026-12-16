@@ -51,6 +51,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         public OwnPiece? Edge;
         public OwnPiece? Frame;
         public OwnIcon? Icon;
+        public OwnPiece? Range;
         public OwnText? Countdown;
         public OwnText? Charges;
         // The newest glow and bar below our texts.
@@ -64,7 +65,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         public int FramePicture = -1;
         public (Vector2, Vector2) IconCut;
 
-        public bool AnyGone => Swipe is { Gone: true } || Edge is { Gone: true } || Frame is { Gone: true } || Icon is { Gone: true } || Countdown is { AnyGone: true } || Charges is { AnyGone: true };
+        public bool AnyGone => Swipe is { Gone: true } || Edge is { Gone: true } || Frame is { Gone: true } || Icon is { Gone: true } || Range is { Gone: true } || Countdown is { AnyGone: true } || Charges is { AnyGone: true };
     }
 
     [Flags]
@@ -133,7 +134,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     {
         replaced.Clear();
         var config = plugin.Configuration;
-        var on = Plugin.KamiReady && config.HotbarsEnabled && (config.CooldownSwipe.Enabled || config.CooldownText.Enabled || config.ChargesText.Enabled);
+        var on = Plugin.KamiReady && config.HotbarsEnabled && (config.CooldownSwipe.Enabled || config.CooldownText.Enabled || config.ChargesText.Enabled || config.OutOfRangeOverlay);
         if (!on && entries.Count == 0)
             return;
 
@@ -204,6 +205,8 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             var ours = Ours.None;
             if (UpdateSwipe(entry, slot, component, holder, config.CooldownSwipe, plugin.HotbarReskin.ReplacesFrame(key.Hotbar, key.Slot), plugin.HotbarReskin.CutOf(key.Hotbar)))
                 ours |= Ours.Swipe;
+
+            UpdateRange(entry, slot, component, holder, config);
 
             var fix = plugin.HotbarLayout.TextFix(key.Hotbar);
             if (config.CooldownText.Enabled)
@@ -277,9 +280,10 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         var corner = HotbarBars.IconMiddle - new Vector2(HotbarBars.IconSize / 2f);
         var size = new Vector2(HotbarBars.IconSize);
 
-        // Only for the cooldown itself: an icon dimmed for another reason (not enough Soul) stays dim during a GCD.
+        // Only for the cooldown itself: an icon dimmed for another reason (not enough Soul) stays dim, also during a cooldown.
         var icon = NodeLab.FindNode(&component->UldManager, IconId);
-        var bright = spent && slot->IconId != 0 && icon != null && icon->MultiplyRed < 100;
+        var bright = spent && slot->IconId != 0 && icon != null && icon->MultiplyRed < 100 && CanPay(slot)
+            && (icon->Type != NodeType.Image || HotbarReskin.PictureOfPlugin((AtkImageNode*)icon) == 0);
         if (bright)
         {
             if (entry.Icon.IconId != slot->IconId)
@@ -350,6 +354,37 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             entry.Edge.IsVisible = false;
         }
         return true;
+    }
+
+    // Enough MP, gauge and so on. The game's own check, which does not look at cooldowns or the target. Only for actions.
+    private static bool CanPay(RaptureHotbarModule.HotbarSlot* slot)
+    {
+        var manager = ActionManager.Instance();
+        return manager == null || slot->ApparentSlotType != RaptureHotbarModule.HotbarSlotType.Action || manager->CheckActionResources(ActionType.Action, slot->ApparentActionId) == 0;
+    }
+
+    // Out of range: a see-through color over the icon. The game's own check for its cross, which also works during cooldowns.
+    private static void UpdateRange(Entry entry, RaptureHotbarModule.HotbarSlot* slot, AtkComponentBase* component, AtkResNode* holder, Configuration config)
+    {
+        var icon = NodeLab.FindNode(&component->UldManager, IconId);
+        var show = config.OutOfRangeOverlay && slot->ApparentActionId != 0 && icon != null && icon->IsVisible() && !slot->IsSlotActionTargetInRange();
+        if (!show)
+        {
+            if (entry.Range != null)
+                entry.Range.IsVisible = false;
+            return;
+        }
+        if (entry.Range == null)
+        {
+            entry.Range = NewPiece();
+            // Above our bright icon, and under the swipe. Without that icon: the lowest (the icon goes under it later).
+            if (entry.Icon != null)
+                entry.Range.AttachNode(entry.Icon, NodePosition.AfterTarget);
+            else
+                entry.Range.AttachNode(holder, NodePosition.AsFirstChild);
+        }
+        Look(entry.Range, HotbarBars.IconMiddle - new Vector2(HotbarBars.IconSize / 2f), new Vector2(HotbarBars.IconSize), 1f, config.OutOfRangeColor);
+        entry.Range.IsVisible = true;
     }
 
     // Shown where our swipe covers the game's frame, or where the game has switched its frame off for its sweep.
@@ -425,6 +460,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             RemoveText(ref entry.Countdown);
             RemoveText(ref entry.Charges);
             if (entry.Frame is { Gone: false }) entry.Frame.Dispose();
+            if (entry.Range is { Gone: false }) entry.Range.Dispose();
             if (entry.Icon is { Gone: false }) entry.Icon.Dispose();
             if (entry.Edge is { Gone: false }) entry.Edge.Dispose();
             if (entry.Swipe is { Gone: false }) entry.Swipe.Dispose();

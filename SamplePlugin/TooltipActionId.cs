@@ -68,6 +68,9 @@ public unsafe class TooltipActionId : IDisposable
 
             // Only on the right tooltip: the name shown must be exactly this action's name (no tag yet).
             var name = RuleEngine.ActionNameOf(hovered.ActionId);
+            // An action that another plugin made (Wrath Combo) is not in the game's data: its name is what the tooltip says.
+            if (name == "" && !shown.Contains("[ID:"))
+                name = shown;
             if (name == "" || shown != name)
                 return;
 

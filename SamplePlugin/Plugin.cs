@@ -92,7 +92,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? Configuration.FirstStart();
         Configuration.EnsureDefaults();
-        RuleEngine = new RuleEngine();
+        RuleEngine = new RuleEngine(Configuration);
         HotbarGlow = new HotbarGlow(this);
         GlowPieces = new GlowPieces();
         // The game keeps running while this is being made: whatever NativeHighlight uses every frame comes before it.

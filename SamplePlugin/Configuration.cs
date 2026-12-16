@@ -150,6 +150,13 @@ public class Configuration : IPluginConfiguration
     public SlotTextLook CooldownText { get; set; } = new() { Enabled = true, Size = 12, Y = 1 };
     public SlotTextLook ChargesText { get; set; } = new() { Enabled = true, Anchor = BarAnchor.Bottom, Place = BarTextPlace.Right, X = -3, Y = -1, Size = 12 };
 
+    // Hotbars > Misc.: a see-through color over icons whose target is out of range (HotbarCooldowns).
+    public bool OutOfRangeOverlay { get; set; } = true;
+    public Vector4 OutOfRangeColor { get; set; } = new(0.9f, 0.05f, 0.05f, 0.45f);
+
+    // Hotbars > Ants & Glows: no glow on actions above your current level (level sync).
+    public bool BlockGlowAboveLevel { get; set; } = true;
+
     // Auras tab on/off as a whole module.
     public bool AurasEnabled { get; set; } = true;
 

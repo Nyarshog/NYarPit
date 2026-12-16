@@ -9,6 +9,7 @@ using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Kernel;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
@@ -95,6 +96,7 @@ public sealed unsafe class HotbarReskin : IDisposable
         public int AntsPicture = -1, MarkShown = -1;
         public (Vector2, Vector2) IconCut;
         public (uint, IconSubFolder) IconShown;
+        public nint IconShared; // another plugin's picture that our icon shows, 0: a game icon
 
         public bool AnyGone => Job is { Gone: true } || Icon is { Gone: true } || Slot is { Gone: true } || Brackets is { Gone: true } || Ants is { Gone: true } || Mark is { Gone: true };
     }
@@ -355,12 +357,31 @@ public sealed unsafe class HotbarReskin : IDisposable
         (uint IconId, IconSubFolder IconSubFolder) shown = (component->IconId, component->IconSubFolder);
         if (shown.IconId == 0 || !icon->AtkResNode.IsVisible())
             return false;
+        // Some plugins (Wrath Combo) put their own picture into the game's icon: its number then says nothing.
+        var shared = PictureOfPlugin(icon);
+        if (entry.Icon != null && entry.IconShared != shared)
+        {
+            entry.Icon.Dispose();
+            entry.Icon = null;
+        }
         if (entry.Icon == null)
         {
+            entry.IconShown = default;
+            entry.IconCut = default;
+            entry.IconShared = shared;
             entry.Icon = new OwnPiece { IsVisible = false, WrapMode = WrapMode.Stretch, Size = new Vector2(IconSide), Position = new Vector2(IconX, IconY) };
             entry.Icon.AttachNode(&icon->AtkResNode, NodePosition.AfterTarget);
         }
-        if (entry.IconShown != shown)
+        if (shared != 0)
+        {
+            var part = icon->PartsList->Parts[icon->PartId];
+            // The same part of it as the game shows, in its own pixels.
+            var unit = new Vector2(part.Width, part.Height) / IconSide;
+            cut = (new Vector2(part.U, part.V) + cut.Corner * unit, cut.Size * unit);
+            if (!Share(entry.Icon, (Texture*)shared))
+                return false;
+        }
+        else if (entry.IconShown != shown)
         {
             // High quality items: their own folder, or 1 million added to the number.
             var lookup = new GameIconLookup(shown.IconId % 1_000_000, shown.IconSubFolder == IconSubFolder.HighQuality || shown.IconId >= 1_000_000, false);
@@ -382,6 +403,35 @@ public sealed unsafe class HotbarReskin : IDisposable
             return false;
         CopyColors(&icon->AtkResNode, entry.Icon);
         entry.Icon.IsVisible = true;
+        return true;
+    }
+
+    // The picture another plugin has put into a game icon, 0: none. The game's own are files, never a bare texture.
+    // Only the pointer is read here, the texture itself is not touched.
+    public static nint PictureOfPlugin(AtkImageNode* icon)
+    {
+        var list = icon->PartsList;
+        if (list == null || list->Parts == null || icon->PartId >= list->PartCount || list->Parts[icon->PartId].UldAsset == null)
+            return 0;
+        ref var texture = ref list->Parts[icon->PartId].UldAsset->AtkTexture;
+        return texture.TextureType == TextureType.KernelTexture ? (nint)texture.KernelTexture : 0;
+    }
+
+    // Our piece shows it too. Counted as one more user of it, so it stays until our piece lets go (which the game's own
+    // ReleaseTexture does, also when the piece is disposed).
+    private static bool Share(OwnPiece piece, Texture* picture)
+    {
+        var parts = ((AtkImageNode*)piece.Node)->PartsList;
+        if (parts == null || parts->Parts == null || parts->Parts[0].UldAsset == null)
+            return false;
+        ref var texture = ref parts->Parts[0].UldAsset->AtkTexture;
+        if (texture.TextureType == TextureType.KernelTexture && texture.KernelTexture == picture)
+            return true;
+        if (texture.TextureType != 0)
+            return false; // a new piece has none
+        picture->IncRef();
+        texture.KernelTexture = picture;
+        texture.TextureType = TextureType.KernelTexture;
         return true;
     }
 

@@ -49,6 +49,13 @@ public partial class MainWindow
             changed |= ElementFold("Charges text", () => look.Enabled, v => look.Enabled = v, () => DrawSlotText(look, "Replaces the game's number of charges.", true, scale));
         }
 
+        using (ImRaii.PushId("range"))
+            changed |= ElementFold("Out of range color", () => config.OutOfRangeOverlay, v => config.OutOfRangeOverlay = v, () =>
+            {
+                ImGui.TextDisabled("Covers the icon while your target is too far away for that action.");
+                return Color("Color", () => config.OutOfRangeColor, v => config.OutOfRangeColor = v);
+            });
+
         if (changed)
             config.Save();
     }

@@ -77,8 +77,12 @@ public unsafe class NativeHighlight : IDisposable
     private readonly HashSet<string> seenThisFrame = new(StringComparer.OrdinalIgnoreCase);
 
     // Accepts one or several action names separated by commas or semicolons.
-    private List<uint> ResolveIds(string names)
+    // all: also those above your level (Ants & Glows: "Block rules...").
+    private List<uint> ResolveIds(string names, bool all = true)
     {
+        if (!all && plugin.Configuration.BlockGlowAboveLevel && !plugin.HotbarGlow.ForceGlowTest)
+            return ResolveIds(names).FindAll(RuleEngine.ReachesLevel);
+
         var result = new List<uint>();
         var parts = names.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -131,7 +135,7 @@ public unsafe class NativeHighlight : IDisposable
                     var ownImage = preset is { UsesOwnPiece: true };
 
                     // "My image": our own piece shows instead, so the game's ants are turned off for these actions.
-                    foreach (var id in ResolveIds(rule.HighlightActionName))
+                    foreach (var id in ResolveIds(rule.HighlightActionName, false))
                     {
                         if (ownImage)
                             nextSuppressed.Add(id);
@@ -146,7 +150,7 @@ public unsafe class NativeHighlight : IDisposable
 
                         if (rule.AutoFindSlot)
                         {
-                            var wanted = new HashSet<uint>(ResolveIds(rule.HighlightActionName));
+                            var wanted = new HashSet<uint>(ResolveIds(rule.HighlightActionName, false));
                             foreach (var (hotbar, nodeId) in plugin.SlotLocator.Find(wanted))
                                 AddTint(target, (hotbar, (int)nodeId), rule.Priority, preset);
                         }
