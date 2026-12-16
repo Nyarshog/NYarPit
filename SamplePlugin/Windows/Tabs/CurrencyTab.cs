@@ -34,7 +34,8 @@ public partial class MainWindow
         ImGui.TextDisabled("Switch off \"Expanded Currency Display\" in Simple Tweaks, or its currencies show too.");
         using var off = ImRaii.Disabled(!look.Enabled);
         changed |= Checkbox("Hide the game's currency", () => look.HideGame, v => look.HideGame = v);
-        ImGui.SameLine();
+        changed |= Checkbox("Mouse over and click", () => look.Clickable, v => look.Clickable = v);
+        Tip("Mouse over a currency: amount/maximum, and (this week/weekly cap) if it has one.\nClick: the game's Currency window, on the right tab.");
         Checkbox("Unlock position", () => display.Unlocked, v => display.Unlocked = v);
         Tip("Drag it with the mouse. Locked again when this window closes.");
         ImGui.Spacing();

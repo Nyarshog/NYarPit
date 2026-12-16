@@ -9,6 +9,7 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
+using KamiToolKit.UI.Nodes;
 using LuminaItem = Lumina.Excel.Sheets.Item;
 using static SamplePlugin.OwnPieces;
 
@@ -33,6 +34,7 @@ public class CurrencyLook
 
     public bool Enabled { get; set; } = true;
     public bool HideGame { get; set; } = true;
+    public bool Clickable { get; set; } = true; // amount and maximum under the mouse, and a click opens the Currency window
     // An array: saved entries would be added to a list.
     public CurrencyEntry[] Entries { get; set; } = [new() { Item = Gil }];
     // The middle of the first currency's icon, from the middle of the screen, in pixels.
@@ -99,12 +101,23 @@ public readonly record struct CurrencyPlace(Vector2 Icon, Vector2 Text, int Widt
 // Reskin > Currency: our own list of currencies (any item) in KamiToolKit's overlay window, like the limit break bars, so
 // Edit HUD has no hold on it. GameFramesHider hides the game's own window (_Money) while ours works.
 // The amounts come from the game's InventoryManager (reading only). Everything runs on the game's main thread.
+// The game's own button (#3 in _Money) also answers the mouse while its alpha is 0, so its visible flag is switched off as
+// long as ours are clickable, and back on when ours goes, before the window closes and in Dispose.
 public sealed unsafe class CurrencyDisplay : IDisposable
 {
     private const string GameWindow = "_Money";
     private static readonly string[] WindowNames = ["NamePlate", "KTK_Overlay_Back", "KTK_Overlay_Middle", "KTK_Overlay_Higher", "KTK_Overlay_Front"];
     private static readonly Vector2 GameIconMiddle = new(138f, 18f); // in the game's window (Money.uld)
     private const int ReadEveryMs = 250, NewPicturesPerFrame = 3;
+
+    private const uint GameButtonId = 3;
+
+    private sealed class Zone
+    {
+        public required CollisionNode Node;
+        public bool Hovered;
+        public string Shown = "";
+    }
 
     private sealed class Entry
     {
@@ -114,6 +127,8 @@ public sealed unsafe class CurrencyDisplay : IDisposable
         public uint Picture;
         public int Amount = -1;
         public string Shown = "";
+        public string Tooltip = " ";
+        public bool HasWeek;
         public float Width;
         public bool AnyGone => Icon.Gone || Text.AnyGone;
     }
@@ -121,6 +136,10 @@ public sealed unsafe class CurrencyDisplay : IDisposable
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();
     private readonly List<Entry> entries = [];
+    private readonly List<Zone> zones = [];
+    private readonly CurrencyInfo info = new();
+    private nint hiddenButton; // the game's, while we switched it off
+    private uint clicked;
     private TrackerNode? node;
     private int[] widths = [];
     private CurrencyPlace[] places = [];
@@ -137,6 +156,8 @@ public sealed unsafe class CurrencyDisplay : IDisposable
         // Registered before KamiToolKit's own listeners (made later), so our pieces are gone before the windows are.
         foreach (var name in WindowNames)
             Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, name, OnWindowsClosing);
+        Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, GameWindow, OnGameWindow);
+        Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, GameWindow, OnGameWindow);
         Plugin.Framework.Update += OnUpdate;
     }
 
@@ -145,7 +166,9 @@ public sealed unsafe class CurrencyDisplay : IDisposable
     {
         Plugin.Framework.Update -= OnUpdate;
         Plugin.AddonLifecycle.UnregisterListener(OnWindowsClosing);
+        Plugin.AddonLifecycle.UnregisterListener(OnGameWindow);
         Remove();
+        SwitchGameButton((AtkUnitBase*)Plugin.GameGui.GetAddonByName(GameWindow).Address, true);
         texts.Dispose();
     }
 
@@ -188,6 +211,38 @@ public sealed unsafe class CurrencyDisplay : IDisposable
 
     private void OnWindowsClosing(AddonEvent type, AddonArgs args) => Remove();
 
+    private void OnGameWindow(AddonEvent type, AddonArgs args)
+        => SwitchGameButton((AtkUnitBase*)args.Addon.Address, type == AddonEvent.PreFinalize || !ReplacesGame || zones.Count == 0);
+
+    // Only switches back on what we switched off ourselves.
+    private void SwitchGameButton(AtkUnitBase* addon, bool on)
+    {
+        try
+        {
+            if (on && hiddenButton == 0)
+                return;
+            var button = addon == null ? null : NodeLab.FindNode(&addon->UldManager, GameButtonId);
+            if (on)
+            {
+                // Another address: the window was made again, with a button that is on.
+                if (button != null && (nint)button == hiddenButton && !button->IsVisible())
+                    button->ToggleVisibility(true);
+                hiddenButton = 0;
+            }
+            else if (button != null && button->IsVisible())
+            {
+                hiddenButton = (nint)button;
+                button->ToggleVisibility(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!logged)
+                Plugin.Log.Error(ex, "Currency display: the game's button failed.");
+            logged = true;
+        }
+    }
+
     private void OnUpdate(IFramework framework)
     {
         var config = plugin.Configuration;
@@ -204,6 +259,11 @@ public sealed unsafe class CurrencyDisplay : IDisposable
             StartFromGame(config.ReskinCurrency);
             Show(config.ReskinCurrency);
             running = true;
+            // Not in the click itself: the game is still busy with the mouse then.
+            if (clicked != 0)
+                info.Open(clicked);
+            clicked = 0;
+            info.Update();
         }
         catch (Exception ex)
         {
@@ -240,9 +300,14 @@ public sealed unsafe class CurrencyDisplay : IDisposable
                 node.IsVisible = false;
             return;
         }
+        // The window only learns about click zones when it gets our node: another number of them starts all over.
+        if (node != null && zones.Count != (look.Clickable ? wanted.Length : 0))
+            Remove();
         if (node == null)
         {
             node = new TrackerNode(OverlayLayer.BehindUserInterface) { Size = new Vector2(1f) };
+            for (var i = 0; look.Clickable && i < wanted.Length; i++)
+                MakeZone(node, i);
             plugin.OverlayWindows.Add(node);
         }
         // The node's own corner is the first icon's; the others may be left of it or above.
@@ -284,7 +349,37 @@ public sealed unsafe class CurrencyDisplay : IDisposable
                 entry.Width = texts.Update(entry.Text, places[i].Text, new Vector2(places[i].Width, icon), 1f, alignment, entry.Shown, look.ScaledText, look.Text.Font, look.Text.Bold, look.Text.Color, look.Text.OutlineColor);
             else
                 entry.Text.Hide();
+            if (i < zones.Count)
+                PlaceZone(zones[i], entry, places[i], icon);
         }
+    }
+
+    private void MakeZone(TrackerNode holder, int index)
+    {
+        var zone = new Zone { Node = new CollisionNode { Size = new Vector2(1f), IsVisible = true, ShowClickableCursor = true } };
+        zones.Add(zone); // first, so it is cleaned up if attaching fails
+        // A tooltip has to be there before the window gets our node.
+        zone.Node.TextTooltip = new Lumina.Text.SeStringBuilder().Append(" ").ToReadOnlySeString();
+        zone.Node.AddEvent(AtkEventType.MouseOver, () => zone.Hovered = true);
+        zone.Node.AddEvent(AtkEventType.MouseOut, () => zone.Hovered = false);
+        zone.Node.AddEvent(AtkEventType.MouseClick, () => clicked = index < entries.Count ? entries[index].Item : 0);
+        zone.Node.AttachNode(holder);
+    }
+
+    private static void PlaceZone(Zone zone, Entry entry, CurrencyPlace place, int icon)
+    {
+        var from = Vector2.Min(place.Icon, place.Text);
+        var size = Vector2.Max(place.Icon + new Vector2(icon), place.Text + new Vector2(place.Width, icon)) - from;
+        if (zone.Node.Position != from)
+            zone.Node.Position = from;
+        if (zone.Node.Size != size)
+            zone.Node.Size = size;
+        if (zone.Shown == entry.Tooltip)
+            return;
+        zone.Shown = entry.Tooltip;
+        zone.Node.TextTooltip = new Lumina.Text.SeStringBuilder().Append(entry.Tooltip).ToReadOnlySeString();
+        if (zone.Hovered)
+            zone.Node.ShowTextTooltip();
     }
 
     private void Read(CurrencyLook look, uint[] wanted)
@@ -303,14 +398,23 @@ public sealed unsafe class CurrencyDisplay : IDisposable
                 entry.Icon.TextureSize = new Vector2(IconFileSide(entry.Picture));
                 entry.Amount = AmountOf(entry.Item);
                 entry.Text.Hide(); // never the amount of another one
+                entry.HasWeek = CurrencyInfo.WeekOf(entry.Item) != null;
+                entry.Tooltip = TooltipOf(entry);
             }
             else if (due)
             {
-                entry.Amount = AmountOf(entry.Item);
+                var amount = AmountOf(entry.Item);
+                var changed = amount != entry.Amount;
+                entry.Amount = amount;
+                if (changed || (zones.Count > i && zones[i].Hovered))
+                    entry.Tooltip = TooltipOf(entry);
             }
             entry.Shown = TextOf(entry.Amount, look.Thousands);
         }
     }
+
+    private static string TooltipOf(Entry entry)
+        => CurrencyInfo.TextOf(entry.Amount, CurrencyInfo.MostOf(entry.Item), entry.HasWeek ? CurrencyInfo.WeekOf(entry.Item) : null);
 
     public static string TextOf(int amount, bool thousands) => amount.ToString(thousands ? "N0" : "0", CultureInfo.InvariantCulture);
 
@@ -360,6 +464,8 @@ public sealed unsafe class CurrencyDisplay : IDisposable
                 if (!entry.Icon.Gone)
                     entry.Icon.Dispose();
             }
+            foreach (var zone in zones.Where(z => z.Hovered))
+                zone.Node.HideTextTooltip();
             plugin.OverlayWindows.Remove(holder);
         }
         catch (Exception ex)
@@ -367,6 +473,8 @@ public sealed unsafe class CurrencyDisplay : IDisposable
             Plugin.Log.Error(ex, "Currency display: removing it failed.");
         }
         entries.Clear();
+        zones.Clear();
+        clicked = 0;
         widths = [];
     }
 }

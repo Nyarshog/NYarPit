@@ -16,13 +16,13 @@ public partial class MainWindow
     private Profiles? profiles;
     private string newProfileName = "";
     private string profileMessage = "";
+    // What Load brings back. All on at first (owner, 2026-12-16).
     private bool loadNameplates = true;
-    // Off at first: loading an old profile would also bring back its old glow rules.
-    private bool loadHotbars;
-    private bool loadTrackers;
-    private bool loadMisc;
-    private bool loadReskin;
-    private bool loadUnitFrames;
+    private bool loadHotbars = true;
+    private bool loadTrackers = true;
+    private bool loadMisc = true;
+    private bool loadReskin = true;
+    private bool loadUnitFrames = true;
 
     private void DrawProfiles()
     {
@@ -63,18 +63,12 @@ public partial class MainWindow
 
         ImGui.Spacing();
         ImGui.Text("Load brings back:");
-        ImGui.SameLine();
-        ImGui.Checkbox("Nameplates", ref loadNameplates);
-        ImGui.SameLine();
-        ImGui.Checkbox("Hotbars (with all glow rules and presets)", ref loadHotbars);
-        ImGui.SameLine();
-        ImGui.Checkbox("Trackers", ref loadTrackers);
-        ImGui.SameLine();
-        ImGui.Checkbox("Misc.", ref loadMisc);
-        ImGui.SameLine();
-        ImGui.Checkbox("Unit Frames", ref loadUnitFrames);
-        ImGui.SameLine();
-        ImGui.Checkbox("Reskin", ref loadReskin);
+        WrappedCheckbox("Nameplates", ref loadNameplates);
+        WrappedCheckbox("Hotbars (with all glow rules and presets)", ref loadHotbars);
+        WrappedCheckbox("Trackers", ref loadTrackers);
+        WrappedCheckbox("Misc.", ref loadMisc);
+        WrappedCheckbox("Unit Frames", ref loadUnitFrames);
+        WrappedCheckbox("Reskin", ref loadReskin);
 
         ImGui.TextColored(Cyan, profileMessage);
         ImGui.Separator();
@@ -90,6 +84,17 @@ public partial class MainWindow
             foreach (var backup in profiles.Backups.ToList())
                 DrawProfile(backup, false);
         }
+    }
+
+    // Beside the last thing if there is room, otherwise on a new line.
+    private static void WrappedCheckbox(string label, ref bool value)
+    {
+        var style = ImGui.GetStyle();
+        var width = ImGui.GetFrameHeight() + style.ItemInnerSpacing.X + ImGui.CalcTextSize(label).X;
+        var right = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
+        if (ImGui.GetItemRectMax().X + style.ItemSpacing.X + width <= right)
+            ImGui.SameLine();
+        ImGui.Checkbox(label, ref value);
     }
 
     private void DrawProfile(Profile profile, bool isDefault)
