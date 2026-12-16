@@ -274,11 +274,9 @@ public unsafe class NameplateBars : IDisposable
         if (show)
         {
             style = Config.NameplateStyleOf(kind!.Value);
-            // Nameplate only where the game shows an HP bar; Text only also where it shows just a name. Friendly NPCs
-            // (quest NPCs, vendors) never have an HP bar in the game: they need only their name.
-            show = style.Enabled && (kind == NameplateType.FriendlyNpc
-                ? hasName && owner!.Name.TextValue != ""
-                : hasBar || style.Mode == NameplateMode.TextOnly);
+            // Wherever the game shows a name or an HP bar: its own HP bar settings do not count (owner, 2026-12-16; the names
+            // are kept on by GameNameplateSettings). Friendly NPCs (quest NPCs, vendors) need their name.
+            show = style.Enabled && (kind != NameplateType.FriendlyNpc || hasName && owner!.Name.TextValue != "");
         }
 
         bars.TryGetValue(key, out var bar);

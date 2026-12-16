@@ -25,6 +25,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
     [PluginService] internal static IBuddyList BuddyList { get; private set; } = null!;
     [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
+    [PluginService] internal static IGameConfig GameConfig { get; private set; } = null!;
     [PluginService] internal static IJobGauges JobGauges { get; private set; } = null!;
     [PluginService] internal static IGameInteropProvider GameInterop { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
@@ -54,6 +55,7 @@ public sealed class Plugin : IDalamudPlugin
     public NameplateBars NameplateBars { get; init; }
     public TargetArrowHider TargetArrowHider { get; init; }
     public BossCastHider BossCastHider { get; init; }
+    public GameNameplateSettings GameNameplateSettings { get; init; }
     public SlotLocator SlotLocator { get; init; }
     public NodeLab NodeLab { get; init; }
     public GlowPieceLab GlowPieceLab { get; init; }
@@ -99,6 +101,7 @@ public sealed class Plugin : IDalamudPlugin
         NameplateBars = new NameplateBars(this);
         TargetArrowHider = new TargetArrowHider(this);
         BossCastHider = new BossCastHider(this);
+        GameNameplateSettings = new GameNameplateSettings(this);
         NodeLab = new NodeLab(this);
         GlowPieceLab = new GlowPieceLab();
 
@@ -170,6 +173,8 @@ public sealed class Plugin : IDalamudPlugin
         // Unregister all actions to not leak anything during disposal of plugin
         NativeHighlight.Dispose();
         MouseoverCast.Dispose();
+
+        RunOnMainThread(() => GameNameplateSettings.Dispose(), "game's nameplate settings");
 
         // Put the cost numbers back (writes to game memory: main thread, early).
         RunOnMainThread(() => CostHider.Dispose(), "hidden resource costs");
