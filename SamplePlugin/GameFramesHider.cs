@@ -7,12 +7,12 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace SamplePlugin;
 
-// Unit Frames and Reskin > Limit Break: hides the game's own bars that ours replace. Buffs and debuffs of the target and focus always stay.
+// Unit Frames, Reskin > Limit Break and Currency: hides the game's own bars that ours replace. Buffs and debuffs of the target and focus always stay.
 // What it writes to game pieces: ONLY the alpha (Color.A, and Alpha_2 = what is really drawn) of those pieces, like
 // TargetArrowHider. Originals are remembered, and written back when ours goes away and in Dispose.
 public sealed unsafe class GameFramesHider : IDisposable
 {
-    private enum Part { Keep, Player, PlayerCast, Target, TargetCast, TargetOfTarget, Focus, FocusCast, Party, Alliance, Enemies, LimitBreak }
+    private enum Part { Keep, Player, PlayerCast, Target, TargetCast, TargetOfTarget, Focus, FocusCast, Party, Alliance, Enemies, LimitBreak, Currency }
 
     // Per window: what it shows, and which of its pieces (with everything under them) are something else.
     // Numbers from the game's own layout files (ui/uld/TargetInfo.uld and so on), read 2026-12-15.
@@ -30,6 +30,7 @@ public sealed unsafe class GameFramesHider : IDisposable
         ["_AllianceList2"] = (Part.Alliance, new()),
         ["_EnemyList"] = (Part.Enemies, new()),
         ["_LimitBreak"] = (Part.LimitBreak, new()), // Reskin > Limit Break
+        ["_Money"] = (Part.Currency, new()),        // Reskin > Currency
     };
     private const int DeepestLevel = 5;
 
@@ -117,6 +118,7 @@ public sealed unsafe class GameFramesHider : IDisposable
         if (frames.ReplacesCastbar(UnitKind.Target)) result.Add(Part.TargetCast);
         if (frames.ReplacesCastbar(UnitKind.Focus)) result.Add(Part.FocusCast);
         if (plugin.LimitBreakBars.ReplacesGame) result.Add(Part.LimitBreak);
+        if (plugin.CurrencyDisplay.ReplacesGame) result.Add(Part.Currency);
         var now = Environment.TickCount64;
         if (frames.ReplacesCastbar(UnitKind.Player) && (now - frames.PlayerCastSeen < AfterCastMs || now - castbarSince < WaitForCastMs))
             result.Add(Part.PlayerCast);

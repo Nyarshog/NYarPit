@@ -45,6 +45,10 @@ public partial class MainWindow
                     if (DrawLimitBreak(config.ReskinLimitBreak))
                         config.Save();
                     break;
+                case "Currency":
+                    if (DrawCurrency(config.ReskinCurrency))
+                        config.Save();
+                    break;
                 default:
                     ImGui.TextDisabled("Nothing here yet.");
                     break;

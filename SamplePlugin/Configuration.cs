@@ -183,6 +183,7 @@ public class Configuration : IPluginConfiguration
     public SlotSkinChoice ReskinQolBar { get; set; } = new(); // the buttons of the plugin QoL Bar (QolBarSkin)
     public LimitBreakLook ReskinLimitBreak { get; set; } = new();
     public MinimapLook ReskinMinimap { get; set; } = new();
+    public CurrencyLook ReskinCurrency { get; set; } = new();
     // Position and size of hotbars 1 to 10 (HotbarLayout).
     public HotbarPlace[] ReskinHotbarPlaces { get; set; } = NewHotbarPlaces();
     private static HotbarPlace[] NewHotbarPlaces() => [new(), new(), new(), new(), new(), new(), new(), new(), new(), new()];

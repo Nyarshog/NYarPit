@@ -68,6 +68,7 @@ public sealed class Plugin : IDalamudPlugin
     public Trackers Trackers { get; init; }
     public UnitFrames UnitFrames { get; init; }
     public LimitBreakBars LimitBreakBars { get; init; }
+    public CurrencyDisplay CurrencyDisplay { get; init; }
     public MinimapSkin MinimapSkin { get; init; }
     public GameFramesHider GameFramesHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
@@ -104,8 +105,9 @@ public sealed class Plugin : IDalamudPlugin
         Trackers = new Trackers(this);
         UnitFrames = new UnitFrames(this);
         LimitBreakBars = new LimitBreakBars(this);
+        CurrencyDisplay = new CurrencyDisplay(this);
         MinimapSkin = new MinimapSkin(this);
-        GameFramesHider = new GameFramesHider(this); // after UnitFrames and LimitBreakBars, which it asks
+        GameFramesHider = new GameFramesHider(this); // after UnitFrames, LimitBreakBars and CurrencyDisplay, which it asks
         MouseoverCast = new MouseoverCast(this);
         StatusInfoInspector = new StatusInfoInspector();
         UiSceneRecorder = new UiSceneRecorder();
@@ -217,6 +219,7 @@ public sealed class Plugin : IDalamudPlugin
         // Our own native pieces next: remove them, then shut KamiToolKit down. Both must run on the game's main thread.
         RunOnMainThread(() =>
         {
+            CurrencyDisplay.Dispose();
             LimitBreakBars.Dispose();
             UnitFrames.Dispose();
             Trackers.Dispose();

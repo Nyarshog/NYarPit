@@ -21,6 +21,17 @@ public sealed class TrackerMover(Plugin plugin)
         DrawTrackers();
         DrawLimitBreak();
         DrawMinimap();
+        DrawCurrency();
+    }
+
+    private void DrawCurrency()
+    {
+        var display = plugin.CurrencyDisplay;
+        if (!display.Unlocked || display.ShownBox is not { } box)
+            return;
+        var look = plugin.Configuration.ReskinCurrency;
+        var middle = ImGui.GetMainViewport().Pos + CurrencyDisplay.FirstCorner(look) + (box.From + box.To) / 2f;
+        Handle("currency", "", middle, box.To - box.From, FrameColor, (x, y) => { look.X += x; look.Y += y; look.PlaceFilled = true; });
     }
 
     private void DrawMinimap()
