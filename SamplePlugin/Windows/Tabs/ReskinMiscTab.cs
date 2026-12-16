@@ -57,6 +57,8 @@ public partial class MainWindow
         ImGui.SameLine();
         changed |= Color("Button while synced", () => look.SyncedColor, v => look.SyncedColor = v);
         changed |= SliderInt("Bar height", () => look.BarHeight, v => look.BarHeight = Math.Clamp(v, 4, 30), 4, 22, scale);
+        changed |= SliderInt("Room beside short bars", () => look.BarGap, v => look.BarGap = Math.Clamp(v, 0, 40), 0, 30, scale);
+        Tip("Between the text and the bar, such as behind \"1/1\" in duties.");
         changed |= Checkbox("Bar in the game's color", () => look.GameBarColor, v => look.GameBarColor = v);
         Tip("The game colors some bars by what they mean. Bars without a color of their own use the one next to this.");
         ImGui.SameLine();

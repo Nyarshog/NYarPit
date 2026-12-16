@@ -38,6 +38,7 @@ public class DutyListLook
     public bool BarPercent { get; set; } = true;
     public bool BarNumber { get; set; } = false; // what you handed in, where a FATE counts that
     public int BarTextSize { get; set; } = 11;
+    public int BarGap { get; set; } = 6; // between a short bar and the text beside it
 }
 
 // The duty list (window "_ToDoList", ToDoList.uld): its texts in our font, in the game's colors. No boxes, except for the Level
@@ -176,15 +177,27 @@ public sealed unsafe class ToDoSkin : IDisposable
             Plugin.Log.Information($"ToDoSkin: right {((AddonToDoList*)addon)->RightAligned}, pieces: {SkinBoxes.PiecesOf(&addon->UldManager)}");
 
         boxes.Begin(ours, NodePosition.AsLastChild);
+        var shortBars = ShortBars(parts);
+        var numbered = new HashSet<string>(); // short bars that have a number of the game on them
         foreach (var (id, text) in found)
-            PutText(at, id, (AtkTextNode*)text, zoom, look);
+        {
+            var shift = 0f;
+            foreach (var (row, bar) in shortBars)
+            {
+                if (id.StartsWith(row) && Beside((AtkTextNode*)text, bar, Math.Clamp(look.BarGap, 0, 40) * zoom) is { } away)
+                    shift = away;
+                else if (id.StartsWith(row))
+                    numbered.Add(row);
+            }
+            PutText(at, id, (AtkTextNode*)text, zoom, shift, look);
+        }
         behind.Begin(ours, NodePosition.AsFirstChild);
         foreach (var (id, kind, part) in parts)
         {
             if (kind == ButtonKind)
                 PutButton(at, id, (AtkComponentBase*)part, look);
             else
-                PutBar(at, id, kind, (AtkComponentBase*)part, zoom, look);
+                PutBar(at, id, kind, (AtkComponentBase*)part, zoom, numbered.Contains(RowOf((AtkComponentBase*)part)), look);
         }
         boxes.End();
         behind.End();
@@ -203,6 +216,37 @@ public sealed unsafe class ToDoSkin : IDisposable
             if (part != null)
                 parts.Add(($"part {node->NodeId}", kind, (nint)part));
         }
+    }
+
+    // As the numbers of the texts in this line begin.
+    private static string RowOf(AtkComponentBase* row) => $"/{row->OwnerNode->AtkResNode.NodeId}/";
+
+    private static List<(string Row, PixelBox Box)> ShortBars(List<(string Id, uint Kind, nint Part)> parts)
+    {
+        var bars = new List<(string, PixelBox)>();
+        foreach (var (_, kind, part) in parts)
+        {
+            var row = (AtkComponentBase*)part;
+            var frame = kind is 2 or 3 ? NodeLab.FindNode(&row->UldManager, 3) : null;
+            if (frame != null && frame->Type == NodeType.NineGrid && SkinBoxes.IsShown(frame) && BoxOf(frame) is { } box)
+                bars.Add((RowOf(row), box));
+        }
+        return bars;
+    }
+
+    // How far a text must move to leave this much room between it and the bar. Null: it is the number on the bar.
+    private static float? Beside(AtkTextNode* text, PixelBox bar, float gap)
+    {
+        if (BoxOf(&text->AtkResNode) is not { } box)
+            return 0f;
+        var middle = (bar.Left + bar.Right) / 2;
+        // The edge its words begin or end at, the only one that is sure: the room for them is wider than they are.
+        return ((int)text->AlignmentType % 3) switch
+        {
+            2 => box.Right <= middle ? Math.Min(0f, bar.Left - gap - box.Right) : box.Left >= bar.Left - 2 ? null : 0f,
+            0 => box.Left >= middle ? Math.Max(0f, bar.Right + gap - box.Left) : box.Left >= bar.Left - 2 ? null : 0f,
+            _ => box.Left >= bar.Left - 2 && box.Right <= bar.Right + 2 ? null : 0f,
+        };
     }
 
     // Where a piece is on screen. Null: not known yet.
@@ -229,7 +273,7 @@ public sealed unsafe class ToDoSkin : IDisposable
             Replace(&part->UldManager, number);
     }
 
-    private void PutBar(PixelSpace at, string id, uint kind, AtkComponentBase* row, float zoom, DutyListLook look)
+    private void PutBar(PixelSpace at, string id, uint kind, AtkComponentBase* row, float zoom, bool numbered, DutyListLook look)
     {
         var fill = NodeLab.FindNode(&row->UldManager, 2);
         var frame = NodeLab.FindNode(&row->UldManager, kind == LongBarKind ? 4u : 3u);
@@ -246,10 +290,10 @@ public sealed unsafe class ToDoSkin : IDisposable
         foreach (var number in new uint[] { 2, 3, 4 })
             Replace(&row->UldManager, number);
 
-        if (kind != LongBarKind)
-            return; // the game's own number is on those, and is in our font already
+        if (numbered)
+            return; // the game's own number is on it, and is in our font already
         var percent = (int)MathF.Round(part * 100f);
-        var words = (look.BarNumber ? NumberOf(percent) : null) ?? (look.BarPercent ? $"{percent}%" : "");
+        var words = (look.BarNumber && kind == LongBarKind ? NumberOf(percent) : null) ?? (look.BarPercent ? $"{percent}%" : "");
         boxes.Label(at, id + " number", words, box, (int)MathF.Round(look.BarTextSize * zoom), look.Font, look.Bold, Vector4.One, PixelTint.None, 0f, AlignmentType.Center, look.OutlineColor);
     }
 
@@ -292,7 +336,7 @@ public sealed unsafe class ToDoSkin : IDisposable
         }
     }
 
-    private void PutText(PixelSpace at, string id, AtkTextNode* text, float zoom, DutyListLook look)
+    private void PutText(PixelSpace at, string id, AtkTextNode* text, float zoom, float shift, DutyListLook look)
     {
         var node = &text->AtkResNode;
         var scale = new Vector2(node->Transform.M11, node->Transform.M22);
@@ -309,7 +353,7 @@ public sealed unsafe class ToDoSkin : IDisposable
         // Numbered like a phone's keys: 0 to 2 at the top, 3 to 5 in the middle, 6 to 8 at the bottom; left, middle, right.
         var (side, height) = ((int)text->AlignmentType % 3, (int)text->AlignmentType / 3);
         var step = (text->LineSpacing > 0 ? text->LineSpacing : text->FontSize + 4) * scale.Y;
-        float left = node->ScreenX, right = left + node->Width * scale.X, tall = node->Height * scale.Y;
+        float left = node->ScreenX + shift, right = left + node->Width * scale.X, tall = node->Height * scale.Y;
         // Our font can be a bit wider: there is room on the side the text runs to.
         if (side != 0)
             left -= Wide * scale.X;
