@@ -136,6 +136,8 @@ public partial class MainWindow : Window, IDisposable
                 plugin.NameplateInspector.Draw();
             if (ImGui.CollapsingHeader("Status info (read-only)"))
                 plugin.StatusInfoInspector.Draw();
+            if (ImGui.CollapsingHeader("UI reload recorder"))
+                plugin.UiSceneRecorder.Draw();
             ImGui.EndTabItem();
         }
 

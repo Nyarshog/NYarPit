@@ -26,6 +26,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IBuddyList BuddyList { get; private set; } = null!;
     [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
     [PluginService] internal static IGameConfig GameConfig { get; private set; } = null!;
+    [PluginService] internal static ICondition Condition { get; private set; } = null!;
     [PluginService] internal static IJobGauges JobGauges { get; private set; } = null!;
     [PluginService] internal static IGameInteropProvider GameInterop { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
@@ -34,6 +35,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
 
     private const string CommandName = "/nyp";
+    private const string ReloadCommandName = "/nyprl";
 
     public Configuration Configuration { get; init; }
     public RuleEngine RuleEngine { get; init; }
@@ -67,6 +69,8 @@ public sealed class Plugin : IDalamudPlugin
     public GameFramesHider GameFramesHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
     public StatusInfoInspector StatusInfoInspector { get; init; }
+    public UiSceneRecorder UiSceneRecorder { get; init; }
+    public UiReloader UiReloader { get; init; }
     public HotbarCooldowns HotbarCooldowns { get; init; }
 
     // KamiToolKit (own native pieces) starts in the background. Nothing may use it before this task has finished.
@@ -94,6 +98,8 @@ public sealed class Plugin : IDalamudPlugin
         GameFramesHider = new GameFramesHider(this);
         MouseoverCast = new MouseoverCast(this);
         StatusInfoInspector = new StatusInfoInspector();
+        UiSceneRecorder = new UiSceneRecorder();
+        UiReloader = new UiReloader(this);
         TooltipInspector = new TooltipInspector();
         TooltipActionId = new TooltipActionId(this);
         NameplateInspector = new NameplateInspector();
@@ -134,7 +140,11 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "A useful message to display in /xlhelp"
+            HelpMessage = "Open the N'yar'pit window."
+        });
+        CommandManager.AddHandler(ReloadCommandName, new CommandInfo((_, _) => UiReloader.Start())
+        {
+            HelpMessage = "Reload the game's UI, and the plugins picked in the Misc. tab."
         });
 
         // Tell the UI system that we want our windows to be drawn through the window system
@@ -170,6 +180,10 @@ public sealed class Plugin : IDalamudPlugin
 
     public void Dispose()
     {
+        // First: a UI reload that is running must finish, the player cannot be left without an interface.
+        CommandManager.RemoveHandler(ReloadCommandName);
+        UiReloader.Dispose();
+
         // Unregister all actions to not leak anything during disposal of plugin
         NativeHighlight.Dispose();
         MouseoverCast.Dispose();
@@ -200,6 +214,7 @@ public sealed class Plugin : IDalamudPlugin
         }, "own glow pieces");
 
         TooltipInspector.Dispose();
+        UiSceneRecorder.Dispose();
         NameplateInspector.Dispose();
         NodeLab.Dispose();
         NativeTint.Dispose();

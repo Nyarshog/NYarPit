@@ -178,6 +178,9 @@ public class Configuration : IPluginConfiguration
     public bool MiscEnabled { get; set; } = true;
     public bool MiscMouseoverCast { get; set; } = false;
 
+    // Misc.: the plugins (internal names) that are off while the game's UI is reloaded (UiReloader). An array: a saved list would be added to the default.
+    public string[] MiscReloadPlugins { get; set; } = ["WayneQoLBar"];
+
     // Trackers tab: the module switch, the list, and how far in front they are.
     public bool TrackersEnabled { get; set; } = true;
     public List<TrackerGroup> TrackerGroups { get; set; } = new();
