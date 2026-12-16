@@ -120,7 +120,7 @@ public unsafe class NameplateBars : IDisposable
         public OwnPiece? Back;
         public OwnPiece? Fill;
         public OwnIcon? Icon;
-        // Our own job icon (Reskin > Icons > Job 1), in the same place as Icon and instead of it.
+        // Our own job icon (Reskin > Icons), in the same place as Icon and instead of it.
         public OwnPiece? Job;
         public JobPicture? JobShown;
         // Friendly NPCs: what they do (shop, repairs...). Players: their online status (busy, away...).
@@ -498,11 +498,10 @@ public unsafe class NameplateBars : IDisposable
     // The icon beside the name or bar. A job's: ours, when that is on and drawn already.
     private void ShowNameIcon(PlateBar bar, int iconId, Vector2 from, float size)
     {
-        var look = plugin.Configuration.ReskinIcons.Job1;
-        var job = iconId > 0 && plugin.Configuration.ReskinEnabled && look.Enabled ? plugin.JobIcons.JobOf((uint)iconId) : 0;
+        var job = iconId > 0 ? plugin.JobIcons.Replacing(plugin.Configuration, (uint)iconId) : null;
         // Without "same size at any distance" it can get larger than set: drawn with more pixels then.
         var side = (int)size * (bar.Style.IsFixedSize() ? 1 : 2);
-        var ours = job != 0 && plugin.JobIcons.Put(bar.Job!, ref bar.JobShown, new JobPicture(job, JobIconStyle.Sign, side, side, 0, look.ColorOf(job)));
+        var ours = job is { } found && plugin.JobIcons.Put(bar.Job!, ref bar.JobShown, found.Look.PictureOf(found.Job, side, side));
         UpdateIcon(bar.Icon!, ours ? 0 : iconId, Place(bar.Center, bar.K, from.X, from.Y), size, bar.K);
         bar.Job!.IsVisible = ours;
         if (!ours)

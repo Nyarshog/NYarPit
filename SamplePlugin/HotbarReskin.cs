@@ -195,7 +195,7 @@ public sealed unsafe class HotbarReskin : IDisposable
                 for (var hotbar = 1; hotbar <= HotbarSlots.All; hotbar++)
                 {
                     var settings = SkinOf(hotbar);
-                    if (settings == null && !plugin.Configuration.ReskinIcons.Job2.Enabled)
+                    if (settings == null && !plugin.Configuration.ReskinIcons.Gearset.Enabled)
                         continue;
                     var addon = HotbarSlots.Window(hotbar);
                     if (addon == null || !addon->IsVisible)
@@ -205,7 +205,7 @@ public sealed unsafe class HotbarReskin : IDisposable
                         var key = (hotbar, id);
                         var outer = (AtkComponentBase*)part;
                         var inner = HotbarSlots.Inside(outer);
-                        if (settings == null && JobOn(inner) == 0)
+                        if (settings == null && JobOn(inner) == null)
                             continue;
                         if (!entries.ContainsKey(key) && newLeft-- <= 0)
                             continue;
@@ -248,7 +248,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             var icon = ImageOf(inner, IconId);
 
             var cut = CutOf(key.Hotbar);
-            if (JobOn(inner) is var job and not 0 && icon != null && UpdateJob(entry, icon, job))
+            if (icon != null && JobOn(inner) is { } job && UpdateJob(entry, icon, job.Job, job.Look))
             {
                 ours |= Ours.Icon;
                 Hide(entry.Icon);
@@ -385,12 +385,12 @@ public sealed unsafe class HotbarReskin : IDisposable
         return true;
     }
 
-    // Reskin > Icons > Job 2: the job a button's icon stands for. 0: none, or not replaced.
-    private uint JobOn(AtkComponentBase* inner)
-        => inner != null && plugin.Configuration.ReskinIcons.Job2.Enabled ? plugin.JobIcons.JobOf(((AtkComponentIcon*)inner)->IconId) : 0;
+    // Reskin > Icons: the job a button's icon stands for (gearsets). Null: none, or not replaced.
+    private (uint Job, JobIconLook Look)? JobOn(AtkComponentBase* inner)
+        => inner == null ? null : plugin.JobIcons.Replacing(plugin.Configuration, ((AtkComponentIcon*)inner)->IconId);
 
     // Our own job icon, drawn for the exact size (no zoom, so the sign keeps its place). False: the game's stays.
-    private bool UpdateJob(Entry entry, AtkImageNode* icon, uint job)
+    private bool UpdateJob(Entry entry, AtkImageNode* icon, uint job, JobIconLook look)
     {
         if (!icon->AtkResNode.IsVisible() || JobIcons.PixelsOf(&icon->AtkResNode, new Vector2(IconSide)) is not { } place)
             return false;
@@ -400,8 +400,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             entry.Job.IsVisible = false;
             entry.Job.AttachNode(&icon->AtkResNode, NodePosition.AfterTarget);
         }
-        var color = plugin.Configuration.ReskinIcons.Job2.ColorOf(job);
-        if (!plugin.JobIcons.Put(entry.Job, ref entry.JobShown, new JobPicture(job, JobIconStyle.DarkSquare, place.Width, place.Height, 0, color)))
+        if (!plugin.JobIcons.Put(entry.Job, ref entry.JobShown, look.PictureOf(job, place.Width, place.Height, border: false)))
             return false;
         entry.Job.Position = new Vector2(icon->AtkResNode.X, icon->AtkResNode.Y) + place.Corner;
         entry.Job.Size = place.Size;

@@ -246,11 +246,11 @@ public sealed unsafe class UnitFrames : IDisposable
         ShowIcon(entry, icon, Vector2.Zero, size);
     }
 
-    // Ours (Reskin > Icons > Job 1), or the game's. 0: none.
+    // Ours (Reskin > Icons > Unit Frames), or the game's. 0: none.
     private void ShowJob(Entry entry, uint job, Vector2 place, int size)
     {
         ShowIcon(entry, job == 0 ? 0 : FirstJobIcon + job, place, size);
-        var look = plugin.Configuration.ReskinIcons.Job1;
+        var look = plugin.Configuration.ReskinIcons.Units;
         var ours = job != 0 && plugin.Configuration.ReskinEnabled && look.Enabled && entry.Icon != null;
         if (ours && entry.Job == null)
         {
@@ -258,7 +258,7 @@ public sealed unsafe class UnitFrames : IDisposable
             entry.Job.IsVisible = false;
             entry.Job.AttachNode((AtkResNode*)entry.Icon!.Node, NodePosition.AfterTarget);
         }
-        ours = ours && plugin.JobIcons.Put(entry.Job!, ref entry.JobShown, new JobPicture(job, JobIconStyle.Sign, size, size, 0, look.ColorOf(job)));
+        ours = ours && plugin.JobIcons.Put(entry.Job!, ref entry.JobShown, look.PictureOf(job, size, size));
         if (entry.Job != null)
         {
             entry.Job.Position = place;

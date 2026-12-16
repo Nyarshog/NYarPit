@@ -19,11 +19,12 @@ public enum JobIconColor
     Job = 2,
 }
 
-// Reskin > Icons: one row, our icons instead of the game's in one place.
+// Reskin > Icons: one row, our icons instead of one set of the game's.
 [Serializable]
 public class JobIconLook
 {
     public bool Enabled { get; set; } = true;
+    public JobIconStyle Style { get; set; } = JobIconStyle.Sign;
     public JobIconColor ColorMode { get; set; } = JobIconColor.Role;
     public Vector4 Color { get; set; } = new(0.93f, 0.93f, 0.93f, 1f);
 
@@ -33,15 +34,42 @@ public class JobIconLook
         JobIconColor.Job => JobColors.Of(job, JobColorMode.Job) ?? Color,
         _ => Color,
     };
+
+    // The squares get a thin border, unless something around them has one already.
+    public JobPicture PictureOf(uint job, int width, int height, bool border = true)
+        => new(job, Style, width, height, border && Style != JobIconStyle.Sign ? 1 : 0, ColorOf(job));
+
+    public JobIconLook CopyWith(JobIconStyle style) => new() { Enabled = Enabled, Style = style, ColorMode = ColorMode, Color = Color };
 }
 
-// Reskin > Icons. Job 1 = unit frames, Job 2 = hotbars, Job 3 = the class/job panel of the Character window.
+// Reskin > Icons: a look for our own unit frames and for each of the game's four sets of job icons.
 [Serializable]
 public class IconSkins
 {
+    public JobIconLook Units { get; set; } = new();
+    public JobIconLook Plain { get; set; } = new();
+    public JobIconLook Framed { get; set; } = new();
+    public JobIconLook Nameplate { get; set; } = new();
+    public JobIconLook Gearset { get; set; } = new();
+
+    // The first version, one look per place. Only copied once into the sets.
+    public bool SetsMade { get; set; }
     public JobIconLook Job1 { get; set; } = new() { ColorMode = JobIconColor.Custom };
     public JobIconLook Job2 { get; set; } = new();
     public JobIconLook Job3 { get; set; } = new();
+
+    public bool MakeSets()
+    {
+        if (SetsMade)
+            return false;
+        Units = Job1.CopyWith(JobIconStyle.Sign);
+        Nameplate = Job1.CopyWith(JobIconStyle.Sign);
+        Gearset = Job2.CopyWith(JobIconStyle.DarkSquare);
+        Plain = Job3.CopyWith(JobIconStyle.ColorSquare);
+        Framed = Job3.CopyWith(JobIconStyle.ColorSquare);
+        SetsMade = true;
+        return true;
+    }
 }
 
 public readonly record struct JobPicture(uint Job, JobIconStyle Style, int Width, int Height, int Border, Vector4 Color);
@@ -51,6 +79,7 @@ public sealed class JobIcons : IDisposable
 {
     // The game's job icons, each + the job's row (checked in the game files, 2026-12-16).
     public const uint Plain = 62000, Framed = 62100, Nameplate = 62225, Gearset = 62800;
+    private static readonly uint[] Sets = [Plain, Framed, Nameplate, Gearset];
     private const int MostPictures = 400;
 
     private readonly Dictionary<uint, Task<JobSigns>> signs = [];
@@ -75,13 +104,29 @@ public sealed class JobIcons : IDisposable
         Forget();
     }
 
-    // 0: not a job icon.
-    public uint JobOf(uint icon)
+    // Which job and which of the four sets a game icon is. Set 0: not a job icon.
+    public (uint Job, uint Set) JobOf(uint icon)
     {
-        foreach (var first in new[] { Plain, Framed, Nameplate, Gearset })
+        foreach (var first in Sets)
             if (icon > first && jobs.Contains(icon - first))
-                return icon - first;
-        return 0;
+                return (icon - first, first);
+        return default;
+    }
+
+    // Our look for a game icon. Null: not a job icon, or its set is not replaced.
+    public (uint Job, JobIconLook Look)? Replacing(Configuration settings, uint icon)
+    {
+        var (job, set) = JobOf(icon);
+        var skins = settings.ReskinIcons;
+        var look = set switch
+        {
+            Plain => skins.Plain,
+            Framed => skins.Framed,
+            Nameplate => skins.Nameplate,
+            Gearset => skins.Gearset,
+            _ => null,
+        };
+        return look != null && look.Enabled && settings.ReskinEnabled ? (job, look) : null;
     }
 
     // Null: not ready yet, or it cannot be made.

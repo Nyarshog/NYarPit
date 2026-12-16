@@ -78,7 +78,7 @@ public sealed class Plugin : IDalamudPlugin
     public QolBarSkin QolBarSkin { get; init; }
     public HotbarCooldowns HotbarCooldowns { get; init; }
     public JobIcons JobIcons { get; init; }
-    public CharacterJobIcons CharacterJobIcons { get; init; }
+    public JobIconWindows JobIconWindows { get; init; }
     public HotbarReskin HotbarReskin { get; init; }
     public HotbarLayout HotbarLayout { get; init; }
 
@@ -100,8 +100,8 @@ public sealed class Plugin : IDalamudPlugin
         NativeHighlight = new NativeHighlight(this);
         HotbarInspector = new HotbarInspector(this);
         HotbarBars = new HotbarBars(this); // after NativeHighlight: glows first each frame
-        JobIcons = new JobIcons(); // before all that show them: HotbarReskin, CharacterJobIcons, UnitFrames, NameplateBars
-        CharacterJobIcons = new CharacterJobIcons(this);
+        JobIcons = new JobIcons(); // before all that show them: HotbarReskin, JobIconWindows, UnitFrames, NameplateBars
+        JobIconWindows = new JobIconWindows(this);
         HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
         CostHider = new CostHider(this);
@@ -212,7 +212,7 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => CostHider.Dispose(), "hidden resource costs");
         RunOnMainThread(() => HotbarCooldowns.Dispose(), "hotbar cooldowns");
         RunOnMainThread(() => HotbarReskin.Dispose(), "hotbar reskin");
-        RunOnMainThread(() => CharacterJobIcons.Dispose(), "job icons in the Character window");
+        RunOnMainThread(() => JobIconWindows.Dispose(), "job icons in game windows");
         RunOnMainThread(() => HotbarLayout.Dispose(), "hotbar places");
         RunOnMainThread(() => MinimapSkin.Dispose(), "minimap");
         RunOnMainThread(() => TooltipActionId.Dispose(), "tooltip action ID");

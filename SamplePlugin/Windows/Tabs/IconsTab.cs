@@ -7,10 +7,16 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace SamplePlugin.Windows;
 
-// Reskin > Icons: one row for each kind of icon: (on/off) name [old] > [new].
+// Reskin > Icons: one row for each set of icons: (on/off) name [old] > one of our three looks.
 public partial class MainWindow
 {
     private static readonly string[] JobIconColorNames = ["Custom color", "Role color", "Job color"];
+    private static readonly (JobIconStyle Style, string Tip)[] JobIconStyles =
+    [
+        (JobIconStyle.Sign, "The sign alone"),
+        (JobIconStyle.DarkSquare, "Colored sign on a dark square"),
+        (JobIconStyle.ColorSquare, "Light sign on a colored square"),
+    ];
 
     private bool DrawIcons(IconSkins icons)
     {
@@ -21,13 +27,21 @@ public partial class MainWindow
         var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
         if (job == 0)
             job = 19;
-        var changed = DrawJobIcon("Job 1", "Unit frames (party and alliance) and nameplates", icons.Job1, job, JobIcons.Framed, JobIconStyle.Sign);
-        changed |= DrawJobIcon("Job 2", "Hotbars and cross hotbars (gearsets)", icons.Job2, job, JobIcons.Gearset, JobIconStyle.DarkSquare);
-        changed |= DrawJobIcon("Job 3", "Character window, Classes/Jobs", icons.Job3, job, JobIcons.Framed, JobIconStyle.ColorSquare);
+        var character = plugin.JobIconWindows.CharacterSet;
+        string With(string places, uint set) => character != set ? places : places.Length == 0 ? "Character window" : places + ", Character window";
+
+        var changed = DrawJobIcon("Unit Frames", "Our own party and alliance frames", icons.Units, job, JobIcons.Framed);
+        changed |= DrawJobIcon("Job 1", With("Search Info", JobIcons.Plain), icons.Plain, job, JobIcons.Plain);
+        changed |= DrawJobIcon("Job 2", With("", JobIcons.Framed), icons.Framed, job, JobIcons.Framed);
+        changed |= DrawJobIcon("Job 3", With("Nameplates", JobIcons.Nameplate), icons.Nameplate, job, JobIcons.Nameplate);
+        changed |= DrawJobIcon("Job 4", With("Gearsets on hotbars and cross hotbars", JobIcons.Gearset), icons.Gearset, job, JobIcons.Gearset);
+        if (character == 0)
+            ImGui.TextDisabled("Open Classes/Jobs in the Character window once to see here which set it uses.");
+        ImGui.TextDisabled("Other game windows keep the game's icons until they are added.");
         return changed;
     }
 
-    private bool DrawJobIcon(string name, string where, JobIconLook look, uint job, uint oldIcons, JobIconStyle style)
+    private bool DrawJobIcon(string name, string where, JobIconLook look, uint job, uint oldIcons)
     {
         using var id = ImRaii.PushId(name);
         var scale = ImGuiHelpers.GlobalScale;
@@ -38,9 +52,8 @@ public partial class MainWindow
 
         ImGui.SetCursorPosY(middle);
         var changed = Checkbox(name, () => look.Enabled, v => look.Enabled = v);
-        Tip(where);
 
-        ImGui.SameLine(left + 80 * scale);
+        ImGui.SameLine(left + 115 * scale);
         ImGui.SetCursorPosY(top);
         if (Plugin.TextureProvider.TryGetFromGameIcon(new GameIconLookup(oldIcons + job), out var old))
             ImGui.Image(old.GetWrapOrEmpty().Handle, new Vector2(side));
@@ -50,15 +63,29 @@ public partial class MainWindow
         ImGui.SetCursorPosY(middle);
         ImGui.AlignTextToFramePadding();
         ImGui.Text(">");
-        ImGui.SameLine();
-        ImGui.SetCursorPosY(top);
-        if (plugin.JobIcons.Get(new JobPicture(job, style, side, side, style == JobIconStyle.Sign ? 0 : 1, look.ColorOf(job))) is { } picture)
-            ImGui.Image(picture.Handle, new Vector2(side));
-        else
-            ImGui.Dummy(new Vector2(side));
 
         using (ImRaii.Disabled(!look.Enabled))
         {
+            foreach (var (style, tip) in JobIconStyles)
+            {
+                ImGui.SameLine();
+                ImGui.SetCursorPosY(middle);
+                var pick = ImGui.RadioButton($"##{style}", look.Style == style);
+                var over = ImGui.IsItemHovered();
+                ImGui.SameLine(0, ImGui.GetStyle().ItemInnerSpacing.X);
+                ImGui.SetCursorPosY(top);
+                if (plugin.JobIcons.Get(look.CopyWith(style).PictureOf(job, side, side)) is { } picture)
+                    ImGui.Image(picture.Handle, new Vector2(side));
+                else
+                    ImGui.Dummy(new Vector2(side));
+                pick |= look.Enabled && ImGui.IsItemClicked();
+                if (over || ImGui.IsItemHovered())
+                    ImGui.SetTooltip(tip);
+                if (!pick || look.Style == style)
+                    continue;
+                look.Style = style;
+                changed = true;
+            }
             ImGui.SameLine();
             ImGui.SetCursorPosY(middle);
             var mode = (int)look.ColorMode;
@@ -74,13 +101,10 @@ public partial class MainWindow
                 ImGui.SetCursorPosY(middle);
                 changed |= Color("##custom", () => look.Color, v => look.Color = v);
             }
-            ImGui.SameLine();
-            ImGui.SetCursorPosY(middle);
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextDisabled(where);
         }
-        ImGui.SetCursorPosY(top + side + ImGui.GetStyle().ItemSpacing.Y * 2);
-        ImGui.Dummy(Vector2.Zero);
+        ImGui.SetCursorPosY(top + side + ImGui.GetStyle().ItemSpacing.Y);
+        ImGui.TextDisabled(where.Length > 0 ? $"Seen in: {where}" : "Seen in: nothing we replace yet");
+        ImGui.Spacing();
         return changed;
     }
 }

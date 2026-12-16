@@ -334,6 +334,7 @@ public class Configuration : IPluginConfiguration
         // Friendly NPCs have no HP, level or title: text only, their tab has neither choice.
         NameplateFriendlyNpc.Mode = NameplateMode.TextOnly;
         NameplateFriendlyNpc.TextOnly.ShowTitle = false;
+        moved |= ReskinIcons.MakeSets();
         if (moved)
             Save();
 
