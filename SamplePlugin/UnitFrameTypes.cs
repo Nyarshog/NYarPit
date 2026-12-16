@@ -223,6 +223,9 @@ public class GroupFrame : UnitFrame
     public int EnmityBorder { get; set; } = 1;   // black, pixels
     public int EnmityRounding { get; set; } = 0; // %: 0 = square, 100 = a circle
 
+    // Enemy list only: their debuffs, the same options as on nameplates.
+    public NameplateDebuffs Debuffs { get; set; } = new() { Anchor = DebuffAnchor.Left, Growth = DebuffGrowth.Left };
+
     private bool IsColumn => Direction is GroupDirection.Down or GroupDirection.Up;
     private int Sign => Direction is GroupDirection.Up or GroupDirection.Left ? -1 : 1;
 
@@ -246,6 +249,20 @@ public class GroupFrame : UnitFrame
         => IsColumn
             ? new Vector2(line * (Width + LineGap), index * Sign * (Height + Gap))
             : new Vector2(index * Sign * (Width + Gap), line * (Height + LineGap));
+
+    // What the debuffs go around: the frame, and the enmity sign if that is beside it.
+    public (Vector2 Min, Vector2 Max) DebuffRoom(Vector2 size)
+    {
+        var (min, max) = (Vector2.Zero, size);
+        if (!EnmityIcon.Show)
+            return (min, max);
+        var sign = EnmityIcon.PlaceOn(size).X;
+        if (EnmityIcon.Place == UnitIconPlace.OutsideLeft && Debuffs.Anchor == DebuffAnchor.Left)
+            min.X = MathF.Min(min.X, sign);
+        if (EnmityIcon.Place == UnitIconPlace.OutsideRight && Debuffs.Anchor == DebuffAnchor.Right)
+            max.X = MathF.Max(max.X, sign + EnmityIcon.Size);
+        return (min, max);
+    }
 
     // A whole block of so many lines: its top left corner (from the first frame's), and its size.
     public (Vector2 Corner, Vector2 Size) BoxOf(int lines, int perLine)

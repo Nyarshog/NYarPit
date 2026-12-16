@@ -136,6 +136,12 @@ public partial class MainWindow
                 ImGui.TextDisabled("From the least enmity (Low) to attacking you (You).");
                 return c;
             });
+        if (group != null && kind == UnitKind.Enemies)
+            changed |= ElementFold("Debuffs", () => group.Debuffs.Show, v => group.Debuffs.Show = v, () =>
+            {
+                ImGui.TextDisabled("\"Show test enemies\" above shows test debuffs too.");
+                return DrawDebuffOptions(group.Debuffs, false);
+            });
         if (group == null || kind == UnitKind.Enemies)
             changed |= ElementFold("Castbar", () => frame.ActiveCastbar.Show, v => frame.ActiveCastbar.Show = v, () =>
         {

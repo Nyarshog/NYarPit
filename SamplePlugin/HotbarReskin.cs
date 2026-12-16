@@ -374,12 +374,11 @@ public sealed unsafe class HotbarReskin : IDisposable
         }
         if (shared != 0)
         {
-            var part = icon->PartsList->Parts[icon->PartId];
-            // The same part of it as the game shows, in its own pixels.
-            var unit = new Vector2(part.Width, part.Height) / IconSide;
-            cut = (new Vector2(part.U, part.V) + cut.Corner * unit, cut.Size * unit);
             if (!Share(entry.Icon, (Texture*)shared))
                 return false;
+            // The game stretches the whole picture over the button, whatever its size (Wrath Combo: 197 to 500 pixels).
+            var unit = new Vector2(((Texture*)shared)->ActualWidth, ((Texture*)shared)->ActualHeight) / IconSide;
+            cut = (cut.Corner * unit, cut.Size * unit);
         }
         else if (entry.IconShown != shown)
         {

@@ -50,7 +50,13 @@ public sealed class DebuffSlot
     }
 }
 
-// Draws aura icons with our own pieces. Shared by the debuffs on nameplates and the Trackers tab, so they look the same.
+// The icons of one list. Square: which kind of pieces they are.
+public sealed class DebuffList : System.Collections.Generic.List<DebuffSlot>
+{
+    public bool Square;
+}
+
+// Draws aura icons with our own pieces. Shared by the debuffs on nameplates, those on the enemy list and the Trackers tab, so they look the same.
 public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
 {
     private static readonly Vector4 White = new(1f, 1f, 1f, 1f), Black = new(0f, 0f, 0f, 1f);
@@ -98,6 +104,86 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
             _ => (size.Y - height) / 2f,
         };
         texts.Update(node, Place(c, k, icon.X + x + moveX, icon.Y + y + moveY), new Vector2(Box, height), k, alignment, text, textSize, font, bold, White, Black);
+    }
+
+    // A row or column of debuffs around the box from min to max. middle: its middle from left to right. corner: something that is on
+    // a whole pixel. c and k: the middle and scale of a nameplate (none: zero and 1). New pieces go to target, as many as needed.
+    public void LayoutList(DebuffList slots, System.Collections.Generic.List<ShownDebuff> shown, NameplateDebuffs style, bool markDispellable, Vector2 min, Vector2 max, float middle, Vector2 corner, Vector2 c, float k, AtkResNode* target, NodePosition where)
+    {
+        // Switched between the game's icons and our squares: start over with the other kind of pieces.
+        if (slots.Count > 0 && slots.Square != style.Square)
+        {
+            foreach (var old in slots)
+                old.DisposeAll();
+            slots.Clear();
+        }
+        slots.Square = style.Square;
+
+        var count = shown.Count;
+        while (slots.Count < count && target != null)
+            slots.Add(NewSlot(target, where, style.Square));
+
+        var size = new Vector2(style.Square ? style.Size : MathF.Round(style.Size * 0.75f), style.Size);
+        // Time above or below the icon: each debuff takes that much more room.
+        var timeHeight = TextHeight(style.TimeSize);
+        var above = style.ShowTime && style.TimeAnchor == DebuffTextAnchor.Above ? timeHeight : 0f;
+        var below = style.ShowTime && style.TimeAnchor == DebuffTextAnchor.Below ? timeHeight : 0f;
+        var (start, step) = PlacesAround(min, max, middle, corner, style, new Vector2(size.X, size.Y + above + below), count);
+        for (var i = 0; i < slots.Count; i++)
+        {
+            var slot = slots[i];
+            if (i >= count)
+            {
+                slot.Hide();
+                continue;
+            }
+
+            var debuff = shown[i];
+            var at = start + i * step + new Vector2(0f, above);
+            if (style.Square)
+                LayoutSquare(slot, debuff, c, k, at.X, at.Y, style, markDispellable);
+            else
+                NameplateBars.UpdateIcon(slot.Icon!, (int)debuff.IconId, Place(c, k, at.X, at.Y), size, k);
+
+            var time = style.ShowTime ? DebuffReader.TimeText(debuff.SecondsLeft) : "";
+            IconText(slot.Time, time, c, k, at, size, style.TimeAnchor, style.TimeX, style.TimeY, style.TimeSize, style.TimeFont, style.TimeBold);
+        }
+    }
+
+    // Top left corner of the first debuff, and the way to the next one (on nameplates: before the size correction).
+    public static (Vector2 Start, Vector2 Step) PlacesAround(Vector2 min, Vector2 max, float middle, Vector2 corner, NameplateDebuffs style, Vector2 cell, int count)
+    {
+        var step = style.Growth switch
+        {
+            DebuffGrowth.Left => new Vector2(-cell.X - style.Gap, 0f),
+            DebuffGrowth.Up => new Vector2(0f, -cell.Y - style.Gap),
+            DebuffGrowth.Down or DebuffGrowth.CenteredColumn => new Vector2(0f, cell.Y + style.Gap),
+            _ => new Vector2(cell.X + style.Gap, 0f),
+        };
+
+        // What is lined up with the anchor: the whole row or column when centered, else only the first debuff.
+        var block = cell;
+        if (style.Growth is DebuffGrowth.CenteredRow or DebuffGrowth.CenteredColumn && count > 1)
+            block += (count - 1) * step;
+
+        const float Away = NameplateStyle.BaseIconGap;
+        var x = style.Anchor switch
+        {
+            DebuffAnchor.TopLeft or DebuffAnchor.BottomLeft => min.X,
+            DebuffAnchor.TopRight or DebuffAnchor.BottomRight => max.X - block.X,
+            DebuffAnchor.Left => min.X - Away - block.X,
+            DebuffAnchor.Right => max.X + Away,
+            _ => middle - block.X / 2f,
+        };
+        var y = style.Anchor switch
+        {
+            DebuffAnchor.Left or DebuffAnchor.Right => (min.Y + max.Y) / 2f - block.Y / 2f,
+            DebuffAnchor.Bottom or DebuffAnchor.BottomLeft or DebuffAnchor.BottomRight => max.Y + Away,
+            _ => min.Y - Away - block.Y,
+        };
+
+        // Whole steps from the corner, so every edge falls on a whole pixel.
+        return (new Vector2(MathF.Round(x + style.X - corner.X) + corner.X, MathF.Round(y + style.Y - corner.Y) + corner.Y), step);
     }
 
     // swipe, text: other holders for those pieces (Trackers: layers in any order). None = all in target.

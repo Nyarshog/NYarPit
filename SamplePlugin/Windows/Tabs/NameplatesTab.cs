@@ -189,19 +189,24 @@ public partial class MainWindow
 
     private bool DrawDebuffs(NameplateType type, NameplateDebuffs debuffs)
     {
-        var scale = ImGuiHelpers.GlobalScale;
-
         // Not a setting: off again after a reload.
         var tests = plugin.NameplateBars.TestDebuffs;
         Checkbox("Show test debuffs", () => tests.Contains(type), v => { if (v) tests.Add(type); else tests.Remove(type); });
         ImGui.SameLine();
         ImGui.TextDisabled("(on every nameplate of this tab, as many as \"Most shown\")");
 
+        return DrawDebuffOptions(debuffs, type is not (NameplateType.HostileNpc or NameplateType.HostilePlayer));
+    }
+
+    // Also used by the enemy list (Unit Frames).
+    private bool DrawDebuffOptions(NameplateDebuffs debuffs, bool canMark)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
         var changed = Checkbox("Only mine", () => debuffs.OnlyMine, v => debuffs.OnlyMine = v);
         ImGui.SameLine();
         ImGui.TextDisabled("(off = from anyone)");
         changed |= SliderInt("Most shown", () => debuffs.Max, v => debuffs.Max = Math.Clamp(v, 1, 20), 1, 20, scale);
-        changed |= DrawAuraLook(debuffs, type is not (NameplateType.HostileNpc or NameplateType.HostilePlayer), 64, () =>
+        changed |= DrawAuraLook(debuffs, canMark, 64, () =>
         {
             var c = Dropdown("Anchor", DebuffAnchorNames, () => debuffs.Anchor, v => debuffs.Anchor = v, scale);
             c |= Dropdown("Grow direction", DebuffGrowthNames, () => debuffs.Growth, v => debuffs.Growth = v, scale);

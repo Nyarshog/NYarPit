@@ -126,11 +126,10 @@ public unsafe class NameplateBars : IDisposable
         // Friendly NPCs: what they do (shop, repairs...). Players: their online status (busy, away...).
         public OwnIcon? Service;
         // Debuffs: made as needed, then kept for the next ones.
-        public readonly List<DebuffSlot> Debuffs = [];
+        public readonly DebuffList Debuffs = new();
         public readonly List<ShownDebuff> ShownDebuffs = [];
         public ulong DebuffsOf;
         public long DebuffsReadAt;
-        public bool SquareDebuffs;
         public CastPieces? Cast;
         // Around the targeted or hovered nameplate; made when first needed.
         public CornerPieces? Corners;
@@ -517,7 +516,7 @@ public unsafe class NameplateBars : IDisposable
     public static void UpdateIcon(OwnIcon node, int iconId, Vector2 position, float size, float k)
         => UpdateIcon(node, iconId, position, new Vector2(size, size), k);
 
-    private static void UpdateIcon(OwnIcon node, int iconId, Vector2 position, Vector2 size, float k)
+    public static void UpdateIcon(OwnIcon node, int iconId, Vector2 position, Vector2 size, float k)
     {
         if (iconId <= 0)
         {
@@ -559,88 +558,11 @@ public unsafe class NameplateBars : IDisposable
             bar.DebuffsReadAt = Environment.TickCount64;
         }
 
-        // Switched between the game's icons and our squares: start over with the other kind of pieces.
-        if (bar.Debuffs.Count > 0 && bar.SquareDebuffs != style.Square)
-        {
-            foreach (var old in bar.Debuffs)
-                old.DisposeAll();
-            bar.Debuffs.Clear();
-        }
-        bar.SquareDebuffs = style.Square;
-
-        var count = bar.ShownDebuffs.Count;
         var root = plate->RootComponentNode;
-        while (bar.Debuffs.Count < count && root != null)
-            bar.Debuffs.Add(AuraIcons.NewSlot(root->Component->UldManager.RootNode, NodePosition.AfterAllSiblings, style.Square));
-
-        var k = bar.K;
-        var size = new Vector2(style.Square ? style.Size : MathF.Round(style.Size * 0.75f), style.Size);
-
-        // Time above or below the icon: each debuff takes that much more room.
-        var timeHeight = AuraIcons.TextHeight(style.TimeSize);
-        var above = style.ShowTime && style.TimeAnchor == DebuffTextAnchor.Above ? timeHeight : 0f;
-        var below = style.ShowTime && style.TimeAnchor == DebuffTextAnchor.Below ? timeHeight : 0f;
-        var cell = new Vector2(size.X, size.Y + above + below);
         // Enemies: my own damage effects (Dia, Higanbana) are marked as dispellable too, which means nothing there.
         var hostile = kind is NameplateType.HostileNpc or NameplateType.HostilePlayer;
-        var (start, step) = DebuffPlaces(bar, style, cell, count);
-        for (var i = 0; i < bar.Debuffs.Count; i++)
-        {
-            var slot = bar.Debuffs[i];
-            if (i >= count)
-            {
-                slot.Hide();
-                continue;
-            }
-
-            var debuff = bar.ShownDebuffs[i];
-            var at = start + i * step + new Vector2(0f, above);
-            if (style.Square)
-                auraIcons.LayoutSquare(slot, debuff, bar.Center, k, at.X, at.Y, style, !hostile);
-            else
-                UpdateIcon(slot.Icon!, (int)debuff.IconId, Place(bar.Center, k, at.X, at.Y), size, k);
-
-            var time = style.ShowTime ? DebuffReader.TimeText(debuff.SecondsLeft) : "";
-            auraIcons.IconText(slot.Time, time, bar.Center, k, at, size, style.TimeAnchor, style.TimeX, style.TimeY, style.TimeSize, style.TimeFont, style.TimeBold);
-        }
-    }
-
-    // Top left corner of the first debuff, and the way to the next one (from the center, before the size correction).
-    private static (Vector2 Start, Vector2 Step) DebuffPlaces(PlateBar bar, NameplateDebuffs style, Vector2 cell, int count)
-    {
-        var step = style.Growth switch
-        {
-            DebuffGrowth.Left => new Vector2(-cell.X - style.Gap, 0f),
-            DebuffGrowth.Up => new Vector2(0f, -cell.Y - style.Gap),
-            DebuffGrowth.Down or DebuffGrowth.CenteredColumn => new Vector2(0f, cell.Y + style.Gap),
-            _ => new Vector2(cell.X + style.Gap, 0f),
-        };
-
-        // What is lined up with the anchor: the whole row or column when centered, else only the first debuff.
-        var block = cell;
-        if (style.Growth is DebuffGrowth.CenteredRow or DebuffGrowth.CenteredColumn && count > 1)
-            block += (count - 1) * step;
-
-        const float Away = NameplateStyle.BaseIconGap;
-        var min = bar.ZoneOffset - bar.ZoneSize / 2f;
-        var max = bar.ZoneOffset + bar.ZoneSize / 2f;
-        var x = style.Anchor switch
-        {
-            DebuffAnchor.TopLeft or DebuffAnchor.BottomLeft => min.X,
-            DebuffAnchor.TopRight or DebuffAnchor.BottomRight => max.X - block.X,
-            DebuffAnchor.Left => min.X - Away - block.X,
-            DebuffAnchor.Right => max.X + Away,
-            _ => -block.X / 2f,
-        };
-        var y = style.Anchor switch
-        {
-            DebuffAnchor.Left or DebuffAnchor.Right => bar.ZoneOffset.Y - block.Y / 2f,
-            DebuffAnchor.Bottom or DebuffAnchor.BottomLeft or DebuffAnchor.BottomRight => max.Y + Away,
-            _ => min.Y - Away - block.Y,
-        };
-
-        // Whole steps from the bar's corner, so every edge falls on a whole pixel (see FixDrawnSize).
-        return (new Vector2(MathF.Round(x + style.X - bar.Corner.X) + bar.Corner.X, MathF.Round(y + style.Y - bar.Corner.Y) + bar.Corner.Y), step);
+        auraIcons.LayoutList(bar.Debuffs, bar.ShownDebuffs, style, !hostile, bar.ZoneOffset - bar.ZoneSize / 2f, bar.ZoneOffset + bar.ZoneSize / 2f, 0f, bar.Corner, bar.Center, bar.K,
+            root == null ? null : root->Component->UldManager.RootNode, NodePosition.AfterAllSiblings);
     }
 
     // Castbar: like the healthbar, centered right under everything else (the click zone).

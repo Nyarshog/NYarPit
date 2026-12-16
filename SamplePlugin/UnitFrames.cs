@@ -32,6 +32,7 @@ public sealed unsafe class UnitFrames : IDisposable
     private const int PicturesPerFrame = 4;
     private const int NewPerFrame = 4;
     private const float FarAwayAlpha = 0.4f;
+    private const int DebuffsReadEveryMs = 100;
     private const int LetterSlot = 10_000; // + the block: a piece of its own, not a member
     private const uint FirstJobIcon = 62100; // + the job's row (checked for all 23 jobs, 2026-12-15)
     private static readonly UnitKind[] Groups = [UnitKind.Party, UnitKind.Alliance, UnitKind.Enemies];
@@ -52,13 +53,18 @@ public sealed unsafe class UnitFrames : IDisposable
         public OwnPiece? Job; // our own job icon, right in front of Icon
         public JobPicture? JobShown;
         public readonly List<OwnText> Texts = [];
+        public readonly DebuffList Debuffs = [];
+        public readonly List<ShownDebuff> ShownDebuffs = [];
+        public uint DebuffsOf;
+        public long DebuffsReadAt;
 
         public IEnumerable<OwnPiece> Pieces => new[] { Border, HealthBack, Health, ManaBack, Mana, Enmity }.OfType<OwnPiece>();
-        public bool AnyGone => Pieces.Any(p => p.Gone) || Texts.Exists(t => t.AnyGone) || Castbar is { AnyGone: true } || Icon is { Gone: true } || Job is { Gone: true };
+        public bool AnyGone => Pieces.Any(p => p.Gone) || Texts.Exists(t => t.AnyGone) || Debuffs.Exists(d => d.AnyGone) || Castbar is { AnyGone: true } || Icon is { Gone: true } || Job is { Gone: true };
     }
 
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();
+    private readonly AuraIcons auraIcons;
     private readonly HashSet<string> loggedErrors = [];
     private readonly Dictionary<(UnitKind Kind, int Slot), Entry> entries = [];
     private readonly HashSet<UnitKind> broken = [];
@@ -111,6 +117,7 @@ public sealed unsafe class UnitFrames : IDisposable
     public UnitFrames(Plugin plugin)
     {
         this.plugin = plugin;
+        auraIcons = new AuraIcons(texts);
         // Registered before KamiToolKit's own listeners (made later), so our pieces are gone before the windows are.
         foreach (var name in WindowNames)
             Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, name, OnWindowsClosing);
@@ -123,6 +130,7 @@ public sealed unsafe class UnitFrames : IDisposable
         Plugin.Framework.Update -= OnUpdate;
         Plugin.AddonLifecycle.UnregisterListener(OnWindowsClosing);
         RemoveAll();
+        auraIcons.Dispose();
         texts.Dispose();
     }
 
@@ -408,6 +416,8 @@ public sealed unsafe class UnitFrames : IDisposable
         if (group != null)
             ShowJob(entry, group.JobIcon.Show ? values.Job : 0, group.JobIcon.PlaceOn(size), group.JobIcon.Size);
         LayoutTexts(entry, frame, values, places.Health);
+        if (key.Kind == UnitKind.Enemies && group != null)
+            LayoutDebuffs(entry, group, size, near);
 
         if (cast is not { } casting || !frame.ActiveCastbar.Show)
         {
@@ -420,6 +430,33 @@ public sealed unsafe class UnitFrames : IDisposable
             entry.Castbar.Attach((AtkResNode*)entry.Node.Node);
         }
         entry.Castbar.Layout(casting, frame.ActiveCastbar, UnitCastbar.PlaceOf(frame, fromMiddle), frame.ShadePercent, texts);
+    }
+
+    // Enemy list: around the frame. Made-up enemies (no ID) have made-up debuffs.
+    private void LayoutDebuffs(Entry entry, GroupFrame group, Vector2 size, bool near)
+    {
+        var style = group.Debuffs;
+        var now = Environment.TickCount64;
+        if (!style.Show || !near)
+        {
+            entry.ShownDebuffs.Clear();
+            entry.DebuffsReadAt = 0;
+        }
+        else if (entry.DebuffsOf != entry.EntityId || now - entry.DebuffsReadAt >= DebuffsReadEveryMs)
+        {
+            // At once when the frame shows another enemy.
+            entry.DebuffsOf = entry.EntityId;
+            entry.DebuffsReadAt = now;
+            if (entry.EntityId == 0)
+                DebuffReader.ReadTest(style.Max, entry.ShownDebuffs);
+            else if (Plugin.ObjectTable.SearchByEntityId(entry.EntityId) is IBattleChara fighter)
+                DebuffReader.Read(fighter, style.OnlyMine, style.Max, entry.ShownDebuffs);
+            else
+                entry.ShownDebuffs.Clear();
+        }
+
+        var (min, max) = group.DebuffRoom(size);
+        auraIcons.LayoutList(entry.Debuffs, entry.ShownDebuffs, style, false, min, max, size.X / 2f, Vector2.Zero, Vector2.Zero, 1f, (AtkResNode*)entry.Node.Node, NodePosition.AsLastChild);
     }
 
     // Only what the player does with the mouse: the same as clicking a name in the game's party list.
@@ -596,6 +633,9 @@ public sealed unsafe class UnitFrames : IDisposable
         // Nothing of this one may show for a moment on the next one.
         foreach (var text in entry.Texts)
             text.Hide();
+        foreach (var debuff in entry.Debuffs)
+            debuff.Hide();
+        entry.DebuffsReadAt = 0;
         entry.Castbar?.Hide();
     }
 
@@ -620,6 +660,8 @@ public sealed unsafe class UnitFrames : IDisposable
         {
             // Front to back: our pieces first, then what holds them.
             entry.Castbar?.DisposeAll();
+            foreach (var debuff in entry.Debuffs)
+                debuff.DisposeAll();
             foreach (var text in entry.Texts)
                 text.DisposeAll();
             if (entry.Job is { Gone: false })
