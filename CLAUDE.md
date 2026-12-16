@@ -366,6 +366,14 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
 - All windows are found in `AllLoadedUnitsList` each frame, visible ones only. Listeners are added per window name the first time one is seen. Writes ONLY `Alpha_2` of the replaced pieces. ASSUMED: the golden frame is visible only on the window in use.
 - `Skip` = windows that keep the game's look (ticked in the tab). The X settings were copied once from the bags (`MakeWindows`, flag `ReskinWindowsMade`).
 
+## Chat (2026-12-16, NOT yet verified in game)
+- Reskin > Chat, `ChatSkin.cs`, settings `ReskinChat` (`ChatLook`), UI `Windows\Tabs\ChatTab.cs`. Boxes side by side that share one line: messages; channel button, channel, prompt; tabs, buttons, and a panel for the rest of the width. All in our font except the messages and what you type.
+- Windows `ChatLog` (prompt, tabs, buttons; `AddonChatLog` names its parts) and `ChatLogPanel_0` to `_3` (the messages of one tab; its group #3 = title and X, ASSUMED visible only when the tab is taken out as its own window). Parts from the `.uld` files, not seen in game: the first time, all pieces are written to the log ("ChatSkin pieces", "ChatSkin panel pieces").
+- Our pieces are in two holders right in front of the game's background (`BackgroundNode` / #5 of the panel), never inside the tabs, which the game may make again.
+- New write (the owner asked for the channel in front of the prompt): X and width of the prompt, with the width of its text and click zone, in PreUpdate. Always worked out from the chat's width (the window's root; `ControlsCollisionNode` is only as wide as tabs and buttons), so resizing cannot add up; put back when off and in Dispose. NOT known: if a long text still scrolls right.
+- Channel = `RaptureShellModule.ChatType` (numbers from the plugin Chat 2), color = game option `ColorParty` etc. (0xRRGGBB).
+- Signs of the buttons: lifted from `CircleButtons_hr1.tex` (`LiftSign`), checked outside the game.
+
 ## Meter (2026-12-16, works in game and committed by the owner, combat timer too)
 - Main tab after Reskin, module switch `MeterEnabled`, settings `Meter` (`MeterLook`; own tick in Profiles). Meant to replace the plugin NativeMeters (which keeps the game's window frame pictures in use). Not based on its code (AGPL).
 - `MeterReader.cs`: two read-only HOOKS, only while the module is on: `ActionEffectHandler.Receive` (what an action did to each target) and `PacketDispatcher.HandleActorControlPacket`, 0x604 healing and 0x605 damage over time (first value = status, second = amount, third = who; places read in the program file).

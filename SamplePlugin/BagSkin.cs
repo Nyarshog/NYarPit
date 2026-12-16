@@ -554,7 +554,7 @@ public sealed unsafe class BagSkin : IDisposable
     }
 
     // Nothing for what we do not show: icons inside the text, or several lines.
-    private static string WordsOf(byte[] raw)
+    public static string WordsOf(byte[] raw)
     {
         if (raw.Length == 0)
             return "";
@@ -584,7 +584,7 @@ public sealed unsafe class BagSkin : IDisposable
             }
             else
             {
-                HideGamePieces(&addon->UldManager, window, 0);
+                HideGamePieces(&addon->UldManager, window.Replaced, window.Hidden, 0);
                 window.Hidden.IntersectWith(window.Replaced); // forget those that no longer exist
             }
             BagSpeedTest.Stop("bag texts and buttons, hide the game's", started);
@@ -602,7 +602,7 @@ public sealed unsafe class BagSkin : IDisposable
         {
             var addon = window.Hidden.Count == 0 ? null : BagWindows.Window(name);
             if (addon != null)
-                HideGamePieces(&addon->UldManager, window, 0);
+                HideGamePieces(&addon->UldManager, window.Replaced, window.Hidden, 0);
         }
         catch (Exception ex)
         {
@@ -612,26 +612,26 @@ public sealed unsafe class BagSkin : IDisposable
     }
 
     // Looks through the window every time: only pieces that are really there are ever written to.
-    private static void HideGamePieces(AtkUldManager* manager, WindowState window, int depth)
+    public static void HideGamePieces(AtkUldManager* manager, HashSet<nint> replaced, HashSet<nint> hidden, int depth)
     {
         for (var i = 0; i < manager->NodeListCount; i++)
         {
             var node = manager->NodeList[i];
             if (node == null || node->NodeId >= MostNodeId)
                 continue;
-            if (window.Replaced.Contains((nint)node))
+            if (replaced.Contains((nint)node))
             {
-                window.Hidden.Add((nint)node);
+                hidden.Add((nint)node);
                 node->Alpha_2 = 0;
             }
-            else if (window.Hidden.Remove((nint)node) && node->Alpha_2 == 0)
+            else if (hidden.Remove((nint)node) && node->Alpha_2 == 0)
             {
                 var around = node->ParentNode == null ? 255 : node->ParentNode->Alpha_2;
                 node->Alpha_2 = (byte)(node->Color.A * around / 255);
             }
             var part = NodeLab.ComponentOf(node);
             if (part != null && depth < 4)
-                HideGamePieces(&part->UldManager, window, depth + 1);
+                HideGamePieces(&part->UldManager, replaced, hidden, depth + 1);
         }
     }
 
