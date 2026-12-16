@@ -366,7 +366,11 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
 - All windows are found in `AllLoadedUnitsList` each frame, visible ones only. Listeners are added per window name the first time one is seen. Writes ONLY `Alpha_2` of the replaced pieces. ASSUMED: the golden frame is visible only on the window in use.
 - `Skip` = windows that keep the game's look (ticked in the tab). The X settings were copied once from the bags (`MakeWindows`, flag `ReskinWindowsMade`).
 
-## Chat (2026-12-16, NOT yet verified in game)
+## Main Menu (2026-12-16, NOT yet verified in game)
+- Reskin > Main Menu, `MenuSkin.cs`, settings `ReskinMainMenu` (`MenuLook`), UI `Windows\Tabs\MainMenuTab.cs`. Window `_MainCommand` (`MainCommand.uld`): buttons #2 to #8 (picture #5, green "something new" dot #3), shadows #9 to #15. Boxes share a line like the chat's, or have a gap.
+- `MenuSigns.cs`: seven flat signs of our own, drawn after the game's shapes (its golden pictures are too shiny to lift a sign from).
+
+## Chat (2026-12-16, works in game and committed by the owner)
 - Reskin > Chat, `ChatSkin.cs`, settings `ReskinChat` (`ChatLook`), UI `Windows\Tabs\ChatTab.cs`. Boxes side by side that share one line: messages; channel button, channel, prompt; tabs, buttons, and a panel for the rest of the width. All in our font except the messages and what you type.
 - Windows `ChatLog` (prompt, tabs, buttons; `AddonChatLog` names its parts) and `ChatLogPanel_0` to `_3` (the messages of one tab; its group #3 = title and X, ASSUMED visible only when the tab is taken out as its own window). Parts from the `.uld` files, not seen in game: the first time, all pieces are written to the log ("ChatSkin pieces", "ChatSkin panel pieces").
 - Our pieces are in two holders right in front of the game's background (`BackgroundNode` / #5 of the panel), never inside the tabs, which the game may make again.

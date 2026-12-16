@@ -199,6 +199,7 @@ public class Configuration : IPluginConfiguration
     public WindowLook ReskinWindows { get; set; } = new();
     public bool ReskinWindowsMade { get; set; } = false;
     public ChatLook ReskinChat { get; set; } = new();
+    public MenuLook ReskinMainMenu { get; set; } = new();
     public IconSkins ReskinIcons { get; set; } = new();
     // Position and size of hotbars 1 to 10 (HotbarLayout).
     public HotbarPlace[] ReskinHotbarPlaces { get; set; } = NewHotbarPlaces();

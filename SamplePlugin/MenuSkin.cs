@@ -1,0 +1,297 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Dalamud.Game.Addon.Lifecycle;
+using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
+using Dalamud.Interface.Textures;
+using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Component.GUI;
+using KamiToolKit.Core.Enums;
+using static SamplePlugin.OwnPieces;
+
+namespace SamplePlugin;
+
+// Reskin > Main Menu. Border and gap in screen pixels.
+[Serializable]
+public class MenuLook
+{
+    public bool Enabled { get; set; } = true;
+    public int Border { get; set; } = 1;
+    public int Gap { get; set; } = 0; // 0: side by side, sharing a line like the chat's boxes
+    public int SignPercent { get; set; } = 68; // of a button
+    public Vector4 BackColor { get; set; } = new(0.12f, 0.12f, 0.12f, 1f);
+    public Vector4 HoverColor { get; set; } = new(0.25f, 0.25f, 0.25f, 1f);
+    public Vector4 LineColor { get; set; } = new(0f, 0f, 0f, 1f);
+    public Vector4 SignColor { get; set; } = new(0.88f, 0.88f, 0.88f, 1f);
+    public Vector4 NewColor { get; set; } = new(0.4f, 1f, 0.4f, 1f); // the game's green dot
+}
+
+// The seven buttons of the main menu (window "_MainCommand", MainCommand.uld): our box and sign on each.
+//
+// A button (#2 to #8) has its picture in #5 and the green dot for something new in #3 (inside #2); #9 to #15 are the shadows.
+// Our pieces are in a holder right in front of the last shadow, so behind the buttons themselves, which still get the clicks.
+// What it writes to game pieces: ONLY Alpha_2 (what is really drawn) of those that ours replace, like BagSkin.
+public sealed unsafe class MenuSkin : IDisposable
+{
+    private const string Window = "_MainCommand";
+    private const uint FirstButton = 2, FirstShadow = 9, LastShadow = 15;
+
+    private readonly record struct BoxLook(int W, int H, int Border, Vector4 Back, Vector4 Line);
+
+    private sealed class Entry
+    {
+        public OwnPiece? Box, Sign, Dot;
+        public BoxLook? BoxShown;
+        public (int Picture, int Side, Vector4 Color)? SignShown;
+
+        public OwnPiece?[] All => [Box, Sign, Dot];
+    }
+
+    private readonly Plugin plugin;
+    private readonly Entry[] entries = [new(), new(), new(), new(), new(), new(), new()];
+    private readonly HashSet<nint> replaced = [], hidden = [];
+    private readonly HashSet<string> loggedErrors = [];
+    private OwnHolder? holder;
+
+    public MenuSkin(Plugin plugin)
+    {
+        this.plugin = plugin;
+        Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, Window, OnWindow);
+        Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, Window, OnWindow);
+        Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, Window, OnClosing);
+        Plugin.Framework.Update += OnUpdate;
+    }
+
+    // Must run on the game's main thread, before KamiToolKit shuts down (Plugin.Dispose takes care of that).
+    public void Dispose()
+    {
+        Plugin.Framework.Update -= OnUpdate;
+        Plugin.AddonLifecycle.UnregisterListener(OnWindow);
+        Plugin.AddonLifecycle.UnregisterListener(OnClosing);
+        PutBack();
+    }
+
+    private static AtkUnitBase* Addon() => (AtkUnitBase*)Plugin.GameGui.GetAddonByName(Window).Address;
+
+    private void OnUpdate(IFramework framework)
+    {
+        var look = plugin.Configuration.ReskinMainMenu;
+        if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
+        {
+            if (holder != null || hidden.Count > 0)
+                PutBack();
+            return;
+        }
+        var addon = Addon();
+        if (addon == null)
+        {
+            Remove();
+            return;
+        }
+        if (!addon->IsVisible || !addon->IsReady)
+            return;
+        replaced.Clear();
+        try
+        {
+            if (holder is { Gone: true } || Array.Exists(entries, e => Array.Exists(e.All, p => p is { Gone: true })))
+                Remove();
+            Update(addon, look);
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "MenuSkin failed.");
+            replaced.Clear();
+            Remove();
+        }
+        hidden.UnionWith(replaced);
+    }
+
+    private void Update(AtkUnitBase* addon, MenuLook look)
+    {
+        var last = NodeLab.FindNode(&addon->UldManager, LastShadow);
+        var parent = last == null ? null : last->ParentNode;
+        if (parent == null)
+            return;
+        var scale = new Vector2(parent->Transform.M11, parent->Transform.M22);
+        if (!(scale.X > 0.1f && scale.X < 20f && scale.Y > 0.1f && scale.Y < 20f))
+            return;
+        var screen = new Vector2(parent->ScreenX, parent->ScreenY);
+        if (holder == null)
+        {
+            holder = new OwnHolder { IsVisible = true };
+            holder.AttachNode(last, NodePosition.AfterTarget);
+        }
+
+        var stage = AtkStage.Instance();
+        var under = stage == null || stage->AtkCollisionManager == null ? null : (AtkResNode*)stage->AtkCollisionManager->IntersectingCollisionNode;
+        var border = Math.Clamp(look.Border, 0, 6);
+        var gap = Math.Clamp(look.Gap, 0, 12);
+        for (var i = 0; i < entries.Length; i++)
+        {
+            var entry = entries[i];
+            var node = NodeLab.FindNode(&addon->UldManager, FirstButton + (uint)i);
+            var part = NodeLab.ComponentOf(node);
+            var picture = part == null ? null : NodeLab.FindNode(&part->UldManager, 5);
+            if (picture == null || picture->Type != NodeType.Image || !node->IsVisible())
+            {
+                foreach (var piece in entry.All)
+                    if (piece != null)
+                        piece.IsVisible = false;
+                continue;
+            }
+
+            // The buttons are 32 wide and 30 apart: boxes of 30, the line between two is shared.
+            int X(float x) => (int)MathF.Round(screen.X + x * scale.X);
+            int left = X(node->X + 1f), right = X(node->X + 31f) + (gap > 0 ? -gap : border);
+            int top = (int)MathF.Round(screen.Y + (node->Y + 1f) * scale.Y), bottom = (int)MathF.Round(screen.Y + (node->Y + 31f) * scale.Y) + (gap > 0 ? -gap : border);
+            int w = right - left, h = bottom - top;
+            if (w < 8 || h < 8)
+                continue;
+            var over = false;
+            for (var up = under; up != null && !over; up = up->ParentNode)
+                over = up == node;
+
+            entry.Box ??= Piece();
+            var box = new BoxLook(w, h, border, over ? look.HoverColor : look.BackColor, look.LineColor);
+            if (entry.BoxShown != box)
+            {
+                Show(entry.Box, HotbarReskin.DrawSlot(w, h, border, box.Line, box.Back), w, h);
+                entry.BoxShown = box;
+            }
+            Place(entry.Box, left, top, w, h);
+
+            var side = Math.Max(8, (int)MathF.Round(Math.Min(w, h) * Math.Clamp(look.SignPercent, 30, 100) / 100f));
+            if (side % 2 != h % 2)
+                side--; // exactly in the middle
+            entry.Sign ??= Piece();
+            var sign = ((int)((AtkImageNode*)picture)->PartId, side, look.SignColor);
+            if (sign.Item1 is < 1 or > MenuSigns.Count)
+            {
+                entry.Sign.IsVisible = entry.Box.IsVisible = false;
+                continue; // not one we know: the game's stays
+            }
+            if (entry.SignShown != sign)
+            {
+                Show(entry.Sign, MenuSigns.Draw(sign.Item1, side, look.SignColor), side, side);
+                entry.SignShown = sign;
+            }
+            Place(entry.Sign, left + (w - side) / 2, top + (h - side) / 2, side, side);
+            HotbarReskin.CopyColors(picture, entry.Sign); // lighter or darker when the game's is
+            replaced.Add((nint)picture);
+
+            // Something new: the game's dot pulses by its alpha.
+            var around = NodeLab.FindNode(&part->UldManager, 2);
+            var dot = NodeLab.FindNode(&part->UldManager, 3);
+            var isNew = around != null && dot != null && dot->Type == NodeType.Image && around->IsVisible() && dot->IsVisible();
+            if (isNew)
+            {
+                var small = Math.Max(4, (int)MathF.Round(5f * scale.X));
+                entry.Dot ??= Piece();
+                Place(entry.Dot, right - border - 2 - small, top + border + 2, small, small);
+                Look(entry.Dot, entry.Dot.Position, entry.Dot.Size, 1f, look.NewColor with { W = look.NewColor.W * around->Color.A * dot->Color.A / (255f * 255f) });
+                replaced.Add((nint)dot);
+            }
+            else if (entry.Dot != null)
+            {
+                entry.Dot.IsVisible = false;
+            }
+        }
+        for (var id = FirstShadow; id <= LastShadow; id++)
+        {
+            var shadow = NodeLab.FindNode(&addon->UldManager, id);
+            if (shadow != null && shadow->Type == NodeType.Image)
+                replaced.Add((nint)shadow);
+        }
+
+        OwnPiece Piece()
+        {
+            var piece = NewPiece();
+            piece.AttachNode(holder!);
+            return piece;
+        }
+
+        void Show(OwnPiece piece, byte[] pixels, int w, int h)
+        {
+            // A fresh texture: the piece takes it over, and frees the one it had.
+            piece.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(w, h), pixels, "N'yar'pit main menu"));
+            piece.TextureSize = new Vector2(w, h);
+        }
+
+        void Place(OwnPiece piece, int x, int y, int w, int h)
+        {
+            piece.Position = (new Vector2(x, y) - screen) / scale;
+            piece.Size = new Vector2(w, h) / scale;
+            piece.IsVisible = true;
+        }
+    }
+
+    // After the game's update (which works out Alpha_2 again) and right before drawing.
+    private void OnWindow(AddonEvent type, AddonArgs args)
+    {
+        if (replaced.Count == 0 && hidden.Count == 0)
+            return;
+        try
+        {
+            var addon = (AtkUnitBase*)args.Addon.Address;
+            if (addon == null || !addon->IsReady || !addon->IsVisible)
+                return;
+            BagSkin.HideGamePieces(&addon->UldManager, replaced, hidden, 0);
+            hidden.IntersectWith(replaced); // forget those that no longer exist
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "MenuSkin: hiding the game's pieces failed.");
+        }
+    }
+
+    // The game is about to take the window apart.
+    private void OnClosing(AddonEvent type, AddonArgs args)
+    {
+        replaced.Clear();
+        hidden.Clear();
+        Remove();
+    }
+
+    private void PutBack()
+    {
+        replaced.Clear();
+        try
+        {
+            var addon = hidden.Count == 0 ? null : Addon();
+            if (addon != null)
+                BagSkin.HideGamePieces(&addon->UldManager, replaced, hidden, 0);
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "MenuSkin: putting the game's pieces back failed.");
+        }
+        hidden.Clear();
+        Remove();
+    }
+
+    private void Remove()
+    {
+        try
+        {
+            foreach (var entry in entries)
+                foreach (var piece in entry.All)
+                    if (piece is { Gone: false })
+                        piece.Dispose();
+            if (holder is { Gone: false })
+                holder.Dispose();
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "MenuSkin: removing pieces failed.");
+        }
+        holder = null;
+        for (var i = 0; i < entries.Length; i++)
+            entries[i] = new Entry();
+    }
+
+    private void LogOnce(Exception ex, string what)
+    {
+        if (loggedErrors.Add(what + ex.Message))
+            Plugin.Log.Error(ex, what);
+    }
+}
