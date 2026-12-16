@@ -971,6 +971,18 @@ public sealed unsafe class MinimapSkin : IDisposable
         }
     }
 
+    // Top left corner of the map (its box), from the middle of the screen. Null: not on screen. Only reads.
+    public Vector2? MapCorner()
+    {
+        var addon = (AddonNaviMap*)Plugin.GameGui.GetAddonByName("_NaviMap").Address;
+        if (addon == null || !addon->IsVisible)
+            return null;
+        var root = Find(addon, RootId);
+        if (root == null || !(root->Transform.M11 > 0.1f))
+            return null;
+        return new Vector2(root->ScreenX, root->ScreenY) + (MapMiddle - new Vector2(MaskSide / 2f)) * root->Transform.M11 - HotbarLayout.ScreenMiddle();
+    }
+
     private void PlaceWindow(AddonNaviMap* addon, MinimapLook look)
     {
         var root = Find(addon, RootId);

@@ -68,6 +68,7 @@ public sealed class Plugin : IDalamudPlugin
     public Trackers Trackers { get; init; }
     public BossCastbars BossCastbars { get; init; }
     public UnitFrames UnitFrames { get; init; }
+    public UnitAuraRows UnitAuraRows { get; init; }
     public LimitBreakBars LimitBreakBars { get; init; }
     public CurrencyDisplay CurrencyDisplay { get; init; }
     public MinimapSkin MinimapSkin { get; init; }
@@ -132,7 +133,8 @@ public sealed class Plugin : IDalamudPlugin
         LimitBreakBars = new LimitBreakBars(this);
         CurrencyDisplay = new CurrencyDisplay(this);
         MinimapSkin = new MinimapSkin(this);
-        GameFramesHider = new GameFramesHider(this); // after UnitFrames, LimitBreakBars and CurrencyDisplay, which it asks
+        UnitAuraRows = new UnitAuraRows(this); // after MinimapSkin, which it asks
+        GameFramesHider = new GameFramesHider(this); // after UnitFrames, UnitAuraRows, LimitBreakBars and CurrencyDisplay, which it asks
         MouseoverCast = new MouseoverCast(this);
         MeterReader = new MeterReader(this); // before MeterBars, which shows its numbers
         MeterBars = new MeterBars(this);
@@ -259,6 +261,7 @@ public sealed class Plugin : IDalamudPlugin
             CurrencyDisplay.Dispose();
             LimitBreakBars.Dispose();
             MeterBars.Dispose();
+            UnitAuraRows.Dispose();
             UnitFrames.Dispose();
             BossCastbars.Dispose();
             JobIcons.Dispose();

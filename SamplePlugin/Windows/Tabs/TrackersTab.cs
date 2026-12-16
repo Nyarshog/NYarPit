@@ -96,24 +96,24 @@ public partial class MainWindow
                 config.Save();
             }
             ImGui.SameLine();
-            ListRow(group.Id, group.Name, () => group.Enabled, v => group.Enabled = v, true, false);
+            ListRow(group.Id, group.Name, () => group.Enabled, v => group.Enabled = v, true, false, group.Job);
             if (group.Folded)
                 continue;
             using var indent = ImRaii.PushIndent();
             foreach (var tracker in config.Trackers.Where(t => t.GroupId == group.Id))
-                ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, !group.Enabled);
+                ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, !group.Enabled, Trackers.JobOf(tracker, group));
         }
         foreach (var tracker in config.Trackers.Where(t => !config.TrackerGroups.Exists(g => g.Id == t.GroupId)))
-            ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, false);
+            ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, false, tracker.Job);
     }
 
-    private void ListRow(string id, string name, Func<bool> get, Action<bool> set, bool isGroup, bool groupOff)
+    private void ListRow(string id, string name, Func<bool> get, Action<bool> set, bool isGroup, bool groupOff, string job)
     {
         using var pushed = ImRaii.PushId(id);
         if (Checkbox("##on", get, set))
             plugin.Configuration.Save();
         ImGui.SameLine();
-        using var color = ImRaii.PushColor(ImGuiCol.Text, !get() || groupOff ? Grey : isGroup ? Cyan : Vector4.One);
+        using var color = ImRaii.PushColor(ImGuiCol.Text, !get() || groupOff ? Grey : JobColors.TextOf(job) ?? (isGroup ? Cyan : Vector4.One));
         if (ImGui.Selectable($"{(name == "" ? "(no name)" : name)}###row", pickedTracker == id))
             pickedTracker = id;
     }
@@ -133,7 +133,7 @@ public partial class MainWindow
             {
                 // Its auras stay, out of any group.
                 foreach (var member in config.Trackers.Where(t => t.GroupId == group.Id))
-                    member.GroupId = "";
+                    PutInGroup(member, group, "");
                 config.TrackerGroups.Remove(group);
                 changed = true;
             }
@@ -179,14 +179,14 @@ public partial class MainWindow
             {
                 if (ImGui.Selectable("(none)", group == null))
                 {
-                    tracker.GroupId = "";
+                    PutInGroup(tracker, group, "");
                     changed = true;
                 }
                 foreach (var g in config.TrackerGroups)
                 {
                     if (!ImGui.Selectable($"{g.Name}###{g.Id}", g == group))
                         continue;
-                    tracker.GroupId = g.Id;
+                    PutInGroup(tracker, group, g.Id);
                     changed = true;
                 }
             }
@@ -228,6 +228,14 @@ public partial class MainWindow
 
         if (changed)
             config.Save();
+    }
+
+    // Out of a group with a job: for every job again.
+    private static void PutInGroup(Tracker tracker, TrackerGroup? from, string to)
+    {
+        if (from is { Job: not "" } && from.Id != to)
+            tracker.Job = "";
+        tracker.GroupId = to;
     }
 
     private static bool TrackerPage(string name, Func<bool> draw)
@@ -364,9 +372,17 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         var source = tracker.Source;
-        var changed = JobPick(() => tracker.Job, v => tracker.Job = v);
+        var changed = false;
+        var fromGroup = group is { Job: not "" };
+        using (ImRaii.Disabled(fromGroup))
+            changed |= JobPick(() => Trackers.JobOf(tracker, group), v => tracker.Job = v);
+        if (fromGroup)
+        {
+            ImGui.SameLine();
+            ImGui.TextDisabled("(from its group)");
+        }
         // Resources differ per job.
-        var job = tracker.Job != "" ? tracker.Job : group is { Job: not "" } ? group.Job : currentJob;
+        var job = Trackers.JobOf(tracker, group) is { Length: > 0 } own ? own : currentJob;
 
         ImGui.Spacing();
         ImGui.Text("Follows:");
@@ -562,7 +578,7 @@ public partial class MainWindow
             ImGui.SameLine();
             ImGui.TextDisabled("(no conditions: the whole time it shows)");
         }
-        var job = tracker.Job != "" ? tracker.Job : group is { Job: not "" } ? group.Job : currentJob;
+        var job = Trackers.JobOf(tracker, group) is { Length: > 0 } own ? own : currentJob;
         using (ImRaii.PushId("glowConditions"))
             DrawConditions(tracker.GlowConditions, null, job, Trackers.JobFits(tracker, group, currentJob), ref changed);
         return changed;

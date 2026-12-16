@@ -232,7 +232,10 @@ public sealed unsafe class Trackers : IDisposable
     }
 
     public static bool JobFits(Tracker tracker, TrackerGroup? group, string job)
-        => (tracker.Job == "" || tracker.Job == job) && (group == null || group.Job == "" || group.Job == job);
+        => JobOf(tracker, group) is var wanted && (wanted == "" || wanted == job);
+
+    // The group's job counts for everything in it. "" = every job.
+    public static string JobOf(Tracker tracker, TrackerGroup? group) => group is { Job: not "" } ? group.Job : tracker.Job;
 
     public static bool IsWanted(Tracker tracker, BarValue value) => tracker.ShowWhen switch
     {

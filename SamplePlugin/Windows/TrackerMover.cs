@@ -18,6 +18,7 @@ public sealed class TrackerMover(Plugin plugin)
     public void Draw()
     {
         DrawUnitFrames();
+        DrawAuras();
         DrawTrackers();
         DrawLimitBreak();
         DrawMinimap();
@@ -47,6 +48,26 @@ public sealed class TrackerMover(Plugin plugin)
         if (!plugin.BossCastbars.Unlocked || !config.MiscEnabled || !look.Enabled)
             return;
         Handle("bossCasts", "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + look.PlaceOf(0), UnitCastbar.SizeOf(look.Castbar), FrameColor, (x, y) => { look.Castbar.X += x; look.Castbar.Y += y; });
+    }
+
+    private void DrawAuras()
+    {
+        var rows = plugin.UnitAuraRows;
+        var config = plugin.Configuration;
+        if (!rows.Unlocked || !config.AurasEnabled || Plugin.ObjectTable.LocalPlayer == null)
+            return;
+        foreach (var kind in UnitAuraRows.Kinds)
+        {
+            foreach (var debuffs in new[] { false, true })
+            {
+                var auras = config.AurasOf(kind);
+                if (!UnitAuraRows.HasRow(auras, debuffs))
+                    continue;
+                var look = (debuffs ? auras.Debuffs : auras.Buffs).Active;
+                var (from, to) = rows.BoxOf(kind, debuffs);
+                Handle($"aura{kind}{debuffs}", "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + (from + to) / 2f, to - from, debuffs ? FrameColor : GroupColor, (x, y) => { look.X += x; look.Y += y; });
+            }
+        }
     }
 
     private void DrawMeter()

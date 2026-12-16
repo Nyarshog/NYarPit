@@ -100,7 +100,7 @@ public sealed unsafe class UnitFrames : IDisposable
     private static IGameObject? WhoOf(UnitKind kind, Entry entry)
         => !Groups.Contains(kind) ? CharacterOf(kind) : entry.EntityId == 0 ? null : Plugin.ObjectTable.SearchByEntityId(entry.EntityId);
 
-    private static IGameObject? CharacterOf(UnitKind kind)
+    public static IGameObject? CharacterOf(UnitKind kind)
     {
         var targets = Plugin.TargetManager;
         var target = targets.SoftTarget ?? targets.Target;

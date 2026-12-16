@@ -108,7 +108,7 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
 
     // A row or column of debuffs around the box from min to max. middle: its middle from left to right. corner: something that is on
     // a whole pixel. c and k: the middle and scale of a nameplate (none: zero and 1). New pieces go to target, as many as needed.
-    public void LayoutList(DebuffList slots, System.Collections.Generic.List<ShownDebuff> shown, NameplateDebuffs style, bool markDispellable, Vector2 min, Vector2 max, float middle, Vector2 corner, Vector2 c, float k, AtkResNode* target, NodePosition where)
+    public void LayoutList(DebuffList slots, System.Collections.Generic.List<ShownDebuff> shown, NameplateDebuffs style, bool markDispellable, Vector2 min, Vector2 max, float middle, Vector2 corner, Vector2 c, float k, AtkResNode* target, NodePosition where, bool free = false, int mostNew = int.MaxValue)
     {
         // Switched between the game's icons and our squares: start over with the other kind of pieces.
         if (slots.Count > 0 && slots.Square != style.Square)
@@ -120,15 +120,12 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
         slots.Square = style.Square;
 
         var count = shown.Count;
-        while (slots.Count < count && target != null)
+        while (slots.Count < count && target != null && mostNew-- > 0)
             slots.Add(NewSlot(target, where, style.Square));
 
-        var size = new Vector2(style.Square ? style.Size : MathF.Round(style.Size * 0.75f), style.Size);
-        // Time above or below the icon: each debuff takes that much more room.
-        var timeHeight = TextHeight(style.TimeSize);
-        var above = style.ShowTime && style.TimeAnchor == DebuffTextAnchor.Above ? timeHeight : 0f;
-        var below = style.ShowTime && style.TimeAnchor == DebuffTextAnchor.Below ? timeHeight : 0f;
-        var (start, step) = PlacesAround(min, max, middle, corner, style, new Vector2(size.X, size.Y + above + below), count);
+        var size = IconSize(style);
+        var (cell, above) = CellOf(style);
+        var places = PlacesOf(min, max, middle, corner, style, cell, count, free);
         for (var i = 0; i < slots.Count; i++)
         {
             var slot = slots[i];
@@ -139,7 +136,7 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
             }
 
             var debuff = shown[i];
-            var at = start + i * step + new Vector2(0f, above);
+            var at = places[i] + new Vector2(0f, above);
             if (style.Square)
                 LayoutSquare(slot, debuff, c, k, at.X, at.Y, style, markDispellable);
             else
@@ -150,8 +147,41 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
         }
     }
 
+    private static Vector2 IconSize(NameplateDebuffs style) => new(style.Square ? style.Size : MathF.Round(style.Size * 0.75f), style.Size);
+
+    // The room one icon takes. A time above or below it needs that much more (Above: how far the icon itself is moved down).
+    public static (Vector2 Cell, float Above) CellOf(NameplateDebuffs style)
+    {
+        var size = IconSize(style);
+        var timeHeight = TextHeight(style.TimeSize);
+        var above = style.ShowTime && style.TimeAnchor == DebuffTextAnchor.Above ? timeHeight : 0f;
+        var below = style.ShowTime && style.TimeAnchor == DebuffTextAnchor.Below ? timeHeight : 0f;
+        return (new Vector2(size.X, size.Y + above + below), above);
+    }
+
+    public static bool IsColumn(DebuffGrowth growth) => growth is DebuffGrowth.Up or DebuffGrowth.Down or DebuffGrowth.CenteredColumn;
+
+    // The top left corner of each icon. Auras tab (AuraLook): in lines of so many, each lined up like the first one.
+    public static System.Collections.Generic.List<Vector2> PlacesOf(Vector2 min, Vector2 max, float middle, Vector2 corner, NameplateDebuffs style, Vector2 cell, int count, bool free = false)
+    {
+        var places = new System.Collections.Generic.List<Vector2>(count);
+        var lines = style as AuraLook;
+        var perLine = lines != null ? Math.Max(1, lines.PerLine) : Math.Max(1, count);
+        var nextLine = lines == null ? Vector2.Zero
+            : (lines.LinesBackward ? -1f : 1f) * (IsColumn(style.Growth) ? new Vector2(cell.X + lines.LineGap, 0f) : new Vector2(0f, cell.Y + lines.LineGap));
+        for (var line = 0; line * perLine < count; line++)
+        {
+            var inLine = Math.Min(perLine, count - line * perLine);
+            var (start, step) = PlacesAround(min, max, middle, corner, style, cell, inLine, free);
+            for (var i = 0; i < inLine; i++)
+                places.Add(start + i * step + line * nextLine);
+        }
+        return places;
+    }
+
     // Top left corner of the first debuff, and the way to the next one (on nameplates: before the size correction).
-    public static (Vector2 Start, Vector2 Step) PlacesAround(Vector2 min, Vector2 max, float middle, Vector2 corner, NameplateDebuffs style, Vector2 cell, int count)
+    // free: not around anything, the middle of the first one (or of the line, when centered) is on min.
+    private static (Vector2 Start, Vector2 Step) PlacesAround(Vector2 min, Vector2 max, float middle, Vector2 corner, NameplateDebuffs style, Vector2 cell, int count, bool free)
     {
         var step = style.Growth switch
         {
@@ -181,6 +211,9 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
             DebuffAnchor.Bottom or DebuffAnchor.BottomLeft or DebuffAnchor.BottomRight => max.Y + Away,
             _ => min.Y - Away - block.Y,
         };
+
+        if (free)
+            (x, y) = (min.X - block.X / 2f, min.Y - block.Y / 2f);
 
         // Whole steps from the corner, so every edge falls on a whole pixel.
         return (new Vector2(MathF.Round(x + style.X - corner.X) + corner.X, MathF.Round(y + style.Y - corner.Y) + corner.Y), step);

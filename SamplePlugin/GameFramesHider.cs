@@ -7,12 +7,12 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace SamplePlugin;
 
-// Unit Frames, Reskin > Limit Break and Currency: hides the game's own bars that ours replace. Buffs and debuffs of the target and focus always stay.
+// Unit Frames, Auras, Reskin > Limit Break and Currency: hides the game's own bars, buffs and debuffs that ours replace.
 // What it writes to game pieces: ONLY the alpha (Color.A, and Alpha_2 = what is really drawn) of those pieces, like
 // TargetArrowHider. Originals are remembered, and written back when ours goes away and in Dispose.
 public sealed unsafe class GameFramesHider : IDisposable
 {
-    private enum Part { Keep, Player, PlayerCast, Target, TargetCast, TargetOfTarget, Focus, FocusCast, Party, Alliance, Enemies, LimitBreak, Currency }
+    private enum Part { PlayerAuras, TargetAuras, FocusAuras, Player, PlayerCast, Target, TargetCast, TargetOfTarget, Focus, FocusCast, Party, Alliance, Enemies, LimitBreak, Currency }
 
     // Per window: what it shows, and which of its pieces (with everything under them) are something else.
     // Numbers from the game's own layout files (ui/uld/TargetInfo.uld and so on), read 2026-12-15.
@@ -20,11 +20,18 @@ public sealed unsafe class GameFramesHider : IDisposable
     {
         ["_ParameterWidget"] = (Part.Player, new()),
         ["_CastBar"] = (Part.PlayerCast, new()),
-        // Everything in one window, or (HUD layout option) split in three; the split one with the buffs is left alone.
-        ["_TargetInfo"] = (Part.Target, new() { [3] = Part.TargetOfTarget, [10] = Part.TargetCast, [23] = Part.Keep }),
+        // Everything in one window, or (HUD layout option) split in three.
+        ["_TargetInfo"] = (Part.Target, new() { [3] = Part.TargetOfTarget, [10] = Part.TargetCast, [23] = Part.TargetAuras }),
         ["_TargetInfoMainTarget"] = (Part.Target, new() { [3] = Part.TargetOfTarget }),
         ["_TargetInfoCastBar"] = (Part.TargetCast, new()),
-        ["_FocusTargetInfo"] = (Part.Focus, new() { [3] = Part.FocusCast, [12] = Part.Keep }),
+        ["_TargetInfoBuffDebuff"] = (Part.TargetAuras, new()),
+        // Your own buffs and debuffs: one window, or split in four.
+        ["_Status"] = (Part.PlayerAuras, new()),
+        ["_StatusCustom0"] = (Part.PlayerAuras, new()),
+        ["_StatusCustom1"] = (Part.PlayerAuras, new()),
+        ["_StatusCustom2"] = (Part.PlayerAuras, new()),
+        ["_StatusCustom3"] = (Part.PlayerAuras, new()),
+        ["_FocusTargetInfo"] = (Part.Focus, new() { [3] = Part.FocusCast, [12] = Part.FocusAuras }),
         ["_PartyList"] = (Part.Party, new()),
         ["_AllianceList1"] = (Part.Alliance, new()),
         ["_AllianceList2"] = (Part.Alliance, new()),
@@ -117,6 +124,10 @@ public sealed unsafe class GameFramesHider : IDisposable
         if (frames.Replaces(UnitKind.Enemies)) result.Add(Part.Enemies);
         if (frames.ReplacesCastbar(UnitKind.Target)) result.Add(Part.TargetCast);
         if (frames.ReplacesCastbar(UnitKind.Focus)) result.Add(Part.FocusCast);
+        var auras = plugin.UnitAuraRows;
+        if (auras.ReplacesGame(UnitKind.Player)) result.Add(Part.PlayerAuras);
+        if (auras.ReplacesGame(UnitKind.Target)) result.Add(Part.TargetAuras);
+        if (auras.ReplacesGame(UnitKind.Focus)) result.Add(Part.FocusAuras);
         if (plugin.LimitBreakBars.ReplacesGame) result.Add(Part.LimitBreak);
         if (plugin.CurrencyDisplay.ReplacesGame) result.Add(Part.Currency);
         var now = Environment.TickCount64;

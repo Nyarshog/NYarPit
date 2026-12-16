@@ -12,7 +12,7 @@ public readonly record struct ShownDebuff(uint IconId, uint FirstIcon, int Stack
 // Reads the debuffs on a character. Only reads.
 public static class DebuffReader
 {
-    private const byte Detrimental = 2; // StatusCategory in the game's Status sheet: 1 = buff, 2 = debuff
+    private const byte Beneficial = 1, Detrimental = 2; // StatusCategory in the game's Status sheet (the only two with an icon)
 
     // The game only gives the time left. The full time is the time left when we saw a debuff appear or get refreshed.
     // First seen on a character that just came into view: at least the longest seen for that debuff so far.
@@ -24,7 +24,7 @@ public static class DebuffReader
     private const int WatchedMs = 500, ForgetMs = 60_000;
 
     // Mine first, then those that can be removed (Esuna), then the game's own order.
-    public static void Read(IBattleChara owner, bool onlyMine, int max, List<ShownDebuff> result)
+    public static void Read(IBattleChara owner, bool onlyMine, int max, List<ShownDebuff> result, bool buffs = false, bool hideNoTimer = false, AuraSort sort = AuraSort.MineFirst)
     {
         result.Clear();
         var me = Plugin.ObjectTable.LocalPlayer;
@@ -39,7 +39,13 @@ public static class DebuffReader
         var found = new List<(int Rank, ShownDebuff Debuff)>();
         foreach (var status in owner.StatusList)
         {
-            if (status.StatusId == 0 || status.GameData.ValueNullable is not { } data || data.StatusCategory != Detrimental || data.Icon == 0)
+            if (status.StatusId == 0 || status.GameData.ValueNullable is not { } data || data.Icon == 0)
+                continue;
+
+            // For all of them, also those not shown: another list may show them later, and then the full time must be known.
+            var left = data.IsPermanent ? 0f : MathF.Max(0f, status.RemainingTime);
+            var full = FullTime((owner.GameObjectId, status.StatusId, status.SourceId), left, watched, now);
+            if (data.StatusCategory != (buffs ? Beneficial : Detrimental) || (hideNoTimer && left <= 0f))
                 continue;
 
             // Also what my pet put there.
@@ -49,12 +55,19 @@ public static class DebuffReader
 
             // Debuffs with stacks have one picture per stack, one after the other.
             var stacks = data.MaxStacks > 1 ? Math.Clamp((int)status.Param, 1, data.MaxStacks) : 1;
-            var left = data.IsPermanent ? 0f : MathF.Max(0f, status.RemainingTime);
-            found.Add((mine ? 0 : data.CanDispel ? 1 : 2, new ShownDebuff(data.Icon + (uint)(stacks - 1), data.Icon, data.MaxStacks > 1 ? stacks : 0, data.MaxStacks, left,
-                FullTime((owner.GameObjectId, status.StatusId, status.SourceId), left, watched, now), data.CanDispel)));
+            var canDispel = !buffs && data.CanDispel;
+            found.Add((mine ? 0 : canDispel ? 1 : 2, new ShownDebuff(data.Icon + (uint)(stacks - 1), data.Icon, data.MaxStacks > 1 ? stacks : 0, data.MaxStacks, left, full, canDispel)));
         }
 
-        result.AddRange(found.OrderBy(f => f.Rank).Take(max).Select(f => f.Debuff));
+        // Without a timer = as if it lasts the longest.
+        static float Lasts(ShownDebuff aura) => aura.SecondsLeft > 0f ? aura.SecondsLeft : float.MaxValue;
+        var sorted = sort switch
+        {
+            AuraSort.ShortestFirst => found.OrderBy(f => Lasts(f.Debuff)),
+            AuraSort.LongestFirst => found.OrderByDescending(f => Lasts(f.Debuff)),
+            _ => found.OrderBy(f => f.Rank),
+        };
+        result.AddRange(sorted.Take(max).Select(f => f.Debuff));
     }
 
     private static readonly Dictionary<(ulong Owner, string Aura), long> WatchedForBars = [];
@@ -111,19 +124,21 @@ public static class DebuffReader
     // Made-up debuffs for setting up the look: real pictures, timers that start over, some with stacks.
     private static readonly (string Name, float Seconds)[] TestNames =
         [("Death's Design", 60f), ("Vulnerability Up", 45f), ("Bind", 10f), ("Feint", 15f), ("Weakness", 100f), ("Reprisal", 15f), ("Doom", 12f), ("Slow", 20f)];
-    private static List<(uint Icon, int MaxStacks, float Seconds, bool CanDispel)>? tests;
+    private static readonly (string Name, float Seconds)[] TestBuffNames =
+        [("Regen", 18f), ("Well Fed", 1800f), ("Arcane Circle", 20f), ("Immortal Sacrifice", 30f), ("Battle Litany", 20f), ("Surging Tempest", 60f), ("Aurora", 18f), ("Battle Voice", 20f), ("Divine Veil", 30f), ("Medicated", 30f)];
+    private static readonly Dictionary<bool, List<(uint Icon, int MaxStacks, float Seconds, bool CanDispel)>> TestAuras = [];
 
-    public static void ReadTest(int max, List<ShownDebuff> result)
+    public static void ReadTest(int max, List<ShownDebuff> result, bool buffs = false)
     {
         result.Clear();
-        if (tests == null)
+        if (!TestAuras.TryGetValue(buffs, out var tests))
         {
-            tests = [];
+            TestAuras[buffs] = tests = [];
             var statuses = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>(Dalamud.Game.ClientLanguage.English);
-            foreach (var (name, seconds) in TestNames)
+            foreach (var (name, seconds) in buffs ? TestBuffNames : TestNames)
             {
                 // Several statuses share a name: the one with the most stacks.
-                var rows = statuses.Where(s => s.StatusCategory == Detrimental && s.Icon != 0 && s.Name.ExtractText() == name).OrderByDescending(s => s.MaxStacks).ThenByDescending(s => s.CanDispel).ToList();
+                var rows = statuses.Where(s => s.StatusCategory == (buffs ? Beneficial : Detrimental) && s.Icon != 0 && s.Name.ExtractText() == name).OrderByDescending(s => s.MaxStacks).ThenByDescending(s => s.CanDispel).ToList();
                 if (rows.Count > 0)
                     tests.Add((rows[0].Icon, rows[0].MaxStacks, seconds, rows[0].CanDispel));
             }

@@ -54,7 +54,7 @@ public partial class MainWindow : Window, IDisposable
         jumpedToCurrentJob.Clear();
     }
 
-    public override void OnClose() => plugin.Trackers.Unlocked = plugin.BossCastbars.Unlocked = plugin.UnitFrames.Unlocked = plugin.LimitBreakBars.Unlocked = plugin.CurrencyDisplay.Unlocked = plugin.MeterBars.Unlocked = plugin.MinimapSkin.Unlocked = plugin.MenuSkin.Unlocked = plugin.ScenarioSkin.Unlocked = plugin.ToDoSkin.Unlocked = plugin.ChatSkin.Unlocked = false;
+    public override void OnClose() => plugin.Trackers.Unlocked = plugin.BossCastbars.Unlocked = plugin.UnitFrames.Unlocked = plugin.UnitAuraRows.Unlocked = plugin.LimitBreakBars.Unlocked = plugin.CurrencyDisplay.Unlocked = plugin.MeterBars.Unlocked = plugin.MinimapSkin.Unlocked = plugin.MenuSkin.Unlocked = plugin.ScenarioSkin.Unlocked = plugin.ToDoSkin.Unlocked = plugin.ChatSkin.Unlocked = false;
 
     public override void Draw()
     {
@@ -343,15 +343,19 @@ public partial class MainWindow : Window, IDisposable
         return ImGui.BeginTabItem($"Presets###{id}Presets");
     }
 
+    private readonly JobIconLook tabJobIcon = new() { Style = JobIconStyle.Sign, ColorMode = JobIconColor.Job };
+
     // A tab with the job's icon left of its name. A tab can only hold text: spaces make room, the icon is drawn over them.
-    private static bool BeginJobTab(string label, uint jobId, ImGuiTabItemFlags flags)
+    private bool BeginJobTab(string label, uint jobId, ImGuiTabItemFlags flags)
     {
         var size = MathF.Round(ImGui.GetFontSize() * 1.15f);
         var spaces = (int)MathF.Ceiling((size + ImGui.GetStyle().ItemInnerSpacing.X) / MathF.Max(1f, ImGui.CalcTextSize(" ").X));
         var open = ImGui.BeginTabItem(new string(' ', spaces) + label, flags);
 
-        // Job icons: 62100 + the job's row (checked for all 23 jobs in the game files, 2026-12-15).
-        if (ImGui.IsItemVisible() && Plugin.TextureProvider.TryGetFromGameIcon(new GameIconLookup(62100 + jobId), out var icon))
+        // Our sign in the job's color, as on our nameplates. Until it is drawn: the game's icon, 62100 + the job's row.
+        var sign = !ImGui.IsItemVisible() ? null : plugin.JobIcons.Get(tabJobIcon.PictureOf(jobId, (int)size, (int)size))
+            ?? (Plugin.TextureProvider.TryGetFromGameIcon(new GameIconLookup(62100 + jobId), out var icon) ? icon.GetWrapOrEmpty() : null);
+        if (sign != null)
         {
             var min = ImGui.GetItemRectMin();
             var max = ImGui.GetItemRectMax();
@@ -359,7 +363,7 @@ public partial class MainWindow : Window, IDisposable
             var list = ImGui.GetWindowDrawList();
             list.PushClipRect(min, max, true);
             // GetColorU32 greys it out together with the rest when the module is off.
-            list.AddImage(icon.GetWrapOrEmpty().Handle, corner, corner + new Vector2(size, size), Vector2.Zero, Vector2.One, ImGui.GetColorU32(Vector4.One));
+            list.AddImage(sign.Handle, corner, corner + new Vector2(size, size), Vector2.Zero, Vector2.One, ImGui.GetColorU32(Vector4.One));
             list.PopClipRect();
         }
         return open;

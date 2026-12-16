@@ -72,6 +72,23 @@ public static class JobColors
         return mode == JobColorMode.Job ? colors.Job : colors.Role;
     }
 
+    private static readonly Dictionary<string, Vector4?> ByAbbreviation = new();
+
+    // The job's color, a little lighter to read well as text. Null: every job, or unknown.
+    public static Vector4? TextOf(string job)
+    {
+        if (job == "")
+            return null;
+        if (!ByAbbreviation.TryGetValue(job, out var color))
+        {
+            foreach (var row in Plugin.DataManager.GetExcelSheet<LuminaClassJob>())
+                if (row.Abbreviation.ExtractText() == job && Of(row.RowId, JobColorMode.Job) is { } found)
+                    color = Vector4.Lerp(found, Vector4.One, 0.25f);
+            ByAbbreviation[job] = color;
+        }
+        return color;
+    }
+
     private static readonly Dictionary<uint, bool> Healers = new();
 
     public static bool IsHealer(uint classJobId)

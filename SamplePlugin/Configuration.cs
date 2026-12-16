@@ -161,8 +161,20 @@ public class Configuration : IPluginConfiguration
     // Hotbars > Ants & Glows: no glow on actions above your current level (level sync).
     public bool BlockGlowAboveLevel { get; set; } = true;
 
-    // Auras tab on/off as a whole module.
+    // Auras tab: the module switch, and the buffs and debuffs of each character (UnitAuraRows).
     public bool AurasEnabled { get; set; } = true;
+    public UnitAuras AuraPlayer { get; set; } = UnitAuras.StartPlayer();
+    public UnitAuras AuraTarget { get; set; } = UnitAuras.StartTarget();
+    public UnitAuras AuraTargetOfTarget { get; set; } = UnitAuras.StartTargetOfTarget();
+    public UnitAuras AuraFocus { get; set; } = UnitAuras.StartFocus();
+
+    public UnitAuras AurasOf(UnitKind kind) => kind switch
+    {
+        UnitKind.Target => AuraTarget,
+        UnitKind.TargetOfTarget => AuraTargetOfTarget,
+        UnitKind.Focus => AuraFocus,
+        _ => AuraPlayer,
+    };
 
     // Unit Frames tab: the module switch, and one set of settings per frame (UnitFrames).
     public bool UnitFramesEnabled { get; set; } = true;
