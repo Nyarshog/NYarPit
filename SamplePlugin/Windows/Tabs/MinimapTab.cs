@@ -88,6 +88,20 @@ public partial class MainWindow
                 return c | Color("Text outline", () => text.OutlineColor, v => text.OutlineColor = v);
             });
         }
+        changed |= ElementFold("Our own icons for zoom and cog", () => look.ButtonsOwnIcons, v => look.ButtonsOwnIcons = v, () =>
+        {
+            ImGui.TextDisabled("One look for all three. Place and size are in the folds above.");
+            var c = SliderInt("Round corners (%)", () => look.ButtonRounding, v => look.ButtonRounding = Math.Clamp(v, 0, 100), 0, 100, scale);
+            Tip("0 = square, 100 = a circle.");
+            c |= SliderInt("Border (pixels)", () => look.ButtonBorder, v => look.ButtonBorder = Math.Clamp(v, 0, 10), 0, 4, scale);
+            c |= Color("Sign", () => look.ButtonColor, v => look.ButtonColor = v);
+            ImGui.SameLine();
+            c |= Color("Highlight", () => look.ButtonHighlight, v => look.ButtonHighlight = v);
+            Tip("The sign while the mouse is over the button, and the cog while it is switched on.");
+            c |= Color("Background", () => look.ButtonBack, v => look.ButtonBack = v);
+            ImGui.SameLine();
+            return c | Color("Border color", () => look.ButtonBorderColor, v => look.ButtonBorderColor = v);
+        });
         changed |= ElementFold("Compass letters (N, E, S, W)", () => look.Compass.Show, v => look.Compass.Show = v, () =>
         {
             var text = look.CompassText;
@@ -105,7 +119,20 @@ public partial class MainWindow
             ImGui.SameLine();
             return c | Color("North", () => look.CompassNorthColor, v => look.CompassNorthColor = v);
         });
-        changed |= Checkbox("Sun", () => look.Sun.Show, v => look.Sun.Show = v);
+        changed |= ElementFold("Sun", () => look.Sun.Show, v => look.Sun.Show = v, () =>
+        {
+            var c = Checkbox("Follow our border", () => look.SunSnap, v => look.SunSnap = v);
+            Tip("Off = it moves on the game's circle.");
+            using (ImRaii.Disabled(!look.SunSnap))
+                c |= SliderInt("Offset from the border", () => look.SunOffset, v => look.SunOffset = Math.Clamp(v, -80, 80), -40, 40, scale);
+            Tip("0 = on the border, above 0 = outside of it, below 0 = inside the map.");
+            c |= Checkbox("Our own icon", () => look.SunOwnIcon, v => look.SunOwnIcon = v);
+            using var gameIcon = ImRaii.Disabled(!look.SunOwnIcon);
+            c |= SliderInt("Size (%)", () => look.Sun.Size, v => look.Sun.Size = Math.Clamp(v, 20, 400), 50, 200, scale);
+            c |= Color("Sun", () => look.SunColor, v => look.SunColor = v);
+            ImGui.SameLine();
+            return c | Color("Outline", () => look.SunOutline, v => look.SunOutline = v);
+        });
         ImGui.Spacing();
 
         return changed | ElementFold("Icons inside the map", null, null, () => DrawMapIcons(look));

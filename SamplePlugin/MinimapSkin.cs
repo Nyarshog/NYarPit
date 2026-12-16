@@ -56,7 +56,20 @@ public class MinimapLook
     public bool CompassNorthOwnColor { get; set; } = true;
     public Vector4 CompassNorthColor { get; set; } = new(0.9f, 0.3f, 0.2f, 1f);
     public int CompassOffset { get; set; } = 12; // middle of the letters, outside the border
-    public MinimapSymbol Sun { get; set; } = new();
+    public MinimapSymbol Sun { get; set; } = new(); // Show and Size (only of our own sun)
+    public bool SunSnap { get; set; } = true;        // false: on the game's circle
+    public int SunOffset { get; set; } = 0;          // its middle, outside the border
+    public bool SunOwnIcon { get; set; } = true;
+    public Vector4 SunColor { get; set; } = new(1f, 0.8f, 0.32f, 1f);
+    public Vector4 SunOutline { get; set; } = new(0.07f, 0.07f, 0.07f, 1f);
+    // The zoom buttons and the cog, all three the same look.
+    public bool ButtonsOwnIcons { get; set; } = true;
+    public int ButtonRounding { get; set; } = 0; // 100 = a circle
+    public int ButtonBorder { get; set; } = 1;   // in screen pixels
+    public Vector4 ButtonColor { get; set; } = new(0.88f, 0.88f, 0.88f, 1f);
+    public Vector4 ButtonHighlight { get; set; } = new(1f, 0.8f, 0.32f, 1f); // under the mouse, and the cog while it is on
+    public Vector4 ButtonBack { get; set; } = new(0.16f, 0.16f, 0.16f, 0.9f);
+    public Vector4 ButtonBorderColor { get; set; } = new(0.07f, 0.07f, 0.07f, 1f);
     // Icons inside the map that do not show, by the game's icon number. An array: saved entries would be added to a list.
     public uint[] HiddenIcons { get; set; } = [];
 }
@@ -71,6 +84,8 @@ public class MinimapLook
 //   so the sun is in front of the border. A piece of our own in front of #17 did not show in game (2026-12-16, cause unknown).
 // - Compass letters (#9 to #12) and the weather's bronze ring (#2 inside #14) show our pictures too. Only their place ON SCREEN
 //   is written, every frame after the game's update; their own X, Y and rotation stay the game's, so we can read the angle.
+// - Zoom buttons and cog: the sign inside each button (#2 in #2, #3, #4) shows our picture (MinimapIcons.cs). The game still
+//   colors and moves that piece while pressed or unavailable. The shadow, and the cog's ring, are hidden by alpha.
 // - Coordinates in our font: the same with the picture behind the coordinates (#7); the game's text (#6) is made invisible.
 // - Symbols: visibility, place and scale of the game's pieces.
 // - Place and size of everything: place and scale of the window's top piece (#1). The window's own values, which Edit HUD
@@ -89,6 +104,13 @@ public sealed unsafe class MinimapSkin : IDisposable
     private const int MaskDetail = 4;
     private const ushort SunPart = 2;   // of the window's pictures (NaviMap.uld)
     private const float SunSide = 36f;
+    private const float OwnSunSide = 26f, ButtonSide = 18f;
+    // The game's button, the middle of its click zone in it, and its other pictures (NaviMap.uld).
+    private static readonly (uint Id, MinimapButton Button, Vector2 Middle, uint Zone, uint[] Others)[] Buttons =
+    [
+        (2, MinimapButton.ZoomIn, new(14f, 12f), 4, [3]), (3, MinimapButton.ZoomOut, new(14f, 12f), 4, [3]),
+        (4, MinimapButton.Cog, new(15f, 15f), 5, [3, 4]),
+    ];
     private static readonly Vector2 WeatherMiddle = new(18f, 17f); // of its icon, in #14
     private const float WeatherSide = 30f;
     private const float WeatherDisc = 27.5f; // all 98 weather icons (64x64) are round with a radius of 29, the last bit soft
@@ -104,6 +126,8 @@ public sealed unsafe class MinimapSkin : IDisposable
     private readonly record struct RingLook(int Side, int Border, float Radius, Vector4 Color);
     private readonly record struct TextKey(string Text, NameplateFont Font, int Size, bool Bold, Vector4 Color, Vector4 Outline);
     private readonly record struct Place(float X, float Y, float ScaleX, float ScaleY);
+    private readonly record struct SunLook(int Side, Vector4 Color, Vector4 Outline);
+    private readonly record struct ButtonLook(int Side, int Border, int Rounding, Vector4 Sign, Vector4 Back, Vector4 Line);
     private readonly record struct WeatherLook(uint Icon, int Side, int Border, Vector4 Color, int Zoom);
     // The map on screen, without its border.
     private readonly record struct MapShape(float Left, float Top, float Size, float Radius, float Scale);
@@ -127,6 +151,10 @@ public sealed unsafe class MinimapSkin : IDisposable
     private readonly FontPictures fontPictures = new(System.IO.Path.Combine(Plugin.PluginInterface.AssemblyLocation.DirectoryName ?? "", "Fonts"));
     private readonly Borrowed mask = new(MaskId), ring = new(SunId, 0, false), sun = new(RingId, 0, false), coordinates = new(CoordinatesBackId), weather = new(WeatherFrameId, WeatherId, false);
     private readonly Borrowed[] compass = Letters.Select(l => new Borrowed(l.Id, 0, false)).ToArray();
+    private readonly Borrowed gameSun = new(SunId, 0, false); // our sun without our border
+    private readonly Borrowed[] buttons = Buttons.Select(b => new Borrowed(2, b.Id, false)).ToArray();
+    private readonly ButtonLook[] buttonLooks = new ButtonLook[Buttons.Length];
+    private readonly Dictionary<nint, (byte, byte)> fadedButtons = [];
     private readonly Dictionary<uint, byte[]?> weatherIcons = [];
     private readonly Dictionary<nint, (Vector2 Origin, Vector2 Scale, float Ours)> scaledIcons = [];
     private readonly HashSet<nint> invisible = [];                        // pieces we made invisible
@@ -140,6 +168,8 @@ public sealed unsafe class MinimapSkin : IDisposable
     private MaskLook maskLook;
     private RingLook ringLook;
     private WeatherLook weatherLook;
+    private SunLook sunLook, gameSunLook;
+    private float sunAngle;
 
     // Not a setting: off again after a reload. TrackerMover draws the handle.
     public bool Unlocked;
@@ -181,7 +211,8 @@ public sealed unsafe class MinimapSkin : IDisposable
         return config.ReskinEnabled && config.ReskinMinimap.Enabled ? config.ReskinMinimap : null;
     }
 
-    private bool Touched => mask.Piece != null || ring.Piece != null || coordinates.Piece != null || weather.Piece != null || compass.Any(c => c.Piece != null) || invisible.Count > 0 || moved.Count > 0
+    private bool Touched => mask.Piece != null || ring.Piece != null || coordinates.Piece != null || weather.Piece != null || compass.Any(c => c.Piece != null)
+                            || gameSun.Piece != null || fadedButtons.Count > 0 || buttons.Any(b => b.Piece != null) || invisible.Count > 0 || moved.Count > 0
                             || fadedIcons.Count > 0 || scaledIcons.Count > 0;
 
     private void OnClosing(AddonEvent type, AddonArgs args) => RestoreAll((AddonNaviMap*)args.Addon.Address);
@@ -223,6 +254,8 @@ public sealed unsafe class MinimapSkin : IDisposable
             LogOnce(ex, "the shape");
             Try("the game's shape", () => RestoreShape(addon));
         }
+        Try("the sun", () => ShowGameSun(addon, look));
+        Try("the buttons", () => ShowButtons(addon, look));
         Try("the compass", () => ShowCompass(addon, look));
         Try("the weather", () => ShowWeather(addon, look));
     }
@@ -249,6 +282,12 @@ public sealed unsafe class MinimapSkin : IDisposable
     {
         Try("the game's shape", () => RestoreShape(addon));
         Try("the game's coordinates", () => RestoreCoordinates(addon));
+        Try("the game's sun", () => GiveBack(addon, gameSun));
+        Try("the game's buttons", () =>
+        {
+            for (var i = 0; i < Buttons.Length; i++)
+                RestoreButton(addon, i);
+        });
         Try("the game's weather", () => RestoreWeather(addon));
         Try("the game's compass", () => RestoreCompass(addon));
         if (addon != null)
@@ -271,6 +310,7 @@ public sealed unsafe class MinimapSkin : IDisposable
         invisible.Clear();
         moved.Clear();
         fadedIcons.Clear();
+        fadedButtons.Clear();
         scaledIcons.Clear();
     }
 
@@ -314,12 +354,8 @@ public sealed unsafe class MinimapSkin : IDisposable
         }
         Take(addon, mask);
 
-        if (border == 0)
-        {
-            GiveBack(addon, sun);
-            GiveBack(addon, ring);
-            return;
-        }
+        // Without a border the same with an empty picture: the sun works the same way then.
+        GiveBack(addon, gameSun);
         var outside = (int)size + 2 * border;
         var wantedRing = new RingLook(outside, border, radius, look.BorderColor);
         if (ring.Piece == null || ringLook != wantedRing)
@@ -331,12 +367,124 @@ public sealed unsafe class MinimapSkin : IDisposable
             return;
         // Where the game has its sun, read before our border goes on that piece.
         var sunNode = (AtkResNode*)ring.Node;
-        var (sunPlace, sunTurn) = GameScreen(sunNode);
+        var gamePlace = GameScreen(sunNode);
         PutOnScreen(sunNode, new Vector2(left - border, top - border), outside, outside, Matrix3x2.Identity);
-        if (look.Sun.Show && ring.Shown && Take(addon, sun, ring.Parts, SunPart))
-            PutOnScreen((AtkResNode*)sun.Node, sunPlace, (int)SunSide, (int)SunSide, sunTurn);
+        if (look.Sun.Show && ring.Shown)
+            PutSun(addon, look, shape, border, sun, ref sunLook, gamePlace, ring.Parts);
         else
             GiveBack(addon, sun);
+    }
+
+    // ---------- Sun ----------
+
+    // Our sun while the game's own piece is free, so without our border.
+    private void ShowGameSun(AddonNaviMap* addon, MinimapLook look)
+    {
+        if (ring.Node != 0)
+            return;
+        var node = Find(addon, SunId);
+        if (!look.Sun.Show || !Plugin.KamiReady || !(look.SunOwnIcon || look.SunSnap) || node == null || node->ParentNode == null
+            || (gameSun.Node == 0 && !node->IsVisible() && !invisible.Contains((nint)node)) || !ShapeOf(addon, look, out var shape))
+        {
+            GiveBack(addon, gameSun);
+            return;
+        }
+        var image = (AtkImageNode*)node;
+        var parts = gameSun.Node == (nint)node ? gameSun.Parts : image->PartsList;
+        PutSun(addon, look, shape, 0, gameSun, ref gameSunLook, GameScreen(node), parts);
+    }
+
+    private void PutSun(AddonNaviMap* addon, MinimapLook look, MapShape shape, int border, Borrowed piece, ref SunLook drawn,
+        (Vector2 Corner, Matrix3x2 Turn) game, AtkUldPartsList* gameParts)
+    {
+        var place = game.Corner + Vector2.Transform(new Vector2(SunSide / 2f), game.Turn);
+        var middle = new Vector2(shape.Left, shape.Top) + new Vector2(shape.Size / 2f);
+        var from = place - middle;
+        var angle = MathF.Atan2(from.Y, from.X);
+        var still = MathF.Abs(angle - sunAngle) < 0.0005f;
+        sunAngle = angle;
+        if (look.SunSnap && from.LengthSquared() > 1f)
+            place = middle + OnEdge(Vector2.Normalize(from), shape.Size, shape.Radius, border / 2f + look.SunOffset * shape.Scale);
+
+        if (!look.SunOwnIcon)
+        {
+            if (Take(addon, piece, gameParts, SunPart))
+                PutOnScreen((AtkResNode*)piece.Node, place - Vector2.Transform(new Vector2(SunSide / 2f), game.Turn), (int)SunSide, (int)SunSide, game.Turn);
+            return;
+        }
+        var side = Math.Max(8, (int)MathF.Round(OwnSunSide * shape.Scale * Math.Clamp(look.Sun.Size, 20, 400) / 100f));
+        var wanted = new SunLook(side, look.SunColor, look.SunOutline);
+        if (piece.Piece == null || drawn != wanted)
+        {
+            Load(piece, side, side, MinimapIcons.DrawSun(side, wanted.Color, wanted.Outline), false);
+            drawn = wanted;
+        }
+        if (!Take(addon, piece))
+            return;
+        var corner = place - new Vector2(side / 2f);
+        // Sharp when it stands still; in between pixels while the map turns, or it would shake.
+        if (still)
+            corner = new Vector2(MathF.Round(corner.X), MathF.Round(corner.Y));
+        PutOnScreen((AtkResNode*)piece.Node, corner, side, side, Matrix3x2.Identity);
+    }
+
+    // ---------- Zoom buttons and cog ----------
+
+    private void ShowButtons(AddonNaviMap* addon, MinimapLook look)
+    {
+        var stage = AtkStage.Instance();
+        var under = stage == null || stage->AtkCollisionManager == null ? null : (AtkResNode*)stage->AtkCollisionManager->IntersectingCollisionNode;
+        for (var i = 0; i < Buttons.Length; i++)
+        {
+            var (id, button, middle, zone, others) = Buttons[i];
+            var show = button switch { MinimapButton.ZoomIn => look.ZoomIn.Show, MinimapButton.ZoomOut => look.ZoomOut.Show, _ => look.NorthLock.Show };
+            var part = NodeLab.ComponentOf(Find(addon, id));
+            var sign = part == null ? null : NodeLab.FindNode(&part->UldManager, 2);
+            if (!look.ButtonsOwnIcons || !show || !Plugin.KamiReady || sign == null || sign->ParentNode == null)
+            {
+                RestoreButton(addon, i);
+                continue;
+            }
+            var (corner, turn) = GameScreen(sign);
+            if (!(turn.M11 > 0.1f && turn.M11 < 20f))
+                continue; // not worked out yet
+            var lit = under != null && under == NodeLab.FindNode(&part->UldManager, zone)
+                      || button == MinimapButton.Cog && ((AtkComponentCheckBox*)part)->IsChecked;
+            var side = Math.Max(8, (int)MathF.Round(ButtonSide * turn.M11));
+            var wanted = new ButtonLook(side, Math.Clamp(look.ButtonBorder, 0, 10), look.ButtonRounding, lit ? look.ButtonHighlight : look.ButtonColor, look.ButtonBack, look.ButtonBorderColor);
+            if (buttons[i].Piece == null || buttonLooks[i] != wanted)
+            {
+                Load(buttons[i], side, side, MinimapIcons.DrawButton(button, side, wanted.Border, wanted.Rounding, wanted.Sign, wanted.Back, wanted.Line), false);
+                buttonLooks[i] = wanted;
+            }
+            if (!Take(addon, buttons[i]))
+                continue;
+            var place = corner + Vector2.Transform(middle, turn) - new Vector2(side / 2f);
+            PutOnScreen((AtkResNode*)buttons[i].Node, new Vector2(MathF.Round(place.X), MathF.Round(place.Y)), side, side, Matrix3x2.Identity);
+            FadeOthers(part, others, true);
+        }
+    }
+
+    private void RestoreButton(AddonNaviMap* addon, int i)
+    {
+        if (buttons[i].Piece == null)
+            return;
+        GiveBack(addon, buttons[i]);
+        var part = addon == null ? null : NodeLab.ComponentOf(Find(addon, Buttons[i].Id));
+        if (part != null)
+            FadeOthers(part, Buttons[i].Others, false);
+    }
+
+    // By alpha: the game itself shows and hides the cog's ring.
+    private void FadeOthers(AtkComponentBase* part, uint[] others, bool hide)
+    {
+        var seen = new HashSet<nint>();
+        foreach (var id in others)
+        {
+            var node = NodeLab.FindNode(&part->UldManager, id);
+            if (node != null)
+                GameFramesHider.HideOrRestore(node, hide, fadedButtons, seen, 0);
+        }
     }
 
     // Small changes of a moving or fading window are not worth a new picture.
@@ -798,7 +946,7 @@ public sealed unsafe class MinimapSkin : IDisposable
         for (var i = 0; i < Letters.Length; i++)
             if (compass[i].Node == 0) // else it is our letter
                 SetShown(Find(addon, Letters[i].Id), look.Compass.Show);
-        if (ring.Node == 0) // else it is our border
+        if (ring.Node == 0 && gameSun.Node == 0) // else it is our border or our sun
             SetShown(Find(addon, SunId), look.Sun.Show);
         // The game's rings, only while our shape is really there.
         var ours = look.Square && mask.Node != 0;
