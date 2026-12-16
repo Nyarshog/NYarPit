@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace SamplePlugin;
 
-public enum MinimapButton { ZoomIn, ZoomOut, Cog }
+public enum MinimapButton { ZoomIn, ZoomOut, Cog, Close }
 
 // Our own pictures for the minimap's buttons and sun, drawn for the exact size in screen pixels.
 // 4 bytes per pixel: red, green, blue, alpha.
@@ -28,7 +28,7 @@ public static class MinimapIcons
                 var outer = Cover(Distance(point, side, radius));
                 var inner = inside > 0 ? Cover(Distance(point - new Vector2(border), inside, MathF.Max(radius - border, 0f))) : 0f;
                 var from = point - new Vector2(side / 2f);
-                var amount = button == MinimapButton.Cog ? Cog(from, side * 0.36f)
+                var amount = button == MinimapButton.Close ? Cross(from, side * 0.22f, MathF.Max(1.6f, side * 0.11f)) : button == MinimapButton.Cog ? Cog(from, side * 0.36f)
                     : Bar(from, length, thick) || (button == MinimapButton.ZoomIn && Bar(from, thick, length)) ? 1f : 0f;
 
                 var mixed = Over(Over(Over(Vector4.Zero, back, inner), line, outer - inner), sign, amount);
@@ -70,6 +70,14 @@ public static class MinimapIcons
     }
 
     private static bool Bar(Vector2 from, int width, int height) => MathF.Abs(from.X) < width / 2f && MathF.Abs(from.Y) < height / 2f;
+
+    // Two diagonal strokes. reach: from the middle to the ends, to the side and up.
+    private static float Cross(Vector2 from, float reach, float thick)
+    {
+        var point = Vector2.Abs(from); // the same in all four quarters
+        var along = Math.Clamp((point.X + point.Y) / 2f, 0f, reach);
+        return Cover((point - new Vector2(along)).Length() - thick / 2f);
+    }
 
     // How much of this pixel is cog.
     private static float Cog(Vector2 middle, float radius)

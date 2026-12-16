@@ -82,6 +82,8 @@ public sealed class Plugin : IDalamudPlugin
     public JobIcons JobIcons { get; init; }
     public JobIconWindows JobIconWindows { get; init; }
     public HotbarReskin HotbarReskin { get; init; }
+    public BagSkin BagSkin { get; init; }
+    public BagSpeedTest BagSpeedTest { get; init; }
     public HotbarLayout HotbarLayout { get; init; }
 
     // KamiToolKit (own native pieces) starts in the background. Nothing may use it before this task has finished.
@@ -105,6 +107,7 @@ public sealed class Plugin : IDalamudPlugin
         JobIcons = new JobIcons(); // before all that show them: HotbarReskin, JobIconWindows, UnitFrames, NameplateBars
         JobIconWindows = new JobIconWindows(this);
         HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
+        BagSkin = new BagSkin(this);
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
         CostHider = new CostHider(this);
         OverlayWindows = new OverlayWindows();
@@ -119,6 +122,7 @@ public sealed class Plugin : IDalamudPlugin
         MeterBars = new MeterBars(this);
         StatusInfoInspector = new StatusInfoInspector();
         UiSceneRecorder = new UiSceneRecorder();
+        BagSpeedTest = new BagSpeedTest();
         UiReloader = new UiReloader(this);
         QolBarSkin = new QolBarSkin(this); // after UiReloader, which it asks
         TooltipInspector = new TooltipInspector();
@@ -217,6 +221,7 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => CostHider.Dispose(), "hidden resource costs");
         RunOnMainThread(() => HotbarCooldowns.Dispose(), "hotbar cooldowns");
         RunOnMainThread(() => HotbarReskin.Dispose(), "hotbar reskin");
+        RunOnMainThread(() => BagSkin.Dispose(), "bags");
         RunOnMainThread(() => JobIconWindows.Dispose(), "job icons in game windows");
         RunOnMainThread(() => HotbarLayout.Dispose(), "hotbar places");
         RunOnMainThread(() => MinimapSkin.Dispose(), "minimap");
@@ -246,6 +251,7 @@ public sealed class Plugin : IDalamudPlugin
 
         TooltipInspector.Dispose();
         UiSceneRecorder.Dispose();
+        BagSpeedTest.Dispose();
         NameplateInspector.Dispose();
         NodeLab.Dispose();
         NativeTint.Dispose();

@@ -136,10 +136,10 @@ public partial class MainWindow : Window, IDisposable
 
         if (ImGui.BeginTabItem("Inspector"))
         {
-            plugin.HotbarInspector.Draw();
-            ImGui.Separator();
-            plugin.SlotLocator.DrawDebug();
-            ImGui.Separator();
+            if (ImGui.CollapsingHeader("Hotbar slots (read-only)"))
+                plugin.HotbarInspector.Draw();
+            if (ImGui.CollapsingHeader("Slot map"))
+                plugin.SlotLocator.DrawDebug();
             if (ImGui.CollapsingHeader("Action tooltip (read-only)"))
                 plugin.TooltipInspector.Draw();
             if (ImGui.CollapsingHeader("Nameplates (read-only)"))
@@ -148,6 +148,8 @@ public partial class MainWindow : Window, IDisposable
                 plugin.StatusInfoInspector.Draw();
             if (ImGui.CollapsingHeader("UI reload recorder"))
                 plugin.UiSceneRecorder.Draw();
+            if (ImGui.CollapsingHeader("Bags speed test"))
+                plugin.BagSpeedTest.Draw();
             ImGui.EndTabItem();
         }
 

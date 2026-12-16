@@ -12,6 +12,8 @@
         <RepoUrl>https://github.com/Nyarshog/NYarPit</RepoUrl>
         <Tags>hotbar;glow;highlight;combat</Tags>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Also in Debug, which is what the game loads: without it all our code runs several times slower. -->
+    <Optimize>true</Optimize>
     </PropertyGroup>
 
   <ItemGroup>

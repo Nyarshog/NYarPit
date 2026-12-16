@@ -74,6 +74,7 @@ public sealed unsafe class HotbarReskin : IDisposable
     private const uint IconId = 20;
     private const int MostSlotPictures = 64;
     private const int NewSlotsPerFrame = 24;
+    private const int WaitFrames = 120;
 
     // The 40x40 icon, counted from the slot picture's corner (ui/uld/ActionBar.uld).
     private const float IconX = 2f, IconY = 3f, IconSide = 40f;
@@ -97,16 +98,44 @@ public sealed unsafe class HotbarReskin : IDisposable
         public (Vector2, Vector2) IconCut;
         public (uint, IconSubFolder) IconShown;
         public nint IconShared; // another plugin's picture that our icon shows, 0: a game icon
+        // What the game showed when ours was last updated. Settled: nothing was still loading, so the same again needs no work.
+        public Seen Last;
+        public bool Settled;
+        public bool JobRight; // our job icon is the wanted one, not an older one while the new one is being drawn
+        public int Waited; // frames that nothing changed while something was still missing
+        public Ours Ours;
 
         public bool AnyGone => Job is { Gone: true } || Icon is { Gone: true } || Slot is { Gone: true } || Brackets is { Gone: true } || Ants is { Gone: true } || Mark is { Gone: true };
     }
+
+    // The same parts have other numbers in a bag slot (InventoryGrid.uld).
+    private static (uint Frame, uint Ants, uint Hover, uint Icon) IdsOf(int hotbar) => BagWindows.IsGrid(hotbar) ? (12u, 11u, 9u, 15u) : (FrameId, AntsId, HoverId, IconId);
+
+    // Every window with slots: the hotbars, then the bags (BagWindows). "hotbar" below can be any of these numbers.
+    private static readonly int[] Places = [.. System.Linq.Enumerable.Range(1, HotbarSlots.All), .. BagWindows.GridNumbers];
+
+    private static string WindowOf(int hotbar) => BagWindows.IsGrid(hotbar) ? BagWindows.WindowOf(hotbar) : HotbarSlots.WindowOf(hotbar);
+    private static AtkUnitBase* Window(int hotbar) => BagWindows.IsGrid(hotbar) ? BagWindows.Window(BagWindows.WindowOf(hotbar)) : HotbarSlots.Window(hotbar);
+    private static List<(uint Slot, nint Part)> SlotsOf(int hotbar, AtkUnitBase* addon) => BagWindows.IsGrid(hotbar) ? BagWindows.Slots(addon) : HotbarSlots.Of(hotbar, addon);
+
+    // How the game shows one piece: what ours copies from it.
+    public readonly record struct Tint(Vector3 Add, Vector3 Multiply, byte Alpha, bool Visible);
+
+    public static Tint TintOf(AtkResNode* node) => node == null ? default
+        : new(new(node->AddRed, node->AddGreen, node->AddBlue), new(node->MultiplyRed, node->MultiplyGreen, node->MultiplyBlue), node->Color.A, node->IsVisible());
+
+    // Everything our pieces on a button depend on.
+    private readonly record struct Seen(SlotLook Look, (bool, bool, bool) Parts, Vector4 Brackets, (Vector2, Vector2) Cut, Vector4 Screen, (bool, bool) SlotShown,
+        (uint, IconSubFolder) IconNumber, nint IconShared, Tint Icon, Tint Ants, Tint Hover, (int Frame, bool Visible, int Ants) Pictures, JobPicture? Job);
 
     private readonly record struct SlotLook(Vector4 Border, Vector4 Back, int Width);
 
     private readonly Plugin plugin;
     private readonly Dictionary<(int Hotbar, uint Slot), Entry> entries = new();
     private readonly Dictionary<(int Hotbar, uint Slot), Ours> replaced = new();
-    private readonly Dictionary<nint, int> hidden = new(); // game piece -> its hotbar
+    private readonly Dictionary<int, HashSet<nint>> hidden = new(); // per hotbar: the game's pieces we have hidden
+    private readonly Dictionary<int, (long Frame, List<nint> Pieces)> toHide = new(); // per hotbar: found in this frame, see OnHotbar
+    private long frameNumber;
     private readonly Dictionary<(int W, int H, SlotLook Look), IDalamudTextureWrap> slotPictures = new();
     private readonly HashSet<string> loggedErrors = new();
     private IDalamudTextureWrap? skin, marks;
@@ -115,10 +144,11 @@ public sealed unsafe class HotbarReskin : IDisposable
     {
         this.plugin = plugin;
         Plugin.Framework.Update += OnUpdate;
-        for (var i = 1; i <= HotbarSlots.All; i++)
+        foreach (var i in Places)
         {
-            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, HotbarSlots.WindowOf(i), OnHotbar);
-            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, HotbarSlots.WindowOf(i), OnHotbar);
+            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, WindowOf(i), OnHotbar);
+            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, WindowOf(i), OnHotbar);
+            Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, WindowOf(i), OnClosing);
         }
     }
 
@@ -126,7 +156,9 @@ public sealed unsafe class HotbarReskin : IDisposable
     private HotbarSkin? SkinOf(int hotbar)
     {
         var config = plugin.Configuration;
-        var choice = hotbar <= HotbarSlots.Normal ? config.ReskinHotbars : config.ReskinCrossHotbars;
+        if (BagWindows.IsGrid(hotbar) && (!config.ReskinBags.Enabled || BagSpeedTest.SlotsOff))
+            return null;
+        var choice = BagWindows.IsGrid(hotbar) ? config.ReskinBags.Slots : hotbar <= HotbarSlots.Normal ? config.ReskinHotbars : config.ReskinCrossHotbars;
         if (!config.ReskinEnabled || !choice.Enabled || config.ReskinSlotPresets.Count == 0)
             return null;
         return config.ReskinSlotPresets.Find(p => p.Id == choice.PresetId) ?? config.ReskinSlotPresets[0];
@@ -134,7 +166,7 @@ public sealed unsafe class HotbarReskin : IDisposable
 
     // For HotbarCooldowns: its own copy of the icon is cut the same way.
     public (Vector2 Corner, Vector2 Size) CutOf(int hotbar)
-        => CutOf(SkinOf(hotbar) is { } skinNow ? Math.Clamp(skinNow.Zoom, 0, 12) : 0, plugin.HotbarLayout.StretchOf(hotbar));
+        => CutOf(SkinOf(hotbar) is { } skinNow ? Math.Clamp(skinNow.Zoom, 0, 12) : 0, BagWindows.IsGrid(hotbar) ? Vector2.One : plugin.HotbarLayout.StretchOf(hotbar));
 
     // The part of an icon to show: without its edge (zoom), and on a stretched button only as much as keeps its shape.
     public static (Vector2 Corner, Vector2 Size) CutOf(int zoom, Vector2 stretch)
@@ -152,12 +184,13 @@ public sealed unsafe class HotbarReskin : IDisposable
     {
         Plugin.Framework.Update -= OnUpdate;
         Plugin.AddonLifecycle.UnregisterListener(OnHotbar);
+        Plugin.AddonLifecycle.UnregisterListener(OnClosing);
         replaced.Clear();
         try
         {
-            for (var hotbar = 1; hotbar <= HotbarSlots.All && hidden.Count > 0; hotbar++)
+            foreach (var hotbar in Places)
             {
-                var addon = HotbarSlots.Window(hotbar);
+                var addon = HiddenOn(hotbar) == null ? null : Window(hotbar);
                 if (addon != null)
                     HideGamePieces(hotbar, addon);
             }
@@ -175,11 +208,39 @@ public sealed unsafe class HotbarReskin : IDisposable
         marks?.Dispose();
     }
 
+    // The game is about to take this window apart.
+    private void OnClosing(AddonEvent type, AddonArgs args)
+    {
+        var place = PlaceOf(args.AddonName);
+        foreach (var key in new List<(int Hotbar, uint Slot)>(entries.Keys))
+            if (key.Hotbar == place)
+                Remove(key);
+        foreach (var key in new List<(int Hotbar, uint Slot)>(replaced.Keys))
+            if (key.Hotbar == place)
+                replaced.Remove(key);
+        hidden.Remove(place);
+        toHide.Remove(place);
+    }
+
+    private static int PlaceOf(string window) => HotbarSlots.HotbarOf(window) is var number and > 0 ? number : BagWindows.NumberOf(window);
+
+    private HashSet<nint>? HiddenOn(int hotbar) => hidden.TryGetValue(hotbar, out var pieces) && pieces.Count > 0 ? pieces : null;
+
     // ---------- Our pieces ----------
 
     private void OnUpdate(IFramework framework)
     {
-        replaced.Clear();
+        frameNumber++;
+        if (BagSpeedTest.Paused)
+        {
+            foreach (var key in new List<(int Hotbar, uint Slot)>(replaced.Keys))
+                if (!BagWindows.IsGrid(key.Hotbar))
+                    replaced.Remove(key);
+        }
+        else
+        {
+            replaced.Clear();
+        }
         var on = Plugin.KamiReady && plugin.Configuration.ReskinEnabled;
         if (!on && entries.Count == 0)
             return;
@@ -194,15 +255,29 @@ public sealed unsafe class HotbarReskin : IDisposable
                     ForgetSlotPictures();
 
                 var newLeft = NewSlotsPerFrame;
-                for (var hotbar = 1; hotbar <= HotbarSlots.All; hotbar++)
+                foreach (var hotbar in Places)
                 {
                     var settings = SkinOf(hotbar);
-                    if (settings == null && !plugin.Configuration.ReskinIcons.Gearset.Enabled)
+                    var bags = BagWindows.IsGrid(hotbar);
+                    if (settings == null && (bags || !plugin.Configuration.ReskinIcons.Gearset.Enabled))
                         continue;
-                    var addon = HotbarSlots.Window(hotbar);
-                    if (addon == null || !addon->IsVisible)
+                    var addon = Window(hotbar);
+                    if (addon == null)
                         continue;
-                    foreach (var (id, part) in HotbarSlots.Of(hotbar, addon))
+                    if (!addon->IsVisible || (bags && BagSpeedTest.Paused))
+                    {
+                        // Closed bags stay in memory: so do our pieces, and opening them again shows ours at once.
+                        if (bags)
+                            foreach (var (key, entry) in entries)
+                                if (key.Hotbar == hotbar && !entry.AnyGone)
+                                    seen.Add(key);
+                        continue;
+                    }
+                    var started = BagSpeedTest.Start();
+                    var cut = CutOf(hotbar);
+                    var pieces = toHide.TryGetValue(hotbar, out var last) ? last.Pieces : [];
+                    pieces.Clear();
+                    foreach (var (id, part) in SlotsOf(hotbar, addon))
                     {
                         var key = (hotbar, id);
                         var outer = (AtkComponentBase*)part;
@@ -211,9 +286,14 @@ public sealed unsafe class HotbarReskin : IDisposable
                             continue;
                         if (!entries.ContainsKey(key) && newLeft-- <= 0)
                             continue;
-                        if (inner != null && UpdateSlot(key, outer, inner, settings))
+                        if (inner != null && UpdateSlot(key, outer, inner, settings, cut, pieces))
                             seen.Add(key);
                     }
+                    toHide[hotbar] = (frameNumber, pieces);
+                    if (!hidden.TryGetValue(hotbar, out var hiddenHere))
+                        hidden[hotbar] = hiddenHere = [];
+                    hiddenHere.UnionWith(pieces);
+                    BagSpeedTest.Stop(bags ? "bag slots, update" : "hotbar slots, update", started);
                 }
             }
             catch (Exception ex)
@@ -230,7 +310,7 @@ public sealed unsafe class HotbarReskin : IDisposable
     }
 
     // False = something went wrong: the caller removes our pieces, and the game's stay.
-    private bool UpdateSlot((int Hotbar, uint Slot) key, AtkComponentBase* outer, AtkComponentBase* inner, HotbarSkin? settings)
+    private bool UpdateSlot((int Hotbar, uint Slot) key, AtkComponentBase* outer, AtkComponentBase* inner, HotbarSkin? settings, (Vector2 Corner, Vector2 Size) cut, List<nint> pieces)
     {
         try
         {
@@ -242,15 +322,33 @@ public sealed unsafe class HotbarReskin : IDisposable
             if (entry == null)
                 entries[key] = entry = new Entry { Outer = (nint)outer, Inner = (nint)inner };
 
-            var ours = Ours.None;
             var picture = ImageOf(outer, SlotPictureId);
-            var frame = ImageOf(inner, FrameId);
-            var ants = ImageOf(inner, AntsId);
-            var hover = ImageOf(inner, HoverId);
-            var icon = ImageOf(inner, IconId);
+            FindPieces(inner, IdsOf(key.Hotbar), out var frame, out var ants, out var hover, out var icon);
 
-            var cut = CutOf(key.Hotbar);
-            if (icon != null && JobOn(inner) is { } job && UpdateJob(entry, icon, job.Job, job.Look))
+            var look = settings == null ? default : new SlotLook(settings.BorderColor, settings.BackColor, Math.Clamp(settings.BorderWidth, 1, 6));
+            var jobHere = JobOn(inner);
+            var component = (AtkComponentIcon*)inner;
+            var now = new Seen(look, (settings is { Slots: true }, settings is { Brackets: true }, settings is { Glow: true }), settings?.BracketsColor ?? default, cut,
+                picture == null ? default : new Vector4(picture->AtkResNode.ScreenX, picture->AtkResNode.ScreenY, picture->AtkResNode.Transform.M11, picture->AtkResNode.Transform.M22),
+                (picture != null && picture->AtkResNode.IsVisible(), inner->OwnerNode != null && inner->OwnerNode->AtkResNode.IsVisible()),
+                (component->IconId, component->IconSubFolder), icon == null ? 0 : PictureOfPlugin(icon),
+                TintOf((AtkResNode*)icon), TintOf((AtkResNode*)ants), TintOf((AtkResNode*)hover),
+                (frame == null ? -1 : frame->PartId, frame != null && frame->AtkResNode.IsVisible(), ants == null ? -1 : ants->PartId), jobHere?.Look.PictureOf(jobHere.Value.Job, 1, 1, border: false));
+            // Still missing something after a while (an icon that does not exist, say): only look again now and then.
+            var same = entry.Last == now;
+            entry.Waited = same && !entry.Settled ? entry.Waited + 1 : 0;
+            if (same && (entry.Settled || (entry.Waited > WaitFrames && (entry.Waited + key.Slot) % 30 != 0)))
+            {
+                // Nothing has changed: ours is still right.
+                replaced[key] = entry.Ours;
+                AddPieces(pieces, entry.Ours, picture, frame, ants, hover, icon);
+                return true;
+            }
+            entry.Settled = false;
+            BagSpeedTest.Count((BagWindows.IsGrid(key.Hotbar) ? "bag slots redone, " : "hotbar slots redone, ") + (same ? jobHere != null ? "job icon not ready" : "still waiting" : "changed"));
+
+            var ours = Ours.None;
+            if (icon != null && jobHere is { } job && UpdateJob(entry, icon, job.Job, job.Look))
             {
                 ours |= Ours.Icon;
                 Hide(entry.Icon);
@@ -264,11 +362,10 @@ public sealed unsafe class HotbarReskin : IDisposable
                     Hide(entry.Icon);
             }
 
-            var look = settings == null ? default : new SlotLook(settings.BorderColor, settings.BackColor, Math.Clamp(settings.BorderWidth, 1, 6));
             if (settings is { Slots: true } && picture != null && UpdateBack(entry, picture, inner, look))
             {
                 ours |= Ours.Slot;
-                UpdateMark(entry, frame, ants);
+                UpdateMark(entry, frame, ants, BagWindows.IsGrid(key.Hotbar));
             }
             else
             {
@@ -297,12 +394,55 @@ public sealed unsafe class HotbarReskin : IDisposable
             }
 
             replaced[key] = ours;
+            AddPieces(pieces, ours, picture, frame, ants, hover, icon);
+            entry.Last = now;
+            entry.Ours = ours;
+            var iconWaits = now.Icon.Visible && component->IconId != 0 && (jobHere != null ? !entry.JobRight : cut.Size != new Vector2(IconSide) && (ours & Ours.Icon) == 0);
+            var slotWaits = settings is { Slots: true } && (ours & Ours.Slot) == 0;
+            entry.Settled = !iconWaits && !slotWaits;
             return true;
         }
         catch (Exception ex)
         {
             LogOnce(ex, $"HotbarReskin: failed on hotbar {key.Hotbar} slot node {key.Slot}.");
             return false;
+        }
+    }
+
+    private static void AddPieces(List<nint> pieces, Ours ours, AtkImageNode* picture, AtkImageNode* frame, AtkImageNode* ants, AtkImageNode* hover, AtkImageNode* icon)
+    {
+        if ((ours & Ours.Slot) != 0)
+        {
+            Add(pieces, picture);
+            Add(pieces, frame);
+        }
+        if ((ours & Ours.Brackets) != 0)
+            Add(pieces, hover);
+        if ((ours & Ours.Glow) != 0)
+            Add(pieces, ants);
+        if ((ours & Ours.Icon) != 0)
+            Add(pieces, icon);
+    }
+
+    private static void Add(List<nint> pieces, AtkImageNode* piece)
+    {
+        if (piece != null)
+            pieces.Add((nint)piece);
+    }
+
+    // Goes through the button once for all four.
+    private static void FindPieces(AtkComponentBase* inner, (uint Frame, uint Ants, uint Hover, uint Icon) ids, out AtkImageNode* frame, out AtkImageNode* ants, out AtkImageNode* hover, out AtkImageNode* icon)
+    {
+        frame = ants = hover = icon = null;
+        for (var i = 0; i < inner->UldManager.NodeListCount; i++)
+        {
+            var node = inner->UldManager.NodeList[i];
+            if (node == null || node->Type != NodeType.Image)
+                continue;
+            if (node->NodeId == ids.Frame) frame = (AtkImageNode*)node;
+            else if (node->NodeId == ids.Ants) ants = (AtkImageNode*)node;
+            else if (node->NodeId == ids.Hover) hover = (AtkImageNode*)node;
+            else if (node->NodeId == ids.Icon) icon = (AtkImageNode*)node;
         }
     }
 
@@ -441,6 +581,7 @@ public sealed unsafe class HotbarReskin : IDisposable
     // Our own job icon, drawn for the exact size (no zoom, so the sign keeps its place). False: the game's stays.
     private bool UpdateJob(Entry entry, AtkImageNode* icon, uint job, JobIconLook look)
     {
+        entry.JobRight = false;
         if (!icon->AtkResNode.IsVisible() || JobIcons.PixelsOf(&icon->AtkResNode, new Vector2(IconSide)) is not { } place)
             return false;
         if (entry.Job == null)
@@ -449,8 +590,10 @@ public sealed unsafe class HotbarReskin : IDisposable
             entry.Job.IsVisible = false;
             entry.Job.AttachNode(&icon->AtkResNode, NodePosition.AfterTarget);
         }
-        if (!plugin.JobIcons.Put(entry.Job, ref entry.JobShown, look.PictureOf(job, place.Width, place.Height, border: false)))
+        var wanted = look.PictureOf(job, place.Width, place.Height, border: false);
+        if (!plugin.JobIcons.Put(entry.Job, ref entry.JobShown, wanted))
             return false;
+        entry.JobRight = entry.JobShown == wanted;
         entry.Job.Position = new Vector2(icon->AtkResNode.X, icon->AtkResNode.Y) + place.Corner;
         entry.Job.Size = place.Size;
         CopyColors(&icon->AtkResNode, entry.Job);
@@ -533,7 +676,7 @@ public sealed unsafe class HotbarReskin : IDisposable
     // The game's order: three, three, two.
     public static (int U, int V) AntsPlace(int picture) => (picture % 3 * AntsSide, picture / 3 * AntsSide);
 
-    private void UpdateMark(Entry entry, AtkImageNode* frame, AtkImageNode* ants)
+    private void UpdateMark(Entry entry, AtkImageNode* frame, AtkImageNode* ants, bool bags)
     {
         // The crosses only while the game shows its frame; the round sign also while a cooldown hides it.
         var shows = frame != null && frame->AtkResNode.IsVisible();
@@ -541,7 +684,7 @@ public sealed unsafe class HotbarReskin : IDisposable
         {
             2 when shows => 0,
             3 when shows => 1,
-            18 or 19 or 20 => 2,
+            18 or 19 or 20 when !bags => 2,
             _ => -1,
         };
         if (mark < 0 || ants == null)
@@ -690,14 +833,26 @@ public sealed unsafe class HotbarReskin : IDisposable
     // After the game's update (which works out Alpha_2 again) and right before drawing.
     private void OnHotbar(AddonEvent type, AddonArgs args)
     {
-        if (replaced.Count == 0 && hidden.Count == 0)
+        var hotbar = PlaceOf(args.AddonName);
+        if (HiddenOn(hotbar) is not { } hiddenHere)
             return;
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
-            var hotbar = HotbarSlots.HotbarOf(args.AddonName);
-            if (addon != null && hotbar != 0)
+            if (addon == null || !addon->IsVisible)
+                return; // not drawn: put back or hidden again when it shows
+            var started = BagSpeedTest.Start();
+            // Found earlier in this same frame, and nothing to put back: no need to look them up again.
+            if (toHide.TryGetValue(hotbar, out var found) && found.Frame == frameNumber && hiddenHere.Count == found.Pieces.Count)
+            {
+                foreach (var piece in found.Pieces)
+                    ((AtkResNode*)piece)->Alpha_2 = 0;
+            }
+            else
+            {
                 HideGamePieces(hotbar, addon);
+            }
+            BagSpeedTest.Stop(BagWindows.IsGrid(hotbar) ? "bag slots, hide the game's" : "hotbar slots, hide the game's", started);
         }
         catch (Exception ex)
         {
@@ -705,33 +860,32 @@ public sealed unsafe class HotbarReskin : IDisposable
         }
     }
 
-    // Hides or puts back, whichever each slot needs now. The pieces are looked up every time, never kept between frames.
+    // Hides or puts back, whichever each slot needs now. Looks up every piece; none is ever kept for a next frame.
     private void HideGamePieces(int hotbar, AtkUnitBase* addon)
     {
+        if (!hidden.TryGetValue(hotbar, out var hiddenHere))
+            hidden[hotbar] = hiddenHere = [];
         var seen = new HashSet<nint>();
-        foreach (var (id, part) in HotbarSlots.Of(hotbar, addon))
+        var ids = IdsOf(hotbar);
+        foreach (var (id, part) in SlotsOf(hotbar, addon))
         {
             var outer = (AtkComponentBase*)part;
             var inner = HotbarSlots.Inside(outer);
             var ours = replaced.GetValueOrDefault((hotbar, id));
-            HideOrRestore(ImageOf(outer, SlotPictureId), hotbar, (ours & Ours.Slot) != 0, seen);
+            HideOrRestore(ImageOf(outer, SlotPictureId), hiddenHere, (ours & Ours.Slot) != 0, seen);
             if (inner == null)
                 continue;
-            HideOrRestore(ImageOf(inner, FrameId), hotbar, (ours & Ours.Slot) != 0, seen);
-            HideOrRestore(ImageOf(inner, HoverId), hotbar, (ours & Ours.Brackets) != 0, seen);
-            HideOrRestore(ImageOf(inner, AntsId), hotbar, (ours & Ours.Glow) != 0, seen);
-            HideOrRestore(ImageOf(inner, IconId), hotbar, (ours & Ours.Icon) != 0, seen);
+            HideOrRestore(ImageOf(inner, ids.Frame), hiddenHere, (ours & Ours.Slot) != 0, seen);
+            HideOrRestore(ImageOf(inner, ids.Hover), hiddenHere, (ours & Ours.Brackets) != 0, seen);
+            HideOrRestore(ImageOf(inner, ids.Ants), hiddenHere, (ours & Ours.Glow) != 0, seen);
+            HideOrRestore(ImageOf(inner, ids.Icon), hiddenHere, (ours & Ours.Icon) != 0, seen);
         }
 
         // Pieces that no longer exist (hotbar rebuilt): forget them, never write to their old address.
-        foreach (var (address, of) in new List<KeyValuePair<nint, int>>(hidden))
-        {
-            if (of == hotbar && !seen.Contains(address))
-                hidden.Remove(address);
-        }
+        hiddenHere.IntersectWith(seen);
     }
 
-    private void HideOrRestore(AtkImageNode* image, int hotbar, bool hide, HashSet<nint> seen)
+    private static void HideOrRestore(AtkImageNode* image, HashSet<nint> hidden, bool hide, HashSet<nint> seen)
     {
         if (image == null)
             return;
@@ -739,7 +893,7 @@ public sealed unsafe class HotbarReskin : IDisposable
         seen.Add((nint)node);
         if (hide)
         {
-            hidden[(nint)node] = hotbar;
+            hidden.Add((nint)node);
             node->Alpha_2 = 0;
         }
         else if (hidden.Remove((nint)node) && node->Alpha_2 == 0)

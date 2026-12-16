@@ -55,8 +55,9 @@ public partial class MainWindow
                     if (DrawCurrency(config.ReskinCurrency))
                         config.Save();
                     break;
-                default:
-                    ImGui.TextDisabled("Nothing here yet.");
+                case "Bags":
+                    if (DrawBags(config.ReskinBags))
+                        config.Save();
                     break;
             }
             ImGui.EndTabItem();
