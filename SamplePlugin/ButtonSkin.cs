@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
@@ -40,20 +41,33 @@ public class WindowButtonLook
     public int SizePercent { get; set; } = 100;
 }
 
-// Tabs, buttons, check boxes, drop down menus and texts inside the game's windows, for now those of the vendors (Names). It goes
+// Tabs, buttons, check boxes, drop down menus, amounts and texts inside some of the game's windows (Names). It goes
 // by the kind of part, not by window: another window with the same kinds is one more name there.
 //
 // Every piece of ours sits right beside the one it replaces, in the same part of the window: it moves, scrolls, is cut off and
 // hides with it. What it writes to game pieces: ONLY Alpha_2 (what is really drawn) of those ours replace, like BagSkin.
 public sealed unsafe class ButtonSkin : IDisposable
 {
-    public static readonly string[] Names = ["ShopExchangeCurrency", "ShopExchangeItem", "ShopExchangeCoin", "InclusionShop", "Shop"];
+    // The pages of a window are windows of their own: they follow the choice made for the one they are in.
+    private static readonly Dictionary<string, string> PageOf = new()
+    {
+        ["FreeCompanyStatus"] = "FreeCompany", ["FreeCompanyActivity"] = "FreeCompany", ["FreeCompanyAction"] = "FreeCompany",
+        ["FreeCompanyRank"] = "FreeCompany", ["FreeCompanyRights"] = "FreeCompany", ["FreeCompanyMember"] = "FreeCompany",
+        ["CharacterRepute"] = "Character",
+    };
+
+    public static readonly string[] Names =
+    [
+        "ShopExchangeCurrency", "ShopExchangeItem", "ShopExchangeCoin", "InclusionShop", "Shop", "SkyIslandExchange2",
+        "Repair", "MateriaAttach", "SalvageItemSelector", "CharacterTitle", "FreeCompany", .. PageOf.Keys,
+    ];
 
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
     private const int NewTextsPerFrame = 4;
     private const int DeepestLevel = 5;
 
-    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text }
+    // Field: the box of an amount to type in. Step: its + and -.
+    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step }
 
     // Node: the piece ours goes in front of. Part: the component it is in. Other: the check box's check.
     private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0);
@@ -125,7 +139,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             var addon = Window(name);
             if (addon == null)
                 continue; // everything went in OnClosing
-            if (!on || windowLook.Skip.Contains(name) || CopiedLines.Unsafe(addon))
+            if (!on || windowLook.Skip.Contains(name) || (PageOf.TryGetValue(name, out var whole) && windowLook.Skip.Contains(whole)) || CopiedLines.Unsafe(addon))
             {
                 PutBack(name, state);
                 continue;
@@ -192,7 +206,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         for (var i = 0; i < manager->NodeListCount; i++)
         {
             var node = manager->NodeList[i];
-            if (node == null || node->NodeId >= MostNodeId || !node->IsVisible())
+            if (node == null || node->NodeId >= MostNodeId || !IsShownInPart(node))
                 continue;
             if (node->Type == NodeType.Text)
             {
@@ -229,9 +243,62 @@ public sealed unsafe class ButtonSkin : IDisposable
                     CollectLine(part, look);
                     Collect(&part->UldManager, (nint)part, look, true, depth + 1);
                     break;
-                // Everything else (the frame, scroll bars, icons, amounts to type in) stays as it is.
+                case ComponentType.NumericInput:
+                    CollectAmount(part, look, inList);
+                    break;
+                case ComponentType.Base:
+                    Collect(&part->UldManager, (nint)part, look, inList, depth + 1); // only a group
+                    break;
+                // Everything else (the frame, scroll bars, icons) stays as it is.
             }
         }
+    }
+
+    // Visible, and so are the groups around it in the same part: windows keep whole pages hidden that way.
+    private static bool IsShownInPart(AtkResNode* node)
+    {
+        for (var depth = 0; node != null && depth < 8; depth++, node = node->ParentNode)
+        {
+            if (!node->IsVisible())
+                return false;
+            if (depth > 0 && node->Type != NodeType.Res)
+                return true; // out of this part
+        }
+        return true;
+    }
+
+    // #8 = the box, #5 = the amount, #6 and #7 = less and more, #4 = the golden line around it while you type.
+    private void CollectAmount(AtkComponentBase* part, WindowButtonLook look, bool inList)
+    {
+        var box = NodeLab.FindNode(&part->UldManager, 8);
+        var amount = NodeLab.FindNode(&part->UldManager, 5);
+        var typing = NodeLab.FindNode(&part->UldManager, 4);
+        if (box == null || amount == null || typing == null || box->Type != NodeType.NineGrid || amount->Type != NodeType.Text)
+            return;
+        if (look.Buttons)
+        {
+            found.Add(new Found(Kind.Field, (nint)box, (nint)part));
+            for (var id = 6u; id <= 7; id++)
+            {
+                var button = NodeLab.ComponentOf(NodeLab.FindNode(&part->UldManager, id));
+                var picture = button == null ? null : NodeLab.FindNode(&button->UldManager, 2);
+                if (picture != null && picture->Type == NodeType.Image && picture->Width == 28)
+                    found.Add(new Found(Kind.Step, (nint)picture, (nint)button));
+            }
+        }
+        // While you type it stays the game's: its typing mark goes by the game's letters.
+        if ((inList ? look.Lines : look.Labels) && !typing->IsVisible())
+            found.Add(new Found(Kind.Text, (nint)amount, (nint)part, inList));
+    }
+
+    // One of the round buttons' pictures, and nothing else in this part.
+    private static bool IsRound(AtkComponentBase* part)
+    {
+        var picture = NodeLab.FindNode(&part->UldManager, 2);
+        var next = NodeLab.FindNode(&part->UldManager, 3);
+        return picture != null && picture->Type == NodeType.Image && picture->Width == 28 && picture->Height == 28
+               && (next == null || next->Type == NodeType.Collision) && NodeLab.FindNode(&part->UldManager, 4) == null
+               && ((AtkImageNode*)picture)->PartsList != null && ((AtkImageNode*)picture)->PartsList->PartCount >= 20;
     }
 
     // The backgrounds of a part, front to back: the lowest number is in front.
@@ -258,8 +325,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         // A long one: a background and a text. A round one: one picture out of the sheet of 24 and more.
         if (second->Type == NodeType.Text && back != null && back->Type == NodeType.NineGrid && back->Height == 28)
             found.Add(new Found(Kind.Button, (nint)back, (nint)part));
-        else if (second->Type == NodeType.Image && second->Width == 28 && second->Height == 28
-                 && ((AtkImageNode*)second)->PartsList != null && ((AtkImageNode*)second)->PartsList->PartCount >= 20)
+        else if (IsRound(part))
             found.Add(new Found(Kind.Round, (nint)second, (nint)part));
     }
 
@@ -280,6 +346,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         {
             if (look.Menus && Grids(head) is [var back])
                 found.Add(new Found(Kind.Head, back, (nint)head));
+            else if (look.Menus && IsRound(head)) // the small sort menu of the titles
+                found.Add(new Found(Kind.Round, (nint)NodeLab.FindNode(&head->UldManager, 2), (nint)head));
             Collect(&head->UldManager, (nint)head, look, false, depth + 1);
         }
         var listNode = NodeLab.FindNode(&part->UldManager, 3);
@@ -299,7 +367,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             return;
         var grids = Grids(part);
         for (var i = 0; i < Math.Min(2, grids.Count); i++)
-            if (grids.Count is 2 or 3 && ((AtkResNode*)grids[i])->IsVisible())
+            if (grids.Count is 2 or 3 && ((AtkResNode*)grids[i])->IsVisible() && ((AtkResNode*)grids[i])->Height >= 16) // lower: a bar (Reputation)
                 found.Add(new Found(Kind.Highlight, grids[i], (nint)part, true));
     }
 
@@ -319,7 +387,10 @@ public sealed unsafe class ButtonSkin : IDisposable
         var corner = new Vector2(node->X, node->Y);
         return item.Kind switch
         {
+            Kind.Tab when whole.Y >= 28f => (new Vector2(2f, 3f), whole - new Vector2(4f, 6f)),     // Free Company: on top of each other, 25 apart
             Kind.Tab => (new Vector2(6f, 1f), whole - new Vector2(12f, 2f)),                       // like the bags' tabs: room for the brackets
+            Kind.Field => (corner + new Vector2(1f), new Vector2(node->Width - 2f, node->Height - 2f)),
+            Kind.Step => (corner + new Vector2(4f, 2f), new Vector2(20f, 22f)),
             Kind.Button => (new Vector2(3f, 2f), new Vector2(whole.X - 6f, 22f)),
             Kind.Round => (corner + new Vector2(3f), new Vector2(22f)),
             Kind.Check => (corner + new Vector2(1f), new Vector2(14f)),
@@ -378,17 +449,17 @@ public sealed unsafe class ButtonSkin : IDisposable
             entry.PlateShown = wanted;
         }
         Fit(entry.Plate, position, box, w, h);
-        if (item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check)
+        if (item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step)
             HotbarReskin.CopyColors(node, entry.Plate); // darker while it cannot be used
         entry.Plate.Alpha = 1f;
         entry.Plate.IsVisible = true;
 
-        if (item.Kind is Kind.Round or Kind.Check)
+        if (item.Kind is Kind.Round or Kind.Check or Kind.Step)
             UpdateSign(entry, item, look, round, place, node, position, scale, w, h);
 
         var selected = item.Kind == Kind.Tab && ((AtkComponentRadioButton*)item.Part)->IsSelected;
         var owner = ((AtkComponentBase*)item.Part)->OwnerNode;
-        var hovered = item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Head && owner != null && SkinBoxes.IsOver((AtkResNode*)owner);
+        var hovered = item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Head && owner != null && SkinBoxes.IsOver((AtkResNode*)owner);
         var corners = selected ? look.SelectedCorners : look.HoverCorners;
         if (corners.Show && (selected || hovered))
         {
@@ -402,7 +473,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         return true;
     }
 
-    // The sign of a round button, or the check in a box.
+    // The sign of a round button, + or -, or the check in a box.
     private static void UpdateSign(Entry entry, Found item, WindowButtonLook look, JobSigns? round, (int U, int V) place, AtkResNode* node, Vector2 position, Vector2 scale, int w, int h)
     {
         if (entry.Sign == null)
@@ -410,7 +481,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             entry.Sign = NewPiece();
             Attach(entry.Sign, (AtkResNode*)entry.Plate!.Node);
         }
-        if (round == null && !((AtkComponentCheckBox*)item.Part)->IsChecked)
+        if (item.Kind == Kind.Check && !((AtkComponentCheckBox*)item.Part)->IsChecked)
         {
             entry.Sign.IsVisible = false;
             return;
@@ -418,11 +489,21 @@ public sealed unsafe class ButtonSkin : IDisposable
         var side = Math.Max(6, (int)MathF.Round(Math.Min(w, h) * 0.8f));
         if (side % 2 != h % 2)
             side++; // exactly in the middle
-        var color = round == null ? look.CheckColor : look.SignColor;
-        var wanted = (place, side, color);
+        var color = item.Kind == Kind.Check ? look.CheckColor : look.SignColor;
+        var image = (AtkImageNode*)node;
+        var mirrored = item.Kind == Kind.Round && (image->Flags & ImageNodeFlags.FlipH) != 0; // the arrow to the left is the one to the right
+        var step = image->PartId == 1 ? MinimapButton.ZoomIn : MinimapButton.ZoomOut;          // picture 1 of the game's two is +
+        var wanted = (place, side, color, mirrored, item.Kind == Kind.Step ? step : default);
         if (!wanted.Equals(entry.SignShown))
         {
-            var drawn = round == null ? MenuSigns.Draw(MenuSigns.Check, side, color) : round.Draw(JobIconStyle.Sign, side, side, 0, color);
+            var drawn = item.Kind == Kind.Step ? MinimapIcons.DrawButton(step, side, 0, 0, color, Vector4.Zero, Vector4.Zero)
+                : round == null ? MenuSigns.Draw(MenuSigns.Check, side, color) : round.Draw(JobIconStyle.Sign, side, side, 0, color);
+            if (mirrored)
+            {
+                var dots = MemoryMarshal.Cast<byte, uint>(drawn.AsSpan());
+                for (var row = 0; row < side; row++)
+                    dots.Slice(row * side, side).Reverse();
+            }
             entry.Sign.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(side, side), drawn, "N'yar'pit sign"));
             entry.Sign.TextureSize = new Vector2(side, side);
             entry.SignShown = wanted;

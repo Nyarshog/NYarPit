@@ -31,6 +31,7 @@ public sealed unsafe class JobIconWindows : IDisposable
             new WindowJobIcons(plugin, "CharacterClass", FindCharacterRows),
             new WindowJobIcons(plugin, "SocialDetailA", (addon, rows) => FindSearchInfoRows(addon, rows, OwnInfo)),
             new WindowJobIcons(plugin, "SocialDetailB", (addon, rows) => FindSearchInfoRows(addon, rows, OthersInfo)),
+            new WindowJobIcons(plugin, "SalvageItemSelector", FindSalvageRows),
         ];
     }
 
@@ -87,6 +88,29 @@ public sealed unsafe class JobIconWindows : IDisposable
                 var part = ((AtkComponentNode*)node)->Component;
                 rows.Add(new JobIconRow((nint)part, ImageOf(part, 4), 0, icon));
             }
+        }
+    }
+
+    // Desynthesis: the list #12, each line with the crafter's icon #5 (20x20). The icon numbers are in the window's own values,
+    // eight per item, the first at place 16 (recorded 2026-12-17: the numbers fit the class names of all lines).
+    private static void FindSalvageRows(AtkUnitBase* addon, List<JobIconRow> rows)
+    {
+        const int first = 16, step = 8;
+        var list = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, 12));
+        if (list == null)
+            return;
+        for (var i = 0; i < list->UldManager.NodeListCount; i++)
+        {
+            var node = list->UldManager.NodeList[i];
+            var part = node == null ? null : NodeLab.ComponentOf(node);
+            if (part == null || part->GetComponentType() != ComponentType.ListItemRenderer) // hidden ones too, so a row stays the same line
+                continue;
+            var item = ((AtkComponentListItemRenderer*)part)->ListItemIndex;
+            var place = first + item * step;
+            var icon = 0u;
+            if (item >= 0 && addon->AtkValues != null && place < addon->AtkValuesCount && addon->AtkValues[place].Type is AtkValueType.Int or AtkValueType.UInt)
+                icon = (uint)Math.Max(0, addon->AtkValues[place].Int);
+            rows.Add(new JobIconRow((nint)part, ImageOf(part, 5), 0, icon));
         }
     }
 

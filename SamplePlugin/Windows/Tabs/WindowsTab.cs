@@ -60,7 +60,7 @@ public partial class MainWindow
             return c | Color("Border color", () => look.CloseBorderColor, v => look.CloseBorderColor = v);
         });
         ImGui.Spacing();
-        ImGui.TextDisabled("The X is on every window. The rest is for the vendors' windows so far.");
+        ImGui.TextDisabled("The X is on every window. The rest so far: vendors, Repair, Materia Melding, Desynthesis, titles, Reputation and Free Company.");
         changed |= Checkbox("Tabs", () => inside.Tabs, v => inside.Tabs = v);
         ImGui.SameLine();
         changed |= Checkbox("Buttons##inside", () => inside.Buttons, v => inside.Buttons = v);
