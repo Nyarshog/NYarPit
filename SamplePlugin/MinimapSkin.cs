@@ -31,19 +31,49 @@ public class MinimapLook
     public bool Enabled { get; set; } = true;
     public bool Square { get; set; } = true;
     public int MapSize { get; set; } = 166; // of the window's units; the game draws the map 176 large and shows a circle of 156
-    public int MapWidth { get; set; } = 0;  // 0: MapSize, the one setting there was before
-    public int MapHeight { get; set; } = 0;
+    public float MapWidth { get; set; } = 0f; // old, in the same units. 0: MapSize, the one setting there was before
+    public float MapHeight { get; set; } = 0f;
+    // On screen, whatever Scale is. 0: the old ones, which follow the scale.
+    public int PixelWidth { get; set; } = 0;
+    public int PixelHeight { get; set; } = 0;
 
     private const float GameCircle = 156f;
 
-    // The map's size in the window's units.
-    public Vector2 Units() => Square ? new Vector2(ShownWidth(), ShownHeight()) : new Vector2(GameCircle);
+    public const int LeastPixels = 60, MostPixels = 704; // the game's 176 at the largest scale, 400%
+
+    // Own place only. The game draws the map 176 large, so a larger one needs a larger scale than the one that was set.
+    public float DrawnScale()
+        => Math.Clamp(MathF.Max(Scale / 100f, Square ? Math.Max(PixelWidth, PixelHeight) / Largest : 0f), 0.3f, 4f);
+
+    // The map's size on screen. zoom: screen pixels for one unit of the window.
+    public Vector2 Pixels(float zoom)
+    {
+        if (!Square)
+            return new Vector2(GameCircle * zoom);
+        float Side(int pixels, float units) => MathF.Min(pixels > 0 ? Math.Max(pixels, LeastPixels) : units * zoom, Largest * zoom);
+        return new Vector2(Side(PixelWidth, ShownWidth()), Side(PixelHeight, ShownHeight()));
+    }
+
+    // The same in the window's units.
+    public Vector2 Units(float zoom) => Pixels(zoom) / zoom;
+
+    // From the old sizes, once the scale is known. From then on Scale does not change them.
+    public void FillPixels()
+    {
+        if (!OwnPlace || !PlaceFilled)
+            return;
+        var scale = Math.Clamp(Scale, 30, 400) / 100f;
+        if (PixelWidth <= 0)
+            PixelWidth = (int)MathF.Round(ShownWidth() * scale);
+        if (PixelHeight <= 0)
+            PixelHeight = (int)MathF.Round(ShownHeight() * scale);
+    }
 
     // -1 = left or top, 0 = middle, 1 = right or bottom.
     public static Vector2 Direction(UnitTextPlace place) => new((int)place % 3 - 1, (int)place / 3 - 1);
 
     // From X and Y to the middle of the map, in screen pixels.
-    public Vector2 ToMiddle() => -Direction(Anchor) * Units() / 2f * Math.Clamp(Scale, 30, 400) / 100f;
+    public Vector2 ToMiddle() => -Direction(Anchor) * Pixels(DrawnScale()) / 2f;
 
     // How far a symbol goes along with its corner or side, compared with the game's own circle.
     public static Vector2 Along(UnitTextPlace anchor, Vector2 units) => Direction(anchor) * (units - new Vector2(GameCircle)) / 2f;
@@ -58,9 +88,7 @@ public class MinimapLook
         Y += (int)MathF.Round(move.Y);
     }
 
-    public void SetAnchor(MinimapSymbol symbol, UnitTextPlace anchor) => SetAnchor(symbol, anchor, Units());
-
-    private static void SetAnchor(MinimapSymbol symbol, UnitTextPlace anchor, Vector2 units)
+    public static void SetAnchor(MinimapSymbol symbol, UnitTextPlace anchor, Vector2 units)
     {
         var move = Along(symbol.Anchor, units) - Along(anchor, units);
         symbol.Anchor = anchor;
@@ -90,8 +118,9 @@ public class MinimapLook
         return (UnitTextPlace)(Side(place.Y, units.Y) * 3 + Side(place.X, units.X));
     }
 
-    public int ShownWidth() => Math.Clamp(MapWidth > 0 ? MapWidth : MapSize, 60, 176);
-    public int ShownHeight() => Math.Clamp(MapHeight > 0 ? MapHeight : MapSize, 60, 176);
+    private const float Smallest = 60f, Largest = 176f;
+    private float ShownWidth() => Math.Clamp(MapWidth > 0f ? MapWidth : MapSize, Smallest, Largest);
+    private float ShownHeight() => Math.Clamp(MapHeight > 0f ? MapHeight : MapSize, Smallest, Largest);
     public int Rounding { get; set; } = 0;  // 100 = a circle
     public int Border { get; set; } = 1;    // in screen pixels
     public Vector4 BorderColor { get; set; } = new(0.07f, 0.07f, 0.07f, 1f);
@@ -393,8 +422,8 @@ public sealed unsafe class MinimapSkin : IDisposable
         if (!(scale > 0.1f && scale < 10f))
             return false;
         // In whole pixels around the middle of the game's. The game's own: a circle of 156.
-        var units = look.Units();
-        var size = new Vector2(MathF.Round(units.X * scale), MathF.Round(units.Y * scale));
+        var pixels = look.Pixels(scale);
+        var size = new Vector2(MathF.Round(pixels.X), MathF.Round(pixels.Y));
         var half = MathF.Min(size.X, size.Y) / 2f;
         var corner = new Vector2(node->ScreenX, node->ScreenY) + new Vector2(MaskSide / 2f * scale) - size / 2f;
         // The anchored side exactly where the settings have it, or it would jump by a pixel while the size changes.
@@ -1044,6 +1073,17 @@ public sealed unsafe class MinimapSkin : IDisposable
         }
     }
 
+    // How many screen pixels one unit of the window is now.
+    public float ScaleNow()
+    {
+        var look = plugin.Configuration.ReskinMinimap;
+        if (look is { OwnPlace: true, PlaceFilled: true })
+            return look.DrawnScale();
+        var addon = (AddonNaviMap*)Plugin.GameGui.GetAddonByName(Window).Address;
+        var root = addon == null ? null : Find(addon, RootId);
+        return root != null && root->Transform.M11 is > 0.1f and < 10f ? root->Transform.M11 : 1f;
+    }
+
     // Top left corner of the map (its box), from the middle of the screen. Null: not on screen. Only reads.
     public Vector2? MapCorner()
     {
@@ -1073,15 +1113,16 @@ public sealed unsafe class MinimapSkin : IDisposable
                 return; // as soon as the window shows
             var map = new Vector2(root->ScreenX, root->ScreenY) + MapMiddle * root->Transform.M11 - middle;
             look.Scale = Math.Clamp((int)MathF.Round(root->Transform.M11 * 100f), 30, 400);
+            look.PlaceFilled = true;
+            look.FillPixels();
             map -= look.ToMiddle();
             look.X = (int)MathF.Round(map.X);
             look.Y = (int)MathF.Round(map.Y);
-            look.PlaceFilled = true;
             plugin.Configuration.Save();
         }
         var now = PlaceOf(root);
         var game = GameOf(root, now);
-        var scale = Math.Clamp(look.Scale, 30, 400) / 100f;
+        var scale = look.DrawnScale();
         var corner = middle + new Vector2(look.X, look.Y) + look.ToMiddle() - MapMiddle * scale;
         var ours = new Place(MathF.Round(corner.X) - root->OriginX * (1f - scale), MathF.Round(corner.Y) - root->OriginY * (1f - scale), scale, scale);
         if (now != ours)
@@ -1098,12 +1139,13 @@ public sealed unsafe class MinimapSkin : IDisposable
 
     private void MoveSymbols(AddonNaviMap* addon, MinimapLook look)
     {
+        var units = look.Units(ScaleNow());
         foreach (var (id, symbol) in Movable(look))
         {
             var node = Find(addon, id);
             if (node == null)
                 continue;
-            var along = MinimapLook.Along(symbol.Anchor, look.Units());
+            var along = MinimapLook.Along(symbol.Anchor, units);
             if (symbol is { X: 0, Y: 0, Size: 100 } && along == Vector2.Zero)
             {
                 MoveBack(node);

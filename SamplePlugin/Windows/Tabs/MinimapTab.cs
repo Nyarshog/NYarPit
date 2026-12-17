@@ -15,6 +15,24 @@ public partial class MainWindow
     private List<(uint Icon, string Name)>? mapIcons;
     private string mapIconSearch = "";
 
+    // A slider with a button for one pixel less and more.
+    private static bool PixelSlider(string label, Func<int> get, Action<int> set, int min, int max, float scale)
+    {
+        using var id = ImRaii.PushId(label);
+        var changed = SliderInt("###slider", get, set, min, max, scale);
+        foreach (var (sign, step) in new[] { ("-", -1), ("+", 1) })
+        {
+            ImGui.SameLine(0f, 3f * scale);
+            if (!ImGui.Button(sign, new Vector2(ImGui.GetFrameHeight())))
+                continue;
+            set(get() + step);
+            changed = true;
+        }
+        ImGui.SameLine();
+        ImGui.TextUnformatted(label);
+        return changed;
+    }
+
     private bool DrawMinimap(MinimapLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
@@ -33,8 +51,11 @@ public partial class MainWindow
             c |= SliderInt("Y", () => look.Y, v => look.Y = v, -1200, 1200, scale);
             Tip("The map's anchor, from the middle of the screen, in pixels.");
             c |= Dropdown("Anchor", UnitTextPlaceNames, () => look.Anchor, look.SetAnchor, scale);
-            Tip("This corner or side stays where it is when you change the width, height or scale. Choosing another one does not move the map.");
+            Tip("This corner or side stays where it is when you change the width or height. Choosing another one does not move the map.");
             c |= SliderInt("Scale (%)", () => look.Scale, v => look.Scale = Math.Clamp(v, 30, 400), 50, 300, scale);
+            Tip("The symbols around the map and how large the map itself is drawn. A square map keeps its width and height, see below.");
+            if (MathF.Round(look.DrawnScale() * 100f) > look.Scale)
+                ImGui.TextDisabled($"Drawn at {look.DrawnScale() * 100f:0}%: this width and height need at least that.");
             if (ImGui.Button("Use the game's place and size"))
             {
                 look.OwnPlace = look.PlaceFilled = false;
@@ -46,9 +67,11 @@ public partial class MainWindow
 
         changed |= ElementFold("Square map and border", () => look.Square, v => look.Square = v, () =>
         {
-            var c = SliderInt("Width", look.ShownWidth, v => look.MapWidth = Math.Clamp(v, 60, 176), 60, 176, scale);
-            c |= SliderInt("Height", look.ShownHeight, v => look.MapHeight = Math.Clamp(v, 60, 176), 60, 176, scale);
-            Tip("How much of the map shows. The game's own circle is 156, and it draws no more than 176 in either direction. Use Scale above to make everything larger. Which side it grows from: the Anchor above, in \"Own position and scale\".");
+            var zoom = plugin.MinimapSkin.ScaleNow();
+            var most = look.OwnPlace ? MinimapLook.MostPixels : Math.Max(MinimapLook.LeastPixels, (int)(176f * zoom));
+            var c = PixelSlider("Width (pixels)", () => (int)MathF.Round(look.Pixels(zoom).X), v => look.PixelWidth = Math.Clamp(v, MinimapLook.LeastPixels, most), MinimapLook.LeastPixels, most, scale);
+            c |= PixelSlider("Height (pixels)", () => (int)MathF.Round(look.Pixels(zoom).Y), v => look.PixelHeight = Math.Clamp(v, MinimapLook.LeastPixels, most), MinimapLook.LeastPixels, most, scale);
+            Tip("The size on your screen, without the border. Ctrl + click on the bar to type a number. Larger than the game's map needs \"Own position and scale\". Which side it grows from: the Anchor above, in \"Own position and scale\".");
             c |= SliderInt("Round corners (%)", () => look.Rounding, v => look.Rounding = Math.Clamp(v, 0, 100), 0, 100, scale);
             Tip("0 = square corners, 100 = as round as it gets: a circle if width and height are the same.");
             c |= SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 20), 0, 5, scale);
@@ -65,7 +88,7 @@ public partial class MainWindow
         {
             changed |= ElementFold(name, () => symbol.Show, v => symbol.Show = v, () =>
             {
-                var c = Dropdown("Anchor", UnitTextPlaceNames, () => symbol.Anchor, v => look.SetAnchor(symbol, v), scale);
+                var c = Dropdown("Anchor", UnitTextPlaceNames, () => symbol.Anchor, v => MinimapLook.SetAnchor(symbol, v, look.Units(plugin.MinimapSkin.ScaleNow())), scale);
                 Tip("The corner or side of the map it stays with when the size changes. Choosing another one does not move it.");
                 c |= SliderInt("X", () => symbol.X, v => symbol.X = v, -250, 250, scale);
                 c |= SliderInt("Y", () => symbol.Y, v => symbol.Y = v, -250, 250, scale);

@@ -98,7 +98,9 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.TextDisabled("The seven round buttons: Character, Duty, Logs, Travel, Party, Social and System.");
-        var changed = DrawPlace(look.Place, ref plugin.MenuSkin.Unlocked);
+        var changed = DrawPlace(look.Place, ref plugin.MenuSkin.Unlocked, "The menu's anchor");
+        changed |= Dropdown("Anchor", UnitTextPlaceNames, () => look.Anchor, v => look.SetAnchor(v, plugin.MenuSkin.Boxes().Size), scale);
+        Tip("This corner or side stays where it is when you change the scale, or add or remove the main scenario button. Choosing another one does not move the menu.");
         ImGui.Spacing();
         changed |= SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 6), 0, 4, scale);
         changed |= SliderInt("Space between (pixels)", () => look.Gap, v => look.Gap = Math.Clamp(v, 0, 12), 0, 12, scale);

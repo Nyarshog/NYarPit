@@ -418,6 +418,8 @@ public class Configuration : IPluginConfiguration
         moved |= ReskinIcons.MakeSets();
         MakeWindows();
         ReskinMinimap.MakeAnchors();
+        ReskinMinimap.FillPixels();
+        ReskinMainMenu.MakeAnchor(ReskinScenario is { Enabled: true, InMenu: true, MenuLeft: true });
         MakeWindowButtons();
         if (moved)
             Save();

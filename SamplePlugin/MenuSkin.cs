@@ -18,7 +18,9 @@ namespace SamplePlugin;
 public class MenuLook
 {
     public bool Enabled { get; set; } = true;
-    public SkinPlace Place { get; set; } = new();
+    public SkinPlace Place { get; set; } = new(); // X and Y: of the anchor
+    public UnitTextPlace Anchor { get; set; } = UnitTextPlace.TopLeft; // this corner or side stays where it is when the size changes
+    public bool AnchorMade { get; set; } = false;
     public int Border { get; set; } = 1;
     public int Gap { get; set; } = 0; // 0: side by side, sharing a line like the chat's boxes
     public int SignPercent { get; set; } = 68; // of a button
@@ -27,6 +29,29 @@ public class MenuLook
     public Vector4 LineColor { get; set; } = new(0f, 0f, 0f, 1f);
     public Vector4 SignColor { get; set; } = new(0.88f, 0.88f, 0.88f, 1f);
     public Vector4 NewColor { get; set; } = new(0.4f, 1f, 0.4f, 1f); // the game's green dot
+
+    // Where the anchor is in the boxes: 0,0 = top left, 1,1 = bottom right.
+    public Vector2 AnchorPart() => (MinimapLook.Direction(Anchor) + Vector2.One) / 2f;
+
+    // Another anchor: nothing moves on screen. size: of all boxes, in the window's own units.
+    public void SetAnchor(UnitTextPlace anchor, Vector2 size)
+    {
+        var before = AnchorPart();
+        Anchor = anchor;
+        var move = (AnchorPart() - before) * size * Place.Size();
+        Place.X += (int)MathF.Round(move.X);
+        Place.Y += (int)MathF.Round(move.Y);
+    }
+
+    // Once: X was that of the game's first button, also with the main scenario button in front of it.
+    public void MakeAnchor(bool scenarioInFront)
+    {
+        if (AnchorMade)
+            return;
+        AnchorMade = true;
+        if (scenarioInFront)
+            Place.X -= (int)MathF.Round(MenuSkin.ButtonWide * Place.Size());
+    }
 }
 
 // The seven buttons of the main menu (window "_MainCommand", MainCommand.uld): our box and sign on each.
@@ -68,19 +93,16 @@ public sealed unsafe class MenuSkin : IDisposable
 
     // Our boxes: the first starts 1 inside the window, and they are 30 apart. In the window's own units.
     private static readonly Vector2 Corner = new(1f, 1f);
-    public static readonly Vector2 BoxesSize = new(210f, 30f);
+    private static readonly Vector2 BoxesSize = new(210f, 30f);
+    public const float ButtonWide = 30f;
 
     // Not a setting: off again after a reload. TrackerMover draws the handle.
     public bool Unlocked;
 
-    // For the handle, with the main scenario button: the size, and which part of it X and Y stand for (the game's first button).
-    public (Vector2 Size, Vector2 Corner) Handle()
-    {
-        if (!plugin.ScenarioWindow.Merged)
-            return (BoxesSize, Vector2.Zero);
-        var size = BoxesSize + new Vector2(30f, 0f);
-        return (size, new Vector2(plugin.Configuration.ReskinScenario.MenuLeft ? 30f / size.X : 0f, 0f));
-    }
+    // All boxes, with the main scenario button. In the window's own units.
+    public (Vector2 From, Vector2 Size) Boxes()
+        => !plugin.ScenarioWindow.Merged ? (Corner, BoxesSize)
+            : (Corner - new Vector2(plugin.Configuration.ReskinScenario.MenuLeft ? ButtonWide : 0f, 0f), BoxesSize + new Vector2(ButtonWide, 0f));
 
     public MenuSkin(Plugin plugin)
     {
@@ -355,7 +377,8 @@ public sealed unsafe class MenuSkin : IDisposable
             return; // OnUpdate puts it back
         try
         {
-            if (placer.Apply((AtkUnitBase*)args.Addon.Address, look.Place, Corner))
+            var (from, size) = Boxes();
+            if (placer.Apply((AtkUnitBase*)args.Addon.Address, look.Place, from + look.AnchorPart() * size))
                 plugin.Configuration.Save();
         }
         catch (Exception ex)
