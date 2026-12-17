@@ -237,6 +237,11 @@ public unsafe class HotbarInspector
             if (asset == null)
                 return s + ", no file";
 
+            // Only then is it a file. A picture made by a plugin (ours too) has a bare texture in the same place: reading that as
+            // a file crashed the game (2026-12-17).
+            if (asset->AtkTexture.TextureType != TextureType.Resource)
+                return s + $", texture type {asset->AtkTexture.TextureType} (no file)";
+
             var resource = asset->AtkTexture.Resource;
             if (resource == null)
                 return s + $", texture type {asset->AtkTexture.TextureType} (no file)";

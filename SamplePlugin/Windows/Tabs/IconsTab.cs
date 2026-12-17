@@ -35,6 +35,7 @@ public partial class MainWindow
         changed |= DrawJobIcon("Job 2", With("", JobIcons.Framed), icons.Framed, job, JobIcons.Framed);
         changed |= DrawJobIcon("Job 3", With("Nameplates", JobIcons.Nameplate), icons.Nameplate, job, JobIcons.Nameplate);
         changed |= DrawJobIcon("Job 4", With("Gearsets on hotbars and cross hotbars", JobIcons.Gearset), icons.Gearset, job, JobIcons.Gearset);
+        changed |= DrawJobIcon("Text", "The job menu of shops", icons.Text, job, 0);
         if (character == 0)
             ImGui.TextDisabled("Open Classes/Jobs in the Character window once to see here which set it uses.");
         ImGui.TextDisabled("Other game windows keep the game's icons until they are added.");
@@ -55,7 +56,9 @@ public partial class MainWindow
 
         ImGui.SameLine(left + 115 * scale);
         ImGui.SetCursorPosY(top);
-        if (Plugin.TextureProvider.TryGetFromGameIcon(new GameIconLookup(oldIcons + job), out var old))
+        if (oldIcons == 0 && plugin.TextJobIcons.GameIconOf(job) is { } inText)
+            ImGui.Image(Plugin.TextureProvider.GetFromGame(inText.File).GetWrapOrEmpty().Handle, new Vector2(side), inText.From, inText.To);
+        else if (oldIcons != 0 && Plugin.TextureProvider.TryGetFromGameIcon(new GameIconLookup(oldIcons + job), out var old))
             ImGui.Image(old.GetWrapOrEmpty().Handle, new Vector2(side));
         else
             ImGui.Dummy(new Vector2(side));

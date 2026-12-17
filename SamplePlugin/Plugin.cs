@@ -83,6 +83,7 @@ public sealed class Plugin : IDalamudPlugin
     public HotbarCooldowns HotbarCooldowns { get; init; }
     public JobIcons JobIcons { get; init; }
     public JobIconWindows JobIconWindows { get; init; }
+    public TextJobIcons TextJobIcons { get; init; }
     public HotbarReskin HotbarReskin { get; init; }
     public BagSkin BagSkin { get; init; }
     public WindowSkin WindowSkin { get; init; }
@@ -117,6 +118,7 @@ public sealed class Plugin : IDalamudPlugin
         HotbarBars = new HotbarBars(this); // after NativeHighlight: glows first each frame
         JobIcons = new JobIcons(); // before all that show them: HotbarReskin, JobIconWindows, UnitFrames, NameplateBars
         JobIconWindows = new JobIconWindows(this);
+        TextJobIcons = new TextJobIcons(this);
         HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
         BagSkin = new BagSkin(this);
         WindowSkin = new WindowSkin(this);
@@ -248,6 +250,7 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => ClickMenuSkin.Dispose(), "click menus");
         RunOnMainThread(() => ToDoSkin.Dispose(), "duty list");
         RunOnMainThread(() => JobIconWindows.Dispose(), "job icons in game windows");
+        RunOnMainThread(() => TextJobIcons.Dispose(), "job icons in texts");
         RunOnMainThread(() => HotbarLayout.Dispose(), "hotbar places");
         RunOnMainThread(() => MinimapSkin.Dispose(), "minimap");
         RunOnMainThread(() => TooltipActionId.Dispose(), "tooltip action ID");

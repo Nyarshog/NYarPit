@@ -92,8 +92,10 @@ public sealed unsafe class WindowRecorder
             ref var value = ref addon->AtkValues[i];
             if (value.Type is AtkValueType.Int or AtkValueType.UInt && value.Int != 0)
                 sb.AppendLine($"  value {i} = {value.Int}");
-            else if (value.Type is AtkValueType.String or AtkValueType.ManagedString or AtkValueType.ConstString && value.String.HasValue)
+            else if (value.Type == AtkValueType.ManagedString && value.String.HasValue)
                 sb.AppendLine($"  value {i} = \"{Readable(value.String.AsSpan())}\"");
+            else if (value.Type is AtkValueType.String or AtkValueType.ConstString)
+                sb.AppendLine($"  value {i} = a text"); // not the window's own copy, so it may be gone: not read
         }
     }
 
@@ -106,7 +108,7 @@ public sealed unsafe class WindowRecorder
                 continue;
             sb.Append(' ', depth * 2).Append($"#{node->NodeId} {node->Type} at {node->X},{node->Y} {node->Width}x{node->Height} {(node->IsVisible() ? "" : "HIDDEN ")}alpha={node->Color.A}");
             if (node->Type == NodeType.Image)
-                sb.Append(' ').Append(HotbarInspector.TextureInfo((AtkImageNode*)node, true)); // file names: only in a one-time dump
+                sb.Append(' ').Append(HotbarInspector.TextureInfo((AtkImageNode*)node, false)); // never its file: that crashed the game
             else if (node->Type == NodeType.Text)
                 sb.Append($" \"{Readable(((AtkTextNode*)node)->NodeText.AsSpan())}\"");
             sb.AppendLine();

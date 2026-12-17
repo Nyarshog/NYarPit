@@ -51,6 +51,8 @@ public class IconSkins
     public JobIconLook Framed { get; set; } = new();
     public JobIconLook Nameplate { get; set; } = new();
     public JobIconLook Gearset { get; set; } = new();
+    // Those that are part of a text (TextJobIcons).
+    public JobIconLook Text { get; set; } = new() { ColorMode = JobIconColor.Job };
 
     // The first version, one look per place. Only copied once into the sets.
     public bool SetsMade { get; set; }
