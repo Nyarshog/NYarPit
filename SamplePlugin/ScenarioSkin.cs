@@ -268,7 +268,10 @@ public sealed unsafe class ScenarioSkin : IDisposable
         try
         {
             // On the main menu instead: the game's guide goes where nobody sees it or clicks on it. Put back like any other move.
-            if (plugin.ScenarioWindow.Merged)
+            // Not while Edit HUD is open: the game could save that place.
+            if (plugin.ScenarioWindow.Merged && WindowPlacer.EditingHud)
+                placer.PutBack((AtkUnitBase*)args.Addon.Address);
+            else if (plugin.ScenarioWindow.Merged)
                 placer.Apply((AtkUnitBase*)args.Addon.Address, outOfSight, Vector2.Zero, false);
             else if (placer.Apply((AtkUnitBase*)args.Addon.Address, look.Place, new Vector2(Left, TitleTop)))
                 plugin.Configuration.Save();

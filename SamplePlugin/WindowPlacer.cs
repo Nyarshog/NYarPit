@@ -24,6 +24,17 @@ public class SkinPlace
 // cannot change our place, and ours never gets into the game's HUD layout. Put back with PutBack.
 public sealed unsafe class WindowPlacer
 {
+    // Edit HUD is open. It may save where a window is on screen then (seen with the XP bar, 2026-12-17), so nothing of the game
+    // should be far away or moved without need at that time.
+    public static bool EditingHud
+    {
+        get
+        {
+            var addon = (AtkUnitBase*)Plugin.GameGui.GetAddonByName("_HudLayoutWindow").Address;
+            return addon != null && addon->IsVisible;
+        }
+    }
+
     private readonly record struct Values(float X, float Y, float ScaleX, float ScaleY);
 
     private (nint Node, Values Game, Values Ours)? moved;

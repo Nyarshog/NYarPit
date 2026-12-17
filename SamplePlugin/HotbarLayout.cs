@@ -323,7 +323,7 @@ public sealed unsafe class HotbarLayout : IDisposable
         for (var i = 1; i < 12; i++)
             last = Vector2.Max(last, IconOnScreen(place, i, middle).Corner + size);
         var margin = size * (ZoneMargin / IconSide);
-        if (WindowFor(CornerOf(root, game), new Vector2(root->Width, root->Height) * scale, first - margin, last + margin) is { } ours)
+        if (!WindowPlacer.EditingHud && WindowFor(CornerOf(root, game), new Vector2(root->Width, root->Height) * scale, first - margin, last + margin) is { } ours)
         {
             Put(hotbar, root, ours.Corner, scale * ours.Larger, false, seen);
         }

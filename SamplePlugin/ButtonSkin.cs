@@ -282,8 +282,11 @@ public sealed unsafe class ButtonSkin : IDisposable
             switch (part->GetComponentType())
             {
                 case ComponentType.RadioButton:
+                    // Ours goes in front of the one behind, unless that is in a group of its own, hidden while picked (HUD Layout).
                     if (look.Tabs && Grids(part) is [var front, var back])
-                        found.Add(new Found(Kind.Tab, back, (nint)part, false, front));
+                        found.Add(((AtkResNode*)front)->ParentNode == ((AtkResNode*)back)->ParentNode
+                            ? new Found(Kind.Tab, back, (nint)part, false, front)
+                            : new Found(Kind.Tab, front, (nint)part, false, back));
                     else if (ImageIn(part, 4, 16) is var ring && ring != null && ImageIn(part, 3, 16) is var dot && dot != null)
                     {
                         if (look.Checks)
