@@ -77,6 +77,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         "Journal", "ContentsFinder", "GatheringNote", "RecipeNote", "CollectablesShop",
         "Character", "JournalDetail", "LookingForGroup", "MonsterNote", "ItemSearch", "ItemSearchResult", "RetainerList", "RetainerSellList",
         "RetainerSell", "MiragePrism", "HousingSignBoard", "FreeCompanyProfile", "ConfigCharacter",
+        "_HudLayoutWindow",
     ];
 
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours

@@ -27,12 +27,15 @@ public class HotbarPlace
     public int SpacingY { get; set; } = 5;
 }
 
-// Moves and resizes the BUTTONS of hotbars 1 to 10, inside their window. The window itself (what Edit HUD moves, scales and
-// saves) is never touched: so Edit HUD cannot change our settings, and ours never end up in the game's. Wherever the window
-// goes, the buttons are put back on our places. Clicks: the game tests each button's own zone, without looking at the
-// window's size (read in its code, 2026-12-16).
+// Moves and resizes the BUTTONS of hotbars 1 to 10, inside their window. The window's own values (what Edit HUD moves, scales and
+// saves) are never touched: so Edit HUD cannot change our settings, and ours never end up in the game's. Wherever the window
+// goes, the buttons are put back on our places.
 //
-// What it writes: X, Y, ScaleX and ScaleY of the 12 buttons, the padlock, the hotbar number and its click zone. On buttons
+// Clicks: the game only looks at a window's buttons while the mouse is inside the window: the place of its top piece (read in
+// its code, and asked in the running game, 2026-12-17). So when our buttons are not all inside it, the top piece goes along
+// with them, like in WindowPlacer, and is made larger if it has to be. Hotbars do not block what is under them.
+//
+// What it writes: X, Y, ScaleX and ScaleY of the 12 buttons, the window's top piece, the padlock, the hotbar number and its click zone. On buttons
 // that are not square also of their texts, so letters keep their shape. The game's values are remembered, and written back
 // when switched off and in Dispose. If the game writes new ones (another shape in Edit HUD), those are remembered instead.
 //
@@ -41,6 +44,7 @@ public class HotbarPlace
 public sealed unsafe class HotbarLayout : IDisposable
 {
     // Inside a button of 72x72: the icon.
+    private const float ZoneMargin = 4f; // a button's click zone is that much larger than the icon, on each side
     private static readonly Vector2 IconCorner = new(16f, 17f);
     private const float IconSide = 40f;
     private static readonly uint[] InnerTexts = [8, 9, 10]; // cost and countdown, unknown, charges
@@ -156,15 +160,21 @@ public sealed unsafe class HotbarLayout : IDisposable
                 return false;
             var corners = new List<Vector2>();
             var scale = 1f;
+            var root = addon->RootNode;
+            if (root == null || !(root->Transform.M11 > 0.1f))
+                return false;
+            var gameRoot = GamePlace(root); // ours may be elsewhere
             foreach (var id in HotbarSlots.NodeIds(addon))
             {
                 var node = NodeLab.FindNode(&addon->UldManager, id);
                 var around = node == null ? null : node->ParentNode;
-                if (around == null || !(around->Transform.M11 > 0.1f))
+                if (around == null || around->ParentNode != root)
                     return false;
                 var game = GamePlace(node);
-                corners.Add(new Vector2(around->ScreenX, around->ScreenY) + (CornerOf(node, game) + IconCorner * game.ScaleX) * around->Transform.M11);
-                scale = game.ScaleX * around->Transform.M11;
+                var zoom = around->ScaleX * gameRoot.ScaleX;
+                var aroundCorner = CornerOf(root, gameRoot) + CornerOf(around, Read(around)) * gameRoot.ScaleX;
+                corners.Add(aroundCorner + (CornerOf(node, game) + IconCorner * game.ScaleX) * zoom);
+                scale = game.ScaleX * zoom;
             }
             if (corners.Count != 12)
                 return false;
@@ -239,6 +249,7 @@ public sealed unsafe class HotbarLayout : IDisposable
         var seen = new HashSet<nint>();
         var middle = ScreenMiddle();
         var stretch = StretchOf(PixelsOf(place).Icon);
+        KeepClickable(hotbar, addon->RootNode, place, middle, afterUpdate, seen);
 
         // Where the game has its first and last button (their own places inside the window), and where ours are.
         var gameFirst = new Vector2(float.MaxValue);
@@ -289,6 +300,48 @@ public sealed unsafe class HotbarLayout : IDisposable
 
         // Pieces that no longer exist (window made again): forget them, never write to their old address.
         Forget(hotbar, seen);
+    }
+
+    // The window's top piece, around all our buttons. The buttons are placed on screen again after the update, so they do not
+    // move with it. Left alone while the game's own place already has them all.
+    private void KeepClickable(int hotbar, AtkResNode* root, HotbarPlace place, Vector2 middle, bool afterUpdate, HashSet<nint> seen)
+    {
+        if (root == null || root->Width == 0 || root->Height == 0)
+            return;
+        if (afterUpdate)
+        {
+            if (moved.ContainsKey((nint)root))
+                seen.Add((nint)root);
+            return;
+        }
+        var game = GamePlace(root);
+        var scale = new Vector2(game.ScaleX, game.ScaleY);
+        if (!(scale.X > 0.1f) || !(scale.Y > 0.1f))
+            return;
+        var (first, size) = IconOnScreen(place, 0, middle);
+        var last = first + size;
+        for (var i = 1; i < 12; i++)
+            last = Vector2.Max(last, IconOnScreen(place, i, middle).Corner + size);
+        var margin = size * (ZoneMargin / IconSide);
+        if (WindowFor(CornerOf(root, game), new Vector2(root->Width, root->Height) * scale, first - margin, last + margin) is { } ours)
+        {
+            Put(hotbar, root, ours.Corner, scale * ours.Larger, false, seen);
+        }
+        else if (moved.Remove((nint)root, out var piece))
+        {
+            Write(root, NewGame(piece, Read(root)));
+        }
+    }
+
+    // Null: the window has the buttons already. Else its new corner, and how many times larger.
+    public static (Vector2 Corner, float Larger)? WindowFor(Vector2 corner, Vector2 size, Vector2 first, Vector2 last)
+    {
+        if (first.X >= corner.X && first.Y >= corner.Y && last.X <= corner.X + size.X && last.Y <= corner.Y + size.Y)
+            return null;
+        var needed = last - first + new Vector2(2f);
+        var larger = MathF.Max(1f, MathF.Max(needed.X / size.X, needed.Y / size.Y));
+        var to = (first + last - size * larger) / 2f;
+        return (new Vector2(MathF.Floor(to.X), MathF.Floor(to.Y)), larger);
     }
 
     private static float Follow(float at, float gameFirst, float gameLast, float ourFirst, float ourLast, float ratio)
@@ -392,7 +445,7 @@ public sealed unsafe class HotbarLayout : IDisposable
     private static List<nint> PiecesOf(AtkUnitBase* addon)
     {
         var bar = (AddonActionBarX*)addon;
-        var result = new List<nint> { (nint)bar->PadlockNode, (nint)bar->HotbarNumIconNode, (nint)bar->HotbarNumIconCollisionNode };
+        var result = new List<nint> { (nint)addon->RootNode, (nint)bar->PadlockNode, (nint)bar->HotbarNumIconNode, (nint)bar->HotbarNumIconCollisionNode };
         foreach (var id in HotbarSlots.NodeIds(addon))
         {
             var button = NodeLab.FindNode(&addon->UldManager, id);

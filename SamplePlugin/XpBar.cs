@@ -35,6 +35,7 @@ public class XpBarLook
     public Vector4 BackColor { get; set; } = new(0.12f, 0.12f, 0.12f, 0.8f);
     public Vector4 BorderColor { get; set; } = new(0f, 0f, 0f, 1f);
     public bool ShowJob { get; set; } = true;
+    public bool ShowJobIcon { get; set; } = true;
     public bool ShowPercent { get; set; } = true;
     public int Decimals { get; set; } = 1;
     public bool ShowAmount { get; set; } = true;
@@ -76,7 +77,7 @@ public class XpBarLook
 }
 
 // What the bar shows. Max: no more experience to gain. InRestArea, Swords: the game's two small signs beside its bar.
-public readonly record struct XpValues(string Job, int Level, uint Now, uint Needed, uint Rested, bool Max, bool InRestArea, bool Swords, string Chain);
+public readonly record struct XpValues(uint JobId, string Job, int Level, uint Now, uint Needed, uint Rested, bool Max, bool InRestArea, bool Swords, string Chain);
 
 // Reskin > Misc. > XP Bar: our own bar in KamiToolKit's overlay window, like the limit break. Edit HUD has no hold on it.
 // The numbers are those of the game's own bar (window "_Exp"), which GameFramesHider hides by alpha while ours works. Reading only.
@@ -90,12 +91,15 @@ public sealed unsafe class XpBar : IDisposable
     private sealed class Bar
     {
         public readonly OwnPiece Border = NewPiece(), Back = NewPiece(), Rested = NewPiece(), Fill = NewPiece(), Moon = NewPiece(), Swords = NewPiece();
+        public readonly OwnPiece Job = NewPiece();
+        public readonly OwnIcon GameJob = new() { IsVisible = false };
+        public JobPicture? JobShown;
         public readonly OwnText Left = NewText(), Middle = NewText(), Right = NewText();
         public (int Height, int Percent) Shade, RestedShade;
         public (int Side, Vector4 Color)? MoonShown, SwordsShown;
-        public OwnPiece[] Pieces => [Border, Back, Rested, Fill, Moon, Swords];
+        public OwnPiece[] Pieces => [Border, Back, Rested, Fill, Moon, Swords, Job];
         public OwnText[] Texts => [Left, Middle, Right];
-        public bool AnyGone => Array.Exists(Pieces, p => p.Gone) || Array.Exists(Texts, t => t.AnyGone);
+        public bool AnyGone => GameJob.Gone || Array.Exists(Pieces, p => p.Gone) || Array.Exists(Texts, t => t.AnyGone);
     }
 
     private readonly Plugin plugin;
@@ -185,13 +189,13 @@ public sealed unsafe class XpBar : IDisposable
             noted = true;
             Plugin.Log.Information($"XpBar: window {addon->CurrentExp}/{addon->RequiredExp} rested {addon->RestedExp} job {addon->ClassJob}, agent {agent->ExpCurrentExperience}/{agent->ExpNeededExperience} rested {agent->ExpRestedExperience} job {agent->ExpClassJobId} level {agent->ExpLevel} content level {agent->ExpContentLevel} flags {(int)agent->ExpFlags}, moon {moon} swords {swords} chain \"{chain}\"");
         }
-        return new XpValues(JobOf(agent->ExpClassJobId), level, now, needed, rested, max, moon, swords, chain);
+        return new XpValues(agent->ExpClassJobId, JobOf(agent->ExpClassJobId), level, now, needed, rested, max, moon, swords, chain);
     }
 
     private string JobOf(uint id)
     {
         if (!jobs.TryGetValue(id, out var name))
-            jobs[id] = name = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.ClassJob>().GetRowOrDefault(id)?.Abbreviation.ExtractText() ?? "";
+            jobs[id] = name = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.ClassJob>().GetRowOrDefault(id)?.Name.ExtractText() ?? "");
         return name;
     }
 
@@ -199,7 +203,7 @@ public sealed unsafe class XpBar : IDisposable
     {
         if (!look.PlaceFilled)
             FillPlace(look);
-        var values = Test || Unlocked ? new XpValues("WHM", 84, 6_240_000, 10_000_000, 2_000_000, false, true, false, "") : Read();
+        var values = Test || Unlocked ? new XpValues(24, JobOf(24), 84, 6_240_000, 10_000_000, 2_000_000, false, true, false, "") : Read();
         if (values is not { } v || (v.Max && look.HideAtMaxLevel))
         {
             if (node != null)
@@ -237,6 +241,7 @@ public sealed unsafe class XpBar : IDisposable
             piece.IsVisible = false;
             piece.AttachNode(holder);
         }
+        bar.GameJob.AttachNode(holder);
         foreach (var text in bar.Texts)
         {
             text.KeepsOld = true;
@@ -273,7 +278,17 @@ public sealed unsafe class XpBar : IDisposable
         bar.RestedShade = UnitFrames.Fill(bar.Rested, inside, v.Max || v.Rested == 0 ? 0f : MathF.Min(1f, part + (float)v.Rested / v.Needed), look.RestedColor, look.ShadePercent, true, bar.RestedShade);
         bar.Shade = UnitFrames.Fill(bar.Fill, inside, part, v.Max ? look.MaxColor : look.FillColor, look.ShadePercent, true, bar.Shade);
 
-        Write(bar.Left, look.ShowJob ? $"{v.Job} Lv {v.Level}".Trim() : "", UnitTextPlace.Left);
+        // As tall as the bar, but not much larger or smaller than the letters. It goes up and down with them.
+        var icon = 0;
+        if (look.ShowJobIcon && v.JobId != 0)
+        {
+            var letters = Math.Clamp(look.Text.Size, 6, 64);
+            icon = Math.Clamp((int)inside.W, (int)(letters * 1.6f), (int)(letters * 2.4f));
+            if (icon % 2 != (int)size.Y % 2)
+                icon--; // exactly in the middle
+        }
+        ShowJob(bar, icon == 0 ? 0 : v.JobId, new Vector2(border + look.Text.Inset, ((int)size.Y - icon) / 2 + look.TextY), icon);
+        Write(bar.Left, look.ShowJob ? $"{v.Job} Lv {v.Level}".Trim() : "", UnitTextPlace.Left, icon == 0 ? 0 : icon + 4);
         Write(bar.Middle, look.ShowChain ? v.Chain : "", UnitTextPlace.Center);
         Write(bar.Right, TextOf(look, v), UnitTextPlace.Right);
 
@@ -283,14 +298,14 @@ public sealed unsafe class XpBar : IDisposable
         x = Sign(bar.Moon, MenuSigns.Moon, v.InRestArea, ref bar.MoonShown, x);
         Sign(bar.Swords, MenuSigns.Swords, v.Swords, ref bar.SwordsShown, x);
 
-        void Write(OwnText piece, string words, UnitTextPlace at)
+        void Write(OwnText piece, string words, UnitTextPlace at, int moved = 0)
         {
             if (words == "")
             {
                 piece.Hide();
                 return;
             }
-            var text = new UnitText { Place = at, Y = look.TextY, Look = look.Text };
+            var text = new UnitText { Place = at, X = moved, Y = look.TextY, Look = look.Text };
             var (position, box, alignment) = UnitFrames.TextPlace(text, inside);
             texts.Update(piece, position, box, 1f, alignment, words, look.Text.Size, look.Text.Font, look.Text.Bold, look.Text.Color, look.Text.OutlineColor);
         }
@@ -314,6 +329,17 @@ public sealed unsafe class XpBar : IDisposable
             piece.IsVisible = true;
             return left + side + 2;
         }
+    }
+
+    // Ours (the look of Reskin > Icons > Unit Frames), or the game's while ours is off or not drawn yet.
+    private void ShowJob(Bar bar, uint job, Vector2 at, int side)
+    {
+        var look = plugin.Configuration.ReskinIcons.Units;
+        var ours = job != 0 && look.Enabled && plugin.JobIcons.Put(bar.Job, ref bar.JobShown, look.PictureOf(job, side, side));
+        bar.Job.Position = at;
+        bar.Job.Size = new Vector2(side);
+        bar.Job.IsVisible = ours;
+        NameplateBars.UpdateIcon(bar.GameJob, job == 0 || ours ? 0 : (int)(JobIcons.Framed + job), at, side, 1f);
     }
 
     public static float PartOf(XpValues v) => v.Max || v.Needed == 0 ? 1f : Math.Clamp((float)v.Now / v.Needed, 0f, 1f);
@@ -354,6 +380,8 @@ public sealed unsafe class XpBar : IDisposable
             {
                 foreach (var text in bar.Texts)
                     text.DisposeAll();
+                if (!bar.GameJob.Gone)
+                    bar.GameJob.Dispose();
                 foreach (var piece in bar.Pieces)
                     if (!piece.Gone)
                         piece.Dispose();

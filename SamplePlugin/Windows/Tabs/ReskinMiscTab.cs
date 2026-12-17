@@ -114,6 +114,9 @@ public partial class MainWindow
         ImGui.SameLine();
         changed |= Color("Border color", () => look.BorderColor, v => look.BorderColor = v);
         ImGui.Spacing();
+        changed |= Checkbox("Job icon", () => look.ShowJobIcon, v => look.ShowJobIcon = v);
+        Tip("With the look of Reskin > Icons > Unit Frames.");
+        ImGui.SameLine();
         changed |= Checkbox("Job and level", () => look.ShowJob, v => look.ShowJob = v);
         changed |= Checkbox("Percentage", () => look.ShowPercent, v => look.ShowPercent = v);
         using (ImRaii.Disabled(!look.ShowPercent))
