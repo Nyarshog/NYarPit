@@ -767,14 +767,25 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (width > box.X + 2f)
         {
             // The game breaks some into several lines: those stay its own. Others are cut off, like the game does.
-            if ((text->TextFlags & (TextFlags.MultiLine | TextFlags.WordWrap)) != 0 || shown.Length <= 4 || box.X < 20f)
+            // A number is never cut off: it may stick out a little (your HP in the Character window), or else it stays the game's.
+            var number = IsNumber(shown);
+            if ((text->TextFlags & (TextFlags.MultiLine | TextFlags.WordWrap)) != 0 || shown.Length <= 4 || box.X < 20f || (number && width > box.X * 1.3f))
             {
                 entry.Text.Hide();
                 return false;
             }
-            entry.Cut = (entry.Words, box.X, shown[..Math.Max(3, (int)(shown.Length * box.X / width) - 2)].TrimEnd('.', ' ') + "...");
+            if (!number)
+                entry.Cut = (entry.Words, box.X, shown[..Math.Max(3, (int)(shown.Length * box.X / width) - 2)].TrimEnd('.', ' ') + "...");
         }
         HotbarReskin.CopyColors(node, picture);
+        return true;
+    }
+
+    private static bool IsNumber(string words)
+    {
+        foreach (var c in words)
+            if (!char.IsAsciiDigit(c) && !char.IsWhiteSpace(c) && c is not (',' or '.' or '\'' or '/' or '%' or '+' or '-'))
+                return false;
         return true;
     }
 
