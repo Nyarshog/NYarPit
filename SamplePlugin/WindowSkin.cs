@@ -36,6 +36,7 @@ public class WindowLook
     public Vector4 CloseBorderColor { get; set; } = new(0f, 0f, 0f, 1f);
 
     public WindowButtonLook Inside { get; set; } = new(); // ButtonSkin
+    public TooltipLook Tooltips { get; set; } = new();    // TooltipSkin
 
     // Windows that keep the game's look (the game's own names for them). An array: a saved list would be added to the default.
     public string[] Skip { get; set; } = [];

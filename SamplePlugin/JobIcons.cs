@@ -51,6 +51,11 @@ public class IconSkins
     public JobIconLook Framed { get; set; } = new();
     public JobIconLook Nameplate { get; set; } = new();
     public JobIconLook Gearset { get; set; } = new();
+    // Your own job at the top of the Character window: the icon, and the name in the same color.
+    public JobIconLook Character { get; set; } = new() { ColorMode = JobIconColor.Job };
+    public bool CharacterName { get; set; } = true;
+    // The job an action belongs to, at the bottom of its tooltip.
+    public JobIconLook Tooltip { get; set; } = new() { Style = JobIconStyle.ColorSquare };
     // Those that are part of a text (TextJobIcons).
     public JobIconLook Text { get; set; } = new() { ColorMode = JobIconColor.Job };
 

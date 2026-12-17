@@ -14,7 +14,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.Spacing();
         var changed = Checkbox("Enable", () => look.Enabled, v => look.Enabled = v);
-        Tip("All of the game's normal windows. Tooltips, menus, the map and windows with a frame of their own keep the game's look.");
+        Tip("All of the game's normal windows, and tooltips. Menus, the map and windows with a frame of their own keep the game's look.");
         using var off = ImRaii.Disabled(!look.Enabled);
         ImGui.Spacing();
 
@@ -30,6 +30,20 @@ public partial class MainWindow
             return c | Color("Border, window in use", () => look.ActiveBorderColor, v => look.ActiveBorderColor = v);
         });
         changed |= ElementFold("Buttons", null, null, () => DrawWindowButtons(look));
+        changed |= ElementFold("Tooltips", () => look.Tooltips.Enabled, v => look.Tooltips.Enabled = v, () =>
+        {
+            var tips = look.Tooltips;
+            ImGui.TextDisabled("Items and actions. The font is the one under Buttons > Font of labels and lists. The game's HUD Layout still decides where they are.");
+            var c = Checkbox("Also the small ones of buttons", () => tips.Small, v => tips.Small = v);
+            c |= SliderInt("Border (pixels)", () => tips.Border, v => tips.Border = Math.Clamp(v, 0, 10), 0, 5, scale);
+            c |= Color("Background", () => tips.BackColor, v => tips.BackColor = v);
+            ImGui.SameLine();
+            c |= Color("Border color", () => tips.BorderColor, v => tips.BorderColor = v);
+            ImGui.SameLine();
+            c |= Color("Lines", () => tips.LineColor, v => tips.LineColor = v);
+            ImGui.SameLine();
+            return c | Color("Behind the item level", () => tips.BandColor, v => tips.BandColor = v);
+        });
         changed |= ElementFold("Windows that keep the game's look", null, null, () =>
         {
             ImGui.TextDisabled("Open a window in the game and it shows up here. Ticked: it keeps the game's look.");
@@ -60,7 +74,7 @@ public partial class MainWindow
             return c | Color("Border color", () => look.CloseBorderColor, v => look.CloseBorderColor = v);
         });
         ImGui.Spacing();
-        ImGui.TextDisabled("The X is on every window. The rest so far: vendors, Repair, Materia Melding, Desynthesis, titles, Character, Free Company, Journal, Duty Finder, Party Finder, logs (crafting, gathering, hunting), Collectables, Market Board, retainers, glamours, housing signs and Character Configuration.");
+        ImGui.TextDisabled("The X is on every window. The rest so far: vendors, Repair, Materia Melding, Desynthesis, titles, Character, Free Company, Journal, Duty Finder, Party Finder, logs (crafting, gathering, hunting), Collectables, Market Board, retainers, glamours, housing signs, Character Configuration, Item Comparison, Item Search List, amounts and Yes/No questions.");
         changed |= Checkbox("Tabs", () => inside.Tabs, v => inside.Tabs = v);
         ImGui.SameLine();
         changed |= Checkbox("Buttons##inside", () => inside.Buttons, v => inside.Buttons = v);

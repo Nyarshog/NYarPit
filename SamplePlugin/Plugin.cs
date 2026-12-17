@@ -97,6 +97,7 @@ public sealed class Plugin : IDalamudPlugin
     public ScenarioWindow ScenarioWindow { get; init; }
     public ClickMenuSkin ClickMenuSkin { get; init; }
     public ButtonSkin ButtonSkin { get; init; }
+    public TooltipSkin TooltipSkin { get; init; }
     public ToDoSkin ToDoSkin { get; init; }
     public CopiedLines CopiedLines { get; init; }
     public BagSpeedTest BagSpeedTest { get; init; }
@@ -160,6 +161,7 @@ public sealed class Plugin : IDalamudPlugin
         QolBarSkin = new QolBarSkin(this); // after UiReloader, which it asks
         TooltipInspector = new TooltipInspector();
         TooltipActionId = new TooltipActionId(this);
+        TooltipSkin = new TooltipSkin(this); // after the action ID: it draws the name with it
         NameplateInspector = new NameplateInspector();
         NameplateLab = new NameplateLab(this);
         NameplateBars = new NameplateBars(this);
@@ -286,6 +288,7 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => ScenarioSkin.Dispose(), "main scenario");
         RunOnMainThread(() => ClickMenuSkin.Dispose(), "click menus");
         RunOnMainThread(() => ButtonSkin.Dispose(), "buttons in windows");
+        RunOnMainThread(() => TooltipSkin.Dispose(), "tooltips");
         RunOnMainThread(() => ToDoSkin.Dispose(), "duty list");
         RunOnMainThread(() => JobIconWindows.Dispose(), "job icons in game windows");
         RunOnMainThread(() => TextJobIcons.Dispose(), "job icons in texts");

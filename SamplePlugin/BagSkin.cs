@@ -610,12 +610,12 @@ public sealed unsafe class BagSkin : IDisposable
     }
 
     // Looks through the window every time: only pieces that are really there are ever written to.
-    public static void HideGamePieces(AtkUldManager* manager, HashSet<nint> replaced, HashSet<nint> hidden, int depth)
+    public static void HideGamePieces(AtkUldManager* manager, HashSet<nint> replaced, HashSet<nint> hidden, int depth, uint mostNodeId = MostNodeId)
     {
         for (var i = 0; i < manager->NodeListCount; i++)
         {
             var node = manager->NodeList[i];
-            if (node == null || node->NodeId >= MostNodeId)
+            if (node == null || node->NodeId >= mostNodeId)
                 continue;
             if (replaced.Contains((nint)node))
             {
@@ -629,7 +629,7 @@ public sealed unsafe class BagSkin : IDisposable
             }
             var part = NodeLab.ComponentOf(node);
             if (part != null && depth < 4)
-                HideGamePieces(&part->UldManager, replaced, hidden, depth + 1);
+                HideGamePieces(&part->UldManager, replaced, hidden, depth + 1, mostNodeId);
         }
     }
 

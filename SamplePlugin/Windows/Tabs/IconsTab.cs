@@ -35,6 +35,11 @@ public partial class MainWindow
         changed |= DrawJobIcon("Job 2", With("Duty Finder", JobIcons.Framed), icons.Framed, job, JobIcons.Framed);
         changed |= DrawJobIcon("Job 3", With("Nameplates", JobIcons.Nameplate), icons.Nameplate, job, JobIcons.Nameplate);
         changed |= DrawJobIcon("Job 4", With("Gearsets on hotbars and cross hotbars", JobIcons.Gearset), icons.Gearset, job, JobIcons.Gearset);
+        changed |= DrawJobIcon("Character", "The top of the Character window: your own job", icons.Character, job, JobIcons.Plain);
+        using (ImRaii.PushIndent())
+            changed |= Checkbox("Job name in the same color", () => icons.CharacterName, v => icons.CharacterName = v);
+        ImGui.Spacing();
+        changed |= DrawJobIcon("Tooltips", "The job at the bottom of action tooltips", icons.Tooltip, job, JobIcons.Framed);
         changed |= DrawJobIcon("Text", "The job menu of shops", icons.Text, job, 0);
         if (character == 0)
             ImGui.TextDisabled("Open Classes/Jobs in the Character window once to see here which set it uses.");

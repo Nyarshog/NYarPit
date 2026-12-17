@@ -78,6 +78,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         "Character", "JournalDetail", "LookingForGroup", "MonsterNote", "ItemSearch", "ItemSearchResult", "RetainerList", "RetainerSellList",
         "RetainerSell", "MiragePrism", "HousingSignBoard", "FreeCompanyProfile", "ConfigCharacter",
         "_HudLayoutWindow",
+        "ItemDetailCompare", "ItemFinder", "InputNumeric", "SelectYesno",
     ];
 
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
@@ -94,7 +95,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
     // Node: the piece ours goes in front of. Part: the component it is in. Others: pieces that go with it, like the
     // check box's check.
-    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default);
+    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null);
 
     // The sign of an item level, shown again right in front of our text: where it is in its file. Such a text also loses its zeros
     // in front ("0790").
@@ -194,7 +195,12 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (addon->NameString == "ContentsFinder")
             AdjustDutyFinder(addon);
         else if (addon->NameString == "Character")
+        {
             AddLevelSign(71, ImageIn(&addon->UldManager, 70, 24), new LevelSign("ui/uld/Character.tex", 176, 136, 24), addon);
+            ColorJobName(addon);
+        }
+        else if (TooltipSkin.HasRichTexts(addon->NameString))
+            found.RemoveAll(f => f.Kind == Kind.Text && !f.Line && (f.Part == (nint)addon || ((AtkComponentBase*)f.Part)->GetComponentType() == ComponentType.Base));
         state.Replaced.Clear();
         foreach (var entry in state.Entries.Values)
             entry.Used = false;
@@ -244,6 +250,19 @@ public sealed unsafe class ButtonSkin : IDisposable
             if (found[i].Node == role)
                 found[i] = found[i] with { ToLeft = 40 };
         }
+    }
+
+    // The name of your class (#65), in the color of its icon.
+    private void ColorJobName(AtkUnitBase* addon)
+    {
+        var icons = plugin.Configuration.ReskinIcons;
+        var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
+        if (!icons.CharacterName || job == 0)
+            return;
+        var name = (nint)NodeLab.FindNode(&addon->UldManager, 65);
+        for (var i = 0; i < found.Count; i++)
+            if (found[i].Kind == Kind.Text && found[i].Node == name && name != 0)
+                found[i] = found[i] with { Color = icons.Character.ColorOf(job) };
     }
 
     // image: the game's sign, only if it shows the picture we know.
@@ -821,7 +840,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         }
         var outlined = (text->TextFlags & (TextFlags.Edge | TextFlags.Emboss | TextFlags.Glare)) != 0;
         var outline = outlined ? new Vector4(text->EdgeColor.R, text->EdgeColor.G, text->EdgeColor.B, text->EdgeColor.A) / 255f : Vector4.Zero;
-        var color = entry.WordColor ?? SkinBoxes.ColorOf(text);
+        var color = item.Color ?? entry.WordColor ?? SkinBoxes.ColorOf(text);
         var shown = entry.Cut is { } cut && cut.Words == entry.Words && cut.Most == box.X ? cut.Shown : entry.Words;
         if (item.Sign.Side > 0 && shown.TrimStart('0') is { Length: > 0 } level)
             shown = level;

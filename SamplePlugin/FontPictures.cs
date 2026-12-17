@@ -128,6 +128,17 @@ public sealed class FontPictures : IDisposable
         return picture;
     }
 
+    // Several lines and colors (RichPictures). size in points, as in Draw. Null: no such font, or the text is not in it.
+    public RichPicture? DrawRich(IReadOnlyList<RichRun> runs, NameplateFont font, float size, bool bold, float outlineWidth, Vector4 outline, RichPlace place)
+    {
+        foreach (var run in runs)
+            if (!CanShow(font, run.Text))
+                return null;
+        var boldFile = bold ? Load(font, true) : null;
+        return (boldFile ?? Load(font, false)) is { } file
+            ? RichPictures.Draw(runs, file.Family, file.Style, size * 4f / 3f, bold && boldFile == null, outlineWidth, outline, place) : null;
+    }
+
     private static Picture DrawNow(string text, FontFile file, float em, float thicken, Color color, Color outline)
     {
         using var format = new StringFormat(StringFormat.GenericTypographic);

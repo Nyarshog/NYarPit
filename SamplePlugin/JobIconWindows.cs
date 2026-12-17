@@ -11,8 +11,9 @@ using KamiToolKit.Core.Enums;
 namespace SamplePlugin;
 
 // One job icon of a game window: the part it is in, its picture, the square behind it (0: none) and the game's icon number.
+// Look: one of its own, for this job, instead of the one of the icon number's set.
 // Addresses are looked up every time, never kept between frames.
-public readonly record struct JobIconRow(nint Part, nint Icon, nint Square, uint IconId);
+public readonly record struct JobIconRow(nint Part, nint Icon, nint Square, uint IconId, JobIconLook? Look = null, uint Job = 0);
 
 // Reskin > Icons: our job icons inside the game's windows. To add a window: a function here that lists its icons.
 public sealed unsafe class JobIconWindows : IDisposable
@@ -44,9 +45,14 @@ public sealed unsafe class JobIconWindows : IDisposable
                 FindTabs(addon, rows, 4, 9, 3, 16);
                 FindOwn(addon, rows, 20, 51);
             }),
-            // Always your own class. Assumed to be of the plain set, as in Search Info.
-            new WindowJobIcons(plugin, "Character", (addon, rows) => FindOwnIcon(addon, rows, 67, JobIcons.Plain + (Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0))),
+            // Always your own class, with a look of its own.
+            new WindowJobIcons(plugin, "Character", (addon, rows) =>
+            {
+                FindOwnIcon(addon, rows, 67, 0);
+                rows[^1] = rows[^1] with { Look = plugin.Configuration.ReskinIcons.Character, Job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0 };
+            }),
             new WindowJobIcons(plugin, "ContentsFinder", (addon, rows) => FindOwn(addon, rows, 34, 14)),
+            new WindowJobIcons(plugin, "ActionDetail", (addon, rows) => FindTooltipJobs(addon, rows, plugin.Configuration.ReskinIcons.Tooltip)),
             // The action tooltip, only for our own hotbar button (PitAction). Not part of the Reskin tab.
             new WindowJobIcons(plugin, "ActionDetail", FindOurTooltip, always: true),
         ];
@@ -137,6 +143,20 @@ public sealed unsafe class JobIconWindows : IDisposable
         var part = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, 4));
         var ours = part != null && addon->IsVisible && ((AtkComponentIcon*)part)->IconId == PitAction.IconId;
         rows.Add(ours ? new JobIconRow((nint)part, ImageOf(part, 20), 0, PitAction.IconId) : default);
+    }
+
+    // The jobs of an action (#23 to #25, 20x20). The icon numbers are in the game's number list of this tooltip, from place 4 on:
+    // seen 2026-12-17 for the first (62139, Reaper), the other two are assumed to follow.
+    private void FindTooltipJobs(AtkUnitBase* addon, List<JobIconRow> rows, JobIconLook look)
+    {
+        var stage = AtkStage.Instance();
+        var numbers = stage == null ? null : stage->GetNumberArrayData(NumberArrayType.ActionDetail);
+        for (var i = 0; i < 3; i++)
+        {
+            var icon = numbers != null && numbers->IntArray != null && numbers->AtkArrayData.Size > 4 + i ? (uint)Math.Max(0, numbers->IntArray[4 + i]) : 0;
+            FindOwnIcon(addon, rows, 23 + (uint)i, icon);
+            rows[^1] = rows[^1] with { Look = look, Job = icons.JobOf(icon).Job };
+        }
     }
 
     // count tabs from node number first on, each with its icon; the first icon number is at place value.
@@ -269,7 +289,9 @@ public sealed unsafe class WindowJobIcons : IDisposable
     private bool UpdateRow(int row, JobIconRow found)
     {
         var icon = (AtkImageNode*)found.Icon;
-        if (icon == null || plugin.JobIcons.Replacing(plugin.Configuration, found.IconId) is not { } job
+        (uint Job, JobIconLook Look)? replacing = found.Look == null ? plugin.JobIcons.Replacing(plugin.Configuration, found.IconId)
+            : found.Look.Enabled && found.Job != 0 ? (found.Job, found.Look) : null;
+        if (icon == null || replacing is not { } job
             || JobIcons.PixelsOf(&icon->AtkResNode, new Vector2(icon->AtkResNode.Width, icon->AtkResNode.Height)) is not { } place)
             return false;
         var wanted = job.Look.PictureOf(job.Job, place.Width, place.Height);
