@@ -1153,6 +1153,23 @@ public sealed unsafe class MinimapSkin : IDisposable
         return new Vector2(root->ScreenX, root->ScreenY) + (MapMiddle - new Vector2(MaskSide / 2f)) * root->Transform.M11 - HotbarLayout.ScreenMiddle();
     }
 
+    private static readonly MinimapLook gameMap = new() { Square = false }; // the game's own round map
+
+    // Where something of ours goes on the map, on screen and in whole pixels (PitButton). size: of that, in screen pixels.
+    // Null: the map is not on screen. Only reads.
+    public Vector2? PlaceOnMap(MinimapSymbol symbol, Vector2 size)
+    {
+        var addon = (AddonNaviMap*)Plugin.GameGui.GetAddonByName(Window).Address;
+        var root = addon == null || !addon->IsVisible ? null : Find(addon, RootId);
+        if (root == null || !root->IsVisible() || !(root->Transform.M11 is > 0.1f and < 10f))
+            return null;
+        var config = plugin.Configuration;
+        var look = config.ReskinEnabled && config.ReskinMinimap.Enabled ? config.ReskinMinimap : gameMap;
+        var zoom = root->Transform.M11;
+        var (corner, map) = MapBox(look, new Vector2(root->ScreenX, root->ScreenY) + MapMiddle * zoom, zoom);
+        return look.SymbolCorner(symbol, corner, map, size);
+    }
+
     private void PlaceWindow(AddonNaviMap* addon, MinimapLook look)
     {
         var root = Find(addon, RootId);

@@ -72,6 +72,7 @@ public sealed class Plugin : IDalamudPlugin
     public LimitBreakBars LimitBreakBars { get; init; }
     public CurrencyDisplay CurrencyDisplay { get; init; }
     public XpBar XpBar { get; init; }
+    public PitButton PitButton { get; init; }
     public MinimapSkin MinimapSkin { get; init; }
     public GameFramesHider GameFramesHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
@@ -142,6 +143,7 @@ public sealed class Plugin : IDalamudPlugin
         CurrencyDisplay = new CurrencyDisplay(this);
         XpBar = new XpBar(this);
         MinimapSkin = new MinimapSkin(this);
+        PitButton = new PitButton(this); // asks MinimapSkin for its place
         UnitAuraRows = new UnitAuraRows(this); // after MinimapSkin, which it asks
         GameFramesHider = new GameFramesHider(this); // after UnitFrames, UnitAuraRows, LimitBreakBars, CurrencyDisplay and XpBar, which it asks
         MouseoverCast = new MouseoverCast(this);
@@ -292,6 +294,7 @@ public sealed class Plugin : IDalamudPlugin
         // Our own native pieces next: remove them, then shut KamiToolKit down. Both must run on the game's main thread.
         RunOnMainThread(() =>
         {
+            PitButton.Dispose();
             XpBar.Dispose();
             CurrencyDisplay.Dispose();
             LimitBreakBars.Dispose();

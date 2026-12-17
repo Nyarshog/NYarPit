@@ -36,6 +36,12 @@ public partial class MainWindow
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.Spacing();
+        if (ElementFold("Button on the minimap", () => config.MiscMinimapButton.Enabled, v => config.MiscMinimapButton.Enabled = v, () => DrawMinimapButton(config.MiscMinimapButton)))
+            config.Save();
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
         if (ElementFold("Hide UI Elements", null, null, DrawHideElements))
             config.Save();
 
@@ -44,6 +50,24 @@ public partial class MainWindow
         ImGui.Spacing();
         DrawUiReload();
     }
+
+    // PitButton.cs
+    private static bool DrawMinimapButton(PitButtonLook look)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        ImGui.TextDisabled("Our icon on the minimap. A click opens or closes this window.");
+        var changed = Dropdown("Anchor", UnitTextPlaceNames, () => look.Anchor, v => (look.Anchor, look.X, look.Y) = (v, 0, 0), scale);
+        Tip("The corner or side of the map where it sits.");
+        changed |= SliderInt("X", () => look.X, v => look.X = Math.Clamp(v, -2000, 2000), -200, 200, scale);
+        changed |= SliderInt("Y", () => look.Y, v => look.Y = Math.Clamp(v, -2000, 2000), -200, 200, scale);
+        changed |= SliderInt("Size", () => look.Side, v => look.Side = Math.Clamp(v, 12, 200), 16, 80, scale);
+        changed |= Dropdown("Look", PluginIconLooks, () => look.Style, v => look.Style = v, scale);
+        if (look.Style != JobIconStyle.Sign)
+            changed |= SliderInt("Border", () => look.Border, v => look.Border = Math.Clamp(v, 0, 20), 0, 5, scale);
+        return changed | Color("Color", () => look.Color, v => look.Color = v);
+    }
+
+    private static readonly string[] PluginIconLooks = ["Sign alone", "Colored sign on a dark square", "Light sign on a colored square"];
 
     // GameFramesHider.cs
     private bool DrawHideElements()
