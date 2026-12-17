@@ -64,6 +64,4 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Library names change between versions (`NodeId` / `NodeID`, `IsVisible()` / `IsVisible`): go by the build error.
 
 ## Next (owner, 2026-12-17)
-- The map: the owner used the plugin Mappy and switched it off. Ours should be similar, but native. First only the look, features later.
-- Border of the character preview in the Character window (#3, NineGrid inside Preview #72): reskin it.
-- The background behind that preview: only find out if it can be changed, do not change it.
+- The map: our look is in (`notes/windows.md`). Next come features, in talks with the owner: similar to the plugin Mappy (switched off), but native.

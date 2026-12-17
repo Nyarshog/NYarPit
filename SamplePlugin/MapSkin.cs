@@ -30,6 +30,7 @@ public sealed unsafe class MapSkin : IDisposable
     // Node numbers (AreaMap.uld).
     public const uint ZoomIn = 17, ZoomOut = 15;
     public static readonly uint[] Buttons = [13, ZoomOut, ZoomIn, 18, 19, 20, 21, 22, 23];
+    public const uint MouseText = 46;
     public const int SheetParts = 21; // how many pictures the map's own sheet has
     private const uint Title = 2, TitleBack = 4, Slider = 16, MousePlace = 45, MouseBack = 47, Cross = 49, Corner = 50, Frame = 51, Window = 54;
 
@@ -40,7 +41,6 @@ public sealed unsafe class MapSkin : IDisposable
     private readonly OwnTexts texts = new();
     private readonly SkinBoxes behind, frame, zoom; // behind the map, around it, the zoom bar
     private readonly HashSet<string> loggedErrors = [];
-    private readonly HashSet<string> loggedStates = [];
 
     public MapSkin(Plugin plugin)
     {
@@ -85,7 +85,6 @@ public sealed unsafe class MapSkin : IDisposable
             return; // closed: ours are in the window itself and hide with it
         try
         {
-            LogState(addon);
             if (look.Map.Frame)
             {
                 DrawBehind(addon, look);
@@ -279,25 +278,6 @@ public sealed unsafe class MapSkin : IDisposable
         var part = NodeLab.ComponentOf(owner);
         var node = part == null ? null : NodeLab.FindNode(&part->UldManager, image);
         return node != null && node->Type == NodeType.Image && node->ParentNode != null ? node : null;
-    }
-
-    // For finding out how the game shows the map: which pieces it hides and fades when (a few lines in the log, once each).
-    private void LogState(AtkUnitBase* addon)
-    {
-        if (loggedStates.Count >= 8)
-            return;
-        var text = "";
-        foreach (var id in (ReadOnlySpan<uint>)[1, Title, 6, 7, 8, 14, 24, 42, MousePlace, 48, Frame, 52, 53, Window])
-        {
-            var node = NodeLab.FindNode(&addon->UldManager, id);
-            if (node != null)
-                text += $" #{id}:{(node->IsVisible() ? node->Color.A : -1)}";
-        }
-        if (!loggedStates.Add(text))
-            return;
-        Plugin.Log.Information($"MapSkin state (alpha, -1 = hidden):{text}");
-        if (loggedStates.Count == 1)
-            Plugin.Log.Information($"MapSkin pieces: {SkinBoxes.PiecesOf(&addon->UldManager, 2)}");
     }
 
     // ---------- The game's pieces ----------

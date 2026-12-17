@@ -266,6 +266,11 @@ public sealed unsafe class ButtonSkin : IDisposable
     private void AdjustMap(AtkUnitBase* addon, MapLook map)
     {
         found.RemoveAll(f => !map.Texts || f.Kind is not (Kind.Text or Kind.Dot or Kind.Head or Kind.MenuBack or Kind.Highlight));
+        // The place of the mouse: no room for our wider letters, but the title strip is empty to the left of it.
+        var mouse = (nint)NodeLab.FindNode(&addon->UldManager, MapSkin.MouseText);
+        for (var i = 0; i < found.Count; i++)
+            if (found[i].Kind == Kind.Text && found[i].Node == mouse && mouse != 0)
+                found[i] = found[i] with { ToLeft = 80 };
         var listNode = NodeLab.FindNode(&addon->UldManager, 6); // the small list that opens on the map
         var list = NodeLab.ComponentOf(listNode);
         if (map.Texts && list != null && IsShownInPart(listNode) && Grids(list) is [var behind])

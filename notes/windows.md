@@ -67,3 +67,14 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - The gray square behind the job icon = NineGrid #68, hidden with the icon (`JobIconRow.Square`).
 - Looking at other players (`CharacterInspect`) is not changed.
 
+
+## Preview border and map (2026-12-17, first version tested and committed by the owner)
+- Character window > "Our border around the preview" (`CharacterLook.PreviewBorder`, `CharacterSkin.UpdatePreview`): our border right around the picture (#4 in Preview #72, 192x320), instead of the frame #3. Width and color = those of windows.
+- Background behind the previewed character: cannot be changed with a piece of ours. `Character.uld` has no background piece there; #4 shows the picture the game draws of the 3D character, and the owner's test (another window background: nothing changed behind the character) shows that picture is solid. Only a change in how the game draws that 3D scene could do it: a new kind of write, not researched, discuss first.
+- Map = window `AreaMap` (`AreaMap.uld`), settings `ReskinWindows.Map` (`MapLook`), Reskin > Windows > Map. `MapSkin.cs`: flat plate behind the map, frame, title strip, X, resize corner, zoom bar. `ButtonSkin.AdjustMap`: buttons, texts, menus.
+  - Pieces in #1, front to back: title above the window #2 (text #3, blue shine #4), crosshair #5, list #6, #8 = place (menus #9 and #10, texts #11 and #12, button #13), #14 = column on the left (zoom out #15, slider #16, zoom in #17, up #19, check boxes #18, #20 to #23), #24 = layers (16 choices #25 to #40, shade #41), #42 = coordinates below the window (#43), #45 = place of the mouse (text #46, shade #47), #48 = frame (X #49, resize #50, frame #51), shade #52 behind the place names, map #53, window part #54 (soft dark background #2, two click zones; not the 12 or 13 pieces of `WindowSkin`).
+  - The frame's picture (#51): visible edge 7.5 from the left, 5.5 from the top, 8 from the right, 10 from the bottom; the map starts at 9, 27 and ends 9 and 11 before the edge.
+  - Signs on the buttons are DARK on gold, in `AreaMap_hr1.tex` (21 pictures): `MapSkin.ReadSign`. + and - are drawn by `MinimapIcons`.
+  - Coordinates go through `MinimapSkin.PlainText` (the game's own dot and small digits), now in `ButtonSkin.Read`. Those of the mouse (#46) had too little room ("Y:..."): they may go 80 units further left (`ToLeft`, NOT yet verified in game).
+  - Left the game's: the map itself, its icons and names, the shades #41 and #52.
+  - Seen in the log: the game fades the whole window by the alpha of #1, so ours fade along. It hides the place #8, the column #14 and the shade #52 at times (assumed: when the window is not in use), and #45 while the mouse is not on the map.
