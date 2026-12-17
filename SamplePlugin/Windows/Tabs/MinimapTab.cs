@@ -44,10 +44,11 @@ public partial class MainWindow
 
         changed |= ElementFold("Square map and border", () => look.Square, v => look.Square = v, () =>
         {
-            var c = SliderInt("Map size", () => look.MapSize, v => look.MapSize = Math.Clamp(v, 60, 176), 100, 176, scale);
-            Tip("How much of the map shows. The game's own circle is 156.");
+            var c = SliderInt("Width", look.ShownWidth, v => look.MapWidth = Math.Clamp(v, 60, 176), 60, 176, scale);
+            c |= SliderInt("Height", look.ShownHeight, v => look.MapHeight = Math.Clamp(v, 60, 176), 60, 176, scale);
+            Tip("How much of the map shows. The game's own circle is 156, and it draws no more than 176 in either direction. Use Scale above to make everything larger.");
             c |= SliderInt("Round corners (%)", () => look.Rounding, v => look.Rounding = Math.Clamp(v, 0, 100), 0, 100, scale);
-            Tip("0 = square, 100 = a circle.");
+            Tip("0 = square corners, 100 = as round as it gets: a circle if width and height are the same.");
             c |= SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 20), 0, 5, scale);
             return c | Color("Border color", () => look.BorderColor, v => look.BorderColor = v);
         });

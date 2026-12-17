@@ -97,7 +97,7 @@ public sealed class TrackerMover(Plugin plugin)
         var look = config.ReskinMinimap;
         if (!plugin.MinimapSkin.Unlocked || !config.ReskinEnabled || look is not { Enabled: true, OwnPlace: true, PlaceFilled: true })
             return;
-        var size = new Vector2(MathF.Round(look.MapSize * look.Scale / 100f));
+        var size = new Vector2(MathF.Round(look.ShownWidth() * look.Scale / 100f), MathF.Round(look.ShownHeight() * look.Scale / 100f));
         Handle("minimap", "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + new Vector2(look.X, look.Y), size, FrameColor, (x, y) => { look.X += x; look.Y += y; });
     }
 

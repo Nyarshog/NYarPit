@@ -30,6 +30,11 @@ public class MinimapLook
     public bool Enabled { get; set; } = true;
     public bool Square { get; set; } = true;
     public int MapSize { get; set; } = 166; // of the window's units; the game draws the map 176 large and shows a circle of 156
+    public int MapWidth { get; set; } = 0;  // 0: MapSize, the one setting there was before
+    public int MapHeight { get; set; } = 0;
+
+    public int ShownWidth() => Math.Clamp(MapWidth > 0 ? MapWidth : MapSize, 60, 176);
+    public int ShownHeight() => Math.Clamp(MapHeight > 0 ? MapHeight : MapSize, 60, 176);
     public int Rounding { get; set; } = 0;  // 100 = a circle
     public int Border { get; set; } = 1;    // in screen pixels
     public Vector4 BorderColor { get; set; } = new(0.07f, 0.07f, 0.07f, 1f);
@@ -123,14 +128,14 @@ public sealed unsafe class MinimapSkin : IDisposable
     private const int ArrowStep = 0x30; // each icon also has an arrow at the edge of the map, in a list of its own
 
     private readonly record struct MaskLook(int Side, float X, float Y, float Scale, Vector4 Map, float Radius);
-    private readonly record struct RingLook(int Side, int Border, float Radius, Vector4 Color);
+    private readonly record struct RingLook(int Width, int Height, int Border, float Radius, Vector4 Color);
     private readonly record struct TextKey(string Text, NameplateFont Font, int Size, bool Bold, Vector4 Color, Vector4 Outline);
     private readonly record struct Place(float X, float Y, float ScaleX, float ScaleY);
     private readonly record struct SunLook(int Side, Vector4 Color, Vector4 Outline);
     private readonly record struct ButtonLook(int Side, int Border, int Rounding, Vector4 Sign, Vector4 Back, Vector4 Line);
     private readonly record struct WeatherLook(uint Icon, int Side, int Border, Vector4 Color, int Zoom);
     // The map on screen, without its border.
-    private readonly record struct MapShape(float Left, float Top, float Size, float Radius, float Scale);
+    private readonly record struct MapShape(float Left, float Top, Vector2 Size, float Radius, float Scale);
 
     // A game piece that shows a picture of ours, and what it had before.
     private sealed class Borrowed(uint id, uint inside = 0, bool placed = true)
@@ -329,9 +334,11 @@ public sealed unsafe class MinimapSkin : IDisposable
         if (!(scale > 0.1f && scale < 10f))
             return false;
         // In whole pixels around the middle of the game's. The game's own: a circle of 156.
-        var size = MathF.Round((look.Square ? Math.Clamp(look.MapSize, 60, (int)MaskSide) : 156f) * scale);
-        shape = new MapShape(MathF.Round(node->ScreenX + MaskSide / 2f * scale - size / 2f), MathF.Round(node->ScreenY + MaskSide / 2f * scale - size / 2f), size,
-            look.Square ? MathF.Round(size / 2f * Math.Clamp(look.Rounding, 0, 100) / 100f) : size / 2f, scale);
+        var units = look.Square ? new Vector2(look.ShownWidth(), look.ShownHeight()) : new Vector2(156f);
+        var size = new Vector2(MathF.Round(units.X * scale), MathF.Round(units.Y * scale));
+        var half = MathF.Min(size.X, size.Y) / 2f;
+        shape = new MapShape(MathF.Round(node->ScreenX + MaskSide / 2f * scale - size.X / 2f), MathF.Round(node->ScreenY + MaskSide / 2f * scale - size.Y / 2f), size,
+            look.Square ? MathF.Round(half * Math.Clamp(look.Rounding, 0, 100) / 100f) : half, scale);
         return true;
     }
 
@@ -346,7 +353,7 @@ public sealed unsafe class MinimapSkin : IDisposable
 
         // With a border, the map ends in the middle of its first pixel, so no gap and nothing sticking out.
         var under = border > 0 ? 0.5f : 0f;
-        var wanted = new MaskLook((int)MathF.Ceiling(MaskSide * scale * MaskDetail), Short(left - corner.X), Short(top - corner.Y), Short(scale), new Vector4(size, size, under, 0), radius);
+        var wanted = new MaskLook((int)MathF.Ceiling(MaskSide * scale * MaskDetail), Short(left - corner.X), Short(top - corner.Y), Short(scale), new Vector4(size.X, size.Y, under, 0), radius);
         if (mask.Piece == null || maskLook != wanted)
         {
             Load(mask, wanted.Side, wanted.Side, DrawMask(wanted.Side, wanted.X, wanted.Y, scale, size, under, radius), false);
@@ -356,11 +363,11 @@ public sealed unsafe class MinimapSkin : IDisposable
 
         // Without a border the same with an empty picture: the sun works the same way then.
         GiveBack(addon, gameSun);
-        var outside = (int)size + 2 * border;
-        var wantedRing = new RingLook(outside, border, radius, look.BorderColor);
+        int wide = (int)size.X + 2 * border, high = (int)size.Y + 2 * border;
+        var wantedRing = new RingLook(wide, high, border, radius, look.BorderColor);
         if (ring.Piece == null || ringLook != wantedRing)
         {
-            Load(ring, outside, outside, Tint(DrawRing(outside, border, radius), look.BorderColor), false);
+            Load(ring, wide, high, Tint(DrawRing(wide, high, border, radius), look.BorderColor), false);
             ringLook = wantedRing;
         }
         if (!Take(addon, ring))
@@ -368,7 +375,7 @@ public sealed unsafe class MinimapSkin : IDisposable
         // Where the game has its sun, read before our border goes on that piece.
         var sunNode = (AtkResNode*)ring.Node;
         var gamePlace = GameScreen(sunNode);
-        PutOnScreen(sunNode, new Vector2(left - border, top - border), outside, outside, Matrix3x2.Identity);
+        PutOnScreen(sunNode, new Vector2(left - border, top - border), wide, high, Matrix3x2.Identity);
         if (look.Sun.Show && ring.Shown)
             PutSun(addon, look, shape, border, sun, ref sunLook, gamePlace, ring.Parts);
         else
@@ -398,7 +405,7 @@ public sealed unsafe class MinimapSkin : IDisposable
         (Vector2 Corner, Matrix3x2 Turn) game, AtkUldPartsList* gameParts)
     {
         var place = game.Corner + Vector2.Transform(new Vector2(SunSide / 2f), game.Turn);
-        var middle = new Vector2(shape.Left, shape.Top) + new Vector2(shape.Size / 2f);
+        var middle = new Vector2(shape.Left, shape.Top) + shape.Size / 2f;
         var from = place - middle;
         var angle = MathF.Atan2(from.Y, from.X);
         var still = MathF.Abs(angle - sunAngle) < 0.0005f;
@@ -662,7 +669,7 @@ public sealed unsafe class MinimapSkin : IDisposable
         if (!ShapeOf(addon, look, out var shape))
             return;
         var border = look.Square ? Math.Clamp(look.Border, 0, 20) : 0;
-        var middle = new Vector2(shape.Left, shape.Top) + new Vector2(shape.Size / 2f);
+        var middle = new Vector2(shape.Left, shape.Top) + shape.Size / 2f;
         for (var i = 0; i < Letters.Length; i++)
         {
             var (_, letter, rest, straight) = Letters[i];
@@ -688,13 +695,13 @@ public sealed unsafe class MinimapSkin : IDisposable
     }
 
     // From the middle of the map in this direction, until `outside` pixels past its edge (below 0: inside it).
-    public static Vector2 OnEdge(Vector2 direction, float size, float radius, float outside)
+    public static Vector2 OnEdge(Vector2 direction, Vector2 size, float radius, float outside)
     {
-        var (near, far) = (0f, size * 2f + MathF.Abs(outside) * 2f);
+        var (near, far) = (0f, size.Length() * 2f + MathF.Abs(outside) * 2f);
         for (var i = 0; i < 24; i++)
         {
             var half = (near + far) / 2f;
-            if (Distance(new Vector2(size / 2f) + direction * half, size, radius) < outside)
+            if (Distance(size / 2f + direction * half, size, radius) < outside)
                 near = half;
             else
                 far = half;
@@ -887,17 +894,19 @@ public sealed unsafe class MinimapSkin : IDisposable
             SetShown(Find(addon, CoordinatesTextId), true);
     }
 
-    // How far a point is outside (above 0) or inside (below 0) a square with round corners. point: from its top left corner.
-    private static float Distance(Vector2 point, float side, float radius)
+    private static float Distance(Vector2 point, float side, float radius) => Distance(point, new Vector2(side), radius);
+
+    // How far a point is outside (above 0) or inside (below 0) a box with round corners. point: from its top left corner.
+    private static float Distance(Vector2 point, Vector2 size, float radius)
     {
-        var q = Vector2.Abs(point - new Vector2(side / 2f)) - new Vector2(side / 2f - radius);
+        var q = Vector2.Abs(point - size / 2f) - (size / 2f - new Vector2(radius));
         return Vector2.Max(q, Vector2.Zero).Length() + MathF.Min(MathF.Max(q.X, q.Y), 0f) - radius;
     }
 
     private static float Cover(float distance) => Math.Clamp(0.5f - distance, 0f, 1f);
 
     // White where the map shows, black elsewhere, like the game's. x, y: the map's corner in this picture, in screen pixels.
-    public static byte[] DrawMask(int side, float x, float y, float scale, float size, float more, float radius)
+    public static byte[] DrawMask(int side, float x, float y, float scale, Vector2 size, float more, float radius)
     {
         var pixels = new byte[side * side * 4];
         var step = MaskSide * scale / side;
@@ -906,7 +915,7 @@ public sealed unsafe class MinimapSkin : IDisposable
             for (var u = 0; u < side; u++)
             {
                 var point = new Vector2((u + 0.5f) * step - x + more, (v + 0.5f) * step - y + more);
-                var white = (byte)MathF.Round(255f * Cover(2f * Distance(point, size + 2 * more, radius > 0f ? radius + more : 0f)));
+                var white = (byte)MathF.Round(255f * Cover(2f * Distance(point, size + new Vector2(2f * more), radius > 0f ? radius + more : 0f)));
                 var at = (v * side + u) * 4;
                 pixels[at] = pixels[at + 1] = pixels[at + 2] = white;
                 pixels[at + 3] = 255;
@@ -916,17 +925,18 @@ public sealed unsafe class MinimapSkin : IDisposable
     }
 
     // White, see-through inside and out. radius: of the map inside it.
-    public static byte[] DrawRing(int side, int border, float radius)
+    public static byte[] DrawRing(int w, int h, int border, float radius)
     {
-        var pixels = new byte[side * side * 4];
-        for (var v = 0; v < side; v++)
+        var pixels = new byte[w * h * 4];
+        var size = new Vector2(w, h);
+        for (var v = 0; v < h; v++)
         {
-            for (var u = 0; u < side; u++)
+            for (var u = 0; u < w; u++)
             {
                 var point = new Vector2(u + 0.5f, v + 0.5f);
-                var outer = Cover(Distance(point, side, radius > 0f ? radius + border : 0f));
-                var inner = Cover(Distance(point - new Vector2(border), side - 2 * border, radius));
-                var at = (v * side + u) * 4;
+                var outer = Cover(Distance(point, size, radius > 0f ? radius + border : 0f));
+                var inner = Cover(Distance(point - new Vector2(border), size - new Vector2(2f * border), radius));
+                var at = (v * w + u) * 4;
                 pixels[at] = pixels[at + 1] = pixels[at + 2] = 255;
                 pixels[at + 3] = (byte)MathF.Round(255f * Math.Clamp(outer - inner, 0f, 1f));
             }
