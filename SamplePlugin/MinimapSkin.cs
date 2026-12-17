@@ -18,9 +18,10 @@ namespace SamplePlugin;
 public class MinimapSymbol
 {
     public bool Show { get; set; } = false;
-    public int X { get; set; } = 0; // from the game's place
+    public int X { get; set; } = 0; // from the game's place, moved along with the anchor
     public int Y { get; set; } = 0;
     public int Size { get; set; } = 100;
+    public UnitTextPlace Anchor { get; set; } = UnitTextPlace.Center; // the corner or side of the map it stays with
 }
 
 // Reskin > Minimap. What shows at first is what the owner had in Simple Tweaks (2026-12-16): only the weather.
@@ -33,17 +34,75 @@ public class MinimapLook
     public int MapWidth { get; set; } = 0;  // 0: MapSize, the one setting there was before
     public int MapHeight { get; set; } = 0;
 
+    private const float GameCircle = 156f;
+
+    // The map's size in the window's units.
+    public Vector2 Units() => Square ? new Vector2(ShownWidth(), ShownHeight()) : new Vector2(GameCircle);
+
+    // -1 = left or top, 0 = middle, 1 = right or bottom.
+    public static Vector2 Direction(UnitTextPlace place) => new((int)place % 3 - 1, (int)place / 3 - 1);
+
+    // From X and Y to the middle of the map, in screen pixels.
+    public Vector2 ToMiddle() => -Direction(Anchor) * Units() / 2f * Math.Clamp(Scale, 30, 400) / 100f;
+
+    // How far a symbol goes along with its corner or side, compared with the game's own circle.
+    public static Vector2 Along(UnitTextPlace anchor, Vector2 units) => Direction(anchor) * (units - new Vector2(GameCircle)) / 2f;
+
+    // Another anchor: nothing moves on screen.
+    public void SetAnchor(UnitTextPlace anchor)
+    {
+        var before = ToMiddle();
+        Anchor = anchor;
+        var move = before - ToMiddle();
+        X += (int)MathF.Round(move.X);
+        Y += (int)MathF.Round(move.Y);
+    }
+
+    public void SetAnchor(MinimapSymbol symbol, UnitTextPlace anchor) => SetAnchor(symbol, anchor, Units());
+
+    private static void SetAnchor(MinimapSymbol symbol, UnitTextPlace anchor, Vector2 units)
+    {
+        var move = Along(symbol.Anchor, units) - Along(anchor, units);
+        symbol.Anchor = anchor;
+        symbol.X += (int)MathF.Round(move.X);
+        symbol.Y += (int)MathF.Round(move.Y);
+    }
+
+    // Once: each symbol gets the corner or side it is at. Looked at with the old single size, which it was placed for.
+    public void MakeAnchors()
+    {
+        if (AnchorsMade)
+            return;
+        AnchorsMade = true;
+        var units = Square ? new Vector2(Math.Clamp(MapSize, 60, 176)) : new Vector2(GameCircle);
+        // Where the game has their middle, from the middle of the map (NaviMap.uld). The zoom buttons stay together.
+        var zoom = (new Vector2(79f + ZoomIn.X, -17f + ZoomIn.Y) + new Vector2(79f + ZoomOut.X, 19f + ZoomOut.Y)) / 2f;
+        SetAnchor(ZoomIn, Nearest(zoom, units), units);
+        SetAnchor(ZoomOut, Nearest(zoom, units), units);
+        SetAnchor(NorthLock, Nearest(new Vector2(77f + NorthLock.X, 42f + NorthLock.Y), units), units);
+        SetAnchor(Coordinates, Nearest(new Vector2(Coordinates.X, 102f + Coordinates.Y), units), units);
+        SetAnchor(Weather, Nearest(new Vector2(67f + Weather.X, -64f + Weather.Y), units), units);
+    }
+
+    private static UnitTextPlace Nearest(Vector2 place, Vector2 units)
+    {
+        int Side(float at, float size) => at < -size / 4f ? 0 : at > size / 4f ? 2 : 1;
+        return (UnitTextPlace)(Side(place.Y, units.Y) * 3 + Side(place.X, units.X));
+    }
+
     public int ShownWidth() => Math.Clamp(MapWidth > 0 ? MapWidth : MapSize, 60, 176);
     public int ShownHeight() => Math.Clamp(MapHeight > 0 ? MapHeight : MapSize, 60, 176);
     public int Rounding { get; set; } = 0;  // 100 = a circle
     public int Border { get; set; } = 1;    // in screen pixels
     public Vector4 BorderColor { get; set; } = new(0.07f, 0.07f, 0.07f, 1f);
-    // Place and size of the whole minimap, instead of Edit HUD's. X and Y: the middle of the map, from the middle of the screen.
+    // Place and size of the whole minimap, instead of Edit HUD's. X and Y: the map's anchor, from the middle of the screen.
     public bool OwnPlace { get; set; } = false;
     public bool PlaceFilled { get; set; } = false; // false: starts from the game's
     public int X { get; set; } = 0;
     public int Y { get; set; } = 0;
     public int Scale { get; set; } = 100;
+    public UnitTextPlace Anchor { get; set; } = UnitTextPlace.Center; // this corner or side stays where it is when the size changes
+    public bool AnchorsMade { get; set; } = false;
     public int IconScale { get; set; } = 100; // of the icons inside the map
     public MinimapSymbol ZoomIn { get; set; } = new();
     public MinimapSymbol ZoomOut { get; set; } = new();
@@ -334,10 +393,14 @@ public sealed unsafe class MinimapSkin : IDisposable
         if (!(scale > 0.1f && scale < 10f))
             return false;
         // In whole pixels around the middle of the game's. The game's own: a circle of 156.
-        var units = look.Square ? new Vector2(look.ShownWidth(), look.ShownHeight()) : new Vector2(156f);
+        var units = look.Units();
         var size = new Vector2(MathF.Round(units.X * scale), MathF.Round(units.Y * scale));
         var half = MathF.Min(size.X, size.Y) / 2f;
-        shape = new MapShape(MathF.Round(node->ScreenX + MaskSide / 2f * scale - size.X / 2f), MathF.Round(node->ScreenY + MaskSide / 2f * scale - size.Y / 2f), size,
+        var corner = new Vector2(node->ScreenX, node->ScreenY) + new Vector2(MaskSide / 2f * scale) - size / 2f;
+        // The anchored side exactly where the settings have it, or it would jump by a pixel while the size changes.
+        if (look is { OwnPlace: true, PlaceFilled: true })
+            corner = HotbarLayout.ScreenMiddle() + new Vector2(look.X, look.Y) - size * (MinimapLook.Direction(look.Anchor) + Vector2.One) / 2f;
+        shape = new MapShape(MathF.Round(corner.X), MathF.Round(corner.Y), size,
             look.Square ? MathF.Round(half * Math.Clamp(look.Rounding, 0, 100) / 100f) : half, scale);
         return true;
     }
@@ -1009,16 +1072,17 @@ public sealed unsafe class MinimapSkin : IDisposable
             if (!(root->Transform.M11 > 0.1f) || !addon->IsVisible)
                 return; // as soon as the window shows
             var map = new Vector2(root->ScreenX, root->ScreenY) + MapMiddle * root->Transform.M11 - middle;
+            look.Scale = Math.Clamp((int)MathF.Round(root->Transform.M11 * 100f), 30, 400);
+            map -= look.ToMiddle();
             look.X = (int)MathF.Round(map.X);
             look.Y = (int)MathF.Round(map.Y);
-            look.Scale = Math.Clamp((int)MathF.Round(root->Transform.M11 * 100f), 30, 400);
             look.PlaceFilled = true;
             plugin.Configuration.Save();
         }
         var now = PlaceOf(root);
         var game = GameOf(root, now);
         var scale = Math.Clamp(look.Scale, 30, 400) / 100f;
-        var corner = middle + new Vector2(look.X, look.Y) - MapMiddle * scale;
+        var corner = middle + new Vector2(look.X, look.Y) + look.ToMiddle() - MapMiddle * scale;
         var ours = new Place(MathF.Round(corner.X) - root->OriginX * (1f - scale), MathF.Round(corner.Y) - root->OriginY * (1f - scale), scale, scale);
         if (now != ours)
             Put(root, ours);
@@ -1039,7 +1103,8 @@ public sealed unsafe class MinimapSkin : IDisposable
             var node = Find(addon, id);
             if (node == null)
                 continue;
-            if (symbol is { X: 0, Y: 0, Size: 100 })
+            var along = MinimapLook.Along(symbol.Anchor, look.Units());
+            if (symbol is { X: 0, Y: 0, Size: 100 } && along == Vector2.Zero)
             {
                 MoveBack(node);
                 continue;
@@ -1049,7 +1114,7 @@ public sealed unsafe class MinimapSkin : IDisposable
             var size = Math.Clamp(symbol.Size, 20, 400) / 100f;
             // Around its own middle, whatever point the game scales it from.
             var middle = new Vector2(node->Width / 2f - node->OriginX, node->Height / 2f - node->OriginY) * (1f - size);
-            var ours = new Place(game.X + symbol.X + middle.X * game.ScaleX, game.Y + symbol.Y + middle.Y * game.ScaleY, game.ScaleX * size, game.ScaleY * size);
+            var ours = new Place(game.X + symbol.X + along.X + middle.X * game.ScaleX, game.Y + symbol.Y + along.Y + middle.Y * game.ScaleY, game.ScaleX * size, game.ScaleY * size);
             if (now != ours)
                 Put(node, ours);
             moved[(nint)node] = (game, PlaceOf(node));

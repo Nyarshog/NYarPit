@@ -417,6 +417,7 @@ public class Configuration : IPluginConfiguration
         }
         moved |= ReskinIcons.MakeSets();
         MakeWindows();
+        ReskinMinimap.MakeAnchors();
         MakeWindowButtons();
         if (moved)
             Save();
