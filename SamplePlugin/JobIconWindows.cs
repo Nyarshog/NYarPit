@@ -39,6 +39,13 @@ public sealed unsafe class JobIconWindows : IDisposable
                 FindTabs(addon, rows, 13, 8, 5, 1);
                 FindOwn(addon, rows, 9, 9);
             }),
+            new WindowJobIcons(plugin, "MonsterNote", (addon, rows) =>
+            {
+                FindTabs(addon, rows, 4, 9, 3, 16);
+                FindOwn(addon, rows, 20, 51);
+            }),
+            // Always your own class. Assumed to be of the plain set, as in Search Info.
+            new WindowJobIcons(plugin, "Character", (addon, rows) => FindOwnIcon(addon, rows, 67, JobIcons.Plain + (Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0))),
             new WindowJobIcons(plugin, "ContentsFinder", (addon, rows) => FindOwn(addon, rows, 34, 14)),
         ];
     }
@@ -133,10 +140,12 @@ public sealed unsafe class JobIconWindows : IDisposable
     }
 
     // An icon that is in no part.
-    private static void FindOwn(AtkUnitBase* addon, List<JobIconRow> rows, uint id, int value)
+    private static void FindOwn(AtkUnitBase* addon, List<JobIconRow> rows, uint id, int value) => FindOwnIcon(addon, rows, id, ValueOf(addon, value));
+
+    private static void FindOwnIcon(AtkUnitBase* addon, List<JobIconRow> rows, uint id, uint icon)
     {
         var node = NodeLab.FindNode(&addon->UldManager, id);
-        rows.Add(new JobIconRow((nint)addon, node == null || node->Type != NodeType.Image ? 0 : (nint)node, 0, ValueOf(addon, value)));
+        rows.Add(new JobIconRow((nint)addon, node == null || node->Type != NodeType.Image ? 0 : (nint)node, 0, icon));
     }
 
     private static uint ValueOf(AtkUnitBase* addon, int place)

@@ -13,7 +13,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.Spacing();
         var changed = Checkbox("Enable", () => look.Enabled, v => look.Enabled = v);
-        Tip("Your own bags in all three sizes, key items and crystals, the Armoury Chest, the saddlebags and your retainers' bags.");
+        Tip("Your own bags in all three sizes, key items and crystals, the Armoury Chest, the saddlebags, your retainers' bags, and the slots of what you wear in the Character window.");
         using var off = ImRaii.Disabled(!look.Enabled);
         ImGui.Spacing();
 

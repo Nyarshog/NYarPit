@@ -60,7 +60,7 @@ public partial class MainWindow
             return c | Color("Border color", () => look.CloseBorderColor, v => look.CloseBorderColor = v);
         });
         ImGui.Spacing();
-        ImGui.TextDisabled("The X is on every window. The rest so far: vendors, Repair, Materia Melding, Desynthesis, titles, Reputation, Free Company, Journal, Duty Finder, Crafting Log, Gathering Log and Collectables.");
+        ImGui.TextDisabled("The X is on every window. The rest so far: vendors, Repair, Materia Melding, Desynthesis, titles, Character, Free Company, Journal, Duty Finder, Party Finder, logs (crafting, gathering, hunting), Collectables, Market Board, retainers, glamours, housing signs and Character Configuration.");
         changed |= Checkbox("Tabs", () => inside.Tabs, v => inside.Tabs = v);
         ImGui.SameLine();
         changed |= Checkbox("Buttons##inside", () => inside.Buttons, v => inside.Buttons = v);

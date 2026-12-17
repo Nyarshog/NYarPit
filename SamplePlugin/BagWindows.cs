@@ -13,6 +13,9 @@ public static unsafe class BagWindows
 
     public static readonly string[] Frames = ["Inventory", "InventoryLarge", "InventoryExpansion", "InventoryEvent"];
     public const string Armoury = "ArmouryBoard";
+    // What you wear, in the Character window. Only its slots: buttons and texts there are ButtonSkin's.
+    public const string Equipment = "Character";
+    public const uint SoulCrystal = 62; // its slot, with other parts inside
     // The saddlebags (the premium ones are its second tab, or the second window: not known) and the Armoury Chest hold their
     // slots themselves, the retainer's are in windows of their own like the bags'.
     public static readonly string[] OtherFrames = ["InventoryRetainer", "InventoryRetainerLarge"];
@@ -25,9 +28,10 @@ public static unsafe class BagWindows
         "InventoryEventGrid0E", "InventoryEventGrid1E", "InventoryEventGrid2E",
         Armoury, "InventoryBuddy", "InventoryBuddy2",
         "RetainerGrid", "RetainerGrid0", "RetainerGrid1", "RetainerGrid2", "RetainerGrid3", "RetainerGrid4",
+        Equipment,
     ];
 
-    public static readonly string[] All = [.. Frames, .. OtherFrames, .. Grids, .. Crystals];
+    public static readonly string[] All = [.. Frames, .. OtherFrames, .. Grids.Where(name => name != Equipment), .. Crystals];
     public static readonly int[] GridNumbers = Enumerable.Range(First, Grids.Length).ToArray();
 
     public static bool IsGrid(int number) => number >= First;
@@ -49,6 +53,9 @@ public static unsafe class BagWindows
         for (var i = 0; i < addon->UldManager.NodeListCount; i++)
         {
             var part = NodeLab.ComponentOf(addon->UldManager.NodeList[i]);
+            // In the Character window each slot is in a group with its bars.
+            if (part != null && part->GetComponentType() == ComponentType.Base)
+                part = NodeLab.ComponentOf(NodeLab.FindNode(&part->UldManager, 5));
             if (part != null && part->GetComponentType() == ComponentType.DragDrop && HotbarSlots.Inside(part) != null)
                 result.Add((addon->UldManager.NodeList[i]->NodeId, (nint)part));
         }

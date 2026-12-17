@@ -31,7 +31,7 @@ public partial class MainWindow
         string With(string places, uint set) => character != set ? places : places.Length == 0 ? "Character window" : places + ", Character window";
 
         var changed = DrawJobIcon("Unit Frames", "Our own party and alliance frames", icons.Units, job, JobIcons.Framed);
-        changed |= DrawJobIcon("Job 1", With("Search Info, Desynthesis, Crafting Log, Collectables", JobIcons.Plain), icons.Plain, job, JobIcons.Plain);
+        changed |= DrawJobIcon("Job 1", With("Search Info, Desynthesis, Crafting Log, Hunting Log, Collectables", JobIcons.Plain), icons.Plain, job, JobIcons.Plain);
         changed |= DrawJobIcon("Job 2", With("Duty Finder", JobIcons.Framed), icons.Framed, job, JobIcons.Framed);
         changed |= DrawJobIcon("Job 3", With("Nameplates", JobIcons.Nameplate), icons.Nameplate, job, JobIcons.Nameplate);
         changed |= DrawJobIcon("Job 4", With("Gearsets on hotbars and cross hotbars", JobIcons.Gearset), icons.Gearset, job, JobIcons.Gearset);

@@ -109,8 +109,18 @@ public sealed unsafe class HotbarReskin : IDisposable
     }
 
     // The same parts have other numbers in a bag slot (InventoryGrid.uld), and in the Armoury Chest (ArmouryBoard.uld), where there are no ants.
-    private static (uint Frame, uint Ants, uint Hover, uint Icon) IdsOf(int hotbar)
-        => !BagWindows.IsGrid(hotbar) ? (FrameId, AntsId, HoverId, IconId) : BagWindows.WindowOf(hotbar) == BagWindows.Armoury ? (10u, 0u, 8u, 12u) : (12u, 11u, 9u, 15u);
+    // The Character window has the Armoury Chest's, except for the soul crystal.
+    private static (uint Frame, uint Ants, uint Hover, uint Icon) IdsOf(int hotbar, uint slot)
+    {
+        if (!BagWindows.IsGrid(hotbar))
+            return (FrameId, AntsId, HoverId, IconId);
+        return BagWindows.WindowOf(hotbar) switch
+        {
+            BagWindows.Equipment when slot == BagWindows.SoulCrystal => (4u, 0u, 0u, 5u),
+            BagWindows.Armoury or BagWindows.Equipment => (10u, 0u, 8u, 12u),
+            _ => (12u, 11u, 9u, 15u),
+        };
+    }
 
     // The saddlebag's slots have a container at #3, with the slot picture in it (#5).
     private static AtkImageNode* SlotPictureOf(AtkComponentBase* outer)
@@ -331,7 +341,7 @@ public sealed unsafe class HotbarReskin : IDisposable
                 entries[key] = entry = new Entry { Outer = (nint)outer, Inner = (nint)inner };
 
             var picture = SlotPictureOf(outer);
-            FindPieces(inner, IdsOf(key.Hotbar), out var frame, out var ants, out var hover, out var icon);
+            FindPieces(inner, IdsOf(key.Hotbar, key.Slot), out var frame, out var ants, out var hover, out var icon);
 
             var look = settings == null ? default : new SlotLook(settings.BorderColor, settings.BackColor, Math.Clamp(settings.BorderWidth, 1, 6));
             var jobHere = JobOn(inner);
@@ -868,9 +878,9 @@ public sealed unsafe class HotbarReskin : IDisposable
         if (!hidden.TryGetValue(hotbar, out var hiddenHere))
             hidden[hotbar] = hiddenHere = [];
         var seen = new HashSet<nint>();
-        var ids = IdsOf(hotbar);
         foreach (var (id, part) in SlotsOf(hotbar, addon))
         {
+            var ids = IdsOf(hotbar, id);
             var outer = (AtkComponentBase*)part;
             var inner = HotbarSlots.Inside(outer);
             var ours = replaced.GetValueOrDefault((hotbar, id));
