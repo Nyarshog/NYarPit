@@ -38,6 +38,7 @@ public class WindowLook
     public WindowButtonLook Inside { get; set; } = new(); // ButtonSkin
     public TooltipLook Tooltips { get; set; } = new();    // TooltipSkin
     public CharacterLook Character { get; set; } = new(); // CharacterSkin
+    public MapLook Map { get; set; } = new();             // MapSkin
 
     // Windows that keep the game's look (the game's own names for them). An array: a saved list would be added to the default.
     public string[] Skip { get; set; } = [];

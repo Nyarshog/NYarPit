@@ -49,6 +49,8 @@ public partial class MainWindow
             var own = look.Character;
             var c = Checkbox("Our order of the slots", () => own.Arrange, v => own.Arrange = v);
             Tip("Soul crystal and facewear in the top corners, main hand first in the left column.");
+            c |= Checkbox("Our border around the preview", () => own.PreviewBorder, v => own.PreviewBorder = v);
+            Tip("As wide and in the color of the border of windows (Frame and background).");
             c |= Checkbox("Condition below each slot", () => own.Bars, v => own.Bars = v);
             using var off = ImRaii.Disabled(!own.Bars);
             c |= SliderInt("Text size", () => own.TextSize, v => own.TextSize = Math.Clamp(v, 6, 12), 6, 12, scale);
@@ -60,6 +62,16 @@ public partial class MainWindow
             c |= Color("Low", () => own.LowColor, v => own.LowColor = v);
             ImGui.SameLine();
             return c | Color("Empty part", () => own.BackColor, v => own.BackColor = v);
+        });
+        changed |= ElementFold("Map", () => look.Map.Enabled, v => look.Map.Enabled = v, () =>
+        {
+            var map = look.Map;
+            ImGui.TextDisabled("The big map. Colors, border and font are those of windows, their X and their buttons.");
+            var c = Checkbox("Frame, background and X", () => map.Frame, v => map.Frame = v);
+            c |= Checkbox("Buttons and zoom", () => map.Buttons, v => map.Buttons = v);
+            c |= Checkbox("Texts and menus", () => map.Texts, v => map.Texts = v);
+            Tip("Coordinates, names of the area and the menus. The names on the map itself stay the game's.");
+            return c;
         });
         changed |= ElementFold("Windows that keep the game's look", null, null, () =>
         {

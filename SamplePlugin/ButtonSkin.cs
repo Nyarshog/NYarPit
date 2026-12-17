@@ -79,6 +79,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         "RetainerSell", "MiragePrism", "HousingSignBoard", "FreeCompanyProfile", "ConfigCharacter",
         "_HudLayoutWindow",
         "ItemDetailCompare", "ItemFinder", "InputNumeric", "SelectYesno",
+        MapSkin.Name,
     ];
 
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
@@ -95,7 +96,10 @@ public sealed unsafe class ButtonSkin : IDisposable
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
     // Node: the piece ours goes in front of. Part: the component it is in. Others: pieces that go with it, like the
     // check box's check.
-    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null);
+    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null, MapSign Map = MapSign.None);
+
+    // The buttons of the map: dark signs on gold, in a sheet of their own; + and - are drawn.
+    private enum MapSign { None, Sheet, ZoomIn, ZoomOut }
 
     // The sign of an item level, shown again right in front of our text: where it is in its file. Such a text also loses its zeros
     // in front ("0790").
@@ -113,6 +117,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         public byte[]? Raw;
         public string Words = "";
         public Vector4? WordColor;  // a color inside the text
+        public bool Counts;
         public int EmptyIcons;      // at the start of the text: TextJobIcons shows ours there
         public float IconRoom;
         public (string Words, float Most, string Shown)? Cut;
@@ -129,7 +134,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();
     private readonly Dictionary<string, State> windows = Names.ToDictionary(n => n, _ => new State());
-    private readonly Dictionary<(int U, int V, int Side), Task<JobSigns>> signs = [];
+    private readonly Dictionary<(int U, int V, int Side), Task<JobSigns>> signs = [], mapSigns = [];
     private readonly List<Found> found = []; // filled anew at every use
     private readonly HashSet<string> loggedErrors = [];
 
@@ -168,7 +173,8 @@ public sealed unsafe class ButtonSkin : IDisposable
             var addon = Window(name);
             if (addon == null)
                 continue; // everything went in OnClosing
-            if (!on || windowLook.Skip.Contains(name) || (PageOf.TryGetValue(name, out var whole) && windowLook.Skip.Contains(whole)) || CopiedLines.Unsafe(addon))
+            if (!on || windowLook.Skip.Contains(name) || (PageOf.TryGetValue(name, out var whole) && windowLook.Skip.Contains(whole)) || CopiedLines.Unsafe(addon)
+                || (name == MapSkin.Name && !windowLook.Map.Enabled))
             {
                 PutBack(name, state);
                 continue;
@@ -198,6 +204,10 @@ public sealed unsafe class ButtonSkin : IDisposable
         {
             AddLevelSign(71, ImageIn(&addon->UldManager, 70, 24), new LevelSign("ui/uld/Character.tex", 176, 136, 24), addon);
             ColorJobName(addon);
+        }
+        else if (addon->NameString == MapSkin.Name)
+        {
+            AdjustMap(addon, plugin.Configuration.ReskinWindows.Map);
         }
         else if (TooltipSkin.HasRichTexts(addon->NameString))
             found.RemoveAll(f => f.Kind == Kind.Text && !f.Line && (f.Part == (nint)addon || ((AtkComponentBase*)f.Part)->GetComponentType() == ComponentType.Base));
@@ -249,6 +259,35 @@ public sealed unsafe class ButtonSkin : IDisposable
                 continue;
             if (found[i].Node == role)
                 found[i] = found[i] with { ToLeft = 40 };
+        }
+    }
+
+    // Its buttons are not like those of other windows, so nothing but texts, menus and choices comes from Collect.
+    private void AdjustMap(AtkUnitBase* addon, MapLook map)
+    {
+        found.RemoveAll(f => !map.Texts || f.Kind is not (Kind.Text or Kind.Dot or Kind.Head or Kind.MenuBack or Kind.Highlight));
+        var listNode = NodeLab.FindNode(&addon->UldManager, 6); // the small list that opens on the map
+        var list = NodeLab.ComponentOf(listNode);
+        if (map.Texts && list != null && IsShownInPart(listNode) && Grids(list) is [var behind])
+            found.Add(new Found(Kind.MenuBack, behind, (nint)list));
+        if (!map.Buttons)
+            return;
+        foreach (var id in MapSkin.Buttons)
+        {
+            var node = NodeLab.FindNode(&addon->UldManager, id);
+            var part = NodeLab.ComponentOf(node);
+            if (part == null || !IsShownInPart(node))
+                continue;
+            // Check boxes: the ring of one that is on (#2), the sign (#3), a shine (#4). Buttons: the sign (#2), the shine (#3).
+            var type = part->GetComponentType();
+            var first = type == ComponentType.CheckBox ? 3u : 2u;
+            var sign = ImageIn(part, first, 28);
+            var shine = ImageIn(part, first + 1, 28);
+            var ring = type == ComponentType.CheckBox ? ImageIn(part, 2, 28) : null;
+            var kind = id switch { MapSkin.ZoomIn => MapSign.ZoomIn, MapSkin.ZoomOut => MapSign.ZoomOut, _ => MapSign.Sheet };
+            if (type is not (ComponentType.CheckBox or ComponentType.Button) || sign == null || (kind == MapSign.Sheet && PartOf(sign).Count != MapSkin.SheetParts))
+                continue;
+            found.Add(new Found(Kind.Round, (nint)sign, (nint)part, false, (nint)ring, (nint)shine, Map: kind));
         }
     }
 
@@ -658,13 +697,14 @@ public sealed unsafe class ButtonSkin : IDisposable
 
         JobSigns? round = null;
         var place = (U: 0, V: 0, Side: 0);
-        if (item.Kind == Kind.Round)
+        if (item.Kind == Kind.Round && item.Map is not (MapSign.ZoomIn or MapSign.ZoomOut))
         {
-            place = SignOf(node);
+            place = item.Map == MapSign.Sheet ? (PartOf(node).U, PartOf(node).V, 28) : SignOf(node);
             if (place.Side == 0)
                 return false;
-            if (!signs.TryGetValue(place, out var task))
-                signs[place] = task = Task.Run(() => place.Side == 32 ? ChatSkin.ReadSign((place.U, place.V), 32, "ui/uld/CharacterGearSet_hr1.tex") : ChatSkin.ReadSign((place.U, place.V), place.Side));
+            var known = item.Map == MapSign.Sheet ? mapSigns : signs;
+            if (!known.TryGetValue(place, out var task))
+                known[place] = task = Task.Run(() => item.Map == MapSign.Sheet ? MapSkin.ReadSign(place.U, place.V) : place.Side == 32 ? ChatSkin.ReadSign((place.U, place.V), 32, "ui/uld/CharacterGearSet_hr1.tex") : ChatSkin.ReadSign((place.U, place.V), place.Side));
             if (!task.IsCompletedSuccessfully)
             {
                 if (task.IsFaulted)
@@ -770,8 +810,9 @@ public sealed unsafe class ButtonSkin : IDisposable
         var color = item.Kind is Kind.Check or Kind.Dot ? look.CheckColor : look.SignColor;
         var image = (AtkImageNode*)node;
         var mirrored = item.Kind == Kind.Round && (image->Flags & ImageNodeFlags.FlipH) != 0; // the arrow to the left is the one to the right
-        var step = image->PartId == 1 ? MinimapButton.ZoomIn : MinimapButton.ZoomOut;          // picture 1 of the game's two is +
-        var wanted = (place, side, color, mirrored, item.Kind == Kind.Step ? step : default);
+        var isStep = item.Kind == Kind.Step || item.Map is MapSign.ZoomIn or MapSign.ZoomOut;
+        var step = item.Map == MapSign.ZoomIn || (item.Map != MapSign.ZoomOut && image->PartId == 1) ? MinimapButton.ZoomIn : MinimapButton.ZoomOut; // picture 1 of the game's two is +
+        var wanted = (place, side, color, mirrored, isStep ? step : default);
         if (!wanted.Equals(entry.SignShown))
         {
             var drawn = item.Kind == Kind.Step ? MinimapIcons.DrawButton(step, side, 0, 0, color, Vector4.Zero, Vector4.Zero)
@@ -816,7 +857,10 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (entry.Raw == null || !raw.SequenceEqual(entry.Raw))
         {
             entry.Raw = raw.ToArray();
+            var before = entry.Words;
             (entry.Words, entry.WordColor, entry.EmptyIcons) = Read(entry.Raw);
+            // Numbers that count (coordinates under the mouse) keep their old picture until the new one is drawn: no blinking.
+            entry.Counts = before != "" && SkinBoxes.WithoutDigits(before) == SkinBoxes.WithoutDigits(entry.Words);
             entry.Cut = null;
             entry.IconRoom = entry.EmptyIcons > 0 ? entry.EmptyIcons * TextJobIcons.StepOf(text) : 0f;
         }
@@ -828,6 +872,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             entry.Text = NewText(); // first, so it is cleaned up if attaching fails
             entry.Text.AttachNode(node, NodePosition.AfterTarget);
         }
+        entry.Text.KeepsOld = entry.Counts;
         var size = BagSkin.SizeOf(text->FontSize, text->FontType is FontType.TrumpGothic or FontType.Jupiter or FontType.JupiterLarge, look.SizePercent);
         var (position, box, alignment) = BagSkin.BoxOf(new Vector2(node->X, node->Y), new Vector2(node->Width, node->Height), (int)text->AlignmentType, text->FontSize);
         position.X += entry.IconRoom;
@@ -906,7 +951,7 @@ public sealed unsafe class ButtonSkin : IDisposable
                     return ("", null, 0);
             }
         }
-        var all = text.TextValue;
+        var all = MinimapSkin.PlainText(text.TextValue);
         return all.All(c => c < '⺀' && !char.IsControl(c)) ? (all.Trim(), color, icons) : ("", null, 0);
     }
 

@@ -201,7 +201,7 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
         return width;
     }
 
-    private static string WithoutDigits(string words) => string.Concat(words.Where(c => !char.IsAsciiDigit(c)));
+    public static string WithoutDigits(string words) => string.Concat(words.Where(c => !char.IsAsciiDigit(c)));
 
     // ---------- The game's pieces ----------
 

@@ -14,6 +14,7 @@ namespace SamplePlugin;
 public class CharacterLook
 {
     public bool Arrange { get; set; } = true; // the slots in our order
+    public bool PreviewBorder { get; set; } = true; // thin border around the character, its width and color are those of windows
     public bool Bars { get; set; } = true;    // condition below each slot, with its percentage
     public Vector4 GoodColor { get; set; } = new(0.25f, 0.5f, 0.2f, 1f);
     public Vector4 OverColor { get; set; } = new(0.16f, 0.4f, 0.7f, 1f); // the part above 100%
@@ -24,15 +25,16 @@ public class CharacterLook
 }
 
 // The equipment slots in the Character window: soul crystal and facewear in the top corners, what you wear in two columns of six
-// beside the preview, and a bar for the condition below each.
+// beside the preview, and a bar for the condition below each. And our border around the preview.
 //
 // What it writes to game pieces: the place (X, Y) of the slots with their two companions (the picture of an empty slot and a small
-// mark), put back when off and in Dispose; and Alpha_2 of the game's own bars, like SkinBoxes everywhere.
+// mark), put back when off and in Dispose; and Alpha_2 of the game's own bars and the preview's frame, like SkinBoxes everywhere.
 // Simple Tweaks ("Adjust Equipment Positions") moves the soul crystal too. Whatever was there before ours is what is put back.
 public sealed unsafe class CharacterSkin : IDisposable
 {
     private const string Name = "Character";
     private const uint Slots = 48; // holds all slots (Character.uld)
+    private const uint Preview = 72; // the character: the picture of it is #4 inside, the frame in front of that #3
 
     // Node numbers: the slot, the picture of an empty one, the mark. Item: its place in the equipped items, -1: no condition.
     // Row -1: the top corner.
@@ -62,7 +64,7 @@ public sealed unsafe class CharacterSkin : IDisposable
 
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();
-    private readonly SkinBoxes boxes;
+    private readonly SkinBoxes boxes, preview;
     private readonly Dictionary<uint, (Vector2 Before, Vector2 Ours)> moved = [];
     private readonly HashSet<string> loggedErrors = [];
 
@@ -70,6 +72,7 @@ public sealed unsafe class CharacterSkin : IDisposable
     {
         this.plugin = plugin;
         boxes = new SkinBoxes(texts);
+        preview = new SkinBoxes(texts);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreUpdate, Name, OnPreUpdate);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, Name, OnWindow);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, Name, OnWindow);
@@ -87,6 +90,7 @@ public sealed unsafe class CharacterSkin : IDisposable
         var addon = Window();
         MoveBack(addon);
         RemoveBars(addon);
+        RemovePreview(addon);
         texts.Dispose();
     }
 
@@ -174,6 +178,7 @@ public sealed unsafe class CharacterSkin : IDisposable
     {
         texts.NewFrame(2);
         var addon = Window();
+        UpdatePreview(addon);
         if (!Plugin.KamiReady || !IsOn(l => l.Bars))
         {
             RemoveBars(addon);
@@ -194,6 +199,39 @@ public sealed unsafe class CharacterSkin : IDisposable
         {
             LogOnce(ex, "CharacterSkin: the bars failed.");
             RemoveBars(addon);
+        }
+    }
+
+    private void UpdatePreview(AtkUnitBase* addon)
+    {
+        if (!Plugin.KamiReady || !IsOn(l => l.PreviewBorder))
+        {
+            RemovePreview(addon);
+            return;
+        }
+        if (addon == null || !addon->IsReady || !addon->IsVisible)
+            return; // closed: ours is in the preview itself and hides with it
+        try
+        {
+            var part = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, Preview));
+            if (part == null || part->GetComponentType() != ComponentType.Preview)
+                return;
+            var frame = NodeLab.FindNode(&part->UldManager, 3);
+            var picture = NodeLab.FindNode(&part->UldManager, 4);
+            if (frame == null || picture == null || frame->Type != NodeType.NineGrid || picture->Type != NodeType.Image || PixelSpace.Of(frame->ParentNode) is not { } at)
+                return;
+            var look = plugin.Configuration.ReskinWindows;
+            var border = Math.Clamp(look.Border, 1, 10);
+            var box = new PixelBox(at.X(picture->X) - border, at.Y(picture->Y) - border, at.X(picture->X + picture->Width) + border, at.Y(picture->Y + picture->Height) + border);
+            preview.Begin(frame, false);
+            preview.Replaced.Add((nint)frame);
+            preview.Box(at, "border", box, border, Vector4.Zero, look.BorderColor);
+            preview.End();
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "CharacterSkin: the preview's border failed.");
+            RemovePreview(addon);
         }
     }
 
@@ -258,6 +296,7 @@ public sealed unsafe class CharacterSkin : IDisposable
         try
         {
             boxes.HideGamePieces((AtkUnitBase*)args.Addon.Address);
+            preview.HideGamePieces((AtkUnitBase*)args.Addon.Address);
         }
         catch (Exception ex)
         {
@@ -270,6 +309,19 @@ public sealed unsafe class CharacterSkin : IDisposable
     {
         moved.Clear();
         RemoveBars(null);
+        RemovePreview(null);
+    }
+
+    private void RemovePreview(AtkUnitBase* addon)
+    {
+        try
+        {
+            preview.PutBack(addon);
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "CharacterSkin: removing the preview's border failed.");
+        }
     }
 
     private void RemoveBars(AtkUnitBase* addon)
