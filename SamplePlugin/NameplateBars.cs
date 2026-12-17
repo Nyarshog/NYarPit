@@ -459,16 +459,20 @@ public unsafe class NameplateBars : IDisposable
             bar.TextB!.Hide();
         }
 
+        // NPCs: the icons go beside the widest of name and title, and in the middle of the height of both.
+        var halfText = isPlayer ? nameWidth / 2f : max.X;
+        var middleY = isPlayer ? 0f : (min.Y + max.Y) / 2f;
+
         // Players: the online status is right beside the name, and the icon beyond it when both are on the same side.
         var statusSize = MathF.Max(1f, MathF.Round(line * style.StatusScalePercent / 100f));
         var statusId = isPlayer && style.ShowStatus ? bar.ServiceId : 0;
-        var besideName = nameWidth / 2f + NameplateStyle.BaseIconGap;
+        var besideName = halfText + NameplateStyle.BaseIconGap;
         var iconFrom = besideName + (statusId > 0 && style.StatusAfter == style.IconAfter ? statusSize + NameplateStyle.BaseIconGap : 0f);
 
         var iconId = style.ShowIcon ? bar.IconId : 0;
         var iconSize = MathF.Max(1f, MathF.Round(line * style.IconScalePercent / 100f));
         var iconX = (style.IconAfter ? iconFrom : -iconFrom - iconSize) + style.IconX;
-        var iconY = -iconSize / 2f + style.IconY;
+        var iconY = middleY - iconSize / 2f + style.IconY;
         ShowNameIcon(bar, iconId, new Vector2(iconX, iconY), iconSize);
         if (iconId > 0)
         {
@@ -481,9 +485,9 @@ public unsafe class NameplateBars : IDisposable
         var serviceSize = isPlayer ? statusSize : MathF.Max(1f, MathF.Round(line * style.ServiceScalePercent / 100f));
         var beyondMarker = iconId > 0 && style.IconAfter == style.ServiceAfter;
         var serviceX = (style.ServiceAfter
-            ? (beyondMarker ? iconX + iconSize : nameWidth / 2f) + NameplateStyle.BaseIconGap
-            : (beyondMarker ? iconX : -nameWidth / 2f) - NameplateStyle.BaseIconGap - serviceSize) + style.ServiceX;
-        var serviceY = -serviceSize / 2f + (isPlayer ? style.StatusY : style.ServiceY);
+            ? (beyondMarker ? iconX + iconSize : halfText) + NameplateStyle.BaseIconGap
+            : (beyondMarker ? iconX : -halfText) - NameplateStyle.BaseIconGap - serviceSize) + style.ServiceX;
+        var serviceY = middleY - serviceSize / 2f + (isPlayer ? style.StatusY : style.ServiceY);
         if (isPlayer)
             serviceX = (style.StatusAfter ? besideName : -besideName - statusSize) + style.StatusX;
         UpdateIcon(bar.Service!, serviceId, Place(c, k, serviceX, serviceY), serviceSize, k);

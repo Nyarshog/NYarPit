@@ -49,6 +49,10 @@ public class CurrencyLook
     public NameplateText Text { get; set; } = new() { Font = NameplateFont.Overpass, Size = 14 };
     public CurrencySide TextAlign { get; set; } = CurrencySide.Right;
     public CurrencySeparator Separator { get; set; } = CurrencySeparator.Apostrophes;
+    public Vector4 FullColor { get; set; } = new(1f, 0.3f, 0.25f, 1f); // the amount, when you cannot have more
+    public bool ShowWeek { get; set; } = true; // "425 (750/900)", only for currencies with a weekly cap
+    public Vector4 WeekColor { get; set; } = new(1f, 0.3f, 0.25f, 1f);
+    public Vector4 WeekDoneColor { get; set; } = new(0.35f, 0.9f, 0.35f, 1f);
     public int PerColumn { get; set; } = 5;
     public CurrencyRows Rows { get; set; } = CurrencyRows.Down;
     public CurrencySide Columns { get; set; } = CurrencySide.Right;
@@ -124,14 +128,17 @@ public sealed unsafe class CurrencyDisplay : IDisposable
     {
         public required OwnIcon Icon;
         public required OwnText Text;
+        public required OwnText Week; // right after Text, in a color of its own
         public uint Item;
         public uint Picture;
         public int Amount = -1;
         public string Shown = "";
         public string Tooltip = " ";
         public bool HasWeek;
+        public int Most; // 0: no maximum
+        public (int Now, int Cap)? ThisWeek;
         public float Width;
-        public bool AnyGone => Icon.Gone || Text.AnyGone;
+        public bool AnyGone => Icon.Gone || Text.AnyGone || Week.AnyGone;
     }
 
     private readonly Plugin plugin;
@@ -323,11 +330,12 @@ public sealed unsafe class CurrencyDisplay : IDisposable
             return;
         while (entries.Count < wanted.Length)
         {
-            var made = new Entry { Icon = new OwnIcon { IsVisible = false, WrapMode = WrapMode.Stretch }, Text = NewText() };
+            var made = new Entry { Icon = new OwnIcon { IsVisible = false, WrapMode = WrapMode.Stretch }, Text = NewText(), Week = NewText() };
             entries.Add(made); // first, so it is cleaned up if attaching fails
-            made.Text.KeepsOld = true;
+            made.Text.KeepsOld = made.Week.KeepsOld = true;
             made.Icon.AttachNode(node);
             made.Text.AttachNode(node);
+            made.Week.AttachNode(node);
         }
 
         Read(look, wanted);
@@ -342,17 +350,46 @@ public sealed unsafe class CurrencyDisplay : IDisposable
             {
                 entry.Icon.IsVisible = false;
                 entry.Text.Hide();
+                entry.Week.Hide();
                 entry.Item = 0;
                 continue;
             }
             NameplateBars.UpdateIcon(entry.Icon, (int)entry.Picture, places[i].Icon, icon, 1f);
             if (look.Text.Show)
-                entry.Width = texts.Update(entry.Text, places[i].Text, new Vector2(places[i].Width, icon), 1f, alignment, entry.Shown, look.ScaledText, look.Text.Font, look.Text.Bold, look.Text.Color, look.Text.OutlineColor);
+                entry.Width = ShowText(entry, look, places[i], icon, alignment);
             else
+            {
                 entry.Text.Hide();
+                entry.Week.Hide();
+            }
             if (i < zones.Count)
                 PlaceZone(zones[i], entry, places[i], icon);
         }
+    }
+
+    // The amount, and behind it what you got this week. Returns the width of both.
+    private float ShowText(Entry entry, CurrencyLook look, CurrencyPlace place, int icon, AlignmentType alignment)
+    {
+        var week = look.ShowWeek ? entry.ThisWeek : null;
+        var color = entry.Most > 0 && entry.Amount >= entry.Most ? look.FullColor : look.Text.Color;
+        if (week is not { } w)
+        {
+            entry.Week.Hide();
+            return Part(entry.Text, entry.Shown, color, 0f, place.Width);
+        }
+        var weekWords = $"({TextOf(w.Now, look.Separator)}/{TextOf(w.Cap, look.Separator)})";
+        var weekColor = w.Now >= w.Cap ? look.WeekDoneColor : look.WeekColor;
+        var gap = MathF.Round(look.ScaledText * 0.3f);
+        if (alignment == AlignmentType.Right)
+        {
+            var last = Part(entry.Week, weekWords, weekColor, 0f, place.Width) + gap;
+            return last + Part(entry.Text, entry.Shown, color, 0f, place.Width - last);
+        }
+        var first = Part(entry.Text, entry.Shown, color, 0f, place.Width) + gap;
+        return first + Part(entry.Week, weekWords, weekColor, first, place.Width - first);
+
+        float Part(OwnText text, string shown, Vector4 ink, float from, float width)
+            => texts.Update(text, place.Text + new Vector2(from, 0f), new Vector2(MathF.Max(0f, width), icon), 1f, alignment, shown, look.ScaledText, look.Text.Font, look.Text.Bold, ink, look.Text.OutlineColor);
     }
 
     private void MakeZone(TrackerNode holder, int index)
@@ -399,6 +436,9 @@ public sealed unsafe class CurrencyDisplay : IDisposable
                 entry.Icon.TextureSize = new Vector2(IconFileSide(entry.Picture));
                 entry.Amount = AmountOf(entry.Item);
                 entry.Text.Hide(); // never the amount of another one
+                entry.Week.Hide();
+                entry.Most = CurrencyInfo.MostOf(entry.Item);
+                entry.ThisWeek = CurrencyInfo.WeekOf(entry.Item);
                 entry.HasWeek = CurrencyInfo.WeekOf(entry.Item) != null;
                 entry.Tooltip = TooltipOf(entry, look.Separator);
             }
@@ -407,6 +447,8 @@ public sealed unsafe class CurrencyDisplay : IDisposable
                 var amount = AmountOf(entry.Item);
                 var changed = amount != entry.Amount;
                 entry.Amount = amount;
+                entry.Most = CurrencyInfo.MostOf(entry.Item); // seals: goes up with your rank
+                entry.ThisWeek = entry.HasWeek ? CurrencyInfo.WeekOf(entry.Item) : null;
                 if (changed || (zones.Count > i && zones[i].Hovered))
                     entry.Tooltip = TooltipOf(entry, look.Separator);
             }
@@ -465,6 +507,7 @@ public sealed unsafe class CurrencyDisplay : IDisposable
             foreach (var entry in entries)
             {
                 entry.Text.DisposeAll();
+                entry.Week.DisposeAll();
                 if (!entry.Icon.Gone)
                     entry.Icon.Dispose();
             }

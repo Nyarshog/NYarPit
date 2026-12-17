@@ -83,6 +83,15 @@ public partial class MainWindow
             c |= Color("Text", () => text.Color, v => text.Color = v);
             ImGui.SameLine();
             c |= Color("Text outline", () => text.OutlineColor, v => text.OutlineColor = v);
+            c |= Color("Text, maximum reached", () => look.FullColor, v => look.FullColor = v);
+            c |= Checkbox("Show weekly cap", () => look.ShowWeek, v => look.ShowWeek = v);
+            Tip("Only for currencies that have one: amount (this week/weekly cap). The maximum shows under the mouse.");
+            using (ImRaii.Disabled(!look.ShowWeek))
+            {
+                c |= Color("Week, cap not reached", () => look.WeekColor, v => look.WeekColor = v);
+                ImGui.SameLine();
+                c |= Color("Week, cap reached", () => look.WeekDoneColor, v => look.WeekDoneColor = v);
+            }
             return c | Dropdown("Separator", SeparatorNames, () => look.Separator, v => look.Separator = v, scale);
         });
     }
