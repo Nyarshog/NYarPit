@@ -443,6 +443,10 @@ public unsafe class NameplateBars : IDisposable
         var max = -min;
 
         var title = style.ShowTitle ? plugin.NameplateInspector.TitleOf(key) : ("", false);
+        // Friendly NPCs: from the game's data, in the marks the game puts around titles.
+        if (style.ShowTitle && title.Item1 == "" && owner.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc
+            && NpcServices.TitleOf(owner.BaseId) is var job and not "")
+            title = ($"《{job}》", false);
         if (title.Item1 != "")
         {
             var titleTop = title.Item2 ? -line * 1.5f : line / 2f;

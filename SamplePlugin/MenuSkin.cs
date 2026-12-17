@@ -230,8 +230,7 @@ public sealed unsafe class MenuSkin : IDisposable
 
         void Place(OwnPiece piece, int x, int y, int w, int h)
         {
-            piece.Position = (new Vector2(x, y) - screen) / scale;
-            piece.Size = new Vector2(w, h) / scale;
+            Fit(piece, (new Vector2(x, y) - screen) / scale, new Vector2(w, h) / scale, w, h);
             piece.IsVisible = true;
         }
     }

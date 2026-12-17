@@ -449,8 +449,9 @@ public partial class MainWindow
     {
         var changed = false;
         changed |= ElementFold("Name", null, null, () => DrawTextOnlyName(style, isPlayer));
-        if (!isFriendlyNpc) // NPCs have no title
-            changed |= Checkbox("Title", () => style.ShowTitle, v => style.ShowTitle = v);
+        changed |= Checkbox("Title", () => style.ShowTitle, v => style.ShowTitle = v);
+        if (isFriendlyNpc)
+            ImGui.TextDisabled("What the NPC is there for, such as \"Tomestone Exchange\". Most NPCs have none.");
         changed |= ElementFold(isFriendlyNpc ? "Head Marker" : "Icon", () => style.ShowIcon, v => style.ShowIcon = v, () =>
         {
             var c = Choice("Before the name", false, () => style.IconAfter, v => style.IconAfter = v);

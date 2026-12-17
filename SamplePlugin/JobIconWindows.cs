@@ -214,8 +214,7 @@ public sealed unsafe class WindowJobIcons : IDisposable
         }
         if (!plugin.JobIcons.Put(entry.Piece, ref entry.Shown, wanted))
             return false;
-        entry.Piece.Position = new Vector2(icon->AtkResNode.X, icon->AtkResNode.Y) + place.Corner;
-        entry.Piece.Size = place.Size;
+        OwnPieces.Fit(entry.Piece, new Vector2(icon->AtkResNode.X, icon->AtkResNode.Y) + place.Corner, place.Size, place.Width, place.Height);
         HotbarReskin.CopyColors(&icon->AtkResNode, entry.Piece);
         entry.Piece.IsVisible = icon->AtkResNode.IsVisible();
         return true;

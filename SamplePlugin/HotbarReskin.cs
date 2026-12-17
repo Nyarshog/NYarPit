@@ -478,12 +478,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             entry.SlotPixels = pixels;
             entry.Look = look;
         }
-        var position = new Vector2(left - x, top - y) / scale;
-        if (entry.Slot.Position != position)
-            entry.Slot.Position = position;
-        var size = new Vector2(pixels.W, pixels.H) / scale;
-        if (entry.Slot.Size != size)
-            entry.Slot.Size = size;
+        Fit(entry.Slot, new Vector2(left - x, top - y) / scale, new Vector2(pixels.W, pixels.H) / scale, pixels.W, pixels.H);
         entry.Slot.IsVisible = picture->AtkResNode.IsVisible() || (inner->OwnerNode != null && inner->OwnerNode->AtkResNode.IsVisible());
         return true;
     }
@@ -602,8 +597,7 @@ public sealed unsafe class HotbarReskin : IDisposable
         if (!plugin.JobIcons.Put(entry.Job, ref entry.JobShown, wanted))
             return false;
         entry.JobRight = entry.JobShown == wanted;
-        entry.Job.Position = new Vector2(icon->AtkResNode.X, icon->AtkResNode.Y) + place.Corner;
-        entry.Job.Size = place.Size;
+        Fit(entry.Job, new Vector2(icon->AtkResNode.X, icon->AtkResNode.Y) + place.Corner, place.Size, place.Width, place.Height);
         CopyColors(&icon->AtkResNode, entry.Job);
         entry.Job.IsVisible = true;
         return true;

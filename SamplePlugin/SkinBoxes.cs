@@ -126,7 +126,8 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
         if (box.W <= 0 || box.H <= 0 || color.W <= 0f)
             return;
         var plate = PlateOf(id, false);
-        Look(plate.Piece, at.In(box.Left, box.Top), new Vector2(box.W, box.H) / at.Scale, 1f, color);
+        Look(plate.Piece, at.In(box.Left, box.Top), new Vector2(box.W, box.H), 1f, color);
+        plate.Piece.Scale = Vector2.One / at.Scale;
         plate.Piece.IsVisible = true;
         used.Add("plate " + id);
     }
@@ -144,8 +145,7 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
             plate.Piece.TextureSize = new Vector2(box.W, box.H);
             plate.Shown = look;
         }
-        plate.Piece.Position = at.In(box.Left, box.Top);
-        plate.Piece.Size = new Vector2(box.W, box.H) / at.Scale;
+        Fit(plate.Piece, at.In(box.Left, box.Top), new Vector2(box.W, box.H) / at.Scale, box.W, box.H);
         Darken(plate.Piece, tint);
         plate.Piece.IsVisible = true;
         used.Add("plate " + id);

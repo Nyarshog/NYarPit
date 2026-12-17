@@ -23,6 +23,20 @@ public static class OwnPieces
         piece.Alpha = Math.Clamp(color.W, 0f, 1f);
     }
 
+    // A picture drawn for exactly w x h screen pixels. size: the same in the units around it. The game keeps a piece's width and
+    // height as whole numbers, so size itself would be cut off at a scale such as 80% (42.5 became 42: right and bottom edges
+    // not sharp). Hence the size in pixels, and a scale that makes up for the one around it.
+    public static void Fit(OwnPiece piece, Vector2 position, Vector2 size, int w, int h)
+    {
+        if (piece.Position != position)
+            piece.Position = position;
+        var pixels = new Vector2(Math.Max(1, w), Math.Max(1, h));
+        if (piece.Size != pixels)
+            piece.Size = pixels;
+        if (piece.Scale != size / pixels)
+            piece.Scale = size / pixels;
+    }
+
     public static OwnText NewText()
         => new() { IsVisible = false, TextFlags = TextFlags.Edge };
 

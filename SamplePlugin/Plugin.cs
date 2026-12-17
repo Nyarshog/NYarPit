@@ -93,6 +93,7 @@ public sealed class Plugin : IDalamudPlugin
     public ToDoSkin ToDoSkin { get; init; }
     public CopiedLines CopiedLines { get; init; }
     public BagSpeedTest BagSpeedTest { get; init; }
+    public WindowRecorder WindowRecorder { get; } = new();
     public HotbarLayout HotbarLayout { get; init; }
 
     // KamiToolKit (own native pieces) starts in the background. Nothing may use it before this task has finished.

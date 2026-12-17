@@ -362,8 +362,7 @@ public sealed unsafe class WindowSkin : IDisposable
             entry.Cross.TextureSize = new Vector2(pixels, pixels);
             entry.CrossShown = wanted;
         }
-        entry.Cross.Position = position;
-        entry.Cross.Size = new Vector2(pixels, pixels) / scale;
+        Fit(entry.Cross, position, new Vector2(pixels, pixels) / scale, pixels, pixels);
         HotbarReskin.CopyColors(picture, entry.Cross);
         WithoutTint(entry.Cross, TintAround(parent));
         entry.Cross.IsVisible = true;

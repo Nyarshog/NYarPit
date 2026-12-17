@@ -216,7 +216,7 @@ public unsafe class HotbarInspector
     // withFile: also follow the picture to its file name. NOT safe every frame: when the game swaps an icon
     // (e.g. Blood Stalk changing form) the file can be freed while we read it, which crashed the game (2026-12-14).
     // So only the one-time dump reads files; the live view shows pictures only.
-    private static string TextureInfo(AtkImageNode* image, bool withFile)
+    public static string TextureInfo(AtkImageNode* image, bool withFile)
     {
         try
         {

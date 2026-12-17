@@ -52,6 +52,16 @@ public static class NpcServices
         return Kept[npcId] = best.Icon;
     }
 
+    private static readonly Dictionary<uint, string> Titles = [];
+
+    // What the game calls the NPC besides its name ("Tomestone Exchange"), "" = nothing. About 1100 NPCs have one.
+    public static string TitleOf(uint npcId)
+    {
+        if (!Titles.TryGetValue(npcId, out var title))
+            Titles[npcId] = title = Plugin.DataManager.GetExcelSheet<ENpcResident>().GetRowOrDefault(npcId)?.Title.ExtractText().Trim() ?? "";
+        return title;
+    }
+
     private static (int Rank, int Icon) Better((int Rank, int Icon) a, (int Rank, int Icon) b)
         => b.Icon > 0 && b.Rank < a.Rank ? b : a;
 

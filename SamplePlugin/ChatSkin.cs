@@ -497,8 +497,7 @@ public sealed unsafe class ChatSkin : IDisposable
             plate.Piece.TextureSize = new Vector2(wanted.W, wanted.H);
             plate.Look = wanted;
         }
-        plate.Piece.Position = at.In(box.Left, box.Top);
-        plate.Piece.Size = new Vector2(box.W, box.H) / at.Scale;
+        Fit(plate.Piece, at.In(box.Left, box.Top), new Vector2(box.W, box.H) / at.Scale, box.W, box.H);
         plate.Piece.IsVisible = true;
         state.Used.Add("box " + id);
     }
@@ -550,8 +549,7 @@ public sealed unsafe class ChatSkin : IDisposable
             sign.Piece.TextureSize = new Vector2(side, side);
             sign.Shown = wanted;
         }
-        sign.Piece.Position = at.In(box.Left + (box.W - side) / 2, box.Top + (box.H - side) / 2);
-        sign.Piece.Size = new Vector2(side, side) / at.Scale;
+        Fit(sign.Piece, at.In(box.Left + (box.W - side) / 2, box.Top + (box.H - side) / 2), new Vector2(side, side) / at.Scale, side, side);
         HotbarReskin.CopyColors(game, sign.Piece); // darker while it cannot be used
         sign.Piece.IsVisible = true;
         state.Used.Add("sign " + id);

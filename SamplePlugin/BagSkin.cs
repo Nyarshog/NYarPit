@@ -406,10 +406,9 @@ public sealed unsafe class BagSkin : IDisposable
             entry.Sign.TextureSize = new Vector2(wanted.W, wanted.W);
             entry.SignShown = wanted;
         }
-        entry.Sign!.Position = signPlace.Position;
-        entry.Sign.Size = new Vector2(signPlace.W) * signPlace.Size.X / signPlace.W;
-        HotbarReskin.CopyColors(&icon->AtkResNode, entry.Sign);
-        entry.Sign.IsVisible = true;
+        Fit(entry.Sign!, signPlace.Position, new Vector2(signPlace.Size.X), signPlace.W, signPlace.W);
+        HotbarReskin.CopyColors(&icon->AtkResNode, entry.Sign!);
+        entry.Sign!.IsVisible = true;
 
         var selected = ((AtkComponentRadioButton*)item.Part)->IsSelected;
         // The game darkens its background on those not selected: ours always looks the same.
@@ -460,8 +459,7 @@ public sealed unsafe class BagSkin : IDisposable
             entry.Piece.TextureSize = new Vector2(wanted.W, wanted.H);
             entry.Look = wanted;
         }
-        entry.Piece.Position = place.Position;
-        entry.Piece.Size = place.Size;
+        Fit(entry.Piece, place.Position, place.Size, place.W, place.H);
         if (gameColors)
             HotbarReskin.CopyColors(node, entry.Piece);
         else

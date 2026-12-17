@@ -148,6 +148,8 @@ public partial class MainWindow : Window, IDisposable
                 plugin.StatusInfoInspector.Draw();
             if (ImGui.CollapsingHeader("UI reload recorder"))
                 plugin.UiSceneRecorder.Draw();
+            if (ImGui.CollapsingHeader("Window recorder"))
+                plugin.WindowRecorder.Draw();
             if (ImGui.CollapsingHeader("Bags speed test"))
                 plugin.BagSpeedTest.Draw();
             ImGui.EndTabItem();

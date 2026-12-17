@@ -252,6 +252,7 @@ public class Configuration : IPluginConfiguration
     public NameplateCorners NameplateHovered { get; set; } = new();
     public bool CompanionsSplit { get; set; } = false;
     public bool NameplateStylesMade { get; set; } = false;
+    public bool NameplateNpcTitlesMade { get; set; } = false;
 
     public NameplateStyle NameplateStyleOf(NameplateType type) => type switch
     {
@@ -384,9 +385,15 @@ public class Configuration : IPluginConfiguration
             moved |= NameplateStyleOf(type).MakeDebuffs(type);
             moved |= NameplateStyleOf(type).MakeCastbar(type);
         }
-        // Friendly NPCs have no HP, level or title: text only, their tab has neither choice.
+        // Friendly NPCs have no HP or level: text only, their tab has no choice.
         NameplateFriendlyNpc.Mode = NameplateMode.TextOnly;
-        NameplateFriendlyNpc.TextOnly.ShowTitle = false;
+        if (!NameplateNpcTitlesMade)
+        {
+            // Was always off before 2026-12-17, so nobody has chosen that.
+            NameplateFriendlyNpc.TextOnly.ShowTitle = true;
+            NameplateNpcTitlesMade = true;
+            moved = true;
+        }
         moved |= ReskinIcons.MakeSets();
         MakeWindows();
         if (moved)
