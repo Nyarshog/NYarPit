@@ -419,6 +419,8 @@ public class Configuration : IPluginConfiguration
         MakeWindows();
         ReskinMinimap.MakeAnchors();
         ReskinMinimap.FillPixels();
+        if (ReskinMinimap is { OwnPlace: true, PlaceFilled: true }) // else MinimapSkin, once it knows the game's scale
+            ReskinMinimap.MakeSymbolPixels(ReskinMinimap.DrawnScale());
         ReskinMainMenu.MakeAnchor(ReskinScenario is { Enabled: true, InMenu: true, MenuLeft: true });
         MakeWindowButtons();
         if (moved)

@@ -88,11 +88,11 @@ public partial class MainWindow
         {
             changed |= ElementFold(name, () => symbol.Show, v => symbol.Show = v, () =>
             {
-                var c = Dropdown("Anchor", UnitTextPlaceNames, () => symbol.Anchor, v => MinimapLook.SetAnchor(symbol, v, look.Units(plugin.MinimapSkin.ScaleNow())), scale);
-                Tip("The corner or side of the map it stays with when the size changes. Choosing another one does not move it.");
-                c |= SliderInt("X", () => symbol.X, v => symbol.X = v, -250, 250, scale);
-                c |= SliderInt("Y", () => symbol.Y, v => symbol.Y = v, -250, 250, scale);
-                Tip("From the game's own place, moved along with the anchor.");
+                var c = Dropdown("Anchor", UnitTextPlaceNames, () => symbol.Anchor, v => (symbol.Anchor, symbol.X, symbol.Y) = (v, 0, 0), scale);
+                Tip("Bottom right = its bottom right corner on the bottom right corner of the map. Choosing one puts it exactly there: X and Y become 0.");
+                c |= PixelSlider("X (pixels)", () => symbol.X, v => symbol.X = v, -300, 300, scale);
+                c |= PixelSlider("Y (pixels)", () => symbol.Y, v => symbol.Y = v, -300, 300, scale);
+                Tip("From that corner or side, border included.");
                 c |= SliderInt("Size (%)", () => symbol.Size, v => symbol.Size = Math.Clamp(v, 20, 400), 50, 200, scale);
                 if (symbol == look.Weather)
                 {

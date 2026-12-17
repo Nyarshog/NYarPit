@@ -18,10 +18,11 @@ namespace SamplePlugin;
 public class MinimapSymbol
 {
     public bool Show { get; set; } = false;
-    public int X { get; set; } = 0; // from the game's place, moved along with the anchor
+    // This corner or side of the symbol sits on the same one of the map, border included. X and Y: from there, in screen pixels.
+    public UnitTextPlace Anchor { get; set; } = UnitTextPlace.Center;
+    public int X { get; set; } = 0;
     public int Y { get; set; } = 0;
     public int Size { get; set; } = 100;
-    public UnitTextPlace Anchor { get; set; } = UnitTextPlace.Center; // the corner or side of the map it stays with
 }
 
 // Reskin > Minimap. What shows at first is what the owner had in Simple Tweaks (2026-12-16): only the weather.
@@ -75,8 +76,57 @@ public class MinimapLook
     // From X and Y to the middle of the map, in screen pixels.
     public Vector2 ToMiddle() => -Direction(Anchor) * Pixels(DrawnScale()) / 2f;
 
-    // How far a symbol goes along with its corner or side, compared with the game's own circle.
-    public static Vector2 Along(UnitTextPlace anchor, Vector2 units) => Direction(anchor) * (units - new Vector2(GameCircle)) / 2f;
+    // Where the game has each symbol in its window, how large that piece is, and the middle of what shows in it (NaviMap.uld).
+    public (uint Id, MinimapSymbol Symbol, Vector2 Game, Vector2 Piece, Vector2 Middle)[] Symbols() =>
+    [
+        (2, ZoomIn, new(174f, 75f), new(28f, 28f), new(14f, 12f)), (3, ZoomOut, new(174f, 111f), new(28f, 28f), new(14f, 12f)),
+        (4, NorthLock, new(170f, 132f), new(32f, 32f), new(15f, 15f)), (5, Coordinates, new(44f, 194f), new(130f, 28f), new(65f, 9f)),
+        (14, Weather, new(158f, 24f), new(36f, 36f), new(18f, 17f)),
+    ];
+
+    // Whole pixels. A hair less, so that exactly a half always goes the same way.
+    public static int Whole(float value) => (int)MathF.Round(value - 0.001f);
+
+    // How large a symbol shows on screen. textWidth: of the coordinates, at scale 1.
+    public Vector2 SymbolPixels(MinimapSymbol symbol, float zoom, float textWidth = 100f)
+    {
+        var scale = zoom * Math.Clamp(symbol.Size, 20, 400) / 100f;
+        if (symbol == Coordinates)
+            return new Vector2(Whole(textWidth * scale), Whole((CoordinatesOwnFont ? CoordinatesText.Size * 14f / 12f : 14f) * scale));
+        if (symbol != Weather)
+            return new Vector2(Math.Max(8, Whole(18f * scale)));
+        return new Vector2(WeatherOwnBorder ? Math.Max(8, Whole(30f * scale)) + 2 * Math.Clamp(WeatherBorder, 0, 20) : Whole(32f * scale));
+    }
+
+    // Top left corner of a symbol on screen. map: its top left corner and size in whole pixels, without the border.
+    public Vector2 SymbolCorner(MinimapSymbol symbol, Vector2 mapCorner, Vector2 mapSize, Vector2 pixels)
+    {
+        var border = new Vector2(Square ? Math.Clamp(Border, 0, 20) : 0f);
+        var place = mapCorner - border + (Direction(symbol.Anchor) + Vector2.One) / 2f * (mapSize + 2f * border - pixels) + new Vector2(symbol.X, symbol.Y);
+        return new Vector2(Whole(place.X), Whole(place.Y));
+    }
+
+    // Once, when the scale is known: X and Y were from the game's place, in the window's units. Nothing moves on screen.
+    public void MakeSymbolPixels(float zoom)
+    {
+        if (SymbolPixelsMade)
+            return;
+        SymbolPixelsMade = true;
+        var map = Pixels(zoom);
+        var units = Units(zoom);
+        foreach (var (_, symbol, game, piece, middle) in Symbols())
+        {
+            var size = Math.Clamp(symbol.Size, 20, 400) / 100f;
+            var pixels = SymbolPixels(symbol, zoom);
+            var at = game + new Vector2(symbol.X, symbol.Y) + Along(symbol.Anchor, units) + piece / 2f * (1f - size) + middle * size - new Vector2(109f, 106f);
+            (symbol.X, symbol.Y) = (0, 0);
+            var move = at * zoom - pixels / 2f - SymbolCorner(symbol, -map / 2f, map, pixels);
+            (symbol.X, symbol.Y) = ((int)MathF.Round(move.X), (int)MathF.Round(move.Y));
+        }
+    }
+
+    // Until 2026-12-17: how far a symbol goes along with its corner or side, compared with the game's own circle.
+    private static Vector2 Along(UnitTextPlace anchor, Vector2 units) => Direction(anchor) * (units - new Vector2(GameCircle)) / 2f;
 
     // Another anchor: nothing moves on screen.
     public void SetAnchor(UnitTextPlace anchor)
@@ -88,7 +138,7 @@ public class MinimapLook
         Y += (int)MathF.Round(move.Y);
     }
 
-    public static void SetAnchor(MinimapSymbol symbol, UnitTextPlace anchor, Vector2 units)
+    private static void SetAnchor(MinimapSymbol symbol, UnitTextPlace anchor, Vector2 units)
     {
         var move = Along(symbol.Anchor, units) - Along(anchor, units);
         symbol.Anchor = anchor;
@@ -132,6 +182,7 @@ public class MinimapLook
     public int Scale { get; set; } = 100;
     public UnitTextPlace Anchor { get; set; } = UnitTextPlace.Center; // this corner or side stays where it is when the size changes
     public bool AnchorsMade { get; set; } = false;
+    public bool SymbolPixelsMade { get; set; } = false;
     public int IconScale { get; set; } = 100; // of the icons inside the map
     public MinimapSymbol ZoomIn { get; set; } = new();
     public MinimapSymbol ZoomOut { get; set; } = new();
@@ -421,17 +472,23 @@ public sealed unsafe class MinimapSkin : IDisposable
         var scale = node->Transform.M11;
         if (!(scale > 0.1f && scale < 10f))
             return false;
-        // In whole pixels around the middle of the game's. The game's own: a circle of 156.
+        var (corner, size) = MapBox(look, new Vector2(node->ScreenX, node->ScreenY) + new Vector2(MaskSide / 2f * scale), scale);
+        var half = MathF.Min(size.X, size.Y) / 2f;
+        shape = new MapShape(corner.X, corner.Y, size,
+            look.Square ? MathF.Round(half * Math.Clamp(look.Rounding, 0, 100) / 100f) : half, scale);
+        return true;
+    }
+
+    // In whole pixels, without the border. gameMiddle: of the game's map, on screen. The game's own: a circle of 156.
+    private static (Vector2 Corner, Vector2 Size) MapBox(MinimapLook look, Vector2 gameMiddle, float scale)
+    {
         var pixels = look.Pixels(scale);
         var size = new Vector2(MathF.Round(pixels.X), MathF.Round(pixels.Y));
-        var half = MathF.Min(size.X, size.Y) / 2f;
-        var corner = new Vector2(node->ScreenX, node->ScreenY) + new Vector2(MaskSide / 2f * scale) - size / 2f;
+        var corner = gameMiddle - size / 2f;
         // The anchored side exactly where the settings have it, or it would jump by a pixel while the size changes.
         if (look is { OwnPlace: true, PlaceFilled: true })
             corner = HotbarLayout.ScreenMiddle() + new Vector2(look.X, look.Y) - size * (MinimapLook.Direction(look.Anchor) + Vector2.One) / 2f;
-        shape = new MapShape(MathF.Round(corner.X), MathF.Round(corner.Y), size,
-            look.Square ? MathF.Round(half * Math.Clamp(look.Rounding, 0, 100) / 100f) : half, scale);
-        return true;
+        return (new Vector2(MinimapLook.Whole(corner.X), MinimapLook.Whole(corner.Y)), size);
     }
 
     private void Shape(AddonNaviMap* addon, MinimapLook look)
@@ -549,7 +606,7 @@ public sealed unsafe class MinimapSkin : IDisposable
                 continue; // not worked out yet
             var lit = under != null && under == NodeLab.FindNode(&part->UldManager, zone)
                       || button == MinimapButton.Cog && ((AtkComponentCheckBox*)part)->IsChecked;
-            var side = Math.Max(8, (int)MathF.Round(ButtonSide * turn.M11));
+            var side = Math.Max(8, MinimapLook.Whole(ButtonSide * turn.M11));
             var wanted = new ButtonLook(side, Math.Clamp(look.ButtonBorder, 0, 10), look.ButtonRounding, lit ? look.ButtonHighlight : look.ButtonColor, look.ButtonBack, look.ButtonBorderColor);
             if (buttons[i].Piece == null || buttonLooks[i] != wanted)
             {
@@ -825,7 +882,7 @@ public sealed unsafe class MinimapSkin : IDisposable
             return;
         }
         var border = Math.Clamp(look.WeatherBorder, 0, 20);
-        var side = (int)MathF.Max(8f, MathF.Round(WeatherSide * scale));
+        var side = Math.Max(8, MinimapLook.Whole(WeatherSide * scale));
         var wanted = new WeatherLook(icon.Icon, side, border, look.WeatherBorderColor, Math.Clamp(look.WeatherZoom, 100, 300));
         if (weather.Piece == null || weatherLook != wanted)
         {
@@ -1139,24 +1196,33 @@ public sealed unsafe class MinimapSkin : IDisposable
 
     private void MoveSymbols(AddonNaviMap* addon, MinimapLook look)
     {
-        var units = look.Units(ScaleNow());
-        foreach (var (id, symbol) in Movable(look))
+        var root = Find(addon, RootId);
+        if (root == null || !(root->ScaleX > 0.1f) || !(root->Transform.M11 > 0.1f))
+            return;
+        // PlaceWindow was just before this: its place on screen is only worked out later.
+        var own = look is { OwnPlace: true, PlaceFilled: true };
+        var zoom = ScaleNow();
+        var start = own ? new Vector2(root->X + root->OriginX * (1f - root->ScaleX), root->Y + root->OriginY * (1f - root->ScaleY)) : new Vector2(root->ScreenX, root->ScreenY);
+        if (!look.SymbolPixelsMade)
+        {
+            look.MakeSymbolPixels(zoom);
+            plugin.Configuration.Save();
+        }
+        var (mapCorner, mapSize) = MapBox(look, start + MapMiddle * zoom, zoom);
+        foreach (var (id, symbol, _, _, middle) in look.Symbols())
         {
             var node = Find(addon, id);
             if (node == null)
                 continue;
-            var along = MinimapLook.Along(symbol.Anchor, units);
-            if (symbol is { X: 0, Y: 0, Size: 100 } && along == Vector2.Zero)
-            {
-                MoveBack(node);
-                continue;
-            }
             var now = PlaceOf(node);
             var game = GameOf(node, now);
             var size = Math.Clamp(symbol.Size, 20, 400) / 100f;
-            // Around its own middle, whatever point the game scales it from.
-            var middle = new Vector2(node->Width / 2f - node->OriginX, node->Height / 2f - node->OriginY) * (1f - size);
-            var ours = new Place(game.X + symbol.X + along.X + middle.X * game.ScaleX, game.Y + symbol.Y + along.Y + middle.Y * game.ScaleY, game.ScaleX * size, game.ScaleY * size);
+            var pixels = look.SymbolPixels(symbol, zoom, coordinates.Drawn?.TextWidth ?? 100f);
+            var at = (look.SymbolCorner(symbol, mapCorner, mapSize, pixels) + pixels / 2f - start) / zoom;
+            // The game scales a piece around its origin.
+            var origin = new Vector2(node->OriginX, node->OriginY);
+            at -= origin * (1f - size) + middle * size;
+            var ours = new Place(at.X, at.Y, size, size);
             if (now != ours)
                 Put(node, ours);
             moved[(nint)node] = (game, PlaceOf(node));
