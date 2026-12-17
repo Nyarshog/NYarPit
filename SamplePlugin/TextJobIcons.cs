@@ -24,7 +24,8 @@ public sealed unsafe class TextJobIcons : IDisposable
     private static readonly (string Window, uint Menu)[] Menus = [("ShopExchangeCurrency", 3), ("ShopExchangeItem", 3)];
 
     private const byte Empty = 69;
-    private const int IconBytes = 5, MostIcons = 2;
+    public const int IconBytes = 5;
+    private const int MostIcons = 2;
     private const string GameIcons = "common/font/fonticon_xinput.tex", GamePlaces = "common/font/gfdata.gfd";
 
     private sealed class Line
@@ -216,8 +217,12 @@ public sealed unsafe class TextJobIcons : IDisposable
 
     private bool HasJob(ReadOnlySpan<byte> text) => JobAt(text, 0) != 0 || JobAt(text, 1) != 0;
 
+    // The text starts with the game's empty icon: one of ours may be there.
+    public static bool IsEmptyIcon(ReadOnlySpan<byte> text)
+        => text.Length >= IconBytes && text[0] == 2 && text[1] == 0x12 && text[2] == 2 && text[3] == Empty + 1 && text[4] == 3;
+
     // How much room the game gives an icon in this text: two empty ones minus one.
-    private static float StepOf(AtkTextNode* text)
+    public static float StepOf(AtkTextNode* text)
     {
         const byte e = Empty + 1;
         ReadOnlySpan<byte> two = [2, 0x12, 2, e, 3, 2, 0x12, 2, e, 3, 0], one = [2, 0x12, 2, e, 3, 0];

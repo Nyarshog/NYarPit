@@ -210,6 +210,7 @@ public class Configuration : IPluginConfiguration
     public BagLook ReskinBags { get; set; } = new();
     public WindowLook ReskinWindows { get; set; } = new();
     public bool ReskinWindowsMade { get; set; } = false;
+    public bool ReskinWindowButtonsMade { get; set; } = false;
     public ChatLook ReskinChat { get; set; } = new();
     public MenuLook ReskinMainMenu { get; set; } = new();
     public ScenarioLook ReskinScenario { get; set; } = new();
@@ -311,6 +312,26 @@ public class Configuration : IPluginConfiguration
         Save();
     }
 
+    // Once (2026-12-17): the buttons and texts inside windows start like those of the bags.
+    private void MakeWindowButtons()
+    {
+        if (ReskinWindowButtonsMade)
+            return;
+        static NameplateCorners Copy(NameplateCorners from)
+            => new() { Show = from.Show, Color = from.Color, Size = from.Size, Thickness = from.Thickness, Distance = from.Distance };
+        var inside = ReskinWindows.Inside;
+        inside.Border = ReskinBags.TabBorder;
+        inside.Color = ReskinBags.TabColor;
+        inside.BorderColor = ReskinBags.TabBorderColor;
+        inside.SelectedCorners = Copy(ReskinBags.TabSelectedCorners);
+        inside.HoverCorners = Copy(ReskinBags.TabHoverCorners);
+        inside.Font = ReskinBags.Font;
+        inside.Bold = ReskinBags.Bold;
+        inside.SizePercent = ReskinBags.SizePercent;
+        ReskinWindowButtonsMade = true;
+        Save();
+    }
+
     // Once: the four kinds start as copies of the single set the owner had before the sub-tabs (2026-12-15).
     private void MakeNameplateStyles()
     {
@@ -396,6 +417,7 @@ public class Configuration : IPluginConfiguration
         }
         moved |= ReskinIcons.MakeSets();
         MakeWindows();
+        MakeWindowButtons();
         if (moved)
             Save();
 

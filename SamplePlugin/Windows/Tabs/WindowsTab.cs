@@ -29,7 +29,24 @@ public partial class MainWindow
             ImGui.SameLine();
             return c | Color("Border, window in use", () => look.ActiveBorderColor, v => look.ActiveBorderColor = v);
         });
-        changed |= ElementFold("Close button (X)", () => look.Close, v => look.Close = v, () =>
+        changed |= ElementFold("Buttons", null, null, () => DrawWindowButtons(look));
+        changed |= ElementFold("Windows that keep the game's look", null, null, () =>
+        {
+            ImGui.TextDisabled("Open a window in the game and it shows up here. Ticked: it keeps the game's look.");
+            var c = false;
+            foreach (var name in plugin.WindowSkin.OnScreen.Concat(look.Skip).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList())
+                c |= Checkbox(name, () => look.Skip.Contains(name), v => look.Skip = v ? [.. look.Skip, name] : look.Skip.Where(n => n != name).ToArray());
+            return c;
+        });
+        return changed;
+    }
+
+    // The X of every window, and what is inside the windows (ButtonSkin.cs).
+    private bool DrawWindowButtons(WindowLook look)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var inside = look.Inside;
+        var changed = ElementFold("Close button (X)", () => look.Close, v => look.Close = v, () =>
         {
             var c = SliderInt("Size", () => look.CloseSize, v => look.CloseSize = Math.Clamp(v, 10, 28), 10, 28, scale);
             c |= SliderInt("Round corners (%)", () => look.CloseRounding, v => look.CloseRounding = Math.Clamp(v, 0, 100), 0, 100, scale);
@@ -42,12 +59,40 @@ public partial class MainWindow
             ImGui.SameLine();
             return c | Color("Border color", () => look.CloseBorderColor, v => look.CloseBorderColor = v);
         });
-        changed |= ElementFold("Windows that keep the game's look", null, null, () =>
+        ImGui.Spacing();
+        ImGui.TextDisabled("The X is on every window. The rest is for the vendors' windows so far.");
+        changed |= Checkbox("Tabs", () => inside.Tabs, v => inside.Tabs = v);
+        ImGui.SameLine();
+        changed |= Checkbox("Buttons##inside", () => inside.Buttons, v => inside.Buttons = v);
+        ImGui.SameLine();
+        changed |= Checkbox("Check boxes", () => inside.Checks, v => inside.Checks = v);
+        ImGui.SameLine();
+        changed |= Checkbox("Menus and highlights", () => inside.Menus, v => inside.Menus = v);
+        changed |= Checkbox("Labels", () => inside.Labels, v => inside.Labels = v);
+        Tip("Our font for the texts of the window, its tabs, buttons and menus.");
+        ImGui.SameLine();
+        changed |= Checkbox("Texts in lists", () => inside.Lines, v => inside.Lines = v);
+        Tip("Our font for the lines: names, prices, amounts.");
+        ImGui.Spacing();
+        changed |= ElementFold("Look of the buttons", null, null, () =>
         {
-            ImGui.TextDisabled("Open a window in the game and it shows up here. Ticked: it keeps the game's look.");
-            var c = false;
-            foreach (var name in plugin.WindowSkin.OnScreen.Concat(look.Skip).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList())
-                c |= Checkbox(name, () => look.Skip.Contains(name), v => look.Skip = v ? [.. look.Skip, name] : look.Skip.Where(n => n != name).ToArray());
+            var c = SliderInt("Border (pixels)", () => inside.Border, v => inside.Border = Math.Clamp(v, 0, 6), 0, 4, scale);
+            c |= Color("Background", () => inside.Color, v => inside.Color = v);
+            ImGui.SameLine();
+            c |= Color("Border color", () => inside.BorderColor, v => inside.BorderColor = v);
+            ImGui.SameLine();
+            c |= Color("Sign", () => inside.SignColor, v => inside.SignColor = v);
+            c |= Color("Check", () => inside.CheckColor, v => inside.CheckColor = v);
+            ImGui.SameLine();
+            c |= Color("Line picked or under the mouse", () => inside.LineColor, v => inside.LineColor = v);
+            c |= ElementFold("Brackets on the selected tab (half inside, half outside)", () => inside.SelectedCorners.Show, v => inside.SelectedCorners.Show = v, () => DrawCorners(inside.SelectedCorners));
+            return c | ElementFold("Brackets under the mouse (just outside)", () => inside.HoverCorners.Show, v => inside.HoverCorners.Show = v, () => DrawCorners(inside.HoverCorners));
+        });
+        changed |= ElementFold("Font of labels and lists", null, null, () =>
+        {
+            var c = DrawFont(() => inside.Font, v => inside.Font = v, () => inside.Bold, v => inside.Bold = v);
+            c |= SliderInt("Size (%)", () => inside.SizePercent, v => inside.SizePercent = Math.Clamp(v, 50, 200), 50, 150, scale);
+            ImGui.TextDisabled("Colors stay the game's. A text with the game's own symbols in it keeps the game's font.");
             return c;
         });
         return changed;

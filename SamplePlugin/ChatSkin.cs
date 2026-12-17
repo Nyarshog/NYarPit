@@ -557,7 +557,7 @@ public sealed unsafe class ChatSkin : IDisposable
     }
 
     // The light sign of one of the game's round buttons, without the dark round plate. From the game's own file.
-    private static JobSigns ReadSign((int U, int V) place)
+    public static JobSigns ReadSign((int U, int V) place)
     {
         var file = Plugin.DataManager.GetFile<TexFile>(SignSheet) ?? throw new InvalidOperationException($"{SignSheet} not found");
         return LiftSign(file.ImageData, file.Header.Width, place.U * 2, place.V * 2, 56);

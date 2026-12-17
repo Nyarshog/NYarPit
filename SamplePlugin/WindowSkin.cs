@@ -35,6 +35,8 @@ public class WindowLook
     public Vector4 CloseBack { get; set; } = new(0.12f, 0.12f, 0.12f, 1f);
     public Vector4 CloseBorderColor { get; set; } = new(0f, 0f, 0f, 1f);
 
+    public WindowButtonLook Inside { get; set; } = new(); // ButtonSkin
+
     // Windows that keep the game's look (the game's own names for them). An array: a saved list would be added to the default.
     public string[] Skip { get; set; } = [];
 }
