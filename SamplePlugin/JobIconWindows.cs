@@ -32,6 +32,14 @@ public sealed unsafe class JobIconWindows : IDisposable
             new WindowJobIcons(plugin, "SocialDetailA", (addon, rows) => FindSearchInfoRows(addon, rows, OwnInfo)),
             new WindowJobIcons(plugin, "SocialDetailB", (addon, rows) => FindSearchInfoRows(addon, rows, OthersInfo)),
             new WindowJobIcons(plugin, "SalvageItemSelector", FindSalvageRows),
+            // The class tabs, and your own class. Icon numbers = the windows' own values (recorded 2026-12-17).
+            new WindowJobIcons(plugin, "CollectablesShop", (addon, rows) => FindTabs(addon, rows, 3, 11, 3, 0)),
+            new WindowJobIcons(plugin, "RecipeNote", (addon, rows) =>
+            {
+                FindTabs(addon, rows, 13, 8, 5, 1);
+                FindOwn(addon, rows, 9, 9);
+            }),
+            new WindowJobIcons(plugin, "ContentsFinder", (addon, rows) => FindOwn(addon, rows, 34, 14)),
         ];
     }
 
@@ -113,6 +121,27 @@ public sealed unsafe class JobIconWindows : IDisposable
             rows.Add(new JobIconRow((nint)part, ImageOf(part, 5), 0, icon));
         }
     }
+
+    // count tabs from node number first on, each with its icon; the first icon number is at place value.
+    private static void FindTabs(AtkUnitBase* addon, List<JobIconRow> rows, uint first, int count, uint icon, int value)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var part = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, first + (uint)i));
+            rows.Add(new JobIconRow((nint)part, ImageOf(part, icon), 0, ValueOf(addon, value + i)));
+        }
+    }
+
+    // An icon that is in no part.
+    private static void FindOwn(AtkUnitBase* addon, List<JobIconRow> rows, uint id, int value)
+    {
+        var node = NodeLab.FindNode(&addon->UldManager, id);
+        rows.Add(new JobIconRow((nint)addon, node == null || node->Type != NodeType.Image ? 0 : (nint)node, 0, ValueOf(addon, value)));
+    }
+
+    private static uint ValueOf(AtkUnitBase* addon, int place)
+        => addon->AtkValues != null && place < addon->AtkValuesCount && addon->AtkValues[place].Type is AtkValueType.Int or AtkValueType.UInt
+            ? (uint)Math.Max(0, addon->AtkValues[place].Int) : 0;
 
     private static nint ImageOf(AtkComponentBase* part, uint id)
     {

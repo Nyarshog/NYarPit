@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Threading.Tasks;
+using Lumina.Data.Files;
+
+namespace SamplePlugin;
+
+// A colored picture of the game (a tab of the Journal or the Duty Finder) as a square with our border. The colors stay: they tell
+// the tabs apart. The game's round frame is cut off. From the game's own files, so texture mods do not change them.
+//
+// Part: where the picture is in its file, in pixels of the large (_hr1) version. Number: a small picture in the lower right
+// corner (the Journal's "1" and "2"), in the same file.
+public readonly record struct TabPicture(string File, int X, int Y, int Side, int Cut, (int X, int Y, int W, int H) Number = default);
+
+public static class PictureTabs
+{
+    private const int Fine = 6; // samples per pixel, in both directions
+
+    public readonly record struct Sheet(byte[] Pixels, int Width, int Height); // 4 bytes per pixel: blue, green, red, alpha
+
+    private static readonly Dictionary<string, Task<Sheet>> sheets = [];
+
+    // Null: the file is still being read. Throws when it cannot be.
+    public static byte[]? Draw(TabPicture picture, int w, int h, int border, Vector4 line, Vector4 back)
+    {
+        if (!sheets.TryGetValue(picture.File, out var task))
+            sheets[picture.File] = task = Task.Run(() => Read(picture.File));
+        return task.IsCompleted ? Draw(task.GetAwaiter().GetResult(), picture, w, h, border, line, back) : null;
+    }
+
+    private static Sheet Read(string path)
+    {
+        var file = Plugin.DataManager.GetFile<TexFile>(path) ?? throw new InvalidOperationException($"{path} not found");
+        return new Sheet(file.ImageData, file.Header.Width, file.Header.Height);
+    }
+
+    // 4 bytes per pixel: red, green, blue, alpha.
+    public static byte[] Draw(Sheet sheet, TabPicture picture, int w, int h, int border, Vector4 line, Vector4 back)
+    {
+        var pixels = new byte[w * h * 4];
+        int insideW = w - 2 * border, insideH = h - 2 * border;
+        float side = picture.Side - 2 * picture.Cut;
+        // As large in the cut picture as it was in the whole one.
+        var number = picture.Number;
+        float numberW = insideW * number.W / side, numberH = insideH * number.H / side;
+        for (var y = 0; y < h; y++)
+        {
+            for (var x = 0; x < w; x++)
+            {
+                var color = line;
+                if (x >= border && y >= border && x < w - border && y < h - border)
+                {
+                    var sum = Vector4.Zero;
+                    for (var i = 0; i < Fine * Fine; i++)
+                    {
+                        var u = x - border + (i % Fine + 0.5f) / Fine;
+                        var v = y - border + (i / Fine + 0.5f) / Fine;
+                        var one = Over(back, At(sheet, picture.X + picture.Cut + u / insideW * side, picture.Y + picture.Cut + v / insideH * side));
+                        if (number.W > 0 && u >= insideW - numberW && v >= insideH - numberH)
+                            one = Over(one, At(sheet, number.X + (u - insideW + numberW) / numberW * number.W, number.Y + (v - insideH + numberH) / numberH * number.H));
+                        sum += one;
+                    }
+                    color = sum / (Fine * Fine);
+                }
+                var at = (y * w + x) * 4;
+                for (var c = 0; c < 4; c++)
+                    pixels[at + c] = (byte)MathF.Round(255f * Math.Clamp(color[c], 0f, 1f));
+            }
+        }
+        return pixels;
+    }
+
+    private static Vector4 At(Sheet sheet, float x, float y)
+    {
+        var at = (Math.Clamp((int)y, 0, sheet.Height - 1) * sheet.Width + Math.Clamp((int)x, 0, sheet.Width - 1)) * 4;
+        return new Vector4(sheet.Pixels[at + 2], sheet.Pixels[at + 1], sheet.Pixels[at], sheet.Pixels[at + 3]) / 255f;
+    }
+
+    private static Vector4 Over(Vector4 under, Vector4 over)
+    {
+        var alpha = over.W + under.W * (1f - over.W);
+        if (alpha <= 0f)
+            return Vector4.Zero;
+        var mixed = (new Vector3(over.X, over.Y, over.Z) * over.W + new Vector3(under.X, under.Y, under.Z) * under.W * (1f - over.W)) / alpha;
+        return new Vector4(mixed, alpha);
+    }
+}

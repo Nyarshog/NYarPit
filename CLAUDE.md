@@ -437,7 +437,7 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
 - Inspector > "Window recorder" (`WindowRecorder.cs`, read-only) writes the open shop window to `pluginConfigs\NYarPit\window-record.txt`. Works in game since the crash below was fixed. Since later that day it records EVERY open window except the HUD (`AlwaysThere`), also the frameless pages inside others (Character), adds each recording to `window-records.txt` (heading = windows, target, the owner's note), and can wait 8 seconds for a menu (not yet verified in game).
 - CRASH (2026-12-17, crash report): the recorder's first version read the file name of every picture (`HotbarInspector.TextureInfo` with files). Most likely cause: in a picture made by a plugin, `AtkTexture.Resource` is a bare texture, not a file. Check `TextureType == Resource` first (now done there), and outside the hotbar dump never ask for files at all. Texts of type `String` in a window's values are not read either.
 
-## Inside the windows (2026-12-17, NOT yet verified in game)
+## Inside the windows (2026-12-17, vendors and the next group committed by the owner; the icon tabs group NOT yet verified in game)
 - Reskin > Windows > Buttons: the fold now holds the X (old "Close button (X)") and all switches for tabs, buttons, check boxes, menus, labels and texts in lists. Settings `ReskinWindows.Inside` (`WindowButtonLook`), started once like the bags' buttons and font (flag `ReskinWindowButtonsMade`).
 - `ButtonSkin.cs` goes by KIND of part, not by window: RadioButton = tab, Button (#3 background + #2 text, or one 28x28 picture of `CircleButtons`), CheckBox (#4 box, #3 check), DropDownList (#2 closed, #3 the open list), List / TreeList lines, Text. Another window = one more name in `Names` (now the vendors: `ShopExchangeCurrency`, `ShopExchangeItem`, `ShopExchangeCoin`, `InclusionShop`, `Shop`; only the first one was seen in game, the others only in their `.uld`).
 - Pieces sit beside the game's, inside the same part, NOT in one holder for the window: lists keep spare lines (at the place of the first one, marked visible but not drawn), and lines are cut off at the edge of the list; only pieces inside the line follow that.
@@ -447,5 +447,12 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
   - Reputation lines have two bars built like highlights: a highlight is at least 16 high.
   - Desynthesis: crafter icons by the window's values 16 + 8 x item (`JobIconWindows`). Repair and Free Company members also show job icons, but where their numbers come from is not known.
   - The two 18x18 pictures in the menus of `InclusionShop` were scrip icons (65087...) in the owner's recording, not job icons.
-  - Next groups: icon tabs (Journal, ContentsFinder, RecipeNote, GatheringNote, CollectablesShop, FreeCompanyRights), then Character and `JournalDetail`. Not recorded yet: Hunting Log, Market Board, Party Finder.
+  - Icon tabs (2026-12-17, NOT yet verified in game): `Journal`, `ContentsFinder`, `RecipeNote`, `GatheringNote`, `CollectablesShop`, `FreeCompanyRights`.
+    - Class tabs (kind `Frame`): our plate behind the class icon. The icon itself = Reskin > Icons > Job 1 (`JobIconWindows`: icon numbers are the windows' own values). The Gathering Log's four icons (62201 to 62204) are not job icons and stay. Own class: Crafting Log #9, Duty Finder #34 (Job 2).
+    - Colored tabs (kind `Picture`, `PictureTabs.cs`): the game's own picture with its round frame cut off, drawn again with our border. The colors stay, they tell the tabs apart. Duty Finder pictures = icons `DutyIcons`, in the order of its layout file.
+    - Buttons that switch between 2 or 3 things (kind `Half`): the light pictures 14, 15 and 28 of `ToggleButton` = picked.
+    - Search box (TextInput): only the box #19. The typed text, the golden line and the list of suggestions stay the game's.
+    - In a window itself (not in a part) pieces from number 100000 on are another plugin's (seen in the Crafting Log, "Restock"): left alone.
+    - Left the game's: page arrows (36x26) and search mark button (24x24) of the logs, the small language buttons and the low "i" buttons of the Duty Finder, the quest buttons with check marks in the Journal.
+  - Next group: Character and `JournalDetail`. Not recorded yet: Hunting Log, Market Board, Party Finder.
 - Left the game's: scroll bars, the dark stripes of lists, the arrow of a closed menu.

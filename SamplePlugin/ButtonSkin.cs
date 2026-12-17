@@ -56,21 +56,31 @@ public sealed unsafe class ButtonSkin : IDisposable
         ["CharacterRepute"] = "Character",
     };
 
+    // The Duty Finder's tabs: the game's icon numbers of its eight pictures, in the order of its layout file (read there,
+    // 2026-12-17).
+    private static readonly uint[] DutyIcons = [61801, 61802, 61803, 61804, 61806, 61807, 61820, 61832];
+
+
     public static readonly string[] Names =
     [
         "ShopExchangeCurrency", "ShopExchangeItem", "ShopExchangeCoin", "InclusionShop", "Shop", "SkyIslandExchange2",
         "Repair", "MateriaAttach", "SalvageItemSelector", "CharacterTitle", "FreeCompany", .. PageOf.Keys,
+        "Journal", "ContentsFinder", "GatheringNote", "RecipeNote", "CollectablesShop",
     ];
 
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
+    private const uint MostOuterNodeId = 100_000; // the same for what is in no part: the game's lists count on from 1000, inside them
     private const int NewTextsPerFrame = 4;
     private const int DeepestLevel = 5;
 
     // Field: the box of an amount to type in. Step: its + and -.
-    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step }
+    // Frame: a tab with a class icon, which stays in front of ours. Picture: a tab that is one colored picture. Half: one side of
+    // a button that switches between two or three things.
+    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half }
 
-    // Node: the piece ours goes in front of. Part: the component it is in. Other: the check box's check.
-    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0);
+    // Node: the piece ours goes in front of. Part: the component it is in. Others: pieces that go with it, like the
+    // check box's check.
+    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default);
 
     private sealed class Entry
     {
@@ -188,9 +198,11 @@ public sealed unsafe class ButtonSkin : IDisposable
             if (!ours)
                 continue; // the game's stays
             entry.Used = true;
-            state.Replaced.Add(item.Node);
-            if (item.Kind is Kind.Tab or Kind.Check)
-                state.Replaced.Add(item.Other);
+            if (item.Kind != Kind.Picture) // there it is the group around the picture
+                state.Replaced.Add(item.Node);
+            foreach (var other in (ReadOnlySpan<nint>)[item.Other, item.Other2, item.Other3, item.Other4])
+                if (other != 0)
+                    state.Replaced.Add(other);
         }
         foreach (var entry in state.Entries.Values)
             if (!entry.Used)
@@ -206,7 +218,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         for (var i = 0; i < manager->NodeListCount; i++)
         {
             var node = manager->NodeList[i];
-            if (node == null || node->NodeId >= MostNodeId || !IsShownInPart(node))
+            if (node == null || node->NodeId >= (depth == 0 ? MostOuterNodeId : MostNodeId) || !IsShownInPart(node))
                 continue;
             if (node->Type == NodeType.Text)
             {
@@ -222,6 +234,8 @@ public sealed unsafe class ButtonSkin : IDisposable
                 case ComponentType.RadioButton:
                     if (look.Tabs && Grids(part) is [var front, var back])
                         found.Add(new Found(Kind.Tab, back, (nint)part, false, front));
+                    else if (look.Tabs)
+                        CollectIconTab(part);
                     Collect(&part->UldManager, (nint)part, look, false, depth + 1);
                     break;
                 case ComponentType.Button:
@@ -242,6 +256,11 @@ public sealed unsafe class ButtonSkin : IDisposable
                 case ComponentType.ListItemRenderer:
                     CollectLine(part, look);
                     Collect(&part->UldManager, (nint)part, look, true, depth + 1);
+                    break;
+                case ComponentType.TextInput:
+                    // Only its box (#19): what you type and the golden line around it (#18) stay the game's.
+                    if (look.Buttons && NodeLab.FindNode(&part->UldManager, 19) is var field && field != null && field->Type == NodeType.NineGrid)
+                        found.Add(new Found(Kind.Field, (nint)field, (nint)part));
                     break;
                 case ComponentType.NumericInput:
                     CollectAmount(part, look, inList);
@@ -291,14 +310,83 @@ public sealed unsafe class ButtonSkin : IDisposable
             found.Add(new Found(Kind.Text, (nint)amount, (nint)part, inList));
     }
 
-    // One of the round buttons' pictures, and nothing else in this part.
-    private static bool IsRound(AtkComponentBase* part)
+    private static AtkResNode* ImageIn(AtkComponentBase* part, uint id, int side)
     {
-        var picture = NodeLab.FindNode(&part->UldManager, 2);
+        var node = part == null ? null : NodeLab.FindNode(&part->UldManager, id);
+        return node != null && node->Type == NodeType.Image && node->Width == side && node->Height == side ? node : null;
+    }
+
+    // Where the picture an image shows is in its file. Only numbers are read here, not the texture. Count: how many it has.
+    private static (int U, int V, int Width, int Count) PartOf(AtkResNode* node)
+    {
+        var image = (AtkImageNode*)node;
+        if (image->PartsList == null || image->PartsList->Parts == null || image->PartId >= image->PartsList->PartCount)
+            return default;
+        var shown = image->PartsList->Parts[image->PartId];
+        return (shown.U, shown.V, shown.Width, (int)image->PartsList->PartCount);
+    }
+
+    // The picture of a round button, if it is one and there is nothing else in this part. Null: something else.
+    private static AtkResNode* RoundIn(AtkComponentBase* part)
+    {
+        var second = NodeLab.FindNode(&part->UldManager, 2);
         var next = NodeLab.FindNode(&part->UldManager, 3);
-        return picture != null && picture->Type == NodeType.Image && picture->Width == 28 && picture->Height == 28
-               && (next == null || next->Type == NodeType.Collision) && NodeLab.FindNode(&part->UldManager, 4) == null
-               && ((AtkImageNode*)picture)->PartsList != null && ((AtkImageNode*)picture)->PartsList->PartCount >= 20;
+        var cog = ImageIn(part, 5, 28);
+        // The cog of the two logs: in front of it, hidden, how it looks while a filter is on.
+        if (cog != null && second != null && second->Type == NodeType.Res && PartOf(cog) is (0, 0, 28, 3))
+            return cog;
+        if ((next != null && next->Type != NodeType.Collision) || NodeLab.FindNode(&part->UldManager, 4) != null)
+            return null;
+        var picture = ImageIn(part, 2, 28);
+        if (picture != null && PartOf(picture).Count >= 20)
+            return picture;
+        // The same sheet with only the inside of a picture: the arrows of the Crafting Log.
+        picture = ImageIn(part, 2, 24);
+        return picture != null && PartOf(picture) is { Width: 24, Count: 3, U: > 2, V: > 2 } arrow && (arrow.U - 2) % 28 == 0 && (arrow.V - 2) % 28 == 0 ? picture : null;
+    }
+
+    private void CollectIconTab(AtkComponentBase* part)
+    {
+        // A class icon (#3, or #5 in the Crafting Log) between a dark square and the golden frame of the selected one.
+        var front = ImageIn(part, 2, 32);
+        var back = ImageIn(part, 4, 32);
+        if (back == null)
+            back = ImageIn(part, 6, 32);
+        if (front != null && back != null)
+        {
+            found.Add(new Found(Kind.Frame, (nint)back, (nint)part, false, (nint)front));
+            return;
+        }
+
+        // The Journal: the picture is in a part of its own (#3), with the "1" or "2" of some.
+        var group = NodeLab.FindNode(&part->UldManager, 3);
+        var inside = NodeLab.ComponentOf(group);
+        var picture = ImageIn(inside, 4, 36);
+        if (picture != null && PartOf(picture) is { Width: 36, Count: 13 } journal)
+        {
+            var number = NodeLab.FindNode(&inside->UldManager, 2);
+            var small = number != null && number->Type == NodeType.Image && number->IsVisible() ? PartOf(number) : default;
+            found.Add(new Found(Kind.Picture, (nint)group, (nint)part, false, (nint)picture, (nint)ImageIn(part, 4, 36), (nint)ImageIn(part, 2, 36), small.Width > 0 ? (nint)number : 0,
+                new TabPicture("ui/uld/Journal_hr1.tex", journal.U * 2, journal.V * 2, 72, 10, small.Width > 0 ? (small.U * 2, small.V * 2, 32, 36) : default)));
+            return;
+        }
+
+        // The Duty Finder: each picture is an icon of its own. Its "1" or "2" (#3) stays in front of ours.
+        group = NodeLab.FindNode(&part->UldManager, 5);
+        picture = ImageIn(NodeLab.ComponentOf(group), 3, 32);
+        if (picture != null && PartOf(picture).Count == DutyIcons.Length)
+        {
+            var icon = DutyIcons[((AtkImageNode*)picture)->PartId];
+            found.Add(new Found(Kind.Picture, (nint)group, (nint)part, false, (nint)picture, (nint)ImageIn(part, 6, 36), (nint)ImageIn(part, 4, 36), 0,
+                new TabPicture($"ui/icon/{icon / 1000 * 1000:D6}/{icon:D6}_hr1.tex", 0, 0, 64, 6)));
+            return;
+        }
+
+        // The rights of a Free Company's rank.
+        picture = ImageIn(part, 4, 36);
+        if (picture != null && PartOf(picture) is { Width: 36, Count: 8 } company)
+            found.Add(new Found(Kind.Picture, (nint)picture, (nint)part, false, (nint)picture, (nint)ImageIn(part, 2, 36), 0, 0,
+                new TabPicture("ui/uld/FreeCompany_hr1.tex", company.U * 2, company.V * 2, 72, 10)));
     }
 
     // The backgrounds of a part, front to back: the lowest number is in front.
@@ -322,11 +410,14 @@ public sealed unsafe class ButtonSkin : IDisposable
         var back = NodeLab.FindNode(&part->UldManager, 3);
         if (second == null)
             return;
-        // A long one: a background and a text. A round one: one picture out of the sheet of 24 and more.
-        if (second->Type == NodeType.Text && back != null && back->Type == NodeType.NineGrid && back->Height == 28)
+        // A long one: a background and a text or picture. A round one: one picture out of the sheet of 24 and more.
+        if (second->Type is NodeType.Text or NodeType.Image && back != null && back->Type == NodeType.NineGrid && back->Height is 28 or 36)
             found.Add(new Found(Kind.Button, (nint)back, (nint)part));
-        else if (IsRound(part))
-            found.Add(new Found(Kind.Round, (nint)second, (nint)part));
+        else if (RoundIn(part) is var round && round != null)
+            found.Add(new Found(Kind.Round, (nint)round, (nint)part));
+        else if (second->Type == NodeType.NineGrid && second->Height is >= 29 and <= 35 && Grids(part) is { Count: 3 or 4 } grids)
+            for (var i = 1; i < grids.Count; i++)
+                found.Add(new Found(Kind.Half, grids[i], (nint)part, false, (nint)second)); // #2 = the frame around both
     }
 
     // The box #4 and the golden square #3 that fills it.
@@ -336,6 +427,9 @@ public sealed unsafe class ButtonSkin : IDisposable
         var check = NodeLab.FindNode(&part->UldManager, 3);
         if (box != null && check != null && box->Type == NodeType.Image && check->Type == NodeType.Image && box->Width == 16 && check->Width == 16)
             found.Add(new Found(Kind.Check, (nint)box, (nint)part, false, (nint)check));
+        // Without a text, in the lines of the Duty Finder: #3 and #2.
+        else if (box == null && ImageIn(part, 3, 16) is var bare && bare != null && ImageIn(part, 2, 16) is var mark && mark != null)
+            found.Add(new Found(Kind.Check, (nint)bare, (nint)part, false, (nint)mark));
     }
 
     // #2 = the closed menu, #3 = the list that opens.
@@ -346,8 +440,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         {
             if (look.Menus && Grids(head) is [var back])
                 found.Add(new Found(Kind.Head, back, (nint)head));
-            else if (look.Menus && IsRound(head)) // the small sort menu of the titles
-                found.Add(new Found(Kind.Round, (nint)NodeLab.FindNode(&head->UldManager, 2), (nint)head));
+            else if (look.Menus && RoundIn(head) is var round && round != null) // the small sort menu of the titles
+                found.Add(new Found(Kind.Round, (nint)round, (nint)head));
             Collect(&head->UldManager, (nint)head, look, false, depth + 1);
         }
         var listNode = NodeLab.FindNode(&part->UldManager, 3);
@@ -391,8 +485,12 @@ public sealed unsafe class ButtonSkin : IDisposable
             Kind.Tab => (new Vector2(6f, 1f), whole - new Vector2(12f, 2f)),                       // like the bags' tabs: room for the brackets
             Kind.Field => (corner + new Vector2(1f), new Vector2(node->Width - 2f, node->Height - 2f)),
             Kind.Step => (corner + new Vector2(4f, 2f), new Vector2(20f, 22f)),
+            Kind.Button when node->Height == 36 => (new Vector2(3f, 4f), new Vector2(whole.X - 6f, 28f)),
             Kind.Button => (new Vector2(3f, 2f), new Vector2(whole.X - 6f, 22f)),
-            Kind.Round => (corner + new Vector2(3f), new Vector2(22f)),
+            Kind.Frame => (new Vector2(2f, 4f), new Vector2(28f)),                                  // where the class icon is
+            Kind.Picture => (new Vector2(3f), new Vector2(30f)),
+            Kind.Half => (corner + new Vector2(1f, 0f), new Vector2(node->Width - 2f, node->Height - 1f)),
+            Kind.Round => (corner + new Vector2((node->Width - 22f) / 2f), new Vector2(22f)),
             Kind.Check => (corner + new Vector2(1f), new Vector2(14f)),
             Kind.Head => (corner + new Vector2(2f, 1f), new Vector2(node->Width - 4f, node->Height - 2f)),
             Kind.MenuBack => (corner + new Vector2(5f, 2f), new Vector2(node->Width - 10f, node->Height - 10f)), // ListB, as in ClickMenuSkin
@@ -418,12 +516,11 @@ public sealed unsafe class ButtonSkin : IDisposable
         var place = (U: 0, V: 0);
         if (item.Kind == Kind.Round)
         {
-            // Which picture of the sheet it shows. Only numbers are read here, not the texture.
-            var image = (AtkImageNode*)node;
-            if (image->PartsList->Parts == null || image->PartId >= image->PartsList->PartCount)
+            // Which picture of the sheet it shows.
+            var shown = PartOf(node);
+            if (shown.Count == 0)
                 return false;
-            var shown = image->PartsList->Parts[image->PartId];
-            place = (shown.U, shown.V);
+            place = shown.Width == 24 ? (shown.U - 2, shown.V - 2) : (shown.U, shown.V);
             if (!signs.TryGetValue(place, out var task))
                 signs[place] = task = Task.Run(() => ChatSkin.ReadSign(place));
             if (!task.IsCompletedSuccessfully)
@@ -441,15 +538,21 @@ public sealed unsafe class ButtonSkin : IDisposable
             Attach(entry.Plate, node);
         }
         var border = Math.Clamp(look.Border, 0, 6);
-        var wanted = (w, h, border, look.Color, look.BorderColor);
+        var wanted = (w, h, border, look.Color, look.BorderColor, item.Picture);
         if (!wanted.Equals(entry.PlateShown))
         {
-            entry.Plate.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(w, h), HotbarReskin.DrawSlot(w, h, border, look.BorderColor, look.Color), "N'yar'pit button"));
+            var drawn = item.Kind == Kind.Picture ? DrawPicture(item.Picture, w, h, border, look) : HotbarReskin.DrawSlot(w, h, border, look.BorderColor, look.Color);
+            if (drawn == null)
+            {
+                entry.Plate.IsVisible = false;
+                return false;
+            }
+            entry.Plate.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(w, h), drawn, "N'yar'pit button"));
             entry.Plate.TextureSize = new Vector2(w, h);
             entry.PlateShown = wanted;
         }
         Fit(entry.Plate, position, box, w, h);
-        if (item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step)
+        if (item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Frame or Kind.Picture)
             HotbarReskin.CopyColors(node, entry.Plate); // darker while it cannot be used
         entry.Plate.Alpha = 1f;
         entry.Plate.IsVisible = true;
@@ -457,9 +560,11 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (item.Kind is Kind.Round or Kind.Check or Kind.Step)
             UpdateSign(entry, item, look, round, place, node, position, scale, w, h);
 
-        var selected = item.Kind == Kind.Tab && ((AtkComponentRadioButton*)item.Part)->IsSelected;
+        // The light pictures of a button that switches: left, right and middle (read in the layout files).
+        var selected = item.Kind is Kind.Tab or Kind.Frame or Kind.Picture ? ((AtkComponentRadioButton*)item.Part)->IsSelected
+            : item.Kind == Kind.Half && ((AtkNineGridNode*)node)->PartId is 14 or 15 or 28;
         var owner = ((AtkComponentBase*)item.Part)->OwnerNode;
-        var hovered = item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Head && owner != null && SkinBoxes.IsOver((AtkResNode*)owner);
+        var hovered = item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Head or Kind.Frame or Kind.Picture && owner != null && SkinBoxes.IsOver((AtkResNode*)owner);
         var corners = selected ? look.SelectedCorners : look.HoverCorners;
         if (corners.Show && (selected || hovered))
         {
@@ -471,6 +576,20 @@ public sealed unsafe class ButtonSkin : IDisposable
             entry.Corners?.Hide();
         }
         return true;
+    }
+
+    // Null: not ready yet, or it cannot be made (then the game's stays).
+    private byte[]? DrawPicture(TabPicture picture, int w, int h, int border, WindowButtonLook look)
+    {
+        try
+        {
+            return PictureTabs.Draw(picture, w, h, border, look.BorderColor, look.Color);
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "ButtonSkin: a tab's picture could not be made.");
+            return null;
+        }
     }
 
     // The sign of a round button, + or -, or the check in a box.
