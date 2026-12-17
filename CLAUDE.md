@@ -486,7 +486,7 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
   - The recordings were removed after this (owner, 2026-12-17). More windows may come as the owner plays.
 - Left the game's: scroll bars, the dark stripes of lists, the arrow of a closed menu.
 
-## Tooltips and your own job (2026-12-17, the small tooltip was checked by log in game, the rest NOT yet verified by the owner)
+## Tooltips and your own job (2026-12-17, committed by the owner; the tooltips "seem to work")
 - Reskin > Icons > "Character" (`IconSkins.Character`, `CharacterName`): the job icon (#67) and name (#65) at the top of the Character window have a look of their own, job color at first. The name only changes while labels use one of our fonts.
 - Four more windows in `ButtonSkin.Names`, from the owner's recordings: `ItemDetailCompare` (Item Comparison), `ItemFinder` (Item Search List), `InputNumeric` (amounts), `SelectYesno`. Left the game's: the ring buttons of Item Comparison, the form of Yes/No that has to be held.
 - Reskin > Windows > Tooltips, `TooltipSkin.cs`, settings `ReskinWindows.Tooltips` (`TooltipLook`): windows `ItemDetail`, `ActionDetail`, and `Tooltip` (the small one; its frame is NineGrid #3). Flat background, pixel border, 1 pixel lines, our border around the icon. Edit HUD still places them.
@@ -498,6 +498,14 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
   - Trap (owner's first test: no text at all): in `ActionDetail` and `ItemDetail` the game's sibling links lead into another group (#2's next is its own child #3), so `NodePosition.AfterAllSiblings` put our texts where they are never drawn. Walk the `PrevSiblingNode`s with the same parent to the front one and use `AfterTarget`.
   - Job icons of the action tooltip (#23 to #25): Reskin > Icons > "Tooltips" (`IconSkins.Tooltip`), numbers = number list `ActionDetail`, place 4 (seen) to 6 (assumed).
   - For a test: `AtkTooltipManager.ShowTooltip` with a text opens the small tooltip; the item and action ones did not open that way.
+
+## Character window (2026-12-17, places and items checked by log in game, look NOT yet verified by the owner)
+- `CharacterSkin.cs`, settings `ReskinWindows.Character` (`CharacterLook`), Reskin > Windows > "Character window". Soul crystal top left, facewear top right, main hand first in the left column, rows 54 apart so six slots with their bars are as high as the preview.
+- Slots = #49 to #62 in holder #48 (#61 soul crystal, #62 facewear, #53 legs, #54 hands), empty pictures #34 to #47, marks #20 to #32. Places are written in PreUpdate; what was there before is remembered and put back when off and in Dispose.
+- Simple Tweaks' "Adjust Equipment Positions" (`UiAdjustments@GearPositions`, on at the owner's) moves the soul crystal to the top right, once and not every frame: no fight with ours.
+- Condition = `InventoryItem.Condition` / 300 in percent, can be over 100. The game's own bars (#2 to #4 in each slot's group) are hidden by `Alpha_2`.
+- The gray square behind the job icon = NineGrid #68, hidden with the icon (`JobIconRow.Square`).
+- Looking at other players (`CharacterInspect`) is not changed.
 
 ## Main scenario on the main menu (2026-12-17, works in game, owner)
 - Reskin > Misc. > Main Scenario > "Show as": Scenario Guide (what was there) or "Merge with the Main Menu" (`ScenarioLook.InMenu`, off at first; `MenuLeft` = which end). Needs the Main Menu reskin: `ScenarioWindow.Merged`.

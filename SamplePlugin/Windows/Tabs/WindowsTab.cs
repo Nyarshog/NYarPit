@@ -44,6 +44,23 @@ public partial class MainWindow
             ImGui.SameLine();
             return c | Color("Behind the item level", () => tips.BandColor, v => tips.BandColor = v);
         });
+        changed |= ElementFold("Character window", null, null, () =>
+        {
+            var own = look.Character;
+            var c = Checkbox("Our order of the slots", () => own.Arrange, v => own.Arrange = v);
+            Tip("Soul crystal and facewear in the top corners, main hand first in the left column.");
+            c |= Checkbox("Condition below each slot", () => own.Bars, v => own.Bars = v);
+            using var off = ImRaii.Disabled(!own.Bars);
+            c |= SliderInt("Text size", () => own.TextSize, v => own.TextSize = Math.Clamp(v, 6, 12), 6, 12, scale);
+            c |= SliderInt("Low below (%)", () => own.LowPercent, v => own.LowPercent = Math.Clamp(v, 0, 100), 0, 100, scale);
+            c |= Color("Good", () => own.GoodColor, v => own.GoodColor = v);
+            ImGui.SameLine();
+            c |= Color("Above 100%", () => own.OverColor, v => own.OverColor = v);
+            ImGui.SameLine();
+            c |= Color("Low", () => own.LowColor, v => own.LowColor = v);
+            ImGui.SameLine();
+            return c | Color("Empty part", () => own.BackColor, v => own.BackColor = v);
+        });
         changed |= ElementFold("Windows that keep the game's look", null, null, () =>
         {
             ImGui.TextDisabled("Open a window in the game and it shows up here. Ticked: it keeps the game's look.");

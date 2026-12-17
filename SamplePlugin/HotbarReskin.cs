@@ -109,14 +109,14 @@ public sealed unsafe class HotbarReskin : IDisposable
     }
 
     // The same parts have other numbers in a bag slot (InventoryGrid.uld), and in the Armoury Chest (ArmouryBoard.uld), where there are no ants.
-    // The Character window has the Armoury Chest's, except for the soul crystal.
+    // The Character window has the Armoury Chest's, except for the facewear.
     private static (uint Frame, uint Ants, uint Hover, uint Icon) IdsOf(int hotbar, uint slot)
     {
         if (!BagWindows.IsGrid(hotbar))
             return (FrameId, AntsId, HoverId, IconId);
         return BagWindows.WindowOf(hotbar) switch
         {
-            BagWindows.Equipment when slot == BagWindows.SoulCrystal => (4u, 0u, 0u, 5u),
+            BagWindows.Equipment when slot == BagWindows.Facewear => (4u, 0u, 0u, 5u),
             BagWindows.Armoury or BagWindows.Equipment => (10u, 0u, 8u, 12u),
             _ => (12u, 11u, 9u, 15u),
         };

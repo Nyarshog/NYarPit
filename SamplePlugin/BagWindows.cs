@@ -15,7 +15,7 @@ public static unsafe class BagWindows
     public const string Armoury = "ArmouryBoard";
     // What you wear, in the Character window. Only its slots: buttons and texts there are ButtonSkin's.
     public const string Equipment = "Character";
-    public const uint SoulCrystal = 62; // its slot, with other parts inside
+    public const uint Facewear = 62; // its slot, with other parts inside
     // The saddlebags (the premium ones are its second tab, or the second window: not known) and the Armoury Chest hold their
     // slots themselves, the retainer's are in windows of their own like the bags'.
     public static readonly string[] OtherFrames = ["InventoryRetainer", "InventoryRetainerLarge"];

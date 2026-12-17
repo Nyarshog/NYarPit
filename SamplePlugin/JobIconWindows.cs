@@ -49,7 +49,8 @@ public sealed unsafe class JobIconWindows : IDisposable
             new WindowJobIcons(plugin, "Character", (addon, rows) =>
             {
                 FindOwnIcon(addon, rows, 67, 0);
-                rows[^1] = rows[^1] with { Look = plugin.Configuration.ReskinIcons.Character, Job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0 };
+                // #68: the gray square behind it.
+                rows[^1] = rows[^1] with { Square = (nint)NodeLab.FindNode(&addon->UldManager, 68), Look = plugin.Configuration.ReskinIcons.Character, Job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0 };
             }),
             new WindowJobIcons(plugin, "ContentsFinder", (addon, rows) => FindOwn(addon, rows, 34, 14)),
             new WindowJobIcons(plugin, "ActionDetail", (addon, rows) => FindTooltipJobs(addon, rows, plugin.Configuration.ReskinIcons.Tooltip)),

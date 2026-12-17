@@ -96,6 +96,7 @@ public sealed class Plugin : IDalamudPlugin
     public ScenarioSkin ScenarioSkin { get; init; }
     public ScenarioWindow ScenarioWindow { get; init; }
     public ClickMenuSkin ClickMenuSkin { get; init; }
+    public CharacterSkin CharacterSkin { get; init; }
     public ButtonSkin ButtonSkin { get; init; }
     public TooltipSkin TooltipSkin { get; init; }
     public ToDoSkin ToDoSkin { get; init; }
@@ -136,6 +137,7 @@ public sealed class Plugin : IDalamudPlugin
         ScenarioSkin = new ScenarioSkin(this);
         MenuSkin = new MenuSkin(this); // after ScenarioSkin, which has the meteor
         ClickMenuSkin = new ClickMenuSkin(this);
+        CharacterSkin = new CharacterSkin(this);
         ButtonSkin = new ButtonSkin(this);
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
         CostHider = new CostHider(this);
@@ -287,6 +289,7 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => MenuSkin.Dispose(), "main menu");
         RunOnMainThread(() => ScenarioSkin.Dispose(), "main scenario");
         RunOnMainThread(() => ClickMenuSkin.Dispose(), "click menus");
+        RunOnMainThread(() => CharacterSkin.Dispose(), "Character window");
         RunOnMainThread(() => ButtonSkin.Dispose(), "buttons in windows");
         RunOnMainThread(() => TooltipSkin.Dispose(), "tooltips");
         RunOnMainThread(() => ToDoSkin.Dispose(), "duty list");
