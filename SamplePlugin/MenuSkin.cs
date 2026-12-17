@@ -7,6 +7,8 @@ using Dalamud.Interface.Textures;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
+using KamiToolKit.UI.Nodes;
+using KamiToolKit.UI.Overlays.UiOverlay;
 using static SamplePlugin.OwnPieces;
 
 namespace SamplePlugin;
@@ -55,12 +57,30 @@ public sealed unsafe class MenuSkin : IDisposable
     private readonly WindowPlacer placer = new();
     private OwnHolder? holder;
 
+    // The main scenario button (ScenarioWindow), at one end of the game's seven.
+    private const int ScenarioSign = 100; // not one of MenuSigns
+    private Entry scenario = new();
+    // The menu's window does not answer the mouse outside its own seven buttons: the click zone is in our overlay window.
+    private TrackerNode? zoneHolder;
+    private CollisionNode? scenarioZone;
+    private string scenarioTooltip = "";
+    private bool scenarioClicked;
+
     // Our boxes: the first starts 1 inside the window, and they are 30 apart. In the window's own units.
     private static readonly Vector2 Corner = new(1f, 1f);
     public static readonly Vector2 BoxesSize = new(210f, 30f);
 
     // Not a setting: off again after a reload. TrackerMover draws the handle.
     public bool Unlocked;
+
+    // For the handle, with the main scenario button: the size, and which part of it X and Y stand for (the game's first button).
+    public (Vector2 Size, Vector2 Corner) Handle()
+    {
+        if (!plugin.ScenarioWindow.Merged)
+            return (BoxesSize, Vector2.Zero);
+        var size = BoxesSize + new Vector2(30f, 0f);
+        return (size, new Vector2(plugin.Configuration.ReskinScenario.MenuLeft ? 30f / size.X : 0f, 0f));
+    }
 
     public MenuSkin(Plugin plugin)
     {
@@ -100,11 +120,19 @@ public sealed unsafe class MenuSkin : IDisposable
             return;
         }
         if (!addon->IsVisible || !addon->IsReady)
+        {
+            HideZone(); // the rest is inside the menu and goes with it
             return;
+        }
+        if (scenarioClicked)
+        {
+            scenarioClicked = false;
+            plugin.ScenarioWindow.Toggle();
+        }
         replaced.Clear();
         try
         {
-            if (holder is { Gone: true } || Array.Exists(entries, e => Array.Exists(e.All, p => p is { Gone: true })))
+            if (holder is { Gone: true } || Array.Exists(entries, e => Array.Exists(e.All, p => p is { Gone: true })) || Array.Exists(scenario.All, p => p is { Gone: true }))
                 Remove();
             Update(addon, look);
         }
@@ -137,6 +165,7 @@ public sealed unsafe class MenuSkin : IDisposable
         var under = stage == null || stage->AtkCollisionManager == null ? null : (AtkResNode*)stage->AtkCollisionManager->IntersectingCollisionNode;
         var border = Math.Clamp(look.Border, 0, 6);
         var gap = Math.Clamp(look.Gap, 0, 12);
+        UpdateScenario();
         for (var i = 0; i < entries.Length; i++)
         {
             var entry = entries[i];
@@ -214,6 +243,72 @@ public sealed unsafe class MenuSkin : IDisposable
                 replaced.Add((nint)shadow);
         }
 
+        // Like the others: 30 further than the game's first or last button.
+        void UpdateScenario()
+        {
+            var next = NodeLab.FindNode(&addon->UldManager, plugin.Configuration.ReskinScenario.MenuLeft ? FirstButton : FirstButton + (uint)entries.Length - 1);
+            var meteor = plugin.ScenarioWindow.Merged ? plugin.ScenarioSkin.Meteor() : null;
+            if (next == null || meteor == null || !next->IsVisible() || plugin.OverlayWindows.Failed)
+            {
+                HideScenario();
+                return;
+            }
+            var start = next->X + (plugin.Configuration.ReskinScenario.MenuLeft ? -30f : 30f);
+            int left = (int)MathF.Round(screen.X + (start + 1f) * scale.X), right = (int)MathF.Round(screen.X + (start + 31f) * scale.X) + (gap > 0 ? -gap : border);
+            int top = (int)MathF.Round(screen.Y + (next->Y + 1f) * scale.Y), bottom = (int)MathF.Round(screen.Y + (next->Y + 31f) * scale.Y) + (gap > 0 ? -gap : border);
+            int w = right - left, h = bottom - top;
+            if (w < 8 || h < 8)
+                return;
+            if (scenarioZone == null)
+            {
+                zoneHolder = new TrackerNode(OverlayLayer.BehindUserInterface) { Size = new Vector2(1f) }; // first, so it is cleaned up if attaching fails
+                scenarioZone = new CollisionNode { Size = new Vector2(1f), IsVisible = true, ShowClickableCursor = true };
+                // The tooltip and the zone have to be there before the window gets our node.
+                scenarioTooltip = plugin.ScenarioWindow.Tooltip;
+                scenarioZone.TextTooltip = new Lumina.Text.SeStringBuilder().Append(scenarioTooltip).ToReadOnlySeString();
+                scenarioZone.AddEvent(AtkEventType.MouseClick, () => scenarioClicked = true);
+                scenarioZone.AttachNode(zoneHolder);
+                plugin.OverlayWindows.Add(zoneHolder);
+            }
+            // In screen pixels there.
+            if (zoneHolder!.Position != new Vector2(left, top))
+                zoneHolder.Position = new Vector2(left, top);
+            if (scenarioZone.Size != new Vector2(w, h))
+                scenarioZone.Size = new Vector2(w, h);
+            zoneHolder.IsVisible = true;
+            if (!scenarioZone.IsVisible)
+                scenarioZone.IsVisible = true;
+            var over = under == (AtkResNode*)scenarioZone.Node;
+            var words = plugin.ScenarioWindow.Tooltip;
+            if (scenarioTooltip != words)
+            {
+                scenarioTooltip = words;
+                scenarioZone.TextTooltip = new Lumina.Text.SeStringBuilder().Append(words).ToReadOnlySeString();
+                if (over)
+                    scenarioZone.ShowTextTooltip();
+            }
+
+            scenario.Box ??= Piece();
+            var box = new BoxLook(w, h, border, over ? look.HoverColor : look.BackColor, look.LineColor);
+            if (scenario.BoxShown != box)
+            {
+                Show(scenario.Box, HotbarReskin.DrawSlot(w, h, border, box.Line, box.Back), w, h);
+                scenario.BoxShown = box;
+            }
+            Place(scenario.Box, left, top, w, h);
+            var side = Math.Max(8, (int)MathF.Round(Math.Min(w, h) * Math.Clamp(look.SignPercent, 30, 100) / 100f));
+            if (side % 2 != h % 2)
+                side--; // exactly in the middle
+            scenario.Sign ??= Piece();
+            var sign = (ScenarioSign, side, look.SignColor);
+            if (scenario.SignShown != sign)
+            {
+                Show(scenario.Sign, meteor.Draw(JobIconStyle.Sign, side, side, 0, look.SignColor), side, side);
+                scenario.SignShown = sign;
+            }
+            Place(scenario.Sign, left + (w - side) / 2, top + (h - side) / 2, side, side);
+        }
+
         OwnPiece Piece()
         {
             var piece = NewPiece();
@@ -232,6 +327,23 @@ public sealed unsafe class MenuSkin : IDisposable
         {
             Fit(piece, (new Vector2(x, y) - screen) / scale, new Vector2(w, h) / scale, w, h);
             piece.IsVisible = true;
+        }
+    }
+
+    private void HideScenario()
+    {
+        foreach (var piece in scenario.All)
+            if (piece != null)
+                piece.IsVisible = false;
+        HideZone();
+    }
+
+    private void HideZone()
+    {
+        if (scenarioZone is { IsVisible: true })
+        {
+            scenarioZone.HideTextTooltip();
+            scenarioZone.IsVisible = false;
         }
     }
 
@@ -306,14 +418,24 @@ public sealed unsafe class MenuSkin : IDisposable
                 foreach (var piece in entry.All)
                     if (piece is { Gone: false })
                         piece.Dispose();
+            foreach (var piece in scenario.All)
+                if (piece is { Gone: false })
+                    piece.Dispose();
             if (holder is { Gone: false })
                 holder.Dispose();
+            HideZone();
+            if (zoneHolder != null)
+                plugin.OverlayWindows.Remove(zoneHolder);
         }
         catch (Exception ex)
         {
             LogOnce(ex, "MenuSkin: removing pieces failed.");
         }
         holder = null;
+        scenarioZone = null;
+        zoneHolder = null;
+        scenarioClicked = false;
+        scenario = new Entry();
         for (var i = 0; i < entries.Length; i++)
             entries[i] = new Entry();
     }

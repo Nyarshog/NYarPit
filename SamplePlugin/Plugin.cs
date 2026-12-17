@@ -90,6 +90,7 @@ public sealed class Plugin : IDalamudPlugin
     public ChatSkin ChatSkin { get; init; }
     public MenuSkin MenuSkin { get; init; }
     public ScenarioSkin ScenarioSkin { get; init; }
+    public ScenarioWindow ScenarioWindow { get; init; }
     public ClickMenuSkin ClickMenuSkin { get; init; }
     public ButtonSkin ButtonSkin { get; init; }
     public ToDoSkin ToDoSkin { get; init; }
@@ -124,8 +125,9 @@ public sealed class Plugin : IDalamudPlugin
         BagSkin = new BagSkin(this);
         WindowSkin = new WindowSkin(this);
         ChatSkin = new ChatSkin(this);
-        MenuSkin = new MenuSkin(this);
+        ScenarioWindow = new ScenarioWindow(this); // before MenuSkin and ScenarioSkin, which ask it
         ScenarioSkin = new ScenarioSkin(this);
+        MenuSkin = new MenuSkin(this); // after ScenarioSkin, which has the meteor
         ClickMenuSkin = new ClickMenuSkin(this);
         ButtonSkin = new ButtonSkin(this);
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
@@ -226,7 +228,29 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    // Not on the main thread (CanUnloadAsync in the csproj), so that it can wait for things that take the game a few frames.
+    // Everything else runs on the main thread in one go.
     public void Dispose()
+    {
+        if (Framework.IsInFrameworkUpdateThread)
+        {
+            DisposeAll();
+            return;
+        }
+        try
+        {
+            UiReloader.WaitUntilDone();
+            ScenarioWindow.CloseAndWait();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed while closing our own window.");
+        }
+        if (!Framework.RunOnFrameworkThread(DisposeAll).Wait(TimeSpan.FromSeconds(15)))
+            Log.Error("Timed out while unloading.");
+    }
+
+    private void DisposeAll()
     {
         // First: a UI reload that is running must finish, the player cannot be left without an interface.
         CommandManager.RemoveHandler(ReloadCommandName);
@@ -247,6 +271,7 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => BagSkin.Dispose(), "bags");
         RunOnMainThread(() => WindowSkin.Dispose(), "game windows");
         RunOnMainThread(() => ChatSkin.Dispose(), "chat");
+        RunOnMainThread(() => ScenarioWindow.Dispose(), "main scenario window");
         RunOnMainThread(() => MenuSkin.Dispose(), "main menu");
         RunOnMainThread(() => ScenarioSkin.Dispose(), "main scenario");
         RunOnMainThread(() => ClickMenuSkin.Dispose(), "click menus");

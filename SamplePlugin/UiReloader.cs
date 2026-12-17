@@ -52,14 +52,16 @@ public sealed unsafe class UiReloader : IDisposable
     }
 
     // Not on the main thread if possible: then a running reload can still finish. Never leave the player without an interface.
+    // NOT on the main thread. Comes before Dispose: a reload that is running must finish.
+    public void WaitUntilDone()
+    {
+        var until = Environment.TickCount64 + SceneReadyMs + 2000;
+        while (Busy && Environment.TickCount64 < until)
+            System.Threading.Thread.Sleep(20);
+    }
+
     public void Dispose()
     {
-        if (Busy && !Plugin.Framework.IsInFrameworkUpdateThread)
-        {
-            var until = Environment.TickCount64 + SceneReadyMs + 2000;
-            while (Busy && Environment.TickCount64 < until)
-                System.Threading.Thread.Sleep(20);
-        }
         Plugin.Framework.Update -= OnUpdate;
         if (!Busy)
             return;

@@ -11,6 +11,8 @@
         </Description>
         <RepoUrl>https://github.com/Nyarshog/NYarPit</RepoUrl>
         <Tags>hotbar;glow;highlight;combat</Tags>
+        <!-- Dispose does not run on the game's main thread: our own window needs a few frames to close (Plugin.Dispose). -->
+        <CanUnloadAsync>true</CanUnloadAsync>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Also in Debug, which is what the game loads: without it all our code runs several times slower. -->
     <Optimize>true</Optimize>

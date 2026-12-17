@@ -27,6 +27,11 @@ public class ScenarioLook
     public NameplateFont Font { get; set; } = NameplateFont.Overpass;
     public bool Bold { get; set; } = false;
     public int TextSize { get; set; } = 13;
+
+    // Instead of the game's guide: a button on the main menu that opens a window of ours (ScenarioWindow).
+    public bool InMenu { get; set; } = false;
+    public bool MenuLeft { get; set; } = true; // at the left or right end of the main menu
+    public Vector4 BarColor { get; set; } = new(0.35f, 0.65f, 0.4f, 1f); // how far each expansion is
 }
 
 // The main scenario guide (window "ScenarioTree", ScenarioTree.uld) as boxes that share a line.
@@ -50,6 +55,7 @@ public sealed unsafe class ScenarioSkin : IDisposable
     private readonly SkinBoxes boxes;
     private readonly HashSet<string> loggedErrors = [];
     private readonly WindowPlacer placer = new();
+    private readonly SkinPlace outOfSight = new() { Filled = true, X = -20000, Y = 0 }; // far from any screen, also for the mouse
     private Task<JobSigns>? meteor;
 
     // Title and quest together, in the window's own units.
@@ -89,6 +95,11 @@ public sealed unsafe class ScenarioSkin : IDisposable
         if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
         {
             PutBack(addon);
+            return;
+        }
+        if (plugin.ScenarioWindow.Merged)
+        {
+            boxes.PutBack(addon); // out of sight: nothing to draw
             return;
         }
         if (addon == null || !addon->IsVisible || !addon->IsReady)
@@ -215,8 +226,8 @@ public sealed unsafe class ScenarioSkin : IDisposable
         return place.U == MeteorU && place.V == MeteorV && place.Width == MeteorSide;
     }
 
-    // Null: not ready yet.
-    private JobSigns? Meteor()
+    // Also for the button on the main menu. Null: not ready yet.
+    public JobSigns? Meteor()
     {
         meteor ??= Task.Run(() =>
         {
@@ -256,7 +267,10 @@ public sealed unsafe class ScenarioSkin : IDisposable
             return; // OnUpdate puts it back
         try
         {
-            if (placer.Apply((AtkUnitBase*)args.Addon.Address, look.Place, new Vector2(Left, TitleTop)))
+            // On the main menu instead: the game's guide goes where nobody sees it or clicks on it. Put back like any other move.
+            if (plugin.ScenarioWindow.Merged)
+                placer.Apply((AtkUnitBase*)args.Addon.Address, outOfSight, Vector2.Zero, false);
+            else if (placer.Apply((AtkUnitBase*)args.Addon.Address, look.Place, new Vector2(Left, TitleTop)))
                 plugin.Configuration.Save();
         }
         catch (Exception ex)

@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 
@@ -117,8 +118,43 @@ public partial class MainWindow
     private bool DrawScenario(ScenarioLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("The main scenario guide, with the quests below it.");
-        var changed = DrawPlace(look.Place, ref plugin.ScenarioSkin.Unlocked);
+        var changed = false;
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted("Show as:");
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Scenario Guide", !look.InMenu) && look.InMenu)
+            (look.InMenu, changed) = (false, true);
+        Tip("The game's main scenario guide, with the quests below it.");
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Merge with the Main Menu", look.InMenu) && !look.InMenu)
+            (look.InMenu, changed) = (true, true);
+        Tip("No guide on the screen. A button on the main menu opens a window with your progress in each expansion.");
+        if (look.InMenu)
+        {
+            if (!plugin.Configuration.ReskinMainMenu.Enabled)
+                ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "Switch on \"Main Menu\" above: the button is part of it.");
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted("Button at:");
+            ImGui.SameLine();
+            if (ImGui.RadioButton("The left end", look.MenuLeft) && !look.MenuLeft)
+                (look.MenuLeft, changed) = (true, true);
+            ImGui.SameLine();
+            if (ImGui.RadioButton("The right end", !look.MenuLeft) && look.MenuLeft)
+                (look.MenuLeft, changed) = (false, true);
+            var window = plugin.ScenarioWindow;
+            ImGui.Checkbox("Show made-up progress", ref window.ShowTest);
+            Tip("To see what the window looks like in the middle of the story. Not saved.");
+            if (window.ShowTest)
+            {
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(200f * scale);
+                ImGui.SliderInt("##msqTest", ref window.TestPercent, 0, 100, "about %d%%");
+            }
+        }
+        else
+        {
+            changed |= DrawPlace(look.Place, ref plugin.ScenarioSkin.Unlocked);
+        }
         ImGui.Spacing();
         changed |= SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 4), 0, 4, scale);
         changed |= Color("Background", () => look.BackColor, v => look.BackColor = v);
@@ -128,9 +164,14 @@ public partial class MainWindow
         changed |= Color("Mouse over", () => look.HoverColor, v => look.HoverColor = v);
         ImGui.SameLine();
         changed |= Color("Border color", () => look.LineColor, v => look.LineColor = v);
-        changed |= Color("Meteor", () => look.SignColor, v => look.SignColor = v);
+        changed |= Color(look.InMenu ? "Arrows" : "Meteor", () => look.SignColor, v => look.SignColor = v);
         ImGui.SameLine();
-        changed |= Color("Other quests' sign", () => look.MarkColor, v => look.MarkColor = v);
+        changed |= Color(look.InMenu ? "Quest's sign" : "Other quests' sign", () => look.MarkColor, v => look.MarkColor = v);
+        if (look.InMenu)
+        {
+            ImGui.SameLine();
+            changed |= Color("Progress", () => look.BarColor, v => look.BarColor = v);
+        }
         ImGui.SameLine();
         changed |= Color("Text", () => look.TextColor, v => look.TextColor = v);
         changed |= DrawFont(() => look.Font, v => look.Font = v, () => look.Bold, v => look.Bold = v);

@@ -235,6 +235,8 @@ public sealed unsafe class WindowSkin : IDisposable
         if (button != null && button->GetComponentType() == ComponentType.Button)
         {
             var picture = NodeLab.FindNode(&button->UldManager, 2);
+            if (picture == null) // windows made with KamiToolKit (ours, other plugins'): another number
+                picture = FirstImage(&button->UldManager);
             if (picture != null && picture->Type == NodeType.Image && picture->Width == 28)
             {
                 parts.Cross = picture;
@@ -260,6 +262,19 @@ public sealed unsafe class WindowSkin : IDisposable
             parts.TitleText = nodes[2]->IsVisible() ? nodes[3] : null;
         }
         return parts;
+    }
+
+    // The one drawn first: ours comes after the game's.
+    private static AtkResNode* FirstImage(AtkUldManager* manager)
+    {
+        const int most = 16;
+        var node = manager->RootNode;
+        for (var i = 0; i < most && node != null && node->NextSiblingNode != null; i++)
+            node = node->NextSiblingNode;
+        for (var i = 0; i < most && node != null; i++, node = node->PrevSiblingNode)
+            if (node->Type == NodeType.Image)
+                return node;
+        return null;
     }
 
     private static string PiecesOf(AtkUnitBase* addon)

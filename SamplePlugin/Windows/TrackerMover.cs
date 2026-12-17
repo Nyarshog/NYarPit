@@ -26,8 +26,9 @@ public sealed class TrackerMover(Plugin plugin)
         DrawMeter();
         DrawBossCasts();
         var config = plugin.Configuration;
-        DrawSkin("mainMenu", plugin.MenuSkin.Unlocked && config.ReskinMainMenu.Enabled, config.ReskinMainMenu.Place, MenuSkin.BoxesSize * config.ReskinMainMenu.Place.Size(), Vector2.Zero);
-        DrawSkin("scenario", plugin.ScenarioSkin.Unlocked && config.ReskinScenario.Enabled, config.ReskinScenario.Place, ScenarioSkin.BoxesSize * config.ReskinScenario.Place.Size(), Vector2.Zero);
+        var (menuSize, menuCorner) = plugin.MenuSkin.Handle();
+        DrawSkin("mainMenu", plugin.MenuSkin.Unlocked && config.ReskinMainMenu.Enabled, config.ReskinMainMenu.Place, menuSize * config.ReskinMainMenu.Place.Size(), menuCorner);
+        DrawSkin("scenario", plugin.ScenarioSkin.Unlocked && config.ReskinScenario.Enabled && !plugin.ScenarioWindow.Merged, config.ReskinScenario.Place, ScenarioSkin.BoxesSize * config.ReskinScenario.Place.Size(), Vector2.Zero);
         DrawSkin("dutyList", plugin.ToDoSkin.Unlocked && config.ReskinDutyList.Enabled, config.ReskinDutyList.Place, plugin.ToDoSkin.BoxesSize * config.ReskinDutyList.Place.Size(), new Vector2(config.ReskinDutyList.ToRight ? 0f : 1f, 0f));
         DrawSkin("chat", plugin.ChatSkin.Unlocked && config.ReskinChat.Enabled, config.ReskinChat.Place, plugin.ChatSkin.BoxesSize, new Vector2(0f, 1f));
     }
