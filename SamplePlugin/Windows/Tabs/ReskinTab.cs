@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
@@ -195,6 +196,7 @@ public partial class MainWindow
                 edited |= PixelField("X", () => place.X, v => place.X = v);
                 edited |= PixelField("Y", () => place.Y, v => place.Y = v);
                 Tip("The middle of the hotbar, counted from the middle of the screen.");
+                DrawHotbarEdges(hotbar, place);
                 edited |= SliderInt("Scale (%)", () => place.Scale, v => place.Scale = Math.Clamp(v, 20, 400), 50, 200, scale);
                 edited |= SliderInt("Icons per row", () => place.PerRow, v => place.PerRow = Math.Clamp(v, 1, 12), 1, 12, scale);
                 edited |= SliderInt("Icon width", () => place.IconWidth, v => place.IconWidth = Math.Clamp(v, 10, 200), 20, 80, scale);
@@ -208,6 +210,22 @@ public partial class MainWindow
             });
         }
         return changed;
+    }
+
+    // With the border of our slots, which is just outside the icons.
+    private void DrawHotbarEdges(int hotbar, HotbarPlace place)
+    {
+        var border = plugin.HotbarReskin.BorderOf(hotbar);
+        var (first, size) = HotbarLayout.IconOnScreen(place, 0, Vector2.Zero);
+        var (last, _) = HotbarLayout.IconOnScreen(place, Math.Clamp(place.PerRow, 1, 12) - 1, Vector2.Zero);
+        DrawEdges(first.X - border, last.X + size.X + border);
+    }
+
+    // From the middle of the screen, in pixels.
+    private static void DrawEdges(float left, float right)
+    {
+        ImGui.TextDisabled($"Edges from the middle of the screen: left {left:0}, right {right:0}.");
+        Tip("Exactly in the middle when both are the same number, without the minus. The screen has an even number of pixels, so only an even width can be.");
     }
 
     private static bool PixelField(string label, Func<int> get, Action<int> set)

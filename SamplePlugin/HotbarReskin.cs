@@ -170,6 +170,9 @@ public sealed unsafe class HotbarReskin : IDisposable
         }
     }
 
+    // In screen pixels. 0: the game's own slots.
+    public int BorderOf(int hotbar) => SkinOf(hotbar) is { } skin ? Math.Clamp(skin.BorderWidth, 1, 6) : 0;
+
     // The look of a hotbar now. Null: the game's own.
     private HotbarSkin? SkinOf(int hotbar)
     {

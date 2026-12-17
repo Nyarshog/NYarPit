@@ -100,6 +100,7 @@ public partial class MainWindow
         changed |= PixelSlider("X", () => look.X, v => look.X = v, -2000, 2000, scale);
         changed |= PixelSlider("Y", () => look.Y, v => look.Y = v, -1200, 1200, scale);
         Tip("The bar's anchor, from the middle of the screen, in pixels.");
+        DrawEdges(look.Corner().X, look.Corner().X + look.Size().X);
         changed |= PixelSlider("Width (pixels)", () => look.Width, v => look.Width = Math.Clamp(v, 20, XpBarLook.MostWide), 50, 2600, scale);
         changed |= PixelSlider("Height (pixels)", () => look.Height, v => look.Height = Math.Clamp(v, 4, XpBarLook.MostHigh), 4, 60, scale);
         changed |= SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 10), 0, 4, scale);

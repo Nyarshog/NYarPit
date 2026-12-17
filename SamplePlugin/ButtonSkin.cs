@@ -90,9 +90,10 @@ public sealed unsafe class ButtonSkin : IDisposable
     // Cell: a small icon that gets a plate BEHIND it (the Market Board's categories). Dot: one of several choices.
     private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot }
 
+    // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
     // Node: the piece ours goes in front of. Part: the component it is in. Others: pieces that go with it, like the
     // check box's check.
-    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default);
+    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0);
 
     private sealed class Entry
     {
@@ -185,6 +186,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         // All found before anything of ours is added: each new piece goes into the list we would be walking through.
         found.Clear();
         Collect(&addon->UldManager, (nint)addon, look, false, 0);
+        if (addon->NameString == "ContentsFinder")
+            AdjustDutyFinder(addon);
         state.Replaced.Clear();
         foreach (var entry in state.Entries.Values)
             entry.Used = false;
@@ -203,7 +206,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             var node = (AtkResNode*)item.Node;
             var ours = item.Kind switch
             {
-                Kind.Text => UpdateText(entry, (AtkTextNode*)node, look),
+                Kind.Text => UpdateText(entry, (AtkTextNode*)node, look, item),
                 Kind.Highlight => UpdateHighlight(entry, node, look),
                 _ => UpdatePlate(entry, item, look),
             };
@@ -219,6 +222,40 @@ public sealed unsafe class ButtonSkin : IDisposable
         foreach (var entry in state.Entries.Values)
             if (!entry.Used)
                 Hide(entry);
+    }
+
+    // "Role:" has no room for our wider letters, but there is nothing left of it. The little person (#2) is the sign of the
+    // item level (#3) and goes along with that text.
+    private void AdjustDutyFinder(AtkUnitBase* addon)
+    {
+        var role = (nint)NodeLab.FindNode(&addon->UldManager, 24);
+        var level = (nint)NodeLab.FindNode(&addon->UldManager, 3);
+        var person = ImageIn(&addon->UldManager, 2, 14);
+        for (var i = 0; i < found.Count; i++)
+        {
+            if (found[i].Kind != Kind.Text || found[i].Node == 0)
+                continue;
+            if (found[i].Node == role)
+                found[i] = found[i] with { ToLeft = 40 };
+            else if (found[i].Node == level && person != null && person->IsVisible() && PartOf(person) is { U: 217, V: 97 })
+                found[i] = found[i] with { Other = (nint)person };
+        }
+    }
+
+    // The game's own picture again, right in front of our text. textWidth: as drawn.
+    private static void UpdatePerson(Entry entry, AtkResNode* person, Vector2 position, Vector2 box, float textWidth)
+    {
+        if (entry.Sign == null)
+        {
+            entry.Sign = new OwnPiece { IsVisible = false, WrapMode = WrapMode.Stretch, Size = new Vector2(14f) };
+            entry.Sign.TexturePath = "ui/uld/ContentsFinder.tex";
+            entry.Sign.TextureCoordinates = new Vector2(217f, 97f);
+            entry.Sign.TextureSize = new Vector2(14f);
+            Attach(entry.Sign, (AtkResNode*)entry.Text!.Node);
+        }
+        entry.Sign.Position = new Vector2(MathF.Round(position.X + box.X - textWidth - 17f), person->Y);
+        HotbarReskin.CopyColors(person, entry.Sign);
+        entry.Sign.IsVisible = true;
     }
 
     // ---------- What is in a window ----------
@@ -327,9 +364,11 @@ public sealed unsafe class ButtonSkin : IDisposable
             found.Add(new Found(Kind.Text, (nint)amount, (nint)part, inList));
     }
 
-    private static AtkResNode* ImageIn(AtkComponentBase* part, uint id, int side)
+    private static AtkResNode* ImageIn(AtkComponentBase* part, uint id, int side) => part == null ? null : ImageIn(&part->UldManager, id, side);
+
+    private static AtkResNode* ImageIn(AtkUldManager* manager, uint id, int side)
     {
-        var node = part == null ? null : NodeLab.FindNode(&part->UldManager, id);
+        var node = NodeLab.FindNode(manager, id);
         return node != null && node->Type == NodeType.Image && node->Width == side && node->Height == side ? node : null;
     }
 
@@ -733,7 +772,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     // ---------- Texts ----------
 
     // False: the game's text stays.
-    private bool UpdateText(Entry entry, AtkTextNode* text, WindowButtonLook look)
+    private bool UpdateText(Entry entry, AtkTextNode* text, WindowButtonLook look, Found item)
     {
         var node = &text->AtkResNode;
         var raw = text->NodeText.AsSpan();
@@ -756,6 +795,12 @@ public sealed unsafe class ButtonSkin : IDisposable
         var (position, box, alignment) = BagSkin.BoxOf(new Vector2(node->X, node->Y), new Vector2(node->Width, node->Height), (int)text->AlignmentType, text->FontSize);
         position.X += entry.IconRoom;
         box.X -= entry.IconRoom;
+        if (item.ToLeft > 0)
+        {
+            position.X -= item.ToLeft;
+            box.X += item.ToLeft;
+            alignment = AlignmentType.Right;
+        }
         var outlined = (text->TextFlags & (TextFlags.Edge | TextFlags.Emboss | TextFlags.Glare)) != 0;
         var outline = outlined ? new Vector4(text->EdgeColor.R, text->EdgeColor.G, text->EdgeColor.B, text->EdgeColor.A) / 255f : Vector4.Zero;
         var color = entry.WordColor ?? SkinBoxes.ColorOf(text);
@@ -778,6 +823,8 @@ public sealed unsafe class ButtonSkin : IDisposable
                 entry.Cut = (entry.Words, box.X, shown[..Math.Max(3, (int)(shown.Length * box.X / width) - 2)].TrimEnd('.', ' ') + "...");
         }
         HotbarReskin.CopyColors(node, picture);
+        if (item.Other != 0)
+            UpdatePerson(entry, (AtkResNode*)item.Other, position, box, width);
         return true;
     }
 
