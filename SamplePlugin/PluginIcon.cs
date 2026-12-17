@@ -9,7 +9,7 @@ using System.Runtime.InteropServices;
 
 namespace SamplePlugin;
 
-// The plugin's own icon: a pit with tentacles coming out of it. Only its sign is drawn here; JobSigns puts it on a square and
+// The plugin's own icon: a pit with an eye in it and two tentacles coming out. Only its sign is drawn here; JobSigns puts it on a square and
 // makes it sharp for any size, the same way as our job icons. Only calculations.
 public static class PluginIcon
 {
@@ -20,21 +20,42 @@ public static class PluginIcon
     // and how much it turns at the start, halfway and at the end (degrees per unit of the grid, positive = to the left).
     private readonly record struct Tentacle(float X, float Y, float Angle, float Length, float Thick, float Thin, float Turn0, float Turn1, float Turn2);
 
-    // From back to front. The last one creeps over the edge.
+    // From back to front.
     private static readonly Tentacle[] Tentacles =
     [
-        new(60, 84, 112, 112, 17f, 3.4f, -1.6f, 0.6f, 9.5f),
-        new(86, 90, 74, 92, 15f, 3.2f, 1.6f, -1.5f, -11f),
+        new(67.5f, 92, 88, 116, 15f, 4f, -0.1f, 0.35f, -13f),
+        new(50, 99, 122, 122, 25f, 4.5f, -2.2f, 0.9f, 9.2f),
+        new(82, 99, 56, 98, 23f, 4.5f, 2.6f, -1.6f, -11f),
     ];
-    private static readonly Tentacle Creeping = new(54, 99, 128, 80, 15f, 3.2f, -0.2f, 4.6f, -11f), Short = new(84, 99, 44, 60, 13f, 3f, 1.6f, -2.6f, -13f);
 
     private static readonly Lazy<JobSigns> sign = new(() => JobSigns.FromLight(DrawSign(false), Side, Side));
     private static readonly Lazy<JobSigns> smallSign = new(() => JobSigns.FromLight(DrawSign(true), Side, Side));
     private const int SmallUpTo = 50;
 
-    // 4 bytes per pixel: red, green, blue, alpha. The first call takes a moment. Small ones have fewer details.
-    public static byte[] Draw(JobIconStyle style, int side, int border, Vector4 color)
-        => (side <= SmallUpTo ? smallSign : sign).Value.Draw(style, side, side, border, color);
+    // rounding: of the square's corners, 100 = a circle. 4 bytes per pixel: red, green, blue, alpha. The first call takes a moment.
+    // Small ones have fewer details.
+    public static byte[] Draw(JobIconStyle style, int side, int border, int rounding, Vector4 color)
+    {
+        var pixels = (side <= SmallUpTo ? smallSign : sign).Value.Draw(style, side, side, rounding > 0 ? 0 : border, color);
+        if (style == JobIconStyle.Sign || rounding <= 0)
+            return pixels;
+        var radius = side / 2f * Math.Min(rounding, 100) / 100f;
+        for (var y = 0; y < side; y++)
+        {
+            for (var x = 0; x < side; x++)
+            {
+                // How far inside the rounded square the middle of this pixel is.
+                var from = Vector2.Abs(new Vector2(x + 0.5f - side / 2f, y + 0.5f - side / 2f)) - new Vector2(side / 2f - radius);
+                var inside = radius - Vector2.Max(from, Vector2.Zero).Length() - MathF.Min(MathF.Max(from.X, from.Y), 0f);
+                var line = border <= 0 ? 0f : 1f - Math.Clamp(inside - border + 0.5f, 0f, 1f);
+                var at = (y * side + x) * 4;
+                for (var i = 0; i < 3; i++)
+                    pixels[at + i] = (byte)MathF.Round(pixels[at + i] + (JobSigns.BorderShade - pixels[at + i]) * line);
+                pixels[at + 3] = (byte)MathF.Round(pixels[at + 3] * Math.Clamp(inside + 0.5f, 0f, 1f));
+            }
+        }
+        return pixels;
+    }
 
     // White on black. 4 bytes per pixel: blue, green, red, alpha.
     private static byte[] DrawSign(bool small)
@@ -47,11 +68,10 @@ public static class PluginIcon
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.ScaleTransform(Side / Grid, Side / Grid);
 
+            DrawFarRim(g, small);
             foreach (var tentacle in Tentacles)
                 DrawTentacle(g, tentacle, small);
             DrawNearRim(g, small);
-            DrawTentacle(g, Short, small);
-            DrawTentacle(g, Creeping, small);
             DrawEye(g, small);
         }
 
@@ -65,13 +85,20 @@ public static class PluginIcon
 
     private const float PitX = 65f, PitY = 93f;
 
+    // The pit closes a bit further around, behind the tentacles.
+    private static void DrawFarRim(Graphics g, bool small)
+    {
+        Stone(g, small ? 180f : 193.5f, 222f, 0.98f);
+        Stone(g, 318f, small ? 360f : 346.5f, 0.98f);
+    }
+
     // Broken stones around the hole, no two alike. Angles: 0 = right, 90 = toward you.
     private static void DrawNearRim(Graphics g, bool small)
     {
         // Nothing of what is in the hole shows below the near edge.
         using (var below = new GraphicsPath())
         {
-            below.AddArc(PitX - 37f, PitY - 19f, 74f, 38f, 0f, 180f);
+            below.AddArc(PitX - 33.5f, PitY - 15.5f, 67f, 31f, 0f, 180f);
             below.AddLine(0f, PitY, 0f, Grid);
             below.AddLine(Grid, Grid, Grid, PitY);
             below.CloseFigure();
@@ -108,12 +135,13 @@ public static class PluginIcon
     // Something looks up from the dark.
     private static void DrawEye(Graphics g, bool small)
     {
-        const float x = 67f, y = 97f;
-        float wide = small ? 20f : 17f, high = small ? 10f : 8.5f, slit = small ? 7.5f : 5.2f;
+        const float x = 65f, y = 95f;
+        float wide = small ? 24f : 22f, high = small ? 12f : 11f, slit = small ? 8f : 6.5f;
         using var lids = new GraphicsPath();
         lids.AddBezier(x - wide, y, x - wide * 0.45f, y - high * 1.35f, x + wide * 0.45f, y - high * 1.35f, x + wide, y);
         lids.AddBezier(x + wide, y, x + wide * 0.45f, y + high * 1.35f, x - wide * 0.45f, y + high * 1.35f, x - wide, y);
-        using var dark = new Pen(Color.Black, small ? 11f : 6f);
+        lids.CloseFigure(); // or the dark edge stays open at the left corner
+        using var dark = new Pen(Color.Black, small ? 11f : 6f) { LineJoin = LineJoin.Round };
         g.DrawPath(dark, lids);
         g.FillPath(Brushes.White, lids);
         g.FillEllipse(Brushes.Black, x - slit / 2f, y - high * 0.85f, slit, high * 1.7f);

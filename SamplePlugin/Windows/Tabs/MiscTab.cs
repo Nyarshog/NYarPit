@@ -63,7 +63,14 @@ public partial class MainWindow
         changed |= SliderInt("Size", () => look.Side, v => look.Side = Math.Clamp(v, 12, 200), 16, 80, scale);
         changed |= Dropdown("Look", PluginIconLooks, () => look.Style, v => look.Style = v, scale);
         if (look.Style != JobIconStyle.Sign)
+        {
             changed |= SliderInt("Border", () => look.Border, v => look.Border = Math.Clamp(v, 0, 20), 0, 5, scale);
+            changed |= SliderInt("Corner rounding (%)", () => look.Rounding, v => look.Rounding = Math.Clamp(v, 0, 100), 0, 100, scale);
+            Tip("0 is a square, 100 a circle.");
+        }
+        changed |= Choice("Green", PitButtonLook.Green, () => look.Color, v => look.Color = v);
+        ImGui.SameLine();
+        changed |= Choice("Dark red", PitButtonLook.Red, () => look.Color, v => look.Color = v);
         return changed | Color("Color", () => look.Color, v => look.Color = v);
     }
 

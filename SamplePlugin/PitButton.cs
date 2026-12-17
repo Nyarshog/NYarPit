@@ -25,8 +25,12 @@ public class PitButtonLook
     public int Y { get; set; } = 0;
     public int Side { get; set; } = 32; // with the border
     public int Border { get; set; } = 1;
+    public int Rounding { get; set; } = 0; // of the corners, 100 = a circle
     public JobIconStyle Style { get; set; } = JobIconStyle.DarkSquare;
-    public Vector4 Color { get; set; } = new(0.36f, 0.80f, 0.62f, 1f);
+    public Vector4 Color { get; set; } = Green;
+
+    // The two versions of the icon (owner, 2026-12-17).
+    public static readonly Vector4 Green = new(0.36f, 0.80f, 0.62f, 1f), Red = new(0.64f, 0.16f, 0.32f, 1f);
 }
 
 // Our own icon on the minimap: a click opens or closes the plugin's window. It is in KamiToolKit's overlay window, not in the
@@ -37,7 +41,7 @@ public sealed unsafe class PitButton : IDisposable
     private static readonly string[] WindowNames = ["NamePlate", "KTK_Overlay_Back", "KTK_Overlay_Middle", "KTK_Overlay_Higher", "KTK_Overlay_Front"];
     private const int MostPictures = 20;
 
-    private readonly record struct Picture(JobIconStyle Style, int Side, int Border, Vector4 Color);
+    private readonly record struct Picture(JobIconStyle Style, int Side, int Border, int Rounding, Vector4 Color);
 
     private readonly Plugin plugin;
     private readonly Dictionary<Picture, Task<byte[]>> pictures = []; // drawn in the background
@@ -126,14 +130,14 @@ public sealed unsafe class PitButton : IDisposable
         var color = look.Color;
         if (hovered)
             color = new Vector4(Vector3.Lerp(new Vector3(color.X, color.Y, color.Z), Vector3.One, 0.45f), color.W);
-        var wanted = new Picture(look.Style, side, look.Style == JobIconStyle.Sign ? 0 : Math.Clamp(look.Border, 0, side / 4), color);
+        var wanted = new Picture(look.Style, side, look.Style == JobIconStyle.Sign ? 0 : Math.Clamp(look.Border, 0, side / 4), look.Style == JobIconStyle.Sign ? 0 : Math.Clamp(look.Rounding, 0, 100), color);
         if (shown != wanted)
         {
             if (!pictures.TryGetValue(wanted, out var drawing))
             {
                 if (pictures.Count >= MostPictures)
                     pictures.Clear();
-                pictures[wanted] = drawing = Task.Run(() => PluginIcon.Draw(wanted.Style, wanted.Side, wanted.Border, wanted.Color));
+                pictures[wanted] = drawing = Task.Run(() => PluginIcon.Draw(wanted.Style, wanted.Side, wanted.Border, wanted.Rounding, wanted.Color));
             }
             if (drawing.IsCompleted)
             {

@@ -17,7 +17,8 @@ public sealed class JobSigns
 {
     private const int Fine = 4; // steps per pixel of the game's icon, in both directions
     private const float SignPart = 0.72f; // of a square
-    private static readonly Vector3 Ink = new(18 / 255f), Dark = new(41 / 255f), Light = new(236 / 255f);
+    public const byte BorderShade = 18; // of Ink
+    private static readonly Vector3 Ink = new(BorderShade / 255f), Dark = new(41 / 255f), Light = new(236 / 255f);
 
     private readonly int side;         // of the square around the sign, in steps
     private readonly bool[] sign;
