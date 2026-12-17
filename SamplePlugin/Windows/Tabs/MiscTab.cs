@@ -36,7 +36,24 @@ public partial class MainWindow
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.Spacing();
+        if (ElementFold("Hide UI Elements", null, null, DrawHideElements))
+            config.Save();
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
         DrawUiReload();
+    }
+
+    // GameFramesHider.cs
+    private bool DrawHideElements()
+    {
+        var config = plugin.Configuration;
+        var changed = Checkbox("Inventory Grid", () => config.MiscHideInventoryGrid, v => config.MiscHideInventoryGrid = v);
+        Tip("The small picture of your bags that shows how full they are.");
+        changed |= Checkbox("Job Gauges", () => config.MiscHideJobGauges, v => config.MiscHideJobGauges = v);
+        Tip("The game's own gauges of all jobs. Our bars, trackers and rules that follow a gauge keep working.");
+        return changed;
     }
 
     // BossCastbars.cs

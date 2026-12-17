@@ -165,6 +165,7 @@ public class Configuration : IPluginConfiguration
     public bool AurasEnabled { get; set; } = true;
     public UnitAuras AuraPlayer { get; set; } = UnitAuras.StartPlayer();
     public UnitAuras AuraTarget { get; set; } = UnitAuras.StartTarget();
+    public bool AuraTargetHideGameMade { get; set; } = false; // the game's are hidden from now on, switched on once (owner, 2026-12-17)
     public UnitAuras AuraTargetOfTarget { get; set; } = UnitAuras.StartTargetOfTarget();
     public UnitAuras AuraFocus { get; set; } = UnitAuras.StartFocus();
 
@@ -230,6 +231,8 @@ public class Configuration : IPluginConfiguration
     public bool MiscEnabled { get; set; } = true;
     public bool MiscMouseoverCast { get; set; } = false;
     public BossCastLook MiscBossCasts { get; set; } = new(); // BossCastbars
+    public bool MiscHideInventoryGrid { get; set; } = false; // GameFramesHider
+    public bool MiscHideJobGauges { get; set; } = false;
 
     // Misc.: the plugins (internal names) that are off while the game's UI is reloaded (UiReloader). An array: a saved list would be added to the default.
     public string[] MiscReloadPlugins { get; set; } = ["WayneQoLBar"];
@@ -409,6 +412,12 @@ public class Configuration : IPluginConfiguration
         }
         // Friendly NPCs have no HP or level: text only, their tab has no choice.
         NameplateFriendlyNpc.Mode = NameplateMode.TextOnly;
+        if (!AuraTargetHideGameMade)
+        {
+            AuraTarget.HideGame = true;
+            AuraTargetHideGameMade = true;
+            moved = true;
+        }
         if (!NameplateNpcTitlesMade)
         {
             // Was always off before 2026-12-17, so nobody has chosen that.

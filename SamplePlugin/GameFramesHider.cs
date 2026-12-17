@@ -7,12 +7,13 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace SamplePlugin;
 
-// Unit Frames, Auras, Reskin > Limit Break and Currency: hides the game's own bars, buffs and debuffs that ours replace.
+// Unit Frames, Auras, Reskin > Limit Break and Currency, and Misc. > Hide UI Elements: hides the game's own bars, buffs and debuffs that ours replace.
 // What it writes to game pieces: ONLY the alpha (Color.A, and Alpha_2 = what is really drawn) of those pieces, like
 // TargetArrowHider. Originals are remembered, and written back when ours goes away and in Dispose.
+// The inventory grid is also clickable, which alpha does not change: there the visible flag too, like the currency's button.
 public sealed unsafe class GameFramesHider : IDisposable
 {
-    private enum Part { PlayerAuras, TargetAuras, FocusAuras, Player, PlayerCast, Target, TargetCast, TargetOfTarget, Focus, FocusCast, Party, Alliance, Enemies, LimitBreak, Currency, Xp }
+    private enum Part { PlayerAuras, TargetAuras, FocusAuras, Player, PlayerCast, Target, TargetCast, TargetOfTarget, Focus, FocusCast, Party, Alliance, Enemies, LimitBreak, Currency, Xp, InventoryGrid, JobGauges }
 
     // Per window: what it shows, and which of its pieces (with everything under them) are something else.
     // Numbers from the game's own layout files (ui/uld/TargetInfo.uld and so on), read 2026-12-15.
@@ -39,7 +40,23 @@ public sealed unsafe class GameFramesHider : IDisposable
         ["_LimitBreak"] = (Part.LimitBreak, new()), // Reskin > Limit Break
         ["_Money"] = (Part.Currency, new()),        // Reskin > Currency
         ["_Exp"] = (Part.Xp, new()),                // Reskin > Misc. > XP Bar
+        ["_BagWidget"] = (Part.InventoryGrid, new()), // Misc. > Hide UI Elements
     };
+
+    // Misc. > Hide UI Elements: the windows of all job gauges (names from the game's program file, 2026-12-17).
+    private static readonly string[] JobGauges =
+    [
+        "PLD0", "WAR0", "DRK0", "DRK1", "GNB0", "WHM0", "SCH0", "SCH1", "AST0", "GFF0", "GFF1",
+        "MNK0", "MNK1", "DRG0", "NIN0", "NIN1", "NIN1v70", "SAM0", "SAM1", "RRP0", "RRP1", "RDB0", "RDB1",
+        "BRD0", "MCH0", "DNC0", "DNC1", "BLM0", "BLM1", "ACN0", "SMN0", "SMN1", "RDM0", "RPM0", "RPM1", "XBM0", "XBM1",
+    ];
+
+    static GameFramesHider()
+    {
+        foreach (var gauge in JobGauges)
+            Windows["JobHud" + gauge] = (Part.JobGauges, new());
+    }
+
     private const int DeepestLevel = 5;
 
     // The game's castbar also shows things that may not be a cast (opening something): after ours ended, or this long after
@@ -48,6 +65,7 @@ public sealed unsafe class GameFramesHider : IDisposable
 
     private readonly Plugin plugin;
     private readonly Dictionary<string, Dictionary<nint, (byte Alpha, byte Drawn)>> hidden = Windows.Keys.ToDictionary(w => w, _ => new Dictionary<nint, (byte, byte)>());
+    private readonly HashSet<nint> switchedOff = []; // parts of the inventory grid whose visible flag we took away
     private readonly HashSet<string> loggedErrors = [];
     private long castbarSince, castbarSeen;
 
@@ -132,6 +150,9 @@ public sealed unsafe class GameFramesHider : IDisposable
         if (plugin.LimitBreakBars.ReplacesGame) result.Add(Part.LimitBreak);
         if (plugin.CurrencyDisplay.ReplacesGame) result.Add(Part.Currency);
         if (plugin.XpBar.ReplacesGame) result.Add(Part.Xp);
+        var config = plugin.Configuration;
+        if (config is { MiscEnabled: true, MiscHideInventoryGrid: true }) result.Add(Part.InventoryGrid);
+        if (config is { MiscEnabled: true, MiscHideJobGauges: true }) result.Add(Part.JobGauges);
         var now = Environment.TickCount64;
         if (frames.ReplacesCastbar(UnitKind.Player) && (now - frames.PlayerCastSeen < AfterCastMs || now - castbarSince < WaitForCastMs))
             result.Add(Part.PlayerCast);
@@ -150,10 +171,32 @@ public sealed unsafe class GameFramesHider : IDisposable
             if (node != null && node->ParentNode != null)
                 HideOrRestore(node, unwanted.Contains(PartOf(node, main, others)), pieces, seen, 0);
         }
+        if (main == Part.InventoryGrid)
+            SwitchClicks(addon, !unwanted.Contains(main));
 
         // No longer there (interface rebuilt): forget them, never write to an old address.
         foreach (var address in pieces.Keys.Where(a => !seen.Contains(a)).ToList())
             pieces.Remove(address);
+    }
+
+    // Only switches back on what we switched off ourselves.
+    private void SwitchClicks(AtkUnitBase* addon, bool on)
+    {
+        for (var i = 0; i < addon->UldManager.NodeListCount; i++)
+        {
+            var node = addon->UldManager.NodeList[i];
+            if (node == null || node->ParentNode == null || node->ParentNode != addon->RootNode)
+                continue;
+            if (!on && node->IsVisible())
+            {
+                switchedOff.Add((nint)node);
+                node->ToggleVisibility(false);
+            }
+            else if (on && switchedOff.Contains((nint)node) && !node->IsVisible())
+                node->ToggleVisibility(true);
+        }
+        if (on)
+            switchedOff.Clear();
     }
 
     private static Part PartOf(AtkResNode* node, Part main, Dictionary<uint, Part> others)

@@ -257,6 +257,9 @@ All pieces are under slot -> #3 -> #2, except #3 which sits directly under #3.
   - What a boss is (the game's own rule for its big `CastBarEnemy` bars, read in its program file, `OnUpdate_NameplateCastbars`): `CharacterData.Icon` (the sign in front of the name; probably the `Rank` of BNpcBase) is 2 or 6, and the action does not have mark 1 of byte 0x3E in the Action sheet (712 actions). The game does it only for enemies with a nameplate on screen, ours for every boss that is loaded and can be targeted.
   - Lumina trap: `RawRow.ReadBoolColumn` is true if ANY mark of a packed byte is set. Use `ReadPackedBool(offset, bit)`.
 
+- Hide UI Elements (2026-12-17, checked by log in game, NOT yet seen by the owner): fold with "Inventory Grid" (`_BagWidget`, also its visible flag because it is clickable) and "Job Gauges" (all `JobHud...` windows, list in `GameFramesHider`; a new job needs its name there). Both off at first. More to hide = one more `Part` there.
+- The game's target statuses are hidden while ours are on (`AuraTarget.HideGame`, switched on once, flag `AuraTargetHideGameMade`).
+
 ## Unit Frames (started 2026-12-15, player frame works in game, owner)
 - Tab `Windows\Tabs\UnitFramesTab.cs`, module switch `UnitFramesEnabled`, one sub-tab per frame (Player, Target, Target's Target, Focus). Settings start with "UnitFrame" (own tick in Profiles, off at first): `UnitFrame` / `UnitText` in `UnitFrameTypes.cs`. Texts are an array, not a list (saved entries would be added to the defaults).
 - `UnitFrames.cs`: own native pieces in KamiToolKit's overlay window, X/Y = middle of the frame from the middle of the screen. Look measured on the owner's screenshot: 205x49 with a 1 pixel border, health in the FF Logs job color (WHM there), mana 5 high, shading from 82% to 72% with a light line on top (`Shade`, a small texture colored by Multiply). Gatherers show GP, crafters CP.

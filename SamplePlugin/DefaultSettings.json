@@ -1096,7 +1096,7 @@
   },
   "AuraTarget": {
     "Enabled": true,
-    "HideGame": false,
+    "HideGame": true,
     "Buffs": {
       "Show": true,
       "Attached": true,
