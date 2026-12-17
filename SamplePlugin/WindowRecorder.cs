@@ -8,25 +8,31 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace SamplePlugin;
 
-// Inspector > "Window recorder": writes every piece of some open game windows to a file, once, a few seconds after the button
-// (so there is time to open a menu in that window). Only reads.
+// Inspector > "Window recorder": writes every piece of the game windows that are open to a file, at once or a few seconds after
+// the button (so there is time to open a menu in that window). Each recording is added to the same file. Only reads.
 public sealed unsafe class WindowRecorder
 {
     private const int WaitSeconds = 8;
     private const int DeepestLevel = 8;
-    private static readonly string[] Names = ["ShopExchangeCurrency", "ShopExchangeItem", "ShopExchangeCoin", "InclusionShop", "Shop", "SelectIconString", "SelectString"];
+    private const uint MostNodeId = 1_000_000; // higher ones are pieces of plugins, ours too
+    private const string Heading = "######## ";
 
     private long writeAt;
-    private string result = "";
+    private string result = "", note = "";
+    private List<string>? recorded; // the headings in the file
 
-    private static string FilePath => Path.Combine(Plugin.PluginInterface.ConfigDirectory.FullName, "window-record.txt");
+    private static string FilePath => Path.Combine(Plugin.PluginInterface.ConfigDirectory.FullName, "window-records.txt");
 
     public void Draw()
     {
-        ImGui.TextWrapped($"For the job icons in shop menus. Open the shop, press the button, then open the menu with the job icons and leave it open until it says done ({WaitSeconds} seconds).");
+        ImGui.TextWrapped("Writes down what the open game windows are made of. Every recording is added to the same file. Best with only the window you mean open.");
+        ImGui.InputText("Note (what looks wrong, not needed)", ref note, 200);
         if (writeAt == 0)
         {
-            if (ImGui.Button("Record shop window"))
+            if (AddButton("Record now"))
+                result = Write();
+            ImGui.SameLine();
+            if (AddButton($"Record in {WaitSeconds} seconds"))
             {
                 writeAt = Environment.TickCount64 + WaitSeconds * 1000;
                 result = "";
@@ -35,7 +41,7 @@ public sealed unsafe class WindowRecorder
         else
         {
             var left = writeAt - Environment.TickCount64;
-            ImGui.Text($"Open the menu now and leave it open: {Math.Max(0, left / 1000 + 1)}");
+            ImGui.Text($"Open the menu or drop down now and leave it open: {Math.Max(0, left / 1000 + 1)}");
             if (left <= 0)
             {
                 writeAt = 0;
@@ -44,27 +50,77 @@ public sealed unsafe class WindowRecorder
         }
         if (result != "")
             ImGui.TextWrapped(result);
+
+        recorded ??= ReadHeadings();
+        if (recorded.Count == 0)
+            return;
+        ImGui.Separator();
+        ImGui.Text($"Recorded so far: {recorded.Count}");
+        foreach (var line in recorded)
+            ImGui.BulletText(line.Replace("%", "%%"));
+        if (RemoveButton("Remove all recordings"))
+        {
+            try
+            {
+                File.Delete(FilePath);
+                result = "";
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.Error(ex, "Window recorder: the file could not be removed.");
+            }
+            recorded = null;
+        }
     }
 
-    private static string Write()
+    private static bool AddButton(string label) => ColoredButton(label, 0xFF70E070);
+    private static bool RemoveButton(string label) => ColoredButton(label, 0xFF7070FF);
+
+    private static bool ColoredButton(string label, uint color)
+    {
+        ImGui.PushStyleColor(ImGuiCol.Text, color);
+        var pressed = ImGui.Button(label);
+        ImGui.PopStyleColor();
+        return pressed;
+    }
+
+    private static List<string> ReadHeadings()
+    {
+        var lines = new List<string>();
+        try
+        {
+            if (File.Exists(FilePath))
+                foreach (var line in File.ReadLines(FilePath))
+                    if (line.StartsWith(Heading, StringComparison.Ordinal))
+                        lines.Add(line[Heading.Length..]);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "Window recorder: the file could not be read.");
+        }
+        return lines;
+    }
+
+    private string Write()
     {
         try
         {
             var sb = new StringBuilder();
             var found = new List<string>();
-            foreach (var name in Names)
+            var units = &RaptureAtkUnitManager.Instance()->AllLoadedUnitsList;
+            for (var i = 0; i < units->Count; i++)
             {
-                var addon = (AtkUnitBase*)Plugin.GameGui.GetAddonByName(name).Address;
-                if (addon == null || !addon->IsReady || !addon->IsVisible)
+                // Also those without a frame: the pages of the Character window and the bags' slots are windows of their own.
+                var addon = units->Entries[i].Value;
+                if (addon == null || !addon->IsReady || !addon->IsVisible || (addon->WindowNode == null && AlwaysThere(addon->NameString)))
                     continue;
-                found.Add(name);
-                sb.AppendLine($"==== {name}");
+                found.Add(addon->NameString);
+                sb.AppendLine($"==== {addon->NameString} at {addon->X},{addon->Y} scale {addon->Scale}");
                 WriteValues(addon, sb);
                 WritePieces(&addon->UldManager, sb, 1);
             }
 
-            // In case it is another window: the names of all open ones.
-            var units = &RaptureAtkUnitManager.Instance()->AllLoadedUnitsList;
+            // In case it was left out: the names of all open ones.
             sb.Append("==== open windows:");
             for (var i = 0; i < units->Count; i++)
             {
@@ -74,8 +130,15 @@ public sealed unsafe class WindowRecorder
             }
             sb.AppendLine();
 
-            File.WriteAllText(FilePath, sb.ToString());
-            return found.Count > 0 ? $"Done, recorded: {string.Join(", ", found)}." : "Done, but none of the known shop windows was open. The names of all open windows are recorded.";
+            var heading = found.Count > 0 ? string.Join(", ", found) : "no window";
+            if (Plugin.TargetManager.Target is { } target)
+                heading += $" | target: {target.Name.TextValue}";
+            if (note.Trim() != "")
+                heading += $" | {note.Trim()}";
+            File.AppendAllText(FilePath, $"{Heading}{heading}\n{sb}\n");
+            recorded = null;
+            note = "";
+            return found.Count > 0 ? "Done." : "No window was open. The names of everything open are recorded.";
         }
         catch (Exception ex)
         {
@@ -83,6 +146,11 @@ public sealed unsafe class WindowRecorder
             return "Failed, see /xllog.";
         }
     }
+
+    // The HUD, nameplates, chat and plugins' overlays.
+    private static bool AlwaysThere(string name)
+        => name.StartsWith('_') || name.StartsWith("KTK_", StringComparison.Ordinal) || name.StartsWith("ChatLog", StringComparison.Ordinal)
+           || name is "NamePlate" or "ScreenText" or "ScenarioTree" or "CastBarEnemy" or "Hud" or "HudLayout";
 
     // The numbers and texts the game gave the window.
     private static void WriteValues(AtkUnitBase* addon, StringBuilder sb)
@@ -104,18 +172,18 @@ public sealed unsafe class WindowRecorder
         for (var i = 0; i < uld->NodeListCount; i++)
         {
             var node = uld->NodeList[i];
-            if (node == null)
+            if (node == null || node->NodeId >= MostNodeId)
                 continue;
-            sb.Append(' ', depth * 2).Append($"#{node->NodeId} {node->Type} at {node->X},{node->Y} {node->Width}x{node->Height} {(node->IsVisible() ? "" : "HIDDEN ")}alpha={node->Color.A}");
+            var part = (ushort)node->Type >= 1000 ? ((AtkComponentNode*)node)->Component : null;
+            sb.Append(' ', depth * 2).Append($"#{node->NodeId} {node->Type}{(part == null ? "" : $" ({part->GetComponentType()})")} at {node->X},{node->Y} {node->Width}x{node->Height} {(node->IsVisible() ? "" : "HIDDEN ")}alpha={node->Color.A}");
             if (node->Type == NodeType.Image)
                 sb.Append(' ').Append(HotbarInspector.TextureInfo((AtkImageNode*)node, false)); // never its file: that crashed the game
             else if (node->Type == NodeType.Text)
                 sb.Append($" \"{Readable(((AtkTextNode*)node)->NodeText.AsSpan())}\"");
             sb.AppendLine();
 
-            var inside = (ushort)node->Type >= 1000 ? ((AtkComponentNode*)node)->Component : null;
-            if (inside != null && depth < DeepestLevel)
-                WritePieces(&inside->UldManager, sb, depth + 1);
+            if (part != null && depth < DeepestLevel)
+                WritePieces(&part->UldManager, sb, depth + 1);
         }
     }
 
