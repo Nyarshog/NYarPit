@@ -59,7 +59,7 @@ public unsafe class TooltipActionId : IDisposable
                 return;
             }
 
-            if (hovered.DetailKind.ToString() != "Action" || hovered.ActionId == 0)
+            if (hovered.DetailKind.ToString() != "Action" || hovered.ActionId is 0 or PitAction.Id)
                 return;
 
             var tagText = TagText(hovered.ActionId);

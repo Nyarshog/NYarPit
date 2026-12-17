@@ -73,6 +73,7 @@ public sealed class Plugin : IDalamudPlugin
     public CurrencyDisplay CurrencyDisplay { get; init; }
     public XpBar XpBar { get; init; }
     public PitButton PitButton { get; init; }
+    public PitAction PitAction { get; init; }
     public MinimapSkin MinimapSkin { get; init; }
     public GameFramesHider GameFramesHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
@@ -123,6 +124,7 @@ public sealed class Plugin : IDalamudPlugin
         JobIcons = new JobIcons(); // before all that show them: HotbarReskin, JobIconWindows, UnitFrames, NameplateBars
         JobIconWindows = new JobIconWindows(this);
         TextJobIcons = new TextJobIcons(this);
+        PitAction = new PitAction(this); // before HotbarReskin, which asks it
         HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
         BagSkin = new BagSkin(this);
         WindowSkin = new WindowSkin(this);
@@ -265,6 +267,7 @@ public sealed class Plugin : IDalamudPlugin
         NativeHighlight.Dispose();
         MouseoverCast.Dispose();
         MeterReader.Dispose();
+        RunOnMainThread(() => PitAction.Dispose(), "our hotbar button");
 
         RunOnMainThread(() => GameNameplateSettings.Dispose(), "game's nameplate settings");
 

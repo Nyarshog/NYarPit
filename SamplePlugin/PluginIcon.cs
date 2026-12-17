@@ -57,6 +57,10 @@ public static class PluginIcon
         return pixels;
     }
 
+    // No rounding, any width and height (hotbar buttons).
+    public static byte[] DrawBox(JobIconStyle style, int width, int height, int border, Vector4 color)
+        => (Math.Max(width, height) <= SmallUpTo ? smallSign : sign).Value.Draw(style, width, height, border, color);
+
     // White on black. 4 bytes per pixel: blue, green, red, alpha.
     private static byte[] DrawSign(bool small)
     {
@@ -171,19 +175,6 @@ public static class PluginIcon
         if (small)
             return;
 
-        // Suckers along the side it curls to.
-        var side = MathF.Sign(t.Turn2);
-        var next = 0.16f * t.Length;
-        for (var i = 0; i <= steps * 0.62f; i++)
-        {
-            if (i * t.Length / steps < next)
-                continue;
-            var (p, a, width) = points[i];
-            var (sin, cos) = MathF.SinCos((a + 90f * side) * MathF.PI / 180f);
-            var size = width * 0.4f;
-            Dot(g, Brushes.Black, p + new Vector2(cos, -sin) * width * 0.2f, size);
-            next += size * 2.1f + 0.8f;
-        }
     }
 
     private static void Dot(Graphics g, Brush brush, Vector2 middle, float size)

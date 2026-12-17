@@ -115,9 +115,21 @@ public sealed class JobIcons : IDisposable
         return default;
     }
 
+    // The plugin's own icon (PitAction) goes the same way as the job icons, as a "job" that does not exist.
+    public const uint OurSign = 10000;
+    private readonly JobIconLook ourLook = new() { ColorMode = JobIconColor.Custom };
+
+    public JobIconLook OurLook(Configuration settings)
+    {
+        (ourLook.Style, ourLook.Color) = (settings.MiscMinimapButton.Style, settings.MiscMinimapButton.Color);
+        return ourLook;
+    }
+
     // Our look for a game icon. Null: not a job icon, or its set is not replaced.
     public (uint Job, JobIconLook Look)? Replacing(Configuration settings, uint icon)
     {
+        if (icon == PitAction.IconId)
+            return settings.MiscEnabled ? (OurSign, OurLook(settings)) : null;
         var (job, set) = JobOf(icon);
         var skins = settings.ReskinIcons;
         var look = set switch
@@ -136,10 +148,15 @@ public sealed class JobIcons : IDisposable
     {
         if (pictures.TryGetValue(wanted, out var picture))
             return picture;
-        if (!jobs.Contains(wanted.Job) || wanted.Width is < 4 or > 512 || wanted.Height is < 4 or > 512)
+        if ((!jobs.Contains(wanted.Job) && wanted.Job != OurSign) || wanted.Width is < 4 or > 512 || wanted.Height is < 4 or > 512)
             return null;
         if (!drawing.TryGetValue(wanted, out var task))
         {
+            if (wanted.Job == OurSign)
+            {
+                drawing[wanted] = Task.Run(() => PluginIcon.DrawBox(wanted.Style, wanted.Width, wanted.Height, wanted.Border, wanted.Color));
+                return null;
+            }
             if (!signs.TryGetValue(wanted.Job, out var sign))
                 signs[wanted.Job] = sign = Task.Run(() => ReadSign(wanted.Job));
             drawing[wanted] = Task.Run(async () => (await sign.ConfigureAwait(false)).Draw(wanted.Style, wanted.Width, wanted.Height, wanted.Border, wanted.Color));

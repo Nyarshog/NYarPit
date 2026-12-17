@@ -262,7 +262,8 @@ public sealed unsafe class HotbarReskin : IDisposable
         {
             replaced.Clear();
         }
-        var on = Plugin.KamiReady && plugin.Configuration.ReskinEnabled;
+        var pit = plugin.PitAction.InUse; // our own button needs its picture, also without the Reskin module
+        var on = Plugin.KamiReady && (plugin.Configuration.ReskinEnabled || pit);
         if (!on && entries.Count == 0)
             return;
 
@@ -280,7 +281,7 @@ public sealed unsafe class HotbarReskin : IDisposable
                 {
                     var settings = SkinOf(hotbar);
                     var bags = BagWindows.IsGrid(hotbar);
-                    if (settings == null && (bags || !plugin.Configuration.ReskinIcons.Gearset.Enabled))
+                    if (settings == null && (bags || !(pit || plugin.Configuration.ReskinIcons.Gearset.Enabled)))
                         continue;
                     var addon = Window(hotbar);
                     if (addon == null)

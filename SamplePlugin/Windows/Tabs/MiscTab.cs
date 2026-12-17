@@ -55,7 +55,7 @@ public partial class MainWindow
     private static bool DrawMinimapButton(PitButtonLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("Our icon on the minimap. A click opens or closes this window.");
+        ImGui.TextDisabled("Click: opens or closes this window. Right click: reloads the game's UI. Drag: puts it on a hotbar.");
         var changed = Dropdown("Anchor", UnitTextPlaceNames, () => look.Anchor, v => (look.Anchor, look.X, look.Y) = (v, 0, 0), scale);
         Tip("The corner or side of the map where it sits.");
         changed |= SliderInt("X", () => look.X, v => look.X = Math.Clamp(v, -2000, 2000), -200, 200, scale);

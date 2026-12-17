@@ -6,7 +6,9 @@ using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Interface.Textures;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.System.Input;
 using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
@@ -33,13 +35,17 @@ public class PitButtonLook
     public static readonly Vector4 Green = new(0.36f, 0.80f, 0.62f, 1f), Red = new(0.64f, 0.16f, 0.32f, 1f);
 }
 
-// Our own icon on the minimap: a click opens or closes the plugin's window. It is in KamiToolKit's overlay window, not in the
+// Our own icon on the minimap: a click opens or closes the plugin's window, a right click reloads the game's UI (UiReloader),
+// and dragging it puts our own button on a hotbar (PitAction). It is in KamiToolKit's overlay window, not in the
 // game's: nothing of the game is written. That overlay is above the game's windows, so it hides while one of them is over it.
 // Everything runs on the game's main thread.
 public sealed unsafe class PitButton : IDisposable
 {
     private static readonly string[] WindowNames = ["NamePlate", "KTK_Overlay_Back", "KTK_Overlay_Middle", "KTK_Overlay_Higher", "KTK_Overlay_Front"];
     private const int MostPictures = 20;
+    private const float DragFrom = 6f; // pixels, less is a click
+    private const int AfterDragMs = 250; // a click that only is the end of dragging
+    private const int DraggedSide = 40;
 
     private readonly record struct Picture(JobIconStyle Style, int Side, int Border, int Rounding, Vector4 Color);
 
@@ -49,7 +55,15 @@ public sealed unsafe class PitButton : IDisposable
     private OwnPiece? piece;
     private CollisionNode? zone;
     private Picture? shown;
-    private bool hovered, clicked, logged;
+    private bool hovered, clicked, rightClicked, logged;
+
+    // Dragging: where the button was pressed, and our icon that follows the mouse.
+    private Vector2? pressedAt;
+    private bool dragging;
+    private long draggedUntil;
+    private TrackerNode? ghost;
+    private OwnPiece? ghostPiece;
+    private JobPicture? ghostShown;
 
     public PitButton(Plugin plugin)
     {
@@ -87,6 +101,10 @@ public sealed unsafe class PitButton : IDisposable
             if (clicked)
                 plugin.ToggleMainUi();
             clicked = false;
+            if (rightClicked)
+                plugin.UiReloader.Start(); // says in the chat why not, if it cannot be done now
+            rightClicked = false;
+            Drag();
         }
         catch (Exception ex)
         {
@@ -100,7 +118,7 @@ public sealed unsafe class PitButton : IDisposable
     private void Show(PitButtonLook look)
     {
         var side = Math.Clamp(look.Side, 12, 200);
-        if (plugin.MinimapSkin.PlaceOnMap(new MinimapSymbol { Anchor = look.Anchor, X = look.X, Y = look.Y }, new Vector2(side)) is not { } place || IsCovered(place, side))
+        if (plugin.MinimapSkin.PlaceOnMap(new MinimapSymbol { Anchor = look.Anchor, X = look.X, Y = look.Y }, new Vector2(side)) is not { } place || (!dragging && IsCovered(place, side)))
         {
             if (node != null)
                 Hide();
@@ -113,10 +131,22 @@ public sealed unsafe class PitButton : IDisposable
             piece.AttachNode(node);
             zone = new CollisionNode { Size = new Vector2(side), IsVisible = true, ShowClickableCursor = true };
             // The tooltip and the zone have to be there before the window gets our node.
-            zone.TextTooltip = new Lumina.Text.SeStringBuilder().Append("N'yar'pit").ToReadOnlySeString();
+            zone.TextTooltip = new Lumina.Text.SeStringBuilder().Append("N'yar'pit").AppendNewLine().Append("Click: open or close").AppendNewLine().Append("Right click: reload the game's UI")
+                .AppendNewLine().Append("Drag: put it on a hotbar").ToReadOnlySeString();
             zone.AddEvent(AtkEventType.MouseOver, () => hovered = true);
             zone.AddEvent(AtkEventType.MouseOut, () => hovered = false);
-            zone.AddEvent(AtkEventType.MouseClick, () => clicked = true);
+            zone.AddEvent(AtkEventType.MouseDown, (_, _, _, _, data) =>
+            {
+                if (data != null && data->MouseData.ButtonId == 0)
+                    pressedAt = Mouse();
+            });
+            zone.AddEvent(AtkEventType.MouseClick, (_, _, _, _, data) =>
+            {
+                if (data == null || dragging || Environment.TickCount64 < draggedUntil)
+                    return;
+                clicked |= data->MouseData.ButtonId == 0;
+                rightClicked |= data->MouseData.ButtonId == 1;
+            });
             zone.AttachNode(node);
             plugin.OverlayWindows.Add(node);
         }
@@ -151,6 +181,89 @@ public sealed unsafe class PitButton : IDisposable
             Fit(piece, Vector2.Zero, Vector2.One * side, side, side);
     }
 
+    private static Vector2 Mouse()
+    {
+        ref var cursor = ref UIInputData.Instance()->CursorInputs;
+        return new Vector2(cursor.PositionX, cursor.PositionY);
+    }
+
+    private void Drag()
+    {
+        if (pressedAt is not { } from)
+            return;
+        var mouse = Mouse();
+        var held = (UIInputData.Instance()->CursorInputs.MouseButtonHeldFlags & MouseButtonFlags.LBUTTON) != 0;
+        if (held && !dragging && Vector2.Distance(from, mouse) > DragFrom && !plugin.PitAction.Failed)
+        {
+            dragging = true;
+            zone?.HideTextTooltip();
+        }
+        if (held)
+        {
+            if (dragging)
+                ShowGhost(mouse);
+            return;
+        }
+        var dropped = dragging;
+        StopDragging();
+        if (!dropped)
+            return;
+        draggedUntil = Environment.TickCount64 + AfterDragMs;
+        if (!IsCovered(mouse, 1f))
+            plugin.PitAction.PutOn(ButtonAt(mouse));
+    }
+
+    private void ShowGhost(Vector2 mouse)
+    {
+        if (ghost == null)
+        {
+            ghost = new TrackerNode(OverlayLayer.Foreground) { Size = new Vector2(DraggedSide) };
+            ghostPiece = NewPiece();
+            ghostPiece.AttachNode(ghost);
+            plugin.OverlayWindows.Add(ghost);
+        }
+        var ready = plugin.JobIcons.Put(ghostPiece!, ref ghostShown, plugin.JobIcons.OurLook(plugin.Configuration).PictureOf(JobIcons.OurSign, DraggedSide, DraggedSide));
+        ghost.Position = mouse - new Vector2(DraggedSide / 2f);
+        ghost.IsVisible = ghostPiece!.IsVisible = ready;
+        Fit(ghostPiece, Vector2.Zero, Vector2.One * DraggedSide, DraggedSide, DraggedSide);
+    }
+
+    private void StopDragging()
+    {
+        pressedAt = null;
+        dragging = false;
+        if (ghost == null)
+            return;
+        var old = ghost;
+        if (ghostPiece is { Gone: false })
+            ghostPiece.Dispose();
+        (ghost, ghostPiece, ghostShown) = (null, null, null);
+        plugin.OverlayWindows.Remove(old);
+    }
+
+    // The hotbar button under the mouse, cross hotbars included. Only reads. Null: none.
+    private static RaptureHotbarModule.HotbarSlot* ButtonAt(Vector2 mouse)
+    {
+        for (var hotbar = 1; hotbar <= HotbarSlots.All; hotbar++)
+        {
+            var addon = HotbarSlots.Window(hotbar);
+            if (addon == null || !addon->IsReady || !addon->IsVisible)
+                continue;
+            var buttons = HotbarSlots.Of(hotbar, addon);
+            for (var i = 0; i < buttons.Count; i++)
+            {
+                var node = ((AtkComponentBase*)buttons[i].Part)->OwnerNode;
+                if (node == null)
+                    continue;
+                ref var box = ref node->AtkResNode;
+                if (mouse.X >= box.ScreenX && mouse.X < box.ScreenX + box.Width * box.Transform.M11
+                    && mouse.Y >= box.ScreenY && mouse.Y < box.ScreenY + box.Height * box.Transform.M22)
+                    return HotbarSlots.Content(hotbar, addon, i);
+            }
+        }
+        return null;
+    }
+
     // One of the game's windows is over it. Only reads.
     private static bool IsCovered(Vector2 place, float side)
     {
@@ -178,7 +291,15 @@ public sealed unsafe class PitButton : IDisposable
 
     private void Remove()
     {
-        clicked = false;
+        clicked = rightClicked = false;
+        try
+        {
+            StopDragging();
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "Minimap button: stopping to drag failed.");
+        }
         if (node == null)
             return;
         var holder = node;

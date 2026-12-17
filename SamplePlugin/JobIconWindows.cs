@@ -47,6 +47,8 @@ public sealed unsafe class JobIconWindows : IDisposable
             // Always your own class. Assumed to be of the plain set, as in Search Info.
             new WindowJobIcons(plugin, "Character", (addon, rows) => FindOwnIcon(addon, rows, 67, JobIcons.Plain + (Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0))),
             new WindowJobIcons(plugin, "ContentsFinder", (addon, rows) => FindOwn(addon, rows, 34, 14)),
+            // The action tooltip, only for our own hotbar button (PitAction). Not part of the Reskin tab.
+            new WindowJobIcons(plugin, "ActionDetail", FindOurTooltip, always: true),
         ];
     }
 
@@ -129,6 +131,14 @@ public sealed unsafe class JobIconWindows : IDisposable
         }
     }
 
+    // The icon part #4 of the tooltip, its picture is #20 (ActionDetail.uld).
+    private static void FindOurTooltip(AtkUnitBase* addon, List<JobIconRow> rows)
+    {
+        var part = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, 4));
+        var ours = part != null && addon->IsVisible && ((AtkComponentIcon*)part)->IconId == PitAction.IconId;
+        rows.Add(ours ? new JobIconRow((nint)part, ImageOf(part, 20), 0, PitAction.IconId) : default);
+    }
+
     // count tabs from node number first on, each with its icon; the first icon number is at place value.
     private static void FindTabs(AtkUnitBase* addon, List<JobIconRow> rows, uint first, int count, uint icon, int value)
     {
@@ -179,10 +189,12 @@ public sealed unsafe class WindowJobIcons : IDisposable
     private readonly Dictionary<int, Entry> entries = [];
     private readonly HashSet<int> replaced = [];
     private readonly HashSet<nint> hidden = [];
+    private readonly bool always; // also while the Reskin module is off
     private bool logged;
 
-    public WindowJobIcons(Plugin plugin, string name, RowFinder find)
+    public WindowJobIcons(Plugin plugin, string name, RowFinder find, bool always = false)
     {
+        this.always = always;
         this.plugin = plugin;
         this.name = name;
         this.find = find;
@@ -228,7 +240,7 @@ public sealed unsafe class WindowJobIcons : IDisposable
     private void OnUpdate(IFramework framework)
     {
         replaced.Clear();
-        var addon = Plugin.KamiReady && plugin.Configuration.ReskinEnabled ? Addon() : null;
+        var addon = Plugin.KamiReady && (always || plugin.Configuration.ReskinEnabled) ? Addon() : null;
         if (addon == null || !addon->IsReady)
         {
             RemoveAll();
