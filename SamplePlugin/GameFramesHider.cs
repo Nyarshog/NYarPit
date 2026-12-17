@@ -12,7 +12,7 @@ namespace SamplePlugin;
 // TargetArrowHider. Originals are remembered, and written back when ours goes away and in Dispose.
 public sealed unsafe class GameFramesHider : IDisposable
 {
-    private enum Part { PlayerAuras, TargetAuras, FocusAuras, Player, PlayerCast, Target, TargetCast, TargetOfTarget, Focus, FocusCast, Party, Alliance, Enemies, LimitBreak, Currency }
+    private enum Part { PlayerAuras, TargetAuras, FocusAuras, Player, PlayerCast, Target, TargetCast, TargetOfTarget, Focus, FocusCast, Party, Alliance, Enemies, LimitBreak, Currency, Xp }
 
     // Per window: what it shows, and which of its pieces (with everything under them) are something else.
     // Numbers from the game's own layout files (ui/uld/TargetInfo.uld and so on), read 2026-12-15.
@@ -38,6 +38,7 @@ public sealed unsafe class GameFramesHider : IDisposable
         ["_EnemyList"] = (Part.Enemies, new()),
         ["_LimitBreak"] = (Part.LimitBreak, new()), // Reskin > Limit Break
         ["_Money"] = (Part.Currency, new()),        // Reskin > Currency
+        ["_Exp"] = (Part.Xp, new()),                // Reskin > Misc. > XP Bar
     };
     private const int DeepestLevel = 5;
 
@@ -130,6 +131,7 @@ public sealed unsafe class GameFramesHider : IDisposable
         if (auras.ReplacesGame(UnitKind.Focus)) result.Add(Part.FocusAuras);
         if (plugin.LimitBreakBars.ReplacesGame) result.Add(Part.LimitBreak);
         if (plugin.CurrencyDisplay.ReplacesGame) result.Add(Part.Currency);
+        if (plugin.XpBar.ReplacesGame) result.Add(Part.Xp);
         var now = Environment.TickCount64;
         if (frames.ReplacesCastbar(UnitKind.Player) && (now - frames.PlayerCastSeen < AfterCastMs || now - castbarSince < WaitForCastMs))
             result.Add(Part.PlayerCast);

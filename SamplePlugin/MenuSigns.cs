@@ -12,6 +12,7 @@ public static class MenuSigns
 {
     public const int Count = 7; // the game's pictures 1 to 7
     public const int Check = 8; // not on a button: the channel in use, in the chat's menu
+    public const int Moon = 9, Swords = 10; // beside the XP bar
     private const float Grid = 24f;
 
     // sign: 1 character, 2 duty, 3 logs, 4 travel, 5 party, 6 social, 7 system. 4 bytes per pixel: red, green, blue, alpha.
@@ -92,6 +93,24 @@ public static class MenuSigns
                 break;
             case Check:
                 DrawCheck(g);
+                break;
+            case Moon: // a disc with a bite out of its top left
+                g.FillEllipse(fill, 2, 2, 20, 20);
+                g.CompositingMode = CompositingMode.SourceCopy;
+                using (var nothing = new SolidBrush(Color.Transparent))
+                    g.FillEllipse(nothing, -1.5f, -1.5f, 17f, 17f);
+                g.CompositingMode = CompositingMode.SourceOver;
+                break;
+            case Swords: // two, with the points down and together
+                g.FillPolygon(fill, [new PointF(4.4f, 8), new PointF(8, 7), new PointF(11, 22)]);
+                g.FillPolygon(fill, [new PointF(19.6f, 8), new PointF(16, 7), new PointF(13, 22)]);
+                using (var pen = new Pen(Color.White, 2.2f))
+                {
+                    g.DrawLine(pen, 2.2f, 8.4f, 9.8f, 6.2f);
+                    g.DrawLine(pen, 21.8f, 8.4f, 14.2f, 6.2f);
+                    g.DrawLine(pen, 5.6f, 7, 4.6f, 2);
+                    g.DrawLine(pen, 18.4f, 7, 19.4f, 2);
+                }
                 break;
             case 7: // XIV
                 using (var pen = new Pen(Color.White, 2.2f))

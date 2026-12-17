@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
 
 namespace SamplePlugin.Windows;
 
@@ -14,6 +15,7 @@ public partial class MainWindow
         var changed = ElementFold("Main Menu", () => config.ReskinMainMenu.Enabled, v => config.ReskinMainMenu.Enabled = v, () => DrawMainMenu(config.ReskinMainMenu));
         changed |= ElementFold("Main Scenario", () => config.ReskinScenario.Enabled, v => config.ReskinScenario.Enabled = v, () => DrawScenario(config.ReskinScenario));
         changed |= ElementFold("Click Menus", () => config.ReskinClickMenus.Enabled, v => config.ReskinClickMenus.Enabled = v, () => DrawClickMenus(config.ReskinClickMenus));
+        changed |= ElementFold("XP Bar", () => config.ReskinXpBar.Enabled, v => config.ReskinXpBar.Enabled = v, () => DrawXpBar(config.ReskinXpBar));
         changed |= ElementFold("Duty List", () => config.ReskinDutyList.Enabled, v => config.ReskinDutyList.Enabled = v, () => DrawDutyList(config.ReskinDutyList));
         return changed;
     }
@@ -69,6 +71,71 @@ public partial class MainWindow
         Tip("Only FATEs where you hand in items have one: how many you handed in. For all others the game only gets the percentage.");
         changed |= SliderInt("Text size on the bar", () => look.BarTextSize, v => look.BarTextSize = Math.Clamp(v, 6, 24), 6, 18, scale);
         return changed;
+    }
+
+    // XpBar.cs
+    private bool DrawXpBar(XpBarLook look)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var bar = plugin.XpBar;
+        ImGui.TextDisabled("Instead of the game's bar. Edit HUD does not move it.");
+        // Not settings: off again after a reload.
+        ImGui.Checkbox("Show made-up XP", ref bar.Test);
+        Tip("To set it up at the highest level.");
+        ImGui.SameLine();
+        ImGui.Checkbox("Unlock position", ref bar.Unlocked);
+        Tip("Drag it with the mouse, with made-up XP. Off again when this window closes.");
+        ImGui.SameLine();
+        var changed = false;
+        if (ImGui.Button("Copy the place from Edit HUD"))
+        {
+            look.PlaceFilled = false;
+            changed = true;
+        }
+        Tip("Takes over the place and width of the game's bar once.");
+        changed |= Checkbox("Hide at max level", () => look.HideAtMaxLevel, v => look.HideAtMaxLevel = v);
+        ImGui.Spacing();
+        changed |= Dropdown("Anchor", UnitTextPlaceNames, () => look.Anchor, look.SetAnchor, scale);
+        Tip("This corner or side stays where it is when the size changes. Choosing another one does not move the bar.");
+        changed |= PixelSlider("X", () => look.X, v => look.X = v, -2000, 2000, scale);
+        changed |= PixelSlider("Y", () => look.Y, v => look.Y = v, -1200, 1200, scale);
+        Tip("The bar's anchor, from the middle of the screen, in pixels.");
+        changed |= PixelSlider("Width (pixels)", () => look.Width, v => look.Width = Math.Clamp(v, 20, XpBarLook.MostWide), 50, 2600, scale);
+        changed |= PixelSlider("Height (pixels)", () => look.Height, v => look.Height = Math.Clamp(v, 4, XpBarLook.MostHigh), 4, 60, scale);
+        changed |= SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 10), 0, 4, scale);
+        changed |= SliderInt("Shading (%)", () => look.ShadePercent, v => look.ShadePercent = Math.Clamp(v, 0, 100), 0, 100, scale);
+        changed |= Color("XP", () => look.FillColor, v => look.FillColor = v);
+        ImGui.SameLine();
+        changed |= Color("Rested XP", () => look.RestedColor, v => look.RestedColor = v);
+        ImGui.SameLine();
+        changed |= Color("At max level", () => look.MaxColor, v => look.MaxColor = v);
+        changed |= Color("Background", () => look.BackColor, v => look.BackColor = v);
+        ImGui.SameLine();
+        changed |= Color("Border color", () => look.BorderColor, v => look.BorderColor = v);
+        ImGui.Spacing();
+        changed |= Checkbox("Job and level", () => look.ShowJob, v => look.ShowJob = v);
+        changed |= Checkbox("Percentage", () => look.ShowPercent, v => look.ShowPercent = v);
+        using (ImRaii.Disabled(!look.ShowPercent))
+        {
+            ImGui.SameLine();
+            changed |= SliderInt("Decimals", () => look.Decimals, v => look.Decimals = Math.Clamp(v, 0, 2), 0, 2, scale);
+        }
+        changed |= Checkbox("Amount", () => look.ShowAmount, v => look.ShowAmount = v);
+        using (ImRaii.Disabled(!look.ShowAmount))
+        {
+            ImGui.SameLine();
+            changed |= Dropdown("Separator", SeparatorNames, () => look.Separator, v => look.Separator = v, scale);
+        }
+        changed |= Checkbox("Rested XP in percent", () => look.ShowRested, v => look.ShowRested = v);
+        changed |= Checkbox("EXP chain", () => look.ShowChain, v => look.ShowChain = v);
+        Tip("What the game writes on its own bar while a chain runs, in the middle.");
+        changed |= Checkbox("Signs", () => look.ShowSigns, v => look.ShowSigns = v);
+        Tip("The moon in places where you rest, and the swords, right of the bar whenever the game shows its own.");
+        ImGui.SameLine();
+        changed |= Color("Sign color", () => look.SignColor, v => look.SignColor = v);
+        changed |= SliderInt("Text up or down", () => look.TextY, v => look.TextY = v, -60, 60, scale);
+        Tip("To put the text above or below a thin bar.");
+        return changed | DrawTextLook(look.Text);
     }
 
     // Instead of Edit HUD's place. unlocked: not a setting. source: who else could move it.

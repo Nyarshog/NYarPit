@@ -205,6 +205,7 @@ public class Configuration : IPluginConfiguration
     public SlotSkinChoice ReskinCrossHotbars { get; set; } = new();
     public SlotSkinChoice ReskinQolBar { get; set; } = new(); // the buttons of the plugin QoL Bar (QolBarSkin)
     public LimitBreakLook ReskinLimitBreak { get; set; } = new();
+    public XpBarLook ReskinXpBar { get; set; } = new();
     public MinimapLook ReskinMinimap { get; set; } = new();
     public CurrencyLook ReskinCurrency { get; set; } = new();
     public BagLook ReskinBags { get; set; } = new();

@@ -21,6 +21,7 @@ public sealed class TrackerMover(Plugin plugin)
         DrawAuras();
         DrawTrackers();
         DrawLimitBreak();
+        DrawXpBar();
         DrawMinimap();
         DrawCurrency();
         DrawMeter();
@@ -100,6 +101,15 @@ public sealed class TrackerMover(Plugin plugin)
         var size = look.Pixels(look.DrawnScale());
         size = new Vector2(MathF.Round(size.X), MathF.Round(size.Y));
         Handle("minimap", "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + new Vector2(look.X, look.Y) + look.ToMiddle(), size, FrameColor, (x, y) => { look.X += x; look.Y += y; });
+    }
+
+    private void DrawXpBar()
+    {
+        if (!plugin.XpBar.Unlocked || !plugin.XpBar.IsShown)
+            return;
+        var look = plugin.Configuration.ReskinXpBar;
+        var size = look.Size();
+        Handle("xpBar", "", ImGui.GetMainViewport().Pos + Trackers.ScreenMiddle + look.Corner() + size / 2f, size, FrameColor, (x, y) => { look.X += x; look.Y += y; look.PlaceFilled = true; });
     }
 
     private void DrawLimitBreak()
