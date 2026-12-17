@@ -232,6 +232,7 @@ public class Configuration : IPluginConfiguration
     public bool MiscMouseoverCast { get; set; } = false;
     public BossCastLook MiscBossCasts { get; set; } = new(); // BossCastbars
     public PitButtonLook MiscMinimapButton { get; set; } = new(); // PitButton
+    public bool MiscSystemMenuLine { get; set; } = true; // SystemMenuLine
     public bool MiscHideInventoryGrid { get; set; } = false; // GameFramesHider
     public bool MiscHideJobGauges { get; set; } = false;
 

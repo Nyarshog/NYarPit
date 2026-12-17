@@ -42,6 +42,13 @@ public partial class MainWindow
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.Spacing();
+        if (Checkbox("N'yar'pit Settings in the System menu", () => config.MiscSystemMenuLine, v => config.MiscSystemMenuLine = v))
+            config.Save();
+        Tip("A line in the game's own System menu that opens this window, below those of Dalamud.");
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
         if (ElementFold("Hide UI Elements", null, null, DrawHideElements))
             config.Save();
 

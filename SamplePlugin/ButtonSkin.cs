@@ -94,7 +94,11 @@ public sealed unsafe class ButtonSkin : IDisposable
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
     // Node: the piece ours goes in front of. Part: the component it is in. Others: pieces that go with it, like the
     // check box's check.
-    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0);
+    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default);
+
+    // The sign of an item level, shown again right in front of our text: where it is in its file. Such a text also loses its zeros
+    // in front ("0790").
+    private readonly record struct LevelSign(string File, int U, int V, int Side);
 
     private sealed class Entry
     {
@@ -189,6 +193,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         Collect(&addon->UldManager, (nint)addon, look, false, 0);
         if (addon->NameString == "ContentsFinder")
             AdjustDutyFinder(addon);
+        else if (addon->NameString == "Character")
+            AddLevelSign(71, ImageIn(&addon->UldManager, 70, 24), new LevelSign("ui/uld/Character.tex", 176, 136, 24), addon);
         state.Replaced.Clear();
         foreach (var entry in state.Entries.Values)
             entry.Used = false;
@@ -230,32 +236,40 @@ public sealed unsafe class ButtonSkin : IDisposable
     private void AdjustDutyFinder(AtkUnitBase* addon)
     {
         var role = (nint)NodeLab.FindNode(&addon->UldManager, 24);
-        var level = (nint)NodeLab.FindNode(&addon->UldManager, 3);
-        var person = ImageIn(&addon->UldManager, 2, 14);
+        AddLevelSign(3, ImageIn(&addon->UldManager, 2, 14), new LevelSign("ui/uld/ContentsFinder.tex", 217, 97, 14), addon);
         for (var i = 0; i < found.Count; i++)
         {
             if (found[i].Kind != Kind.Text || found[i].Node == 0)
                 continue;
             if (found[i].Node == role)
                 found[i] = found[i] with { ToLeft = 40 };
-            else if (found[i].Node == level && person != null && person->IsVisible() && PartOf(person) is { U: 217, V: 97 })
-                found[i] = found[i] with { Other = (nint)person };
         }
     }
 
+    // image: the game's sign, only if it shows the picture we know.
+    private void AddLevelSign(uint text, AtkResNode* image, LevelSign sign, AtkUnitBase* addon)
+    {
+        if (image == null || !image->IsVisible() || PartOf(image) is var shown && (shown.U != sign.U || shown.V != sign.V))
+            return;
+        var node = (nint)NodeLab.FindNode(&addon->UldManager, text);
+        for (var i = 0; i < found.Count; i++)
+            if (found[i].Kind == Kind.Text && found[i].Node == node && node != 0)
+                found[i] = found[i] with { Other = (nint)image, Sign = sign };
+    }
+
     // The game's own picture again, right in front of our text. textWidth: as drawn.
-    private static void UpdatePerson(Entry entry, AtkResNode* person, Vector2 position, Vector2 box, float textWidth)
+    private static void UpdateLevelSign(Entry entry, AtkResNode* image, LevelSign sign, Vector2 position, Vector2 box, float textWidth)
     {
         if (entry.Sign == null)
         {
-            entry.Sign = new OwnPiece { IsVisible = false, WrapMode = WrapMode.Stretch, Size = new Vector2(14f) };
-            entry.Sign.TexturePath = "ui/uld/ContentsFinder.tex";
-            entry.Sign.TextureCoordinates = new Vector2(217f, 97f);
-            entry.Sign.TextureSize = new Vector2(14f);
+            entry.Sign = new OwnPiece { IsVisible = false, WrapMode = WrapMode.Stretch, Size = new Vector2(sign.Side) };
+            entry.Sign.TexturePath = sign.File;
+            entry.Sign.TextureCoordinates = new Vector2(sign.U, sign.V);
+            entry.Sign.TextureSize = new Vector2(sign.Side);
             Attach(entry.Sign, (AtkResNode*)entry.Text!.Node);
         }
-        entry.Sign.Position = new Vector2(MathF.Round(position.X + box.X - textWidth - 17f), person->Y);
-        HotbarReskin.CopyColors(person, entry.Sign);
+        entry.Sign.Position = new Vector2(MathF.Round(position.X + box.X - textWidth - sign.Side - (sign.Side > 20 ? 0f : 3f)), image->Y); // the larger one has room around it in its picture
+        HotbarReskin.CopyColors(image, entry.Sign);
         entry.Sign.IsVisible = true;
     }
 
@@ -809,6 +823,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         var outline = outlined ? new Vector4(text->EdgeColor.R, text->EdgeColor.G, text->EdgeColor.B, text->EdgeColor.A) / 255f : Vector4.Zero;
         var color = entry.WordColor ?? SkinBoxes.ColorOf(text);
         var shown = entry.Cut is { } cut && cut.Words == entry.Words && cut.Most == box.X ? cut.Shown : entry.Words;
+        if (item.Sign.Side > 0 && shown.TrimStart('0') is { Length: > 0 } level)
+            shown = level;
         var width = texts.Update(entry.Text, position, box, 1f, alignment, shown, size, look.Font, look.Bold, color, outline);
         // Still waiting for its turn to be drawn, or not in our font.
         if (width <= 0f || entry.Text.Picture is not { Gone: false, IsVisible: true } picture)
@@ -828,7 +844,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         }
         HotbarReskin.CopyColors(node, picture);
         if (item.Other != 0)
-            UpdatePerson(entry, (AtkResNode*)item.Other, position, box, width);
+            UpdateLevelSign(entry, (AtkResNode*)item.Other, item.Sign, position, box, width);
         return true;
     }
 

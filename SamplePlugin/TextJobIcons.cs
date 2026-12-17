@@ -217,6 +217,8 @@ public sealed unsafe class TextJobIcons : IDisposable
 
     private bool HasJob(ReadOnlySpan<byte> text) => JobAt(text, 0) != 0 || JobAt(text, 1) != 0;
 
+    public static ReadOnlySpan<byte> EmptyIcon => [2, 0x12, 2, Empty + 1, 3];
+
     // The text starts with the game's empty icon: one of ours may be there.
     public static bool IsEmptyIcon(ReadOnlySpan<byte> text)
         => text.Length >= IconBytes && text[0] == 2 && text[1] == 0x12 && text[2] == 2 && text[3] == Empty + 1 && text[4] == 3;

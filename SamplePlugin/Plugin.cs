@@ -74,6 +74,7 @@ public sealed class Plugin : IDalamudPlugin
     public XpBar XpBar { get; init; }
     public PitButton PitButton { get; init; }
     public PitAction PitAction { get; init; }
+    public SystemMenuLine SystemMenuLine { get; init; }
     public MinimapSkin MinimapSkin { get; init; }
     public GameFramesHider GameFramesHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
@@ -125,6 +126,7 @@ public sealed class Plugin : IDalamudPlugin
         JobIconWindows = new JobIconWindows(this);
         TextJobIcons = new TextJobIcons(this);
         PitAction = new PitAction(this); // before HotbarReskin, which asks it
+        SystemMenuLine = new SystemMenuLine(this);
         HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
         BagSkin = new BagSkin(this);
         WindowSkin = new WindowSkin(this);
@@ -268,6 +270,7 @@ public sealed class Plugin : IDalamudPlugin
         MouseoverCast.Dispose();
         MeterReader.Dispose();
         RunOnMainThread(() => PitAction.Dispose(), "our hotbar button");
+        RunOnMainThread(() => SystemMenuLine.Dispose(), "our line in the System menu");
 
         RunOnMainThread(() => GameNameplateSettings.Dispose(), "game's nameplate settings");
 
@@ -363,4 +366,5 @@ public sealed class Plugin : IDalamudPlugin
     
     public void ToggleConfigUi() => ConfigWindow.Toggle();
     public void ToggleMainUi() => MainWindow.Toggle();
+    public void OpenMainUi() => MainWindow.IsOpen = true;
 }

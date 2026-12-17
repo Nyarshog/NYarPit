@@ -151,6 +151,42 @@ public static class PluginIcon
         g.FillEllipse(Brushes.Black, x - slit / 2f, y - high * 0.85f, slit, high * 1.7f);
     }
 
+    // Only the eye, as large as fits, on nothing. 4 bytes per pixel: red, green, blue, alpha.
+    public static byte[] DrawEyeAlone(int width, int height, Vector4 color)
+    {
+        const int finer = 4;
+        using var picture = new Bitmap(width * finer, height * finer, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(picture))
+        {
+            g.Clear(Color.Black);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            float x = width * finer / 2f, y = height * finer / 2f;
+            float wide = x - finer * 0.5f, high = Math.Min(y - finer * 0.5f, wide * 0.6f); // the lids come to about high at the middle
+            using var lids = new GraphicsPath();
+            lids.AddBezier(x - wide, y, x - wide * 0.45f, y - high * 1.35f, x + wide * 0.45f, y - high * 1.35f, x + wide, y);
+            lids.AddBezier(x + wide, y, x + wide * 0.45f, y + high * 1.35f, x - wide * 0.45f, y + high * 1.35f, x - wide, y);
+            lids.CloseFigure();
+            g.FillPath(Brushes.White, lids);
+            var slit = wide * 0.34f;
+            g.FillEllipse(Brushes.Black, x - slit / 2f, y - high * 0.85f, slit, high * 1.7f);
+        }
+        var pixels = new byte[width * height * 4];
+        for (var row = 0; row < height; row++)
+        {
+            for (var column = 0; column < width; column++)
+            {
+                var light = 0;
+                for (var i = 0; i < finer * finer; i++)
+                    light += picture.GetPixel(column * finer + i % finer, row * finer + i / finer).R;
+                var at = (row * width + column) * 4;
+                (pixels[at], pixels[at + 1], pixels[at + 2]) = ((byte)(color.X * 255f), (byte)(color.Y * 255f), (byte)(color.Z * 255f));
+                pixels[at + 3] = (byte)(color.W * light / (finer * finer));
+            }
+        }
+        return pixels;
+    }
+
     private static void DrawTentacle(Graphics g, Tentacle t, bool small)
     {
         const int steps = 400;
@@ -172,9 +208,6 @@ public static class PluginIcon
             Dot(g, Brushes.Black, p, width + (small ? 11f : 5f));
         foreach (var (p, _, width) in points)
             Dot(g, Brushes.White, p, width + (small ? 2.5f : 0f));
-        if (small)
-            return;
-
     }
 
     private static void Dot(Graphics g, Brush brush, Vector2 middle, float size)

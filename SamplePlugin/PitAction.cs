@@ -10,8 +10,8 @@ using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 
 namespace SamplePlugin;
 
-// Our own button on a hotbar: an action that does not exist in the game, with a number of its own. Pressing it opens or closes
-// the plugin's window. It is put on a hotbar by dragging our button from the minimap (PitButton).
+// Our own button on a hotbar: an action that does not exist in the game, with a number of its own. Pressing it does nothing for
+// now (owner, 2026-12-17: kept for something later, see Use). It is put on a hotbar by dragging our button from the minimap (PitButton).
 //
 // Five hooks, on while the Misc. module is on. Each only answers for our own number, everything else goes to the game unchanged:
 // the action's data, its description, its name, "can this button be used", and using an action. Using ours never reaches the game,
@@ -37,7 +37,7 @@ public sealed unsafe class PitAction : IDisposable
     private readonly Hook<RaptureHotbarModule.HotbarSlot.Delegates.IsSlotUsable>? usable;
     private readonly Hook<ActionManager.Delegates.UseAction>? use;
     private readonly byte* rowData, nameData, descriptionData;
-    private bool on, pressed, logged;
+    private bool on, logged;
     private long nextScan;
 
     public bool Failed { get; private set; }
@@ -102,7 +102,7 @@ public sealed unsafe class PitAction : IDisposable
     {
         if (type != ActionType.Action || id != Id)
             return use!.Original(manager, type, id, target, extra, mode, combo, area);
-        pressed = true; // not here: the game is still busy with the button
+        // Pressed, by mouse or key. Nothing yet. Whatever comes here later must wait for OnUpdate: the game is still busy now.
         return true;
     }
 
@@ -113,9 +113,6 @@ public sealed unsafe class PitAction : IDisposable
             var wanted = !Failed && plugin.Configuration.MiscEnabled;
             if (on != wanted)
                 Switch(wanted);
-            if (pressed)
-                plugin.ToggleMainUi();
-            pressed = false;
             if (on && Environment.TickCount64 >= nextScan)
                 ReadSlots();
         }
