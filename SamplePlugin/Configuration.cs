@@ -227,6 +227,9 @@ public class Configuration : IPluginConfiguration
     public bool MeterEnabled { get; set; } = true;
     public MeterLook Meter { get; set; } = new();
 
+    // Only on with default settings that were just put in: ScreenFit does it once and switches it off.
+    public bool FitPlacesToScreen { get; set; } = false;
+
     // Misc. tab: the module switch, and actions on the character under the mouse (MouseoverCast).
     public bool MiscEnabled { get; set; } = true;
     public bool MiscMouseoverCast { get; set; } = false;

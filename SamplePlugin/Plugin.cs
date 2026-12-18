@@ -118,141 +118,178 @@ public sealed class Plugin : IDalamudPlugin
 
     public Plugin()
     {
-        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? Configuration.FirstStart();
-        Configuration.EnsureDefaults();
-        WarmUp.Run(); // first: from here on the game runs our code
-        CopiedLines = new CopiedLines(); // before anything puts pieces in the game's windows
-        SlotSet.Start(); // before everything that looks at hotbars every frame
-        RuleEngine = new RuleEngine(Configuration);
-        HotbarGlow = new HotbarGlow(this);
-        GlowPieces = new GlowPieces();
-        // The game keeps running while this is being made: whatever NativeHighlight uses every frame comes before it.
-        SlotLocator = new SlotLocator();
-        NativeTint = new NativeTint();
-        HotbarLayout = new HotbarLayout(this); // asked by everything inside hotbar buttons, so before it
-        NativeHighlight = new NativeHighlight(this);
-        HotbarInspector = new HotbarInspector(this);
-        HotbarBars = new HotbarBars(this); // after NativeHighlight: glows first each frame
-        JobIcons = new JobIcons(); // before all that show them: HotbarReskin, JobIconWindows, UnitFrames, NameplateBars
-        JobIconWindows = new JobIconWindows(this);
-        TextJobIcons = new TextJobIcons(this);
-        PitAction = new PitAction(this); // before HotbarReskin, which asks it
-        SystemMenuLine = new SystemMenuLine(this);
-        HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
-        BagSkin = new BagSkin(this);
-        WindowSkin = new WindowSkin(this);
-        ChatSkin = new ChatSkin(this);
-        ScenarioWindow = new ScenarioWindow(this); // before MenuSkin and ScenarioSkin, which ask it
-        ScenarioSkin = new ScenarioSkin(this);
-        MenuSkin = new MenuSkin(this); // after ScenarioSkin, which has the meteor
-        ClickMenuSkin = new ClickMenuSkin(this);
-        CharacterSkin = new CharacterSkin(this);
-        MapLimits = new MapLimits(); // before MapWindow and TownSkin, which use it every frame
-        MapSkin = new MapSkin(this);
-        MapWindow = new MapWindow(this);
-        TownSkin = new TownSkin(this);
-        ButtonSkin = new ButtonSkin(this);
-        HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
-        CostHider = new CostHider(this);
-        OverlayWindows = new OverlayWindows();
-        ToDoSkin = new ToDoSkin(this); // in the overlay windows
-        Trackers = new Trackers(this);
-        UnitFrames = new UnitFrames(this);
-        BossCastbars = new BossCastbars(this);
-        LimitBreakBars = new LimitBreakBars(this);
-        CurrencyDisplay = new CurrencyDisplay(this);
-        XpBar = new XpBar(this);
-        MinimapSkin = new MinimapSkin(this);
-        PitButton = new PitButton(this); // asks MinimapSkin for its place
-        UnitAuraRows = new UnitAuraRows(this); // after MinimapSkin, which it asks
-        GameFramesHider = new GameFramesHider(this); // after UnitFrames, UnitAuraRows, LimitBreakBars, CurrencyDisplay and XpBar, which it asks
-        MouseoverCast = new MouseoverCast(this);
-        MeterReader = new MeterReader(this); // before MeterBars, which shows its numbers
-        MeterBars = new MeterBars(this);
-        StatusInfoInspector = new StatusInfoInspector();
-        UiSceneRecorder = new UiSceneRecorder();
-        BagSpeedTest = new BagSpeedTest();
-        SpeedTest = new SpeedTest();
-        UiReloader = new UiReloader(this);
-        QolBarSkin = new QolBarSkin(this); // after UiReloader, which it asks
-        TooltipInspector = new TooltipInspector();
-        TooltipActionId = new TooltipActionId(this);
-        TooltipSkin = new TooltipSkin(this); // after the action ID: it draws the name with it
-        NameplateInspector = new NameplateInspector();
-        NameplateLab = new NameplateLab(this);
-        NameplateBars = new NameplateBars(this);
-        TargetArrowHider = new TargetArrowHider(this);
-        BossCastHider = new BossCastHider(this);
-        GameNameplateSettings = new GameNameplateSettings(this);
-        NodeLab = new NodeLab(this);
-        GlowPieceLab = new GlowPieceLab();
-
         try
         {
-            KamiInit = KamiToolKitLibrary.InitializeAsync(PluginInterface, "N'yar'pit");
-            KamiInit.ContinueWith(t =>
+            Configuration = LoadSettings();
+            Configuration.EnsureDefaults();
+            Framework.Update += FitPlaces;
+            WarmUp.Run(); // first: from here on the game runs our code
+            CopiedLines = new CopiedLines(); // before anything puts pieces in the game's windows
+            SlotSet.Start(); // before everything that looks at hotbars every frame
+            RuleEngine = new RuleEngine(Configuration);
+            HotbarGlow = new HotbarGlow(this);
+            GlowPieces = new GlowPieces();
+            // The game keeps running while this is being made: whatever NativeHighlight uses every frame comes before it.
+            SlotLocator = new SlotLocator();
+            NativeTint = new NativeTint();
+            HotbarLayout = new HotbarLayout(this); // asked by everything inside hotbar buttons, so before it
+            NativeHighlight = new NativeHighlight(this);
+            HotbarInspector = new HotbarInspector(this);
+            HotbarBars = new HotbarBars(this); // after NativeHighlight: glows first each frame
+            JobIcons = new JobIcons(); // before all that show them: HotbarReskin, JobIconWindows, UnitFrames, NameplateBars
+            JobIconWindows = new JobIconWindows(this);
+            TextJobIcons = new TextJobIcons(this);
+            PitAction = new PitAction(this); // before HotbarReskin, which asks it
+            SystemMenuLine = new SystemMenuLine(this);
+            HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
+            BagSkin = new BagSkin(this);
+            WindowSkin = new WindowSkin(this);
+            ChatSkin = new ChatSkin(this);
+            ScenarioWindow = new ScenarioWindow(this); // before MenuSkin and ScenarioSkin, which ask it
+            ScenarioSkin = new ScenarioSkin(this);
+            MenuSkin = new MenuSkin(this); // after ScenarioSkin, which has the meteor
+            ClickMenuSkin = new ClickMenuSkin(this);
+            CharacterSkin = new CharacterSkin(this);
+            MapLimits = new MapLimits(); // before MapWindow and TownSkin, which use it every frame
+            MapSkin = new MapSkin(this);
+            MapWindow = new MapWindow(this);
+            TownSkin = new TownSkin(this);
+            ButtonSkin = new ButtonSkin(this);
+            HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
+            CostHider = new CostHider(this);
+            OverlayWindows = new OverlayWindows();
+            ToDoSkin = new ToDoSkin(this); // in the overlay windows
+            Trackers = new Trackers(this);
+            UnitFrames = new UnitFrames(this);
+            BossCastbars = new BossCastbars(this);
+            LimitBreakBars = new LimitBreakBars(this);
+            CurrencyDisplay = new CurrencyDisplay(this);
+            XpBar = new XpBar(this);
+            MinimapSkin = new MinimapSkin(this);
+            PitButton = new PitButton(this); // asks MinimapSkin for its place
+            UnitAuraRows = new UnitAuraRows(this); // after MinimapSkin, which it asks
+            GameFramesHider = new GameFramesHider(this); // after UnitFrames, UnitAuraRows, LimitBreakBars, CurrencyDisplay and XpBar, which it asks
+            MouseoverCast = new MouseoverCast(this);
+            MeterReader = new MeterReader(this); // before MeterBars, which shows its numbers
+            MeterBars = new MeterBars(this);
+            StatusInfoInspector = new StatusInfoInspector();
+            UiSceneRecorder = new UiSceneRecorder();
+            BagSpeedTest = new BagSpeedTest();
+            SpeedTest = new SpeedTest();
+            UiReloader = new UiReloader(this);
+            QolBarSkin = new QolBarSkin(this); // after UiReloader, which it asks
+            TooltipInspector = new TooltipInspector();
+            TooltipActionId = new TooltipActionId(this);
+            TooltipSkin = new TooltipSkin(this); // after the action ID: it draws the name with it
+            NameplateInspector = new NameplateInspector();
+            NameplateLab = new NameplateLab(this);
+            NameplateBars = new NameplateBars(this);
+            TargetArrowHider = new TargetArrowHider(this);
+            BossCastHider = new BossCastHider(this);
+            GameNameplateSettings = new GameNameplateSettings(this);
+            NodeLab = new NodeLab(this);
+            GlowPieceLab = new GlowPieceLab();
+
+            try
             {
-                if (t.IsCompletedSuccessfully)
-                    Log.Information("KamiToolKit ready.");
-                else
-                    Log.Error(t.Exception, "KamiToolKit failed to start. Own glow pieces are disabled.");
+                KamiInit = KamiToolKitLibrary.InitializeAsync(PluginInterface, "N'yar'pit");
+                KamiInit.ContinueWith(t =>
+                {
+                    if (t.IsCompletedSuccessfully)
+                        Log.Information("KamiToolKit ready.");
+                    else
+                        Log.Error(t.Exception, "KamiToolKit failed to start. Own glow pieces are disabled.");
+                });
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "KamiToolKit failed to start. Own glow pieces are disabled.");
+            }
+            PluginInterface.UiBuilder.Draw += HotbarGlow.Draw;
+
+            // You might normally want to embed resources and load them from the manifest stream
+            var goatImagePath = Path.Combine(PluginInterface.AssemblyLocation.Directory?.FullName!, "goat.png");
+
+            ConfigWindow = new ConfigWindow(this);
+            MainWindow = new MainWindow(this, goatImagePath);
+            TrackerMover = new TrackerMover(this);
+
+            WindowSystem.AddWindow(ConfigWindow);
+            WindowSystem.AddWindow(MainWindow);
+
+            CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
+            {
+                HelpMessage = "Open the N'yar'pit window. /nyp speed: measure how fast the plugin is."
             });
+            CommandManager.AddHandler(ReloadCommandName, new CommandInfo((_, _) => UiReloader.Start())
+            {
+                HelpMessage = "Reload the game's UI, and the plugins picked in the Misc. tab."
+            });
+
+            // Tell the UI system that we want our windows to be drawn through the window system
+            PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
+            PluginInterface.UiBuilder.Draw += TrackerMover.Draw;
+
+            // This adds a button to the plugin installer entry of this plugin which allows
+            // toggling the display status of the configuration ui
+            PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
+
+            // Adds another button doing the same but for the main ui of the plugin
+            PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
+
+            // Add a simple message to the log with level set to information
+            // Use /xllog to open the log window in-game
+            // Example Output: 00:57:54.959 | INF | [SamplePlugin] ===A cool log message from Sample Plugin===
+            Log.Information($"===A cool log message from {PluginInterface.Manifest.Name}===");
+
+            // A line in the game chat (system messages) so the owner sees the plugin is loaded.
+            try
+            {
+                ChatGui.Print(new Dalamud.Game.Text.XivChatEntry
+                {
+                    Type = Dalamud.Game.Text.XivChatType.SystemMessage,
+                    Message = $"N'yar'pit loaded (v{PluginInterface.Manifest.AssemblyVersion}). Open it with /nyp.",
+                });
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Could not print the loaded message in chat.");
+            }
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "KamiToolKit failed to start. Own glow pieces are disabled.");
-        }
-        PluginInterface.UiBuilder.Draw += HotbarGlow.Draw;
-
-        // You might normally want to embed resources and load them from the manifest stream
-        var goatImagePath = Path.Combine(PluginInterface.AssemblyLocation.Directory?.FullName!, "goat.png");
-
-        ConfigWindow = new ConfigWindow(this);
-        MainWindow = new MainWindow(this, goatImagePath);
-        TrackerMover = new TrackerMover(this);
-
-        WindowSystem.AddWindow(ConfigWindow);
-        WindowSystem.AddWindow(MainWindow);
-
-        CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
-        {
-            HelpMessage = "Open the N'yar'pit window. /nyp speed: measure how fast the plugin is."
-        });
-        CommandManager.AddHandler(ReloadCommandName, new CommandInfo((_, _) => UiReloader.Start())
-        {
-            HelpMessage = "Reload the game's UI, and the plugins picked in the Misc. tab."
-        });
-
-        // Tell the UI system that we want our windows to be drawn through the window system
-        PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
-        PluginInterface.UiBuilder.Draw += TrackerMover.Draw;
-
-        // This adds a button to the plugin installer entry of this plugin which allows
-        // toggling the display status of the configuration ui
-        PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
-
-        // Adds another button doing the same but for the main ui of the plugin
-        PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
-
-        // Add a simple message to the log with level set to information
-        // Use /xllog to open the log window in-game
-        // Example Output: 00:57:54.959 | INF | [SamplePlugin] ===A cool log message from Sample Plugin===
-        Log.Information($"===A cool log message from {PluginInterface.Manifest.Name}===");
-
-        // A line in the game chat (system messages) so the owner sees the plugin is loaded.
-        try
-        {
-            ChatGui.Print(new Dalamud.Game.Text.XivChatEntry
-            {
-                Type = Dalamud.Game.Text.XivChatType.SystemMessage,
-                Message = $"N'yar'pit loaded (v{PluginInterface.Manifest.AssemblyVersion}). Open it with /nyp.",
-            });
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "Could not print the loaded message in chat.");
+            // Dalamud does not call Dispose then: without this, what did start would stay behind in the game.
+            Log.Error(ex, "N'yar'pit could not start. Everything that did start is taken away again.");
+            StopAll();
+            throw;
         }
     }
+
+    // Settings that cannot be read are kept beside the new ones: the next Save would write over them.
+    private static Configuration LoadSettings()
+    {
+        var file = PluginInterface.ConfigFile;
+        try
+        {
+            if (PluginInterface.GetPluginConfig() is Configuration saved)
+                return saved;
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "The settings could not be read.");
+        }
+        if (file.Exists)
+        {
+            var copy = $"{file.FullName}.unreadable-{DateTime.Now:yyyyMMdd-HHmmss}";
+            File.Copy(file.FullName, copy); // fails: do not start, rather than lose them
+            Log.Error($"Starting with the default settings. The old ones are in {copy}.");
+        }
+        var fresh = Configuration.FirstStart();
+        fresh.FitPlacesToScreen = true;
+        return fresh;
+    }
+
+    private void FitPlaces(IFramework framework) => ScreenFit.Run(Configuration);
 
     // Not on the main thread (CanUnloadAsync in the csproj), so that it can wait for things that take the game a few frames.
     // Everything else runs on the main thread in one go.
@@ -272,101 +309,128 @@ public sealed class Plugin : IDalamudPlugin
         {
             Log.Error(ex, "Failed while closing our own window.");
         }
-        if (!Framework.RunOnFrameworkThread(DisposeAll).Wait(TimeSpan.FromSeconds(15)))
-            Log.Error("Timed out while unloading.");
+        StopAll();
     }
 
+    // Waits for KamiToolKit when it is still starting: it can only be stopped once it has started.
+    private void StopAll()
+    {
+        try
+        {
+            if (Framework.IsInFrameworkUpdateThread)
+            {
+                DisposeAll();
+                return;
+            }
+            if (KamiInit is { IsCompleted: false } starting)
+                Task.WhenAny(starting, Task.Delay(TimeSpan.FromSeconds(5))).Wait();
+            if (!Framework.RunOnFrameworkThread(DisposeAll).Wait(TimeSpan.FromSeconds(15)))
+                Log.Error("Timed out while unloading.");
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed while unloading.");
+        }
+    }
+
+    // Also after a start that failed halfway: parts can be missing (null). One that fails never keeps the others from stopping.
     private void DisposeAll()
     {
         // First: a UI reload that is running must finish, the player cannot be left without an interface.
         CommandManager.RemoveHandler(ReloadCommandName);
-        UiReloader.Dispose();
-        RunOnMainThread(() => QolBarSkin.Dispose(), "QoL Bar frame");
+        Clean(UiReloader, "UI reload");
+        Clean(QolBarSkin, "QoL Bar frame");
 
         // Unregister all actions to not leak anything during disposal of plugin
-        NativeHighlight.Dispose();
-        MouseoverCast.Dispose();
-        MeterReader.Dispose();
-        RunOnMainThread(() => PitAction.Dispose(), "our hotbar button");
-        RunOnMainThread(() => SystemMenuLine.Dispose(), "our line in the System menu");
+        Clean(NativeHighlight, "NativeHighlight");
+        Clean(MouseoverCast, "MouseoverCast");
+        Clean(MeterReader, "MeterReader");
+        Clean(PitAction, "our hotbar button");
+        Clean(SystemMenuLine, "our line in the System menu");
 
-        RunOnMainThread(() => GameNameplateSettings.Dispose(), "game's nameplate settings");
+        Clean(GameNameplateSettings, "game's nameplate settings");
 
         // Put the cost numbers back (writes to game memory: main thread, early).
-        RunOnMainThread(() => CostHider.Dispose(), "hidden resource costs");
-        RunOnMainThread(() => HotbarCooldowns.Dispose(), "hotbar cooldowns");
-        RunOnMainThread(() => HotbarReskin.Dispose(), "hotbar reskin");
-        RunOnMainThread(() => BagSkin.Dispose(), "bags");
-        RunOnMainThread(() => WindowSkin.Dispose(), "game windows");
-        RunOnMainThread(() => ChatSkin.Dispose(), "chat");
-        RunOnMainThread(() => ScenarioWindow.Dispose(), "main scenario window");
-        RunOnMainThread(() => MenuSkin.Dispose(), "main menu");
-        RunOnMainThread(() => ScenarioSkin.Dispose(), "main scenario");
-        RunOnMainThread(() => ClickMenuSkin.Dispose(), "click menus");
-        RunOnMainThread(() => CharacterSkin.Dispose(), "Character window");
-        RunOnMainThread(() => MapLimits.Dispose(), "map edges"); // a hook: before the windows
-        RunOnMainThread(() => TownSkin.Dispose(), "Aethernet window");
-        RunOnMainThread(() => MapWindow.Dispose(), "map window");
-        RunOnMainThread(() => MapSkin.Dispose(), "map");
-        RunOnMainThread(() => ButtonSkin.Dispose(), "buttons in windows");
-        RunOnMainThread(() => TooltipSkin.Dispose(), "tooltips");
-        RunOnMainThread(() => ToDoSkin.Dispose(), "duty list");
-        RunOnMainThread(() => JobIconWindows.Dispose(), "job icons in game windows");
-        RunOnMainThread(() => TextJobIcons.Dispose(), "job icons in texts");
-        RunOnMainThread(() => HotbarLayout.Dispose(), "hotbar places");
-        RunOnMainThread(() => MinimapSkin.Dispose(), "minimap");
-        RunOnMainThread(() => TooltipActionId.Dispose(), "tooltip action ID");
-        RunOnMainThread(() => TargetArrowHider.Dispose(), "target arrow");
-        RunOnMainThread(() => BossCastHider.Dispose(), "game's boss castbars");
-        RunOnMainThread(() => GameFramesHider.Dispose(), "game's own unit frames");
-        RunOnMainThread(() => NameplateBars.Dispose(), "nameplate bars");
+        Clean(CostHider, "hidden resource costs");
+        Clean(HotbarCooldowns, "hotbar cooldowns");
+        Clean(HotbarReskin, "hotbar reskin");
+        Clean(BagSkin, "bags");
+        Clean(WindowSkin, "game windows");
+        Clean(ChatSkin, "chat");
+        Clean(ScenarioWindow, "main scenario window");
+        Clean(MenuSkin, "main menu");
+        Clean(ScenarioSkin, "main scenario");
+        Clean(ClickMenuSkin, "click menus");
+        Clean(CharacterSkin, "Character window");
+        Clean(MapLimits, "map edges"); // a hook: before the windows
+        Clean(TownSkin, "Aethernet window");
+        Clean(MapWindow, "map window");
+        Clean(MapSkin, "map");
+        Clean(ButtonSkin, "buttons in windows");
+        Clean(TooltipSkin, "tooltips");
+        Clean(ToDoSkin, "duty list");
+        Clean(JobIconWindows, "job icons in game windows");
+        Clean(TextJobIcons, "job icons in texts");
+        Clean(HotbarLayout, "hotbar places");
+        Clean(MinimapSkin, "minimap");
+        Clean(TooltipActionId, "tooltip action ID");
+        Clean(TargetArrowHider, "target arrow");
+        Clean(BossCastHider, "game's boss castbars");
+        Clean(GameFramesHider, "game's own unit frames");
+        Clean(NameplateBars, "nameplate bars");
 
         // Our own native pieces next: remove them, then shut KamiToolKit down. Both must run on the game's main thread.
-        RunOnMainThread(() =>
-        {
-            PitButton.Dispose();
-            XpBar.Dispose();
-            CurrencyDisplay.Dispose();
-            LimitBreakBars.Dispose();
-            MeterBars.Dispose();
-            UnitAuraRows.Dispose();
-            UnitFrames.Dispose();
-            BossCastbars.Dispose();
-            JobIcons.Dispose();
-            Trackers.Dispose();
-            OverlayWindows.Dispose();
-            HotbarBars.Dispose();
-            GlowPieces.Dispose();
-            GlowPieceLab.Dispose();
-            NameplateLab.Dispose();
-            if (KamiReady)
-                KamiToolKitLibrary.Dispose();
-        }, "own glow pieces");
+        Clean(PitButton, "PitButton");
+        Clean(XpBar, "XpBar");
+        Clean(CurrencyDisplay, "CurrencyDisplay");
+        Clean(LimitBreakBars, "LimitBreakBars");
+        Clean(MeterBars, "MeterBars");
+        Clean(UnitAuraRows, "UnitAuraRows");
+        Clean(UnitFrames, "UnitFrames");
+        Clean(BossCastbars, "BossCastbars");
+        Clean(JobIcons, "JobIcons");
+        Clean(Trackers, "Trackers");
+        Clean(OverlayWindows, "OverlayWindows");
+        Clean(HotbarBars, "HotbarBars");
+        Clean(GlowPieces, "GlowPieces");
+        Clean(GlowPieceLab, "GlowPieceLab");
+        Clean(NameplateLab, "NameplateLab");
+        if (KamiReady)
+            RunOnMainThread(KamiToolKitLibrary.Dispose, "KamiToolKit");
         // The one hook that goes last: removing our pieces above still needs it.
-        RunOnMainThread(() => CopiedLines.Dispose(), "copied lines repair");
+        Clean(CopiedLines, "copied lines repair");
 
-        SlotSet.Stop();
-        TooltipInspector.Dispose();
-        UiSceneRecorder.Dispose();
-        BagSpeedTest.Dispose();
-        SpeedTest.Dispose();
-        NameplateInspector.Dispose();
-        NodeLab.Dispose();
-        NativeTint.Dispose();
+        Framework.Update -= FitPlaces;
+        RunOnMainThread(SlotSet.Stop, "slot lookups");
+        Clean(TooltipInspector, "TooltipInspector");
+        Clean(UiSceneRecorder, "UiSceneRecorder");
+        Clean(BagSpeedTest, "BagSpeedTest");
+        Clean(SpeedTest, "SpeedTest");
+        Clean(NameplateInspector, "NameplateInspector");
+        Clean(NodeLab, "NodeLab");
+        Clean(NativeTint, "NativeTint");
 
         PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
-        PluginInterface.UiBuilder.Draw -= TrackerMover.Draw;
+        if (TrackerMover != null)
+            PluginInterface.UiBuilder.Draw -= TrackerMover.Draw;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
-        PluginInterface.UiBuilder.Draw -= HotbarGlow.Draw;
+        if (HotbarGlow != null)
+            PluginInterface.UiBuilder.Draw -= HotbarGlow.Draw;
 
 
         WindowSystem.RemoveAllWindows();
 
-        ConfigWindow.Dispose();
-        MainWindow.Dispose();
+        Clean(ConfigWindow, "ConfigWindow");
+        Clean(MainWindow, "MainWindow");
 
         CommandManager.RemoveHandler(CommandName);
+    }
+
+    private static void Clean(IDisposable? part, string what)
+    {
+        if (part != null)
+            RunOnMainThread(part.Dispose, what);
     }
 
     private static void RunOnMainThread(Action action, string what)

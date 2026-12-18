@@ -121,6 +121,7 @@ public sealed class Profiles
 
         foreach (var (property, value) in values)
             property.SetValue(config, value);
+        config.FitPlacesToScreen = profile == defaults && hotbars && misc && unitFrames && reskin && meter && auras; // a saved profile has its own places
         config.EnsureDefaults(); // profiles saved by an older version
         config.Save();
     }

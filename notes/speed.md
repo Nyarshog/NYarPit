@@ -34,7 +34,17 @@
 - "attaching to AddonNamePlate is not supported" is a warning of KamiToolKit, one per piece put on a nameplate (2351 in two logs, in bursts, not every frame). Harmless so far.
 - `BufferAllocationException` while making hooks (13:00 to 13:32, gone after a game restart at 13:34): no memory left near the game's program for new hooks. Every hook of ours can fail that way, and KamiToolKit too. Probably from the many reloads in one game session, not proven. Some classes try a second way of making the hook; what still works when one fails is not checked.
 
-## Before a release (nothing done yet)
+## Safety checks (2026-12-18)
+- Hooks: each is made in a try/catch, and without it only its own feature is missing. `NativeHighlight.OnUpdate` now runs without its hook too (our own glow images do not need it).
+- The game's frames are only hidden while ours run (`running`, which needs KamiToolKit): if ours fail, the game's stay.
+- Start: if anything in the `Plugin` constructor fails, `StopAll` takes away what did start and the error goes on to Dalamud (which does not call Dispose then). NOT tested with a real failure.
+- Stop: every part is stopped through `Clean`, so one that fails never keeps the others from putting the game back. Waits for KamiToolKit if it is still starting. `Dispose` of a new part goes there too.
+- Settings that cannot be read are copied to `NYarPit.json.unreadable-<date>` before the defaults are used. NOT tested.
+- The default places are for 2560x1440. On another screen `ScreenFit` fits them once, at a fresh install or when the whole "Default" profile is loaded (`FitPlacesToScreen`): hotbars, minimap, currency, chat, main menu, scenario and duty list start from the game's own places, the rest is moved to stay on the screen. Numbers checked for 1280x720, 1920x1080 and 3840x2160, NOT seen in game; frames can overlap on small screens. Changing the size of the game's window later does nothing.
+- Logging out and in works (owner, same day), no errors in the logs.
+- For the owner to decide: a new user gets everything switched on, as the owner has it.
+
+## Before a release
 - Expressway.ttf may not be distributed. The build now only leaves it out through the csproj: check the release folder.
 - Version is 0.0.0.1, description and punchline are still from the first version (glows only), log line "A cool log message", `goat.png`, README "WIP".
 - `DefaultSettings.json`: look at what a new user gets.

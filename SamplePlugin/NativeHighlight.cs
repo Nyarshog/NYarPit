@@ -28,13 +28,13 @@ public unsafe class NativeHighlight : IDisposable
             hook = Plugin.GameInterop.HookFromAddress<IsActionHighlightedDelegate>(
                 (nint)ActionManager.MemberFunctionPointers.IsActionHighlighted, Detour);
             hook.Enable();
-            Plugin.Framework.Update += OnUpdate;
             Plugin.Log.Information("Native highlight hook enabled.");
         }
         catch (Exception ex)
         {
             Plugin.Log.Error(ex, "Could not enable the native highlight hook. Game highlight mode will not work.");
         }
+        Plugin.Framework.Update += OnUpdate; // also without the hook: our own images do not need it
     }
 
     private byte Detour(ActionManager* manager, ActionType actionType, uint actionId)
