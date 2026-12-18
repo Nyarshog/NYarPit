@@ -35,6 +35,12 @@ public sealed unsafe class JobIconWindows : IDisposable
             new WindowJobIcons(plugin, "SalvageItemSelector", (addon, rows) => FindListRows(addon, rows, 12, 16, 8, 5)),
             // Supply and provisioning missions: one class per line (recorded 2026-12-18: 62008 and on).
             new WindowJobIcons(plugin, "GrandCompanySupplyList", (addon, rows) => FindListRows(addon, rows, 23, 65, 1, 4)),
+            // Recent party members: six values per line, 24x24 (recorded 2026-12-18 for all 50).
+            new WindowJobIcons(plugin, "ContactList", (addon, rows) => FindListRows(addon, rows, 9, 4, 6, 2)),
+            // Not known yet where their numbers are: only looked at, for the log.
+            new WindowJobIcons(plugin, "FriendList", (addon, rows) => ReportNumbers(addon, NumberArrayType.FriendList, 14, 13)),
+            new WindowJobIcons(plugin, "SocialList", (addon, rows) => ReportNumbers(addon, NumberArrayType.SocialList, 14, 13)),
+            new WindowJobIcons(plugin, "PartyMemberList", (addon, rows) => ReportNumbers(addon, NumberArrayType.PartyMemberList, 12, 14)),
             // The class tabs, and your own class. Icon numbers = the windows' own values (recorded 2026-12-17).
             new WindowJobIcons(plugin, "CollectablesShop", (addon, rows) => FindTabs(addon, rows, 3, 11, 3, 0)),
             new WindowJobIcons(plugin, "RecipeNote", (addon, rows) =>
@@ -137,6 +143,44 @@ public sealed unsafe class JobIconWindows : IDisposable
                 icon = (uint)Math.Max(0, addon->AtkValues[place].Int);
             rows.Add(new JobIconRow((nint)part, ImageOf(part, image), 0, icon));
         }
+    }
+
+    private readonly Dictionary<string, (string Last, int Times)> reported = [];
+
+    // Where the class icons of the social lists are in the game's number lists: written to the log a few times per window, only
+    // numbers. To be removed once it is known. Only reads.
+    private void ReportNumbers(AtkUnitBase* addon, NumberArrayType type, uint listId, uint image)
+    {
+        var name = addon->NameString;
+        var before = reported.GetValueOrDefault(name);
+        var stage = AtkStage.Instance();
+        var numbers = stage == null ? null : stage->GetNumberArrayData(type);
+        var list = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, listId));
+        if (before.Times >= 4 || numbers == null || numbers->IntArray == null || list == null)
+            return;
+        var lines = new List<string>();
+        for (var i = 0; i < list->UldManager.NodeListCount && lines.Count < 12; i++)
+        {
+            var node = list->UldManager.NodeList[i];
+            var part = node == null || !node->IsVisible() ? null : NodeLab.ComponentOf(node);
+            if (part == null || part->GetComponentType() != ComponentType.ListItemRenderer)
+                continue;
+            var icon = (AtkResNode*)ImageOf(part, image);
+            lines.Add($"{((AtkComponentListItemRenderer*)part)->ListItemIndex}{(icon != null && icon->IsVisible() ? "+" : "-")}");
+        }
+        var size = numbers->AtkArrayData.Size;
+        var found = new List<string>();
+        for (var i = 0; i < size && found.Count < 24; i++)
+            if (icons.JobOf((uint)Math.Max(0, numbers->IntArray[i])).Set != 0)
+                found.Add($"{i}={numbers->IntArray[i]}");
+        var first = new List<string>();
+        for (var i = 0; i < Math.Min(size, 40); i++)
+            first.Add(numbers->IntArray[i].ToString());
+        var words = $"lines {string.Join(' ', lines)}; class icons {string.Join(' ', found)}; size {size}, starts with {string.Join(' ', first)}";
+        if (lines.Count == 0 || words == before.Last)
+            return;
+        reported[name] = (words, before.Times + 1);
+        Plugin.Log.Information($"JobIconWindows: {name}: {words}");
     }
 
     // The icon part #4 of the tooltip, its picture is #20 (ActionDetail.uld).

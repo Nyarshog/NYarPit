@@ -53,6 +53,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     {
         ["FreeCompanyStatus"] = "FreeCompany", ["FreeCompanyActivity"] = "FreeCompany", ["FreeCompanyAction"] = "FreeCompany",
         ["FreeCompanyRank"] = "FreeCompany", ["FreeCompanyRights"] = "FreeCompany", ["FreeCompanyMember"] = "FreeCompany", ["FreeCompanyTopics"] = "FreeCompany",
+        ["PartyMemberList"] = "Social", ["FriendList"] = "Social", ["SocialList"] = "Social",
         ["CharacterRepute"] = "Character", ["CharacterStatus"] = "Character", ["CharacterProfile"] = "Character", ["CharacterClass"] = "Character",
         // Only the first one was seen; the other names are from the game's program file.
         ["ConfigCharaOpeGeneral"] = "ConfigCharacter", ["ConfigCharaOpeChara"] = "ConfigCharacter", ["ConfigCharaOpeCircle"] = "ConfigCharacter",
@@ -81,6 +82,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         "ItemDetailCompare", "ItemFinder", "InputNumeric", "SelectYesno",
         "FreeCompanyChest", "Bank", "FreeCompanyExchange", "FreeCompanyCreditShop", "GrandCompanyExchange", "GrandCompanySupplyList", "SelectString", "SelectIconString",
         "LookingForGroupDetail",
+        // The social window, with its pages in PageOf, and what opens from there.
+        "Social", "ContactList", "BlackList", "MuteList", "NgWordFilterList", "CrossWorldLinkshell", "CircleFinder",
         MapSkin.Name, TownSkin.Name,
     ];
 
@@ -148,6 +151,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     private static readonly string[] SignsWritten = ["FreeCompanyChest", "Bank", "GrandCompanySupplyList"];
     private bool writeSigns; // the window being updated is one of those
     private bool slotTexts;  // it has items with a number on them
+    private bool deepLines;  // its lines have more backgrounds behind the two highlights than elsewhere
 
     public ButtonSkin(Plugin plugin)
     {
@@ -211,6 +215,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         found.Clear();
         writeSigns = Array.IndexOf(SignsWritten, addon->NameString) >= 0;
         slotTexts = addon->NameString == BagWindows.CompanyChest;
+        deepLines = addon->NameString is "ContactList" or "CircleFinder";
         Collect(&addon->UldManager, (nint)addon, look, false, 0);
         if (addon->NameString == "ContentsFinder")
             AdjustDutyFinder(addon);
@@ -446,8 +451,15 @@ public sealed unsafe class ButtonSkin : IDisposable
             switch (part->GetComponentType())
             {
                 case ComponentType.RadioButton:
+                    // The linkshells in their list: highlights like those of a line, under a heading.
+                    if (Grids(part) is [var picked, var over] && ((AtkResNode*)picked)->Height == 22 && node->Height == 38)
+                    {
+                        foreach (var light in (ReadOnlySpan<nint>)[picked, over])
+                            if (look.Menus && ((AtkResNode*)light)->IsVisible())
+                                found.Add(new Found(Kind.Highlight, light, (nint)part, true));
+                    }
                     // Ours goes in front of the one behind, unless that is in a group of its own, hidden while picked (HUD Layout).
-                    if (look.Tabs && Grids(part) is [var front, var back])
+                    else if (look.Tabs && Grids(part) is [var front, var back])
                         found.Add(((AtkResNode*)front)->ParentNode == ((AtkResNode*)back)->ParentNode
                             ? new Found(Kind.Tab, back, (nint)part, false, front)
                             : new Found(Kind.Tab, front, (nint)part, false, back));
@@ -578,7 +590,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         if ((next != null && next->Type != NodeType.Collision) || NodeLab.FindNode(&part->UldManager, 4) != null)
             return null;
         var picture = ImageIn(part, 2, 28);
-        if (picture != null && (PartOf(picture).Count >= 20 || PartOf(picture) is { Count: 1, U: > 0 })) // one alone: the quest details' button
+        if (picture != null && (PartOf(picture).Count >= 20 || PartOf(picture) is (28 or 56, 0, 28, 3) || PartOf(picture) is { Count: 1, U: > 0 })) // one alone: the quest details' button
             return picture;
         picture = ImageIn(part, 2, 24);
         if (picture != null && IsSmallSign(PartOf(picture)))
@@ -697,6 +709,9 @@ public sealed unsafe class ButtonSkin : IDisposable
             found.Add(new Found(Kind.Button, (nint)back, (nint)part));
         else if (RoundIn(part) is var round && round != null)
             found.Add(new Found(Kind.Round, (nint)round, (nint)part));
+        // The golden globe in title bars: only the plate behind it.
+        else if (second->Type == NodeType.Image && NodeLab.FindNode(&part->UldManager, 4) is var plate && plate != null && plate->Type == NodeType.Image && plate->Width == 64 && plate->Height == 28)
+            found.Add(new Found(Kind.Button, (nint)plate, (nint)part));
         else if (second->Type == NodeType.NineGrid && second->Height is >= 28 and <= 35 && Grids(part) is { Count: 3 or 4 } grids)
             for (var i = 1; i < grids.Count; i++)
                 found.Add(new Found(Kind.Half, grids[i], (nint)part, false, (nint)second)); // #2 = the frame around both
@@ -747,8 +762,10 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (!look.Menus)
             return;
         var grids = Grids(part);
+        if (deepLines) // not the plate around an activity, which is in front of them
+            grids.RemoveAll(g => ((AtkResNode*)g)->Width < part->OwnerNode->AtkResNode.Width);
         for (var i = 0; i < Math.Min(2, grids.Count); i++)
-            if (grids.Count is 2 or 3 && ((AtkResNode*)grids[i])->IsVisible() && ((AtkResNode*)grids[i])->Height >= 16) // lower: a bar (Reputation)
+            if ((grids.Count is 2 or 3 || deepLines) && ((AtkResNode*)grids[i])->IsVisible() && ((AtkResNode*)grids[i])->Height >= 16) // lower: a bar (Reputation)
                 found.Add(new Found(Kind.Highlight, grids[i], (nint)part, true));
     }
 
