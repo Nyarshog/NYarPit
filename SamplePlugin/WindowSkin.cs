@@ -84,6 +84,11 @@ public sealed unsafe class WindowSkin : IDisposable
         public CrossLook? CrossShown;
         // Ours shows now, and: the game's has been hidden by us.
         public bool FrameOn, CrossOn, FrameHidden, CrossHidden;
+        // Just opened: the game's are hidden while ours are on their way, for at most this many frames more.
+        public int Fresh;
+        public bool WantsFrame, WantsCross;
+        public bool HideFrame => FrameOn || (Fresh > 0 && WantsFrame);
+        public bool HideCross => CrossOn || (Fresh > 0 && WantsCross);
 
         public bool AnyGone => Cross is { Gone: true } || Array.Exists(Frame, p => p is { Gone: true });
     }
@@ -100,12 +105,14 @@ public sealed unsafe class WindowSkin : IDisposable
     {
         this.plugin = plugin;
         Plugin.Framework.Update += OnUpdate;
+        Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, OnFirstDraw);
     }
 
     // Must run on the game's main thread, before KamiToolKit shuts down (Plugin.Dispose takes care of that).
     public void Dispose()
     {
         Plugin.Framework.Update -= OnUpdate;
+        Plugin.AddonLifecycle.UnregisterListener(OnFirstDraw);
         Plugin.AddonLifecycle.UnregisterListener(OnWindow);
         Plugin.AddonLifecycle.UnregisterListener(OnClosing);
         RemoveAll(true);
@@ -175,11 +182,11 @@ public sealed unsafe class WindowSkin : IDisposable
             Remove(key);
             entry = null;
         }
-        if (entry == null)
+        // Adding pieces now could crash the game: it keeps its own look.
+        if ((entry == null || !listening.Contains(name)) && (CopiedLines.Unsafe(addon) || newLeft-- <= 0))
+            return;
+        if (entry == null || !listening.Contains(name))
         {
-            // Adding pieces now could crash the game: it keeps its own look.
-            if (CopiedLines.Unsafe(addon) || newLeft-- <= 0)
-                return;
             // Before anything of ours goes in: we must hear about it when the game takes this window apart.
             if (listening.Add(name))
             {
@@ -187,7 +194,8 @@ public sealed unsafe class WindowSkin : IDisposable
                 Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, name, OnWindow);
                 Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, name, OnClosing);
             }
-            entries[key] = entry = new Entry { Name = name, Part = part };
+            if (entry == null)
+                entries[key] = entry = new Entry { Name = name, Part = part };
         }
 
         try
@@ -200,10 +208,13 @@ public sealed unsafe class WindowSkin : IDisposable
             entry.CrossOn = wanted && look.Close && (canAdd || entry.Cross != null) && parts.HasCross && UpdateCross(entry, parts.Cross, under, look);
             if (!entry.CrossOn && entry.Cross is { Gone: false })
                 entry.Cross.IsVisible = false;
+            if (entry.FrameOn || !entry.WantsFrame)
+                entry.Fresh = 0; // ours is there
         }
         catch (Exception ex)
         {
             LogOnce(ex, $"WindowSkin: {name} failed.");
+            entry.Fresh = 0;
             entry.FrameOn = entry.CrossOn = false;
             HideFrame(entry);
             if (entry.Cross is { Gone: false })
@@ -401,6 +412,44 @@ public sealed unsafe class WindowSkin : IDisposable
 
     // ---------- The game's pieces ----------
 
+    // All windows, right before drawing. A window that opens is drawn once before OnUpdate sees it: the game's frame showed for
+    // that one frame (owner, 2026-12-18). Here the game's is only hidden; ours is added in OnUpdate, as always.
+    private void OnFirstDraw(AddonEvent type, AddonArgs args)
+    {
+        using var measured = SpeedTest.Of("WindowSkin.OnFirstDraw");
+        var addon = (AtkUnitBase*)args.Addon.Address;
+        if (addon == null || addon->WindowNode == null || !addon->IsVisible || !addon->IsReady)
+            return;
+        try
+        {
+            if (!entries.TryGetValue((nint)addon, out var entry))
+            {
+                var look = plugin.Configuration.ReskinWindows;
+                if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
+                    return;
+                var parts = Find(addon);
+                if (parts.Grid == null && parts.Cross == null)
+                    return;
+                var name = addon->NameString;
+                if (look.Skip.Contains(name) || CopiedLines.Unsafe(addon))
+                    return;
+                entries[(nint)addon] = entry = new Entry
+                {
+                    Name = name, Part = (nint)addon->WindowNode->Component, Fresh = 10,
+                    WantsFrame = look.Frame && parts.Grid != null, WantsCross = look.Close && parts.HasCross,
+                };
+            }
+            if (entry.Fresh <= 0)
+                return; // OnWindow does the rest
+            entry.Fresh--;
+            HideGamePieces(addon, entry);
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "WindowSkin: hiding the game's frame at opening failed.");
+        }
+    }
+
     // After the game's update (which works out Alpha_2 again) and right before drawing.
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
@@ -422,19 +471,20 @@ public sealed unsafe class WindowSkin : IDisposable
     // Hides or puts back. The pieces are looked up every time, never kept between frames.
     private static void HideGamePieces(AtkUnitBase* addon, Entry entry)
     {
-        if (!entry.FrameOn && !entry.CrossOn && !entry.FrameHidden && !entry.CrossHidden)
+        var (frame, cross) = (entry.HideFrame, entry.HideCross);
+        if (!frame && !cross && !entry.FrameHidden && !entry.CrossHidden)
             return;
         var parts = Find(addon);
         if (parts.Grid != null)
         {
-            HideOrRestore(parts.Grid, entry.FrameOn, entry.FrameHidden);
-            HideOrRestore(parts.ActiveGrid, entry.FrameOn, entry.FrameHidden);
-            HideOrRestore(parts.Gradation, entry.FrameOn, entry.FrameHidden);
-            HideOrRestore(parts.TitleLine, entry.FrameOn, entry.FrameHidden);
+            HideOrRestore(parts.Grid, frame, entry.FrameHidden);
+            HideOrRestore(parts.ActiveGrid, frame, entry.FrameHidden);
+            HideOrRestore(parts.Gradation, frame, entry.FrameHidden);
+            HideOrRestore(parts.TitleLine, frame, entry.FrameHidden);
         }
-        HideOrRestore(parts.Cross, entry.CrossOn, entry.CrossHidden);
-        entry.FrameHidden = entry.FrameOn;
-        entry.CrossHidden = entry.CrossOn;
+        HideOrRestore(parts.Cross, cross, entry.CrossHidden);
+        entry.FrameHidden = frame;
+        entry.CrossHidden = cross;
     }
 
     private static void HideOrRestore(AtkResNode* node, bool hide, bool hidden)
@@ -477,6 +527,7 @@ public sealed unsafe class WindowSkin : IDisposable
                     if (addon == null || addon->WindowNode == null || !entries.TryGetValue((nint)addon, out var entry) || entry.Part != (nint)addon->WindowNode->Component)
                         continue;
                     entry.FrameOn = entry.CrossOn = false;
+                    entry.Fresh = 0;
                     HideGamePieces(addon, entry);
                     if (unloading || !CopiedLines.Unsafe(addon))
                         continue;

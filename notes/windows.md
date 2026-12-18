@@ -8,6 +8,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - In game, piece #1 of a component's `.uld` list (its container) is the component node itself, so it is NOT in the `NodeList` (first version asked for it: no window matched, only the X worked). A window with the game's X but another frame writes its real pieces to the log once ("WindowSkin pieces of ...").
 - The visible part of the game's frame inside its picture: 6 units from the left, right and top, 14 from the bottom (measured on the picture).
 - All windows are found in `AllLoadedUnitsList` each frame, visible ones only. Listeners are added per window name the first time one is seen. Writes ONLY `Alpha_2` of the replaced pieces. ASSUMED: the golden frame is visible only on the window in use.
+- A window that opens is drawn once before `OnUpdate` sees it, so the game's frame showed for one frame (owner, 2026-12-18). `WindowSkin.OnFirstDraw` (PreDraw of all windows) hides the game's frame and X from that first drawing on, for at most 10 frames until ours is there. NOT yet verified in game. The buttons and texts inside (`ButtonSkin`) still show the game's for that one frame.
 - `Skip` = windows that keep the game's look (ticked in the tab). The X settings were copied once from the bags (`MakeWindows`, flag `ReskinWindowsMade`).
 
 ## 2026-12-17 (NOT yet verified in game)
