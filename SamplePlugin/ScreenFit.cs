@@ -54,6 +54,8 @@ public static unsafe class ScreenFit
             var frame = config.UnitFrameOf(kind);
             (frame.X, frame.Y) = (Keep(frame.X, width, SideX), Keep(frame.Y, height, SideY));
         }
+        var alliance = config.UnitFrameAlliance;
+        (alliance.SecondX, alliance.SecondY) = (Keep(alliance.SecondX ?? 0, width, SideX), Keep(alliance.SecondY ?? 0, height, SideY));
         var cast = config.UnitFramePlayer.CastbarFree;
         (cast.X, cast.Y) = (Keep(cast.X, width, SideX), Keep(cast.Y, height, SideY));
         cast = config.MiscBossCasts.Castbar;

@@ -55,8 +55,8 @@ public class SlotSkinChoice
 //
 // - The slot: one own piece BEHIND the icon, the same on empty and busy slots: a dark background with a border just outside
 //   the icon. Drawn for the exact size on screen and placed on whole pixels, so the border is always sharp.
-// - The brackets (hovering or pressing) and the glow (the game's marching ants): pictures from the owner's own mod
-//   "CornerHotbarFrame" (HotbarSkin.png, inside the DLL). They copy what the game's piece does: alpha, picture, colors.
+// - The brackets (hovering or pressing) and the glow (the game's marching ants): drawn by
+//   HotbarPicture. They copy what the game's piece does: alpha, picture, colors.
 // - The small marks in the bottom left (out of range crosses, the round sign) are part of the game's frame picture: cut out
 //   of the game's own file and shown on their own.
 // - Zoom: our own copy of the icon, without its outer edge (some icons have rounded corners), dimmed like the game's.
@@ -79,8 +79,8 @@ public sealed unsafe class HotbarReskin : IDisposable
     // The 40x40 icon, counted from the slot picture's corner (ui/uld/ActionBar.uld).
     private const float IconX = 2f, IconY = 3f, IconSide = 40f;
 
-    // HotbarSkin.png, in its own pixels (2 per unit): the ants (pictures 6 to 13 of the game's sheet) and the brackets (16).
-    private const int AntsSide = 96, BracketsSide = 144, BracketsLeft = 288;
+    // HotbarPicture: the ants (pictures 6 to 13 of the game's sheet) and the brackets (16).
+    private const int AntsSide = HotbarPicture.AntsSide, BracketsSide = HotbarPicture.BracketsSide, BracketsLeft = HotbarPicture.BracketsLeft;
 
     private const int MarkSide = 40; // pixels of the game's file (2 per unit): the bottom left of a frame picture
 
@@ -823,26 +823,7 @@ public sealed unsafe class HotbarReskin : IDisposable
     {
         if (skin != null)
             return skin;
-        var (pixels, w, h) = ReadSkin();
-        return skin = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Bgra32(w, h), pixels, "N'yar'pit hotbar skin");
-    }
-
-    public static (byte[] Pixels, int W, int H) ReadSkin()
-    {
-        using var file = typeof(HotbarReskin).Assembly.GetManifestResourceStream("HotbarSkin.png") ?? throw new InvalidOperationException("HotbarSkin.png is missing from the plugin.");
-        using var image = new Bitmap(file);
-        var data = image.LockBits(new Rectangle(0, 0, image.Width, image.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-        try
-        {
-            var pixels = new byte[image.Width * image.Height * 4];
-            for (var y = 0; y < image.Height; y++)
-                Marshal.Copy(data.Scan0 + y * data.Stride, pixels, y * image.Width * 4, image.Width * 4);
-            return (pixels, image.Width, image.Height);
-        }
-        finally
-        {
-            image.UnlockBits(data);
-        }
+        return skin = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Bgra32(HotbarPicture.Width, HotbarPicture.Height), HotbarPicture.Draw(), "N'yar'pit hotbar skin");
     }
 
     private IDalamudTextureWrap Marks()

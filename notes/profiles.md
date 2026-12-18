@@ -21,3 +21,5 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Again later: `/nyp setup` or Profiles > "Run the setup again". Then it starts from what is on. `SetupWanted` is never taken from a profile.
 - The built-in "Default" profile still has every module on.
 - A pasted profile keeps its own places: they are not fitted to another screen size.
+- The starting settings were cleaned for strangers (2026-12-18): no rules, bars, texts or trackers (presets stay), action IDs, mouseover cast, "disable the game's ants", "hide cost" and "hide key" off, no plugins picked for `/nyprl`, player auras start left of the minimap, meter a bit higher. `EnsureDefaults` no longer adds sample rules when the list is empty.
+- Wish for later (owner): a separate way to share hotbar rules and trackers.

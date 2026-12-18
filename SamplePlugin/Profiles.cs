@@ -222,7 +222,7 @@ public sealed class Profiles
     // Settings that only exist to carry over older versions.
     private static bool IsOld(string path, string name)
     {
-        if (name is "Version" or "CompanionsSplit" or "IsConfigWindowMovable" or "SomePropertyToBeSavedAndWithADefault" or "BuiltInAntPresetsAdded" || name.EndsWith("Made", StringComparison.Ordinal))
+        if (name is "Version" or "CompanionsSplit" or "BuiltInAntPresetsAdded" || name.EndsWith("Made", StringComparison.Ordinal))
             return true;
         var isStyle = typeof(Configuration).GetProperty(path == "" ? name : path)?.PropertyType == typeof(NameplateStyle);
         if (path == "")

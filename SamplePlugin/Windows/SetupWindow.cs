@@ -53,7 +53,7 @@ public sealed class SetupWindow : Window
     public static void Prepare(Configuration config)
     {
         SetAll(config, false);
-        config.MiscMouseoverCast = false; // changes how actions are used: only when chosen
+
         ScreenFit.StartAtGamePlaces(config);
         config.SetupWanted = true;
     }

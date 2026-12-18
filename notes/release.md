@@ -1,18 +1,17 @@
-# First release
+# Releases
 
-Checked 2026-12-18 with a trial build (`dotnet build SamplePlugin/NYarPit.csproj -c Release -p:Platform=x64`: the game does not load it; the download is `bin\x64\Release\NYarPit\latest.zip`).
+Own repository (owner, 2026-12-18), not Dalamud's official list: that one allows no damage meters and wants to discuss combat plugins first. People add `https://raw.githubusercontent.com/Nyarshog/NYarPit/master/repo.json` in /xlsettings > Experimental.
 
-## Where (owner has not decided yet, advice: an own repository)
-- Official Dalamud list (dalamud.dev/plugin-publishing): no damage meters, combat plugins must be discussed first, nothing that gives an advantage in PvP. AI use must be disclosed in the owner's own words, and mostly AI-written code is reviewed at their discretion. So not with the Meter, and the glow rules, trackers and mouseover cast are doubtful.
-- Own repository: a `repo.json` on GitHub plus the zip in a GitHub release. People add one link in /xlsettings > Experimental.
+## Making one
+1. `Version` and `Changelog` in `NYarPit.csproj`. The version is 0.69.x.y: the 69 stays forever (owner).
+2. `powershell -ExecutionPolicy Bypass -File release.ps1`: builds Release (the game does not load that one), checks the download and writes `repo.json`.
+3. Commit, but first upload: on GitHub a new release with the tag `v<version>` (as in `repo.json`) and `SamplePlugin\bin\x64\Release\NYarPit\latest.zip`. Push `repo.json` last, or the installer offers a download that is not there yet.
+- Punchline, exactly as the owner wrote it: "This is where I keep all my stuff ! :>".
+- Inspector, Lab, and the "loaded" line in chat only show in a development copy (`IsDev`).
+- `AcceptsFeedback` is off: the feedback button would go to the Dalamud team.
 
-## Still to do
-- Owner: where; version number; texts and pictures; did they make the mod CornerHotbarFrame themselves? `HotbarSkin.png` is cut from it and goes along in the DLL (and is on GitHub since 36a3f67). If not: draw our own. `CornerPieces` has its shape too.
-- Owner: their email address is in every commit, and the GitHub project is public.
-- Roboto Condensed's license text (Apache 2.0) is missing in `Fonts` (Overpass has its own). Expressway is not in the zip and was never committed.
-- `csproj`: version 0.0.0.1, punchline and description only about glows. `goat.png` and the "cool log message" are from the template; the icon is not in the zip, so `repo.json` needs `IconUrl`.
-- `README.md` is only "WIP". `.github/workflows/pr-build.yml` is the template's and has wrong paths.
-- `DefaultSettings.json`: the owner's own glow rules (7, RPR/PLD/MCH), text, bar and trackers (RPR), action IDs in tooltips on, places of unit frames and castbars made for the owner's layout, `MiscReloadPlugins` WayneQoLBar.
-- Inspector and Lab tabs: hide for others.
-- License: AGPL-3.0, the same as KamiToolKit. Good.
-- Not tested: a smaller screen, a controller (cross hotbars), another game language, a really failed start.
+## Still to do for the first one
+- Email: the owner's address is in all commits of a public project. Wanted: GitHub's private address from now on, and the old commits rewritten (with a backup, and `HotbarSkin.png` taken out of the history at the same time). BEFORE the first release: it changes every commit, so also what a tag points to.
+- Owner: look over the description (csproj) and README, screenshots (then `ImageUrls` in the csproj).
+- Test: a fresh install from the link, an update, a 1920x1080 screen, a controller, another game language. The places for a smaller screen were only calculated.
+- License: AGPL-3.0, the same as KamiToolKit. Fonts: Overpass (OFL), Roboto Condensed (Apache 2.0), both texts are in the download. Expressway never.

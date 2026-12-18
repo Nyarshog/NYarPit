@@ -47,7 +47,7 @@ public sealed class Plugin : IDalamudPlugin
     public HotbarInspector HotbarInspector { get; init; }
 
     public readonly WindowSystem WindowSystem = new("SamplePlugin");
-    private ConfigWindow ConfigWindow { get; init; }
+
     internal MainWindow MainWindow { get; init; }
     internal SetupWindow SetupWindow { get; init; }
     private TrackerMover TrackerMover { get; init; }
@@ -208,15 +208,11 @@ public sealed class Plugin : IDalamudPlugin
             }
             PluginInterface.UiBuilder.Draw += HotbarGlow.Draw;
 
-            // You might normally want to embed resources and load them from the manifest stream
-            var goatImagePath = Path.Combine(PluginInterface.AssemblyLocation.Directory?.FullName!, "goat.png");
-
-            ConfigWindow = new ConfigWindow(this);
-            MainWindow = new MainWindow(this, goatImagePath);
+            MainWindow = new MainWindow(this);
             SetupWindow = new SetupWindow(this);
             TrackerMover = new TrackerMover(this);
 
-            WindowSystem.AddWindow(ConfigWindow);
+
             WindowSystem.AddWindow(MainWindow);
             WindowSystem.AddWindow(SetupWindow);
 
@@ -233,26 +229,20 @@ public sealed class Plugin : IDalamudPlugin
             PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
             PluginInterface.UiBuilder.Draw += TrackerMover.Draw;
 
-            // This adds a button to the plugin installer entry of this plugin which allows
-            // toggling the display status of the configuration ui
-            PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
-
-            // Adds another button doing the same but for the main ui of the plugin
+            // The two buttons in the plugin installer: both open our window.
+            PluginInterface.UiBuilder.OpenConfigUi += ToggleMainUi;
             PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
+            Log.Information($"N'yar'pit {PluginInterface.Manifest.AssemblyVersion}{(PluginInterface.IsDev ? ", development copy" : "")}.");
 
-            // Add a simple message to the log with level set to information
-            // Use /xllog to open the log window in-game
-            // Example Output: 00:57:54.959 | INF | [SamplePlugin] ===A cool log message from Sample Plugin===
-            Log.Information($"===A cool log message from {PluginInterface.Manifest.Name}===");
-
-            // A line in the game chat (system messages) so the owner sees the plugin is loaded.
+            // A line in the game chat (system messages) so the owner sees the plugin is loaded. Not for others.
             try
             {
-                ChatGui.Print(new Dalamud.Game.Text.XivChatEntry
-                {
-                    Type = Dalamud.Game.Text.XivChatType.SystemMessage,
-                    Message = $"N'yar'pit loaded (v{PluginInterface.Manifest.AssemblyVersion}). Open it with /nyp.",
-                });
+                if (PluginInterface.IsDev)
+                    ChatGui.Print(new Dalamud.Game.Text.XivChatEntry
+                    {
+                        Type = Dalamud.Game.Text.XivChatType.SystemMessage,
+                        Message = $"N'yar'pit loaded (v{PluginInterface.Manifest.AssemblyVersion}). Open it with /nyp.",
+                    });
             }
             catch (Exception ex)
             {
@@ -417,7 +407,7 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
         if (TrackerMover != null)
             PluginInterface.UiBuilder.Draw -= TrackerMover.Draw;
-        PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
+        PluginInterface.UiBuilder.OpenConfigUi -= ToggleMainUi;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         if (HotbarGlow != null)
             PluginInterface.UiBuilder.Draw -= HotbarGlow.Draw;
@@ -425,7 +415,7 @@ public sealed class Plugin : IDalamudPlugin
 
         WindowSystem.RemoveAllWindows();
 
-        Clean(ConfigWindow, "ConfigWindow");
+
         Clean(MainWindow, "MainWindow");
 
         CommandManager.RemoveHandler(CommandName);
@@ -459,13 +449,20 @@ public sealed class Plugin : IDalamudPlugin
             SpeedTest.Start();
             return;
         }
-        if (Configuration.SetupWanted || args.Trim().Equals("setup", StringComparison.OrdinalIgnoreCase))
+        if (args.Trim().Equals("setup", StringComparison.OrdinalIgnoreCase))
+            SetupWindow.Start();
+        else
+            ToggleMainUi();
+    }
+    
+    // The setup window first, as long as the setup is not finished.
+    public void ToggleMainUi()
+    {
+        if (Configuration.SetupWanted)
             SetupWindow.Start();
         else
             MainWindow.Toggle();
     }
-    
-    public void ToggleConfigUi() => ConfigWindow.Toggle();
-    public void ToggleMainUi() => MainWindow.Toggle();
+
     public void OpenMainUi() => MainWindow.IsOpen = true;
 }

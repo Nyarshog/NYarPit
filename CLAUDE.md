@@ -39,7 +39,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/windows.md` | Window frames, buttons and lists inside windows, tooltips, Character window, map, Aethernet window, sharp edges, window recorder |
 | `notes/reskin-misc.md` | Main menu, main scenario, click menus, duty list, XP bar, chat |
 | `notes/speed.md` | Speed test, speed findings, safety checks |
-| `notes/release.md` | First release: where, what is still to do |
+| `notes/release.md` | Making a release (`release.ps1`, `repo.json`), what is still to do for the first one |
 
 ## Owner's standing wishes
 - Every main tab is a module whose FIRST option switches the whole module on or off; off = greyed out and the game left alone.
@@ -65,5 +65,5 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
 ## Next (owner, 2026-12-18)
-- An optimization session. The map and the Aethernet window are done. Read the topic's notes before making something run less often: the order of events and the waits are often there for a reason.
+- The first release: `notes/release.md`. The optimization session is done.
 - Later, when the owner asks: the nameplates that are still the game's (list in `notes/nameplates.md`).

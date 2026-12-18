@@ -1,16 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
     <PropertyGroup>
-        <Version>0.0.0.1</Version>
+        <!-- The 69 stays forever (owner), only the rest changes. -->
+        <Version>0.69.1.0</Version>
         <!-- Manifest fields (see https://github.com/goatcorp/DalamudPackager/blob/827d88dc/DalamudPackager/DalamudPackager.cs#L420) -->
         <Author>N'yar'shog</Author>
         <Name>N'yar'pit</Name>
-        <Punchline>Custom hotbar glows</Punchline>
-        <Description>
-            Makes your buttons glow when certain conditions are met.
-        </Description>
+        <Punchline>This is where I keep all my stuff ! :&gt;</Punchline>
+        <Description>A flat, dark look for the game's own interface, and a lot of extras on top. Everything is its own module: use one, use all of them, switch off the rest.
+
+- Reskin: hotbars, windows, bags, chat, map, minimap, tooltips and menus
+- Unit frames, buffs and debuffs, nameplates with castbars
+- Glows, bars and countdowns on your hotbar buttons, by your own rules
+- Trackers for cooldowns, buffs and job gauges, anywhere on the screen
+- A damage and healing meter
+
+A short setup helps you choose when you log in for the first time. Later, /nyp opens everything.</Description>
         <RepoUrl>https://github.com/Nyarshog/NYarPit</RepoUrl>
-        <Tags>hotbar;glow;highlight;combat</Tags>
+        <IconUrl>https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/icon.png</IconUrl>
+        <AcceptsFeedback>false</AcceptsFeedback>
+        <Changelog>The first release.</Changelog>
+        <Tags>ui;hotbar;nameplates;unit frames;trackers;meter</Tags>
         <!-- Dispose does not run on the game's main thread: our own window needs a few frames to close (Plugin.Dispose). -->
         <CanUnloadAsync>true</CanUnloadAsync>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -19,10 +29,7 @@
     </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="..\Data\goat.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <Visible>false</Visible>
-    </Content>
+
     <!-- Dalamud shows this one in the plugin list of a dev plugin. The same drawing as PluginIcon.cs. -->
     <Content Include="..\Data\icon.png" Link="images\icon.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -30,7 +37,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Fonts\*.ttf;Fonts\*-OFL.txt" Exclude="Fonts\Expressway.ttf">
+    <Content Include="Fonts\*.ttf;Fonts\*-OFL.txt;Fonts\*-LICENSE.txt" Exclude="Fonts\Expressway.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
@@ -38,7 +45,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="DefaultSettings.json" LogicalName="DefaultSettings.json" />
-    <EmbeddedResource Include="HotbarSkin.png" LogicalName="HotbarSkin.png" />
+
   </ItemGroup>
 
   <ItemGroup>

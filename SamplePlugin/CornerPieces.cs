@@ -20,7 +20,7 @@ public class NameplateCorners
     public int Distance { get; set; } = 0;
 }
 
-// Four corner marks around a nameplate, in the shape of the owner's hotbar mod "CornerHotbarFrame" (picture 16 of
+// Four corner marks around a nameplate, in the shape of our hotbar brackets (picture 16 of
 // icona_frame: white, a thin black line around it, ends cut off at 45 degrees). Drawn by us, so it does not need the mod
 // and fits any size.
 public sealed unsafe class CornerPieces

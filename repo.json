@@ -1,0 +1,32 @@
+[
+    {
+        "Author":  "N\u0027yar\u0027shog",
+        "Name":  "N\u0027yar\u0027pit",
+        "InternalName":  "NYarPit",
+        "AssemblyVersion":  "0.69.1.0",
+        "Description":  "A flat, dark look for the game\u0027s own interface, and a lot of extras on top. Everything is its own module: use one, use all of them, switch off the rest.\n\n- Reskin: hotbars, windows, bags, chat, map, minimap, tooltips and menus\n- Unit frames, buffs and debuffs, nameplates with castbars\n- Glows, bars and countdowns on your hotbar buttons, by your own rules\n- Trackers for cooldowns, buffs and job gauges, anywhere on the screen\n- A damage and healing meter\n\nA short setup helps you choose when you log in for the first time. Later, /nyp opens everything.",
+        "ApplicableVersion":  "any",
+        "RepoUrl":  "https://github.com/Nyarshog/NYarPit",
+        "Tags":  [
+                     "ui",
+                     "hotbar",
+                     "nameplates",
+                     "unit frames",
+                     "trackers",
+                     "meter"
+                 ],
+        "DalamudApiLevel":  15,
+        "LoadRequiredState":  0,
+        "LoadSync":  false,
+        "CanUnloadAsync":  true,
+        "LoadPriority":  0,
+        "IconUrl":  "https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/icon.png",
+        "Punchline":  "This is where I keep all my stuff ! :\u003e",
+        "Changelog":  "The first release.",
+        "AcceptsFeedback":  false,
+        "DownloadLinkInstall":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.1.0/latest.zip",
+        "DownloadLinkUpdate":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.1.0/latest.zip",
+        "DownloadLinkTesting":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.1.0/latest.zip",
+        "LastUpdate":  "1797613365"
+    }
+]

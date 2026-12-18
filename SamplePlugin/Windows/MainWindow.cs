@@ -35,7 +35,7 @@ public partial class MainWindow : Window, IDisposable
     // When the window opens, jump to the role and job you are playing (once per job-tab group).
     private readonly HashSet<string> jumpedToCurrentJob = new();
 
-    public MainWindow(Plugin plugin, string goatImagePath)
+    public MainWindow(Plugin plugin)
         : base("N'yar'pit##MainWindow", ImGuiWindowFlags.None)
     {
         SizeConstraints = new WindowSizeConstraints
@@ -67,8 +67,10 @@ public partial class MainWindow : Window, IDisposable
         }
 
         string[] mainTabs = { "Hotbars", "Unit Frames", "Auras", "Nameplates", "Trackers", "Reskin", "Meter", "Misc.", "Profiles" };
+        // Tools for making the plugin: only in a development copy, not for those who install it.
+        var tools = Plugin.PluginInterface.IsDev;
         string[] toolTabs = { "Inspector", "Lab" };
-        var spacerLabel = RightEdgeSpacer(mainTabs, toolTabs);
+        var spacerLabel = tools ? RightEdgeSpacer(mainTabs, toolTabs) : null;
 
         if (!ImGui.BeginTabBar("TopTabs"))
             return;
@@ -135,7 +137,7 @@ public partial class MainWindow : Window, IDisposable
             ImGui.PopStyleColor(3);
         }
 
-        if (ImGui.BeginTabItem("Inspector"))
+        if (tools && ImGui.BeginTabItem("Inspector"))
         {
             if (ImGui.CollapsingHeader("Hotbar slots (read-only)"))
                 plugin.HotbarInspector.Draw();
@@ -158,7 +160,7 @@ public partial class MainWindow : Window, IDisposable
             ImGui.EndTabItem();
         }
 
-        if (ImGui.BeginTabItem("Lab"))
+        if (tools && ImGui.BeginTabItem("Lab"))
         {
             if (ImGui.CollapsingHeader("Nameplate bar (nameplates step 2)", ImGuiTreeNodeFlags.DefaultOpen))
                 plugin.NameplateLab.Draw();

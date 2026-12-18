@@ -116,15 +116,6 @@ public class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 0;
 
-    public bool IsConfigWindowMovable { get; set; } = true;
-    public bool SomePropertyToBeSavedAndWithADefault { get; set; } = true;
-
-    // Old settings from the first version. Only used once, to build the starting rules.
-    public bool ReaperShadowOfDeathEnabled { get; set; } = true;
-    public float ReaperRefreshThreshold { get; set; } = 30f;
-    public string ReaperGlowAddonName { get; set; } = "_ActionBar";
-    public int ReaperGlowSlotNodeId { get; set; } = 0;
-
     public List<GlowRule> Rules { get; set; } = new();
     public List<AppearancePreset> Presets { get; set; } = new();
     public bool BuiltInAntPresetsAdded { get; set; } = false;
@@ -500,39 +491,6 @@ public class Configuration : IPluginConfiguration
             TextPresets.Add(new TextPreset { Id = "text", Name = "Generic Text" });
             Save();
         }
-
-        if (Rules.Count > 0)
-            return;
-
-        Rules.Add(new GlowRule
-        {
-            Name = "Shadow of Death",
-            Enabled = ReaperShadowOfDeathEnabled,
-            Condition = ConditionType.Aura,
-            StatusName = "Death's Design",
-            Threshold = ReaperRefreshThreshold,
-            Hotbar = 1,
-            SlotNodeId = ReaperGlowSlotNodeId,
-        });
-
-        Rules.Add(new GlowRule
-        {
-            Name = "Gluttony",
-            Condition = ConditionType.Cooldown,
-            ActionName = "Gluttony",
-        });
-
-        Rules.Add(new GlowRule
-        {
-            Name = "Blood Stalk",
-            Condition = ConditionType.Gauge,
-            Threshold = 90f,
-        });
-
-        MoveOldConditions();
-        UpgradeConditions();
-        FillGaugeFields();
-        Save();
     }
 
     // Gauge conditions saved with the old Reaper-only list: name the gauge value instead (works for every job).
@@ -627,7 +585,7 @@ public class Configuration : IPluginConfiguration
             Save();
     }
 
-    // What a fresh install starts with: the owner's own settings, built into the plugin (DefaultSettings.json).
+    // What a fresh install starts with: the owner's look without their rules and trackers, built into the plugin (DefaultSettings.json).
     // Settings that are not in that file keep the value written in the code.
     public static Configuration FirstStart()
     {

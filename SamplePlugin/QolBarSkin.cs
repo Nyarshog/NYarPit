@@ -23,7 +23,7 @@ public sealed class QolBarSkin : IDisposable
     // In the pixels of the picture (2 per unit).
     private const int FrameLeft = 2, FrameTop = 0, FrameSide = 92; // what QoL Bar cuts out as the frame
     private const int IconLeft = 8, IconTop = 6, IconSide = 80;    // where the icon is inside it
-    private const int BracketsLeft = 480, BracketsTop = 0, BracketsSide = 144, SkinBracketsLeft = 288;
+    private const int BracketsLeft = 480, BracketsTop = 0, BracketsSide = HotbarPicture.BracketsSide, SkinBracketsLeft = HotbarPicture.BracketsLeft;
 
     private const int SettleMs = 500;        // no new picture while a color is still being dragged
     private const int StartCheckMs = 8000;   // after logging in: by then QoL Bar has drawn its bars
@@ -161,7 +161,7 @@ public sealed class QolBarSkin : IDisposable
         {
             // The game's own file, also when a mod replaces it.
             var sheet = Plugin.DataManager.GetFile<TexFile>(GamePath) ?? throw new InvalidOperationException("The game's frame picture was not found.");
-            var (skin, skinWidth, _) = HotbarReskin.ReadSkin();
+            var (skin, skinWidth) = (HotbarPicture.Draw(), HotbarPicture.Width);
             var pixels = (byte[])sheet.ImageData.Clone();
             if (now.Slots)
                 PaintFrame(pixels, sheet.Header.Width, now.Border, now.BorderColor);
