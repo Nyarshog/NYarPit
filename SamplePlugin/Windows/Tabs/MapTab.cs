@@ -79,15 +79,8 @@ public partial class MainWindow
         });
         changed |= ElementFold("Coordinates (X, Y, Z)", () => map.Coordinates.Own, v => map.Coordinates.Own = v, () =>
         {
-            var at = map.Coordinates;
-            using var own = ImRaii.Disabled(!at.Own);
-            var c = Dropdown("Anchor", UnitTextPlaceNames, () => at.Anchor, v => (at.Anchor, at.X, at.Y) = (v, 0, 0), scale);
-            Tip("Bottom right = its bottom right corner on the bottom right corner of the map. Choosing one puts it exactly there: X and Y become 0.");
-            c |= PixelSlider("X (pixels)", () => at.X, v => at.X = v, -300, 300, scale);
-            c |= PixelSlider("Y (pixels)", () => at.Y, v => at.Y = v, -300, 300, scale);
-            Tip("From that corner or side. Under the map, where the game has them: anchor Bottom, X 0, Y 25.");
-            c |= SliderInt("Scale (%)", () => at.Size, v => at.Size = Math.Clamp(v, 20, 400), 50, 200, scale);
-            return c;
+            using var own = ImRaii.Disabled(!map.Coordinates.Own);
+            return DrawCoordinates(map.Coordinates, "From that corner or side. Under the map, where the game has them: anchor Bottom, X 0, Y 25.", scale);
         });
         changed |= ElementFold("Icons on the map", null, null, () =>
         {
@@ -101,6 +94,17 @@ public partial class MainWindow
             return true;
         });
         return changed;
+    }
+
+    private static bool DrawCoordinates(MapCoordinates at, string tip, float scale)
+    {
+        var c = Dropdown("Anchor", UnitTextPlaceNames, () => at.Anchor, v => (at.Anchor, at.X, at.Y) = (v, 0, 0), scale);
+        Tip("Bottom right = its bottom right corner on the bottom right corner of the map. Choosing one puts it exactly there: X and Y become 0.");
+        c |= PixelSlider("X (pixels)", () => at.X, v => at.X = v, -300, 300, scale);
+        c |= PixelSlider("Y (pixels)", () => at.Y, v => at.Y = v, -300, 300, scale);
+        Tip(tip);
+        c |= SliderInt("Scale (%)", () => at.Size, v => at.Size = Math.Clamp(v, 20, 400), 50, 200, scale);
+        return c;
     }
 
     // The window of an aethernet shard, with its own small map.
@@ -118,8 +122,17 @@ public partial class MainWindow
             var c = Checkbox("Frame around its map, and both X", () => town.Frame, v => town.Frame = v);
             c |= Checkbox("Texts and list", () => town.Texts, v => town.Texts = v);
             Tip("The names on the map itself stay the game's.");
+            c |= Checkbox("Zoom", () => town.Zoom, v => town.Zoom = v);
+            Tip("The mouse wheel on the map, or - and + in its top bar. Each time the window opens, it starts with the game's zoom.");
             c |= Checkbox("No empty space around its map", () => town.NoEmptySpace, v => town.NoEmptySpace = v);
             Tip("The map stops at its own edge when you drag it.");
+            c |= Checkbox("Own place and size for the coordinates", () => town.Coordinates.Own, v => town.Coordinates.Own = v);
+            Tip("Yours, under the map. Off: where the game has them.");
+            if (town.Coordinates.Own)
+            {
+                using var indent = ImRaii.PushIndent();
+                c |= DrawCoordinates(town.Coordinates, "From that corner or side. Under the map, where the game has them: anchor Bottom, X 0, Y 32.", ImGuiHelpers.GlobalScale);
+            }
             return c;
         });
     }

@@ -62,11 +62,15 @@ public sealed unsafe class MapSkin : IDisposable
     public const uint ZoomIn = 17, ZoomOut = 15;
     public static readonly uint[] Buttons = [13, ZoomOut, ZoomIn, 18, 19, 20, 21, 22, 23];
     public const uint MouseText = 46, Coordinates = 42, CoordinatesText = 43;
+    public const uint Frame = 51;
     public const int SheetParts = 21; // how many pictures the map's own sheet has
-    private const uint Title = 2, TitleBack = 4, Slider = 16, MousePlace = 45, MouseBack = 47, Cross = 49, Corner = 50, Frame = 51, Window = 54;
+    private const uint Title = 2, TitleBack = 4, Slider = 16, MousePlace = 45, MouseBack = 47, Cross = 49, Corner = 50, Window = 54;
 
     // From the edge of the game's frame to the map, and to the top of the visible frame (measured on its picture).
     public const float Left = 9f, Right = 9f, Top = 6f, Bottom = 11f, MapTop = 27f;
+
+    // The middle of the top strip, from the top of the game's frame. Both maps have the same one.
+    public const float StripMiddle = (Top + MapTop - 1f) / 2f;
 
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();

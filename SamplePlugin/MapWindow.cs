@@ -40,7 +40,7 @@ public sealed unsafe class MapWindow : IDisposable
     private const int Smallest = 200; // units
     private const int WholeMap = 512; // units, when zoomed out all the way: 2048 x 0.25
 
-    private readonly record struct Spot(float X, float Y, float Scale);
+    internal readonly record struct Spot(float X, float Y, float Scale);
 
     private delegate int IconAtDelegate(AddonAreaMap* addon, short x, short y, uint kinds, byte first);
 
@@ -358,19 +358,25 @@ public sealed unsafe class MapWindow : IDisposable
         if (node == null || node->ParentNode != root || !(root->Transform.M11 > 0.1f))
             return;
         var now = Of(node);
-        var game = GameOf(MapSkin.Coordinates, now);
-        var scale = game.Scale * Math.Clamp(look.Size, 20, 400) / 100f;
-        var (column, row) = ((int)look.Anchor % 3, (int)look.Anchor / 3);
-        var pixel = 1f / root->Transform.M11;
-        var left = MapSkin.Left + (root->Width - MapSkin.Left - MapSkin.Right - node->Width * scale) * column / 2f + look.X * pixel;
-        var top = MapSkin.MapTop + (root->Height - MapSkin.MapTop - MapSkin.Bottom - node->Height * scale) * row / 2f + look.Y * pixel;
-        // The game scales it around its origin, not its corner.
-        Move(addon, MapSkin.Coordinates, new Spot(left - node->OriginX * (1f - scale), top - node->OriginY * (1f - scale), scale));
+        var corner = new Vector2(MapSkin.Left, MapSkin.MapTop);
+        var size = new Vector2(root->Width - MapSkin.Left - MapSkin.Right, root->Height - MapSkin.MapTop - MapSkin.Bottom);
+        Move(addon, MapSkin.Coordinates, CoordinatesSpot(node, GameOf(MapSkin.Coordinates, now).Scale, look, corner, size, 1f / root->Transform.M11));
     }
 
-    private static Spot Of(AtkResNode* node) => new(node->X, node->Y, node->ScaleX);
+    // corner, size: of the map, in the units of the group the piece is in. pixel: one screen pixel in those.
+    internal static Spot CoordinatesSpot(AtkResNode* node, float gameScale, MapCoordinates look, Vector2 corner, Vector2 size, float pixel)
+    {
+        var scale = gameScale * Math.Clamp(look.Size, 20, 400) / 100f;
+        var (column, row) = ((int)look.Anchor % 3, (int)look.Anchor / 3);
+        var left = corner.X + (size.X - node->Width * scale) * column / 2f + look.X * pixel;
+        var top = corner.Y + (size.Y - node->Height * scale) * row / 2f + look.Y * pixel;
+        // The game scales it around its origin, not its corner.
+        return new Spot(left - node->OriginX * (1f - scale), top - node->OriginY * (1f - scale), scale);
+    }
 
-    private static void Put(AtkResNode* node, Spot spot)
+    internal static Spot Of(AtkResNode* node) => new(node->X, node->Y, node->ScaleX);
+
+    internal static void Put(AtkResNode* node, Spot spot)
     {
         node->SetPositionFloat(spot.X, spot.Y);
         node->SetScale(spot.Scale, spot.Scale);

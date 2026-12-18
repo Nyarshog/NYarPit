@@ -45,7 +45,20 @@ public sealed unsafe class MapZoomBar : IDisposable
         var most = slider->MaxValue - slider->MinValue;
         if (most <= 0)
             return;
+        Run(node, at, look, left, middle, length, Now(), part =>
+        {
+            var wanted = slider->MinValue + (int)MathF.Round(part * most);
+            if (wanted != slider->Value)
+                slider->SetValue(wanted, true);
+            return Now();
+        });
 
+        float Now() => (slider->Value - slider->MinValue) / (float)most;
+    }
+
+    // now: where the knob is, 0 to 1. set: it is dragged there, gives back where it is then.
+    public void Run(AtkResNode* node, PixelSpace at, WindowButtonLook look, float left, float middle, float length, float now, Func<float, float> set)
+    {
         boxes.Begin(node, false);
         if (zone == null)
         {
@@ -58,14 +71,11 @@ public sealed unsafe class MapZoomBar : IDisposable
         dragging &= (cursor.MouseButtonHeldFlags & MouseButtonFlags.LBUTTON) != 0 && SkinBoxes.IsShown(node->ParentNode);
         if (dragging)
         {
-            var part = (at.In(cursor.PositionX, 0f).X - left - KnobWide / 2f) / (length - KnobWide);
-            var wanted = slider->MinValue + (int)MathF.Round(Math.Clamp(part, 0f, 1f) * most);
-            if (wanted != slider->Value)
-                slider->SetValue(wanted, true);
+            now = set(Math.Clamp((at.In(cursor.PositionX, 0f).X - left - KnobWide / 2f) / (length - KnobWide), 0f, 1f));
         }
 
         var border = Math.Clamp(look.Border, 0, 6);
-        var from = left + (length - KnobWide) * Math.Clamp((slider->Value - slider->MinValue) / (float)most, 0f, 1f);
+        var from = left + (length - KnobWide) * Math.Clamp(now, 0f, 1f);
         boxes.Box(at, "rail", BoxOf(at, left, middle, length, RailTall), border, look.Color, look.BorderColor);
         boxes.Box(at, "knob", BoxOf(at, from, middle, KnobWide, KnobTall), border, look.SignColor, look.BorderColor);
         boxes.End();

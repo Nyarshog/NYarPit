@@ -94,10 +94,11 @@ public sealed unsafe class ButtonSkin : IDisposable
     // Cell: a small icon that gets a plate BEHIND it (the Market Board's categories). Dot: one of several choices.
     private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section }
 
+    // Middle: the height a text is centered on, in the units of the group it is in.
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
     // Node: the piece ours goes in front of. Part: the component it is in. Others: pieces that go with it, like the
     // check box's check.
-    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null, MapSign Map = MapSign.None, AlignmentType? Align = null);
+    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null, MapSign Map = MapSign.None, AlignmentType? Align = null, float? Middle = null);
 
     // The buttons of the map: dark signs on gold, in a sheet of their own; + and - are drawn.
     private enum MapSign { None, Sheet, ZoomIn, ZoomOut }
@@ -272,16 +273,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     {
         found.RemoveAll(f => !map.Texts || f.Kind is not (Kind.Text or Kind.Dot or Kind.Head or Kind.MenuBack or Kind.Highlight));
         // The place of the mouse: no room for our wider letters, but the title strip is empty to the left of it.
-        var mouse = (nint)NodeLab.FindNode(&addon->UldManager, MapSkin.MouseText);
-        for (var i = 0; i < found.Count; i++)
-            if (found[i].Kind == Kind.Text && found[i].Node == mouse && mouse != 0)
-                found[i] = found[i] with { ToLeft = 80 };
-        // Your coordinates: against the side they are anchored to, the game has them in the middle of their place.
-        var own = (nint)NodeLab.FindNode(&addon->UldManager, MapSkin.CoordinatesText);
-        var side = ((int)map.Coordinates.Anchor % 3) switch { 0 => AlignmentType.Left, 1 => AlignmentType.Center, _ => AlignmentType.Right };
-        for (var i = 0; i < found.Count; i++)
-            if (map.Coordinates.Own && found[i].Kind == Kind.Text && found[i].Node == own && own != 0)
-                found[i] = found[i] with { Align = side };
+        AdjustCoordinates(addon, MapSkin.MouseText, MapSkin.Frame, map.Frame, MapSkin.CoordinatesText, map.Coordinates);
         if (map.Texts)
             AddListBack(addon, 6);
         if (!map.Buttons)
@@ -305,6 +297,28 @@ public sealed unsafe class ButtonSkin : IDisposable
         }
     }
 
+    // strip: our top strip is there, with the place of the mouse in the middle of its height.
+    private void AdjustCoordinates(AtkUnitBase* addon, uint mouseText, uint frame, bool strip, uint ownText, MapCoordinates look)
+    {
+        var mouse = NodeLab.FindNode(&addon->UldManager, mouseText);
+        var around = NodeLab.FindNode(&addon->UldManager, frame);
+        float? middle = null;
+        if (strip && mouse != null && around != null && PixelSpace.Of(mouse->ParentNode) is { } there && PixelSpace.Of(around->ParentNode) is { } at)
+            middle = there.In(0f, at.Screen.Y + (around->Y + MapSkin.StripMiddle) * at.Scale.Y).Y;
+        // Your own: against the side they are anchored to, the game has them in the middle of their place.
+        var own = NodeLab.FindNode(&addon->UldManager, ownText);
+        var side = ((int)look.Anchor % 3) switch { 0 => AlignmentType.Left, 1 => AlignmentType.Center, _ => AlignmentType.Right };
+        for (var i = 0; i < found.Count; i++)
+        {
+            if (found[i].Kind != Kind.Text || found[i].Node == 0)
+                continue;
+            if (found[i].Node == (nint)mouse)
+                found[i] = found[i] with { ToLeft = 80, Middle = middle };
+            else if (look.Own && found[i].Node == (nint)own)
+                found[i] = found[i] with { Align = side };
+        }
+    }
+
     // The small list that opens on a map, where icons lie on top of each other.
     private void AddListBack(AtkUnitBase* addon, uint id)
     {
@@ -317,10 +331,8 @@ public sealed unsafe class ButtonSkin : IDisposable
     // The Aethernet window. Its list has headings: a light bar (#3) with a text (#2).
     private void AdjustTown(AtkUnitBase* addon, WindowButtonLook look)
     {
-        var mouse = (nint)NodeLab.FindNode(&addon->UldManager, TownSkin.MouseText); // no room for our wider letters, as on the map
-        for (var i = 0; i < found.Count; i++)
-            if (found[i].Kind == Kind.Text && found[i].Node == mouse && mouse != 0)
-                found[i] = found[i] with { ToLeft = 80 };
+        var town = plugin.Configuration.ReskinWindows.Town;
+        AdjustCoordinates(addon, TownSkin.MouseText, TownSkin.Frame, town.Frame, TownSkin.CoordinatesText, town.Coordinates);
         if (look.Menus)
             AddListBack(addon, TownSkin.SmallList);
         var list = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, TownSkin.List));
@@ -937,6 +949,8 @@ public sealed unsafe class ButtonSkin : IDisposable
             box.X += item.ToLeft;
             alignment = AlignmentType.Right;
         }
+        if (item.Middle is { } middle)
+            position.Y = middle - box.Y / 2f;
         var outlined = (text->TextFlags & (TextFlags.Edge | TextFlags.Emboss | TextFlags.Glare)) != 0;
         var outline = outlined ? new Vector4(text->EdgeColor.R, text->EdgeColor.G, text->EdgeColor.B, text->EdgeColor.A) / 255f : Vector4.Zero;
         var color = item.Color ?? entry.WordColor ?? SkinBoxes.ColorOf(text);
