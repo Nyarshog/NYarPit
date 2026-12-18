@@ -112,15 +112,16 @@ public sealed unsafe class FishingSkin : IDisposable
             return;
         var area = &((AddonFishingNote*)addon)->Atk2DAreaMap;
         var map = NodeLab.FindNode(&addon->UldManager, Map);
-        // Only if this is the map we know: the game keeps half of its height in there.
-        if (map == null || Math.Abs(area->Height * 2 - map->Height) > 2)
+        // Only if this is the map we know: the game keeps half the height of the frame in there (322 of 644).
+        var around = NodeLab.FindNode(&addon->UldManager, Frame);
+        if (map == null || around == null || Math.Abs(area->Height * 2 - around->Height) > 2)
         {
-            if (map != null && loggedErrors.Add("height"))
-                Plugin.Log.Information($"FishingSkin: the map keeps its height, {map->Height} and {area->Height} do not fit.");
+            if (map != null && around != null && loggedErrors.Add("height"))
+                Plugin.Log.Information($"FishingSkin: the map keeps its height, {around->Height} and {area->Height} do not fit.");
             return;
         }
         var change = on ? -Shorter : Shorter;
-        if (!TownZoom.SetHeight(area, map, map->Height + change))
+        if (!TownZoom.ChangeHeight(area, map, change))
             return;
         shorter = on;
         foreach (var id in Shortened)

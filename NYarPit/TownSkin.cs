@@ -200,7 +200,7 @@ public sealed unsafe class TownSkin : IDisposable
             return;
         var change = on ? -Shorter : Shorter;
         var map = NodeLab.FindNode(&addon->UldManager, Map);
-        if (map == null || !TownZoom.SetHeight(&((AddonTeleportTown*)addon)->AreaMap, map, map->Height + change))
+        if (map == null || !TownZoom.ChangeHeight(&((AddonTeleportTown*)addon)->AreaMap, map, change))
             return;
         shorter = on;
         foreach (var id in Shortened)

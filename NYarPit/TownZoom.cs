@@ -112,18 +112,20 @@ public sealed unsafe class TownZoom : IDisposable
         placeIcons(map);
     }
 
+    // So many units higher, or lower. Not simply the piece's height: the fishing log counts with that of the frame around its map.
     // False: not now. The place on the map stays, as far as its edge allows.
-    public static bool SetHeight(Atk2DAreaMap* map, AtkResNode* node, int height)
+    public static bool ChangeHeight(Atk2DAreaMap* map, AtkResNode* node, int change)
     {
-        if (placeIcons == null || node == null || map->ComponentMap == null || (nint)NodeLab.ComponentOf(node) != (nint)map->ComponentMap || height < 100)
+        if (placeIcons == null || node == null || map->ComponentMap == null || (nint)NodeLab.ComponentOf(node) != (nint)map->ComponentMap || node->Height + change < 100)
             return false;
-        node->SetHeight((ushort)height);
+        var height = (ushort)(node->Height + change);
+        node->SetHeight(height);
         var zone = NodeLab.FindNode(&map->ComponentMap->UldManager, 12); // where the mouse counts
         if (zone != null)
-            zone->SetHeight((ushort)height);
-        map->Height = (ushort)(height / 2);
+            zone->SetHeight(height);
+        map->Height = (ushort)(map->Height + change / 2);
         map->SetPosition(map->MapOffsetX, map->MapOffsetY);
-        map->ComponentMap->SetMapSize(node->Width, height);
+        map->ComponentMap->SetMapSize(map->ComponentMap->MapWidth, map->ComponentMap->MapHeight + change);
         placeIcons(map);
         return true;
     }
