@@ -35,7 +35,6 @@ public sealed unsafe class JobIconWindows : IDisposable
             new WindowJobIcons(plugin, "SalvageItemSelector", (addon, rows) => FindListRows(addon, rows, 12, 16, 8, 5)),
             // Supply and provisioning missions: one class per line (recorded 2026-12-18: 62008 and on).
             new WindowJobIcons(plugin, "GrandCompanySupplyList", (addon, rows) => FindListRows(addon, rows, 23, 65, 1, 4)),
-            new WindowJobIcons(plugin, "LookingForGroupDetail", FindGroupRows),
             // The class tabs, and your own class. Icon numbers = the windows' own values (recorded 2026-12-17).
             new WindowJobIcons(plugin, "CollectablesShop", (addon, rows) => FindTabs(addon, rows, 3, 11, 3, 0)),
             new WindowJobIcons(plugin, "RecipeNote", (addon, rows) =>
@@ -115,20 +114,6 @@ public sealed unsafe class JobIconWindows : IDisposable
                 var part = ((AtkComponentNode*)node)->Component;
                 rows.Add(new JobIconRow((nint)part, ImageOf(part, 4), 0, icon));
             }
-        }
-    }
-
-    // A group in the Party Finder: six parties (an alliance has several) of eight places, the icon #6 in each. The icon numbers are the
-    // window's own values, eight per party from 96 on (recorded 2026-12-18 for one party of seven; the other parties are assumed).
-    private static void FindGroupRows(AtkUnitBase* addon, List<JobIconRow> rows)
-    {
-        const uint firstNode = 44, nodesPerParty = 11;
-        const int first = 96, parties = 6, places = 8;
-        for (var i = 0; i < parties * places; i++)
-        {
-            var part = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, firstNode + nodesPerParty * (uint)(i / places) + (uint)(i % places)));
-            var known = part != null && addon->AtkValues != null && first + i < addon->AtkValuesCount && addon->AtkValues[first + i].Type is AtkValueType.Int or AtkValueType.UInt;
-            rows.Add(known ? new JobIconRow((nint)part, ImageOf(part, 6), 0, (uint)Math.Max(0, addon->AtkValues[first + i].Int)) : default);
         }
     }
 

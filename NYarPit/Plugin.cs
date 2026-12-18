@@ -90,6 +90,7 @@ public sealed class Plugin : IDalamudPlugin
     public HotbarCooldowns HotbarCooldowns { get; init; }
     public JobIcons JobIcons { get; init; }
     public JobIconWindows JobIconWindows { get; init; }
+    public RoleSquares RoleSquares { get; init; }
     public TextJobIcons TextJobIcons { get; init; }
     public HotbarReskin HotbarReskin { get; init; }
     public BagSkin BagSkin { get; init; }
@@ -140,6 +141,7 @@ public sealed class Plugin : IDalamudPlugin
             HotbarBars = new HotbarBars(this); // after NativeHighlight: glows first each frame
             JobIcons = new JobIcons(); // before all that show them: HotbarReskin, JobIconWindows, UnitFrames, NameplateBars
             JobIconWindows = new JobIconWindows(this);
+            RoleSquares = new RoleSquares(this);
             TextJobIcons = new TextJobIcons(this);
             PitAction = new PitAction(this); // before HotbarReskin, which asks it
             SystemMenuLine = new SystemMenuLine(this);
@@ -383,6 +385,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(ButtonSkin, "buttons in windows");
         Clean(TooltipSkin, "tooltips");
         Clean(ToDoSkin, "duty list");
+        Clean(RoleSquares, "role squares");
         Clean(JobIconWindows, "job icons in game windows");
         Clean(TextJobIcons, "job icons in texts");
         Clean(HotbarLayout, "hotbar places");

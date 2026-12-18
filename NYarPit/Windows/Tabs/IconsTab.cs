@@ -41,6 +41,9 @@ public partial class MainWindow
         ImGui.Spacing();
         changed |= DrawJobIcon("Tooltips", "The job at the bottom of action tooltips", icons.Tooltip, job, JobIcons.Framed);
         changed |= DrawJobIcon("Text", "The job menu of shops", icons.Text, job, 0);
+        changed |= Checkbox("Party Finder roles", () => icons.Roles, v => icons.Roles = v);
+        ImGui.TextDisabled("Flat squares in our role colors, with the job of those who joined.");
+        ImGui.Spacing();
         if (character == 0)
             ImGui.TextDisabled("Open Classes/Jobs in the Character window once to see here which set it uses.");
         ImGui.TextDisabled("Other game windows keep the game's icons until they are added.");

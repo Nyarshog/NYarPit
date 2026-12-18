@@ -30,6 +30,11 @@ public static class JobColors
         [Role.Crafter] = Rgb(0x8C8EC5),
     };
 
+    // For the places of a group in the Party Finder (RoleSquares).
+    public static Vector4 Tank => RoleColors[Role.Tank];
+    public static Vector4 Healer => RoleColors[Role.Healer];
+    public static Vector4 Damage => RoleColors[Role.Melee];
+
     // FF Logs' own style sheet (global-ff.css, archived 2026-06-29). Classes share the color of their job;
     // Arcanist = Summoner. Jobs not listed (Beastmaster, crafters, gatherers: FF Logs has none) use their role color.
     private static readonly Dictionary<string, Vector4> ByJob = new()

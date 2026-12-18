@@ -58,6 +58,8 @@ public class IconSkins
     public JobIconLook Tooltip { get; set; } = new() { Style = JobIconStyle.ColorSquare };
     // Those that are part of a text (TextJobIcons).
     public JobIconLook Text { get; set; } = new() { ColorMode = JobIconColor.Job };
+    // The places of a group in the Party Finder (RoleSquares).
+    public bool Roles { get; set; } = true;
 
     // The first version, one look per place. Only copied once into the sets.
     public bool SetsMade { get; set; }
