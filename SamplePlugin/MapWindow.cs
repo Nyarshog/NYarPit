@@ -73,7 +73,7 @@ public sealed unsafe class MapWindow : IDisposable
             // Not in ClientStructs: read from the game's own code (2026-12-18). Which icon is at this place, and: is this icon there.
             isIconAt = (delegate* unmanaged<AddonAreaMap*, uint, short, short, uint, byte>)Plugin.SigScanner.ScanText(
                 "40 53 4C 8B 91 38 04 00 00 45 0F B7 D9 41 0F B7 D8 4D 85 D2");
-            iconAt = Plugin.GameInterop.HookFromSignature<IconAtDelegate>(
+            iconAt = Hooks.Find<IconAtDelegate>(
                 "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 56 41 57 48 83 EC 30 8B B9 64 07 00 00", OnIconAt);
         }
         catch (Exception ex)

@@ -70,13 +70,13 @@ public sealed unsafe class PitAction : IDisposable
             *(uint*)descriptionData = 4;
             text.CopyTo(new Span<byte>(descriptionData + 4, text.Length));
 
-            row = Plugin.GameInterop.HookFromSignature<RowOf>("48 83 EC 28 48 8B 05 ?? ?? ?? ?? 44 8B C1 BA 04 00 00 00", id => id == Id ? rowData : row!.Original(id));
-            description = Plugin.GameInterop.HookFromSignature<RowOf>("E8 ?? ?? ?? ?? 4C 8B E0 48 85 FF 0F 84", id => id == Id ? descriptionData : description!.Original(id));
-            name = Plugin.GameInterop.HookFromSignature<NameOf>("48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC ?? 8B D9 41 8B E9",
+            row = Hooks.Find<RowOf>("48 83 EC 28 48 8B 05 ?? ?? ?? ?? 44 8B C1 BA 04 00 00 00", id => id == Id ? rowData : row!.Original(id));
+            description = Hooks.Find<RowOf>("E8 ?? ?? ?? ?? 4C 8B E0 48 85 FF 0F 84", id => id == Id ? descriptionData : description!.Original(id));
+            name = Hooks.Find<NameOf>("48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC ?? 8B D9 41 8B E9",
                 (kind, id, detail, parameter) => id == Id ? nameData : name!.Original(kind, id, detail, parameter));
-            usable = Plugin.GameInterop.HookFromAddress<RaptureHotbarModule.HotbarSlot.Delegates.IsSlotUsable>((nint)RaptureHotbarModule.HotbarSlot.MemberFunctionPointers.IsSlotUsable,
+            usable = Hooks.At<RaptureHotbarModule.HotbarSlot.Delegates.IsSlotUsable>((nint)RaptureHotbarModule.HotbarSlot.MemberFunctionPointers.IsSlotUsable,
                 (slot, type, id) => (type == RaptureHotbarModule.HotbarSlotType.Action && id == Id) || usable!.Original(slot, type, id));
-            use = Plugin.GameInterop.HookFromAddress<ActionManager.Delegates.UseAction>((nint)ActionManager.MemberFunctionPointers.UseAction, Use);
+            use = Hooks.At<ActionManager.Delegates.UseAction>((nint)ActionManager.MemberFunctionPointers.UseAction, Use);
         }
         catch (Exception ex)
         {

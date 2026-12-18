@@ -26,7 +26,7 @@ public sealed unsafe class MapLimits : IDisposable
     {
         try
         {
-            hook = Plugin.GameInterop.HookFromAddress<Atk2DAreaMap.Delegates.ClampPosition>((nint)Atk2DAreaMap.MemberFunctionPointers.ClampPosition, OnLimit);
+            hook = Hooks.At<Atk2DAreaMap.Delegates.ClampPosition>((nint)Atk2DAreaMap.MemberFunctionPointers.ClampPosition, OnLimit);
         }
         catch (Exception ex)
         {

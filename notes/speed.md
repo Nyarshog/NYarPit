@@ -42,7 +42,9 @@
 - Settings that cannot be read are copied to `NYarPit.json.unreadable-<date>` before the defaults are used. NOT tested.
 - The default places are for 2560x1440. On another screen `ScreenFit` fits them once, at a fresh install or when the whole "Default" profile is loaded (`FitPlacesToScreen`): hotbars, minimap, currency, chat, main menu, scenario and duty list start from the game's own places, the rest is moved to stay on the screen. Numbers checked for 1280x720, 1920x1080 and 3840x2160, NOT seen in game; frames can overlap on small screens. Changing the size of the game's window later does nothing.
 - Logging out and in works (owner, same day), no errors in the logs.
-- For the owner to decide: a new user gets everything switched on, as the owner has it.
+- Crash of 2026-12-18 16:53, right after a plugin reload, found in the crash dump: NullReferenceException in `PitAction`'s "can this button be used" hook, called through BossMod. Dalamud's `ReloadedHook` constructor switches a new hook on and off again (`Activate`, `Disable`). Our constructor runs beside the running game: if the game calls the function in that moment, our detour has no `Original` yet. Could hit any hook at any load. Since then every hook is made through `Hooks.At` / `Hooks.Find` (main thread, the game cannot call anything in between). KamiToolKit does the same with its own.
+- The crash log can leave out plugin code. The .dmp has it: `Microsoft.Diagnostics.Runtime.dll` (in the plugin Henchman's folder) and `mscordaccore.dll` (runtime folder) read it; take the byte array inside `_stackTrace` of the thread's exception. Never walk the whole stack with it: endless loop, 50 GB of memory.
+- A new user gets everything off and the setup window (`notes/profiles.md`).
 
 ## Before a release
 - Expressway.ttf may not be distributed. The build now only leaves it out through the csproj: check the release folder.

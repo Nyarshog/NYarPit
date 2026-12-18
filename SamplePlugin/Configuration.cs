@@ -230,6 +230,9 @@ public class Configuration : IPluginConfiguration
     // Only on with default settings that were just put in: ScreenFit does it once and switches it off.
     public bool FitPlacesToScreen { get; set; } = false;
 
+    // Only on after a fresh install, until the first-time setup is finished or skipped (SetupWindow). Never part of a profile.
+    public bool SetupWanted { get; set; } = false;
+
     // Misc. tab: the module switch, and actions on the character under the mouse (MouseoverCast).
     public bool MiscEnabled { get; set; } = true;
     public bool MiscMouseoverCast { get; set; } = false;

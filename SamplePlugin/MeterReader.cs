@@ -52,8 +52,8 @@ public sealed unsafe class MeterReader : IDisposable
         this.plugin = plugin;
         try
         {
-            actionHook = Plugin.GameInterop.HookFromAddress<ActionEffectHandler.Delegates.Receive>((nint)ActionEffectHandler.MemberFunctionPointers.Receive, OnAction);
-            controlHook = Plugin.GameInterop.HookFromAddress<PacketDispatcher.Delegates.HandleActorControlPacket>((nint)PacketDispatcher.MemberFunctionPointers.HandleActorControlPacket, OnControl);
+            actionHook = Hooks.At<ActionEffectHandler.Delegates.Receive>((nint)ActionEffectHandler.MemberFunctionPointers.Receive, OnAction);
+            controlHook = Hooks.At<PacketDispatcher.Delegates.HandleActorControlPacket>((nint)PacketDispatcher.MemberFunctionPointers.HandleActorControlPacket, OnControl);
             Plugin.Framework.Update += OnUpdate;
         }
         catch (Exception ex)

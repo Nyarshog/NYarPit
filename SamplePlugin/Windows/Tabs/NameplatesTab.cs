@@ -601,7 +601,7 @@ public partial class MainWindow
         return true;
     }
 
-    private static bool Checkbox(string label, Func<bool> get, Action<bool> set)
+    internal static bool Checkbox(string label, Func<bool> get, Action<bool> set)
     {
         var value = get();
         if (!ImGui.Checkbox(label, ref value))

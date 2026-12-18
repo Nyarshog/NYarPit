@@ -40,7 +40,7 @@ public sealed unsafe class CopiedLines : IDisposable
         {
             if (sizeof(AtkComponentNode) != CopySize)
                 throw new InvalidOperationException($"a piece is {sizeof(AtkComponentNode)} bytes, not {CopySize}");
-            hook = Plugin.GameInterop.HookFromAddress<AtkUldManager.Delegates.UpdateDrawNodeList>((nint)AtkUldManager.MemberFunctionPointers.UpdateDrawNodeList, Detour);
+            hook = Hooks.At<AtkUldManager.Delegates.UpdateDrawNodeList>((nint)AtkUldManager.MemberFunctionPointers.UpdateDrawNodeList, Detour);
             hook.Enable();
             repairing = true;
             Plugin.Log.Information("CopiedLines: repair on.");

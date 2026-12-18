@@ -25,7 +25,7 @@ public unsafe class NativeHighlight : IDisposable
 
         try
         {
-            hook = Plugin.GameInterop.HookFromAddress<IsActionHighlightedDelegate>(
+            hook = Hooks.At<IsActionHighlightedDelegate>(
                 (nint)ActionManager.MemberFunctionPointers.IsActionHighlighted, Detour);
             hook.Enable();
             Plugin.Log.Information("Native highlight hook enabled.");

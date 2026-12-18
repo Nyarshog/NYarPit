@@ -109,7 +109,7 @@ public sealed class Profiles
         var values = new List<(PropertyInfo Property, object Value)>();
         foreach (var property in typeof(Configuration).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (!property.CanWrite || property.Name == nameof(Configuration.Version) || !(IsNameplates(property.Name) ? nameplates : IsTrackers(property.Name) ? trackers : IsMisc(property.Name) ? misc : IsUnitFrames(property.Name) ? unitFrames : IsReskin(property.Name) ? reskin : IsMeter(property.Name) ? meter : IsAuras(property.Name) ? auras : hotbars))
+            if (!property.CanWrite || property.Name is nameof(Configuration.Version) or nameof(Configuration.SetupWanted) || !(IsNameplates(property.Name) ? nameplates : IsTrackers(property.Name) ? trackers : IsMisc(property.Name) ? misc : IsUnitFrames(property.Name) ? unitFrames : IsReskin(property.Name) ? reskin : IsMeter(property.Name) ? meter : IsAuras(property.Name) ? auras : hotbars))
                 continue;
             if (profile.Settings[property.Name]?.ToObject(property.PropertyType) is { } value)
                 values.Add((property, value));

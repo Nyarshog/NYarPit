@@ -45,7 +45,7 @@ public sealed unsafe class TownIcons : IDisposable
         try
         {
             // Not in ClientStructs: read from the game's own code (2026-12-18). Only this window uses it.
-            isIconAt = Plugin.GameInterop.HookFromSignature<IsIconAtDelegate>("4C 8B 19 4D 85 DB 74 37 44 8B 51 0C 41 8B C2 C1 E8 15 A8 01 75 21", OnIsIconAt);
+            isIconAt = Hooks.Find<IsIconAtDelegate>("4C 8B 19 4D 85 DB 74 37 44 8B 51 0C 41 8B C2 C1 E8 15 A8 01 75 21", OnIsIconAt);
         }
         catch (Exception ex)
         {

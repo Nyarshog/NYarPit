@@ -48,7 +48,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public readonly WindowSystem WindowSystem = new("SamplePlugin");
     private ConfigWindow ConfigWindow { get; init; }
-    private MainWindow MainWindow { get; init; }
+    internal MainWindow MainWindow { get; init; }
+    internal SetupWindow SetupWindow { get; init; }
     private TrackerMover TrackerMover { get; init; }
 
     public NativeTint NativeTint { get; init; }
@@ -212,14 +213,16 @@ public sealed class Plugin : IDalamudPlugin
 
             ConfigWindow = new ConfigWindow(this);
             MainWindow = new MainWindow(this, goatImagePath);
+            SetupWindow = new SetupWindow(this);
             TrackerMover = new TrackerMover(this);
 
             WindowSystem.AddWindow(ConfigWindow);
             WindowSystem.AddWindow(MainWindow);
+            WindowSystem.AddWindow(SetupWindow);
 
             CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
             {
-                HelpMessage = "Open the N'yar'pit window. /nyp speed: measure how fast the plugin is."
+                HelpMessage = "Open the N'yar'pit window. /nyp setup: go through all modules one by one. /nyp speed: measure how fast the plugin is."
             });
             CommandManager.AddHandler(ReloadCommandName, new CommandInfo((_, _) => UiReloader.Start())
             {
@@ -286,6 +289,7 @@ public sealed class Plugin : IDalamudPlugin
         }
         var fresh = Configuration.FirstStart();
         fresh.FitPlacesToScreen = true;
+        SetupWindow.Prepare(fresh);
         return fresh;
     }
 
@@ -455,8 +459,10 @@ public sealed class Plugin : IDalamudPlugin
             SpeedTest.Start();
             return;
         }
-        // In response to the slash command, toggle the display status of our main ui
-        MainWindow.Toggle();
+        if (Configuration.SetupWanted || args.Trim().Equals("setup", StringComparison.OrdinalIgnoreCase))
+            SetupWindow.Start();
+        else
+            MainWindow.Toggle();
     }
     
     public void ToggleConfigUi() => ConfigWindow.Toggle();

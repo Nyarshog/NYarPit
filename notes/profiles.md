@@ -13,3 +13,11 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Overpass verified in game by the owner 2026-12-15.
 - Hotbar tabs (2026-12-15, not yet verified in game): role tab names use the role colors of `JobColors` (25% lighter), Presets stays white; job tabs show the job icon (since 2026-12-16 our own sign in the job's color, `tabJobIcon`; not yet verified in game) left of the name, drawn over leading spaces (`BeginJobTab`).
 - Default colors (owner, 2026-12-18): black borders #000000FF, backgrounds of slots and all bars #0D0D0DB2: `DefaultColors.cs`, and written out in `DefaultSettings.json`. `DefaultColors.Renew` (once, `DefaultColorsMade`) also changes saved settings, but only colors that still were the old default. Not changed: buttons, menus, window backgrounds, tabs, the bar in the duty list (shares its color with the button there). Bars without a border of their own (nameplates, castbars, hotbar bars, trackers) have a dark edge made of this background, so it is see-through now too.
+
+## First-time setup (2026-12-18, owner's wish, like ElvUI in WoW; settings checked outside the game, window not yet verified in game)
+- `Windows\SetupWindow.cs`. `Plugin.LoadSettings` calls `SetupWindow.Prepare` for a fresh install: default settings, all 8 modules off, mouseover cast off, hotbars/minimap/currency/chat/menus/duty list start from the game's places, `SetupWanted` on. The window opens once per login until "Finish" or "Skip"; until then `/nyp` opens it too.
+- One page per module, choices work at once. Welcome page: step by step, everything on, or paste a profile code (for the owner's other clients).
+- The plugin's own layout can only be chosen on a 2560x1440 screen (`ScreenFit.IsOwnSize`), before the reskin is on, and only in the first setup: it puts the default minimap and currency settings back.
+- Again later: `/nyp setup` or Profiles > "Run the setup again". Then it starts from what is on. `SetupWanted` is never taken from a profile.
+- The built-in "Default" profile still has every module on.
+- A pasted profile keeps its own places: they are not fitted to another screen size.

@@ -32,7 +32,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/auras-trackers.md` | Auras tab and Trackers |
 | `notes/misc.md` | Mouseover cast, boss castbars, plugin icon, minimap and hotbar button, System menu line, character switcher (idea, do not build yet) |
 | `notes/meter.md` | Damage and healing meter |
-| `notes/profiles.md` | Profiles, default settings, one-time upgrade flags |
+| `notes/profiles.md` | Profiles, default settings, first-time setup window, one-time upgrade flags |
 | `notes/ui-reload.md` | `/nyprl`, other plugins that keep old pictures |
 | `notes/reskin.md` | Hotbars (look, position, clicks, Edit HUD), QoL Bar, limit break, minimap, currency, job icons |
 | `notes/bags.md` | Bags, Armoury Chest, saddlebags, retainers, speed |
@@ -55,6 +55,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Hide game pieces by alpha (`Alpha_2`, in PostUpdate and PreDraw), not by their visible flag. Never write `Color.A` or another lasting value to pieces the game copies (map icons): every later copy has it too, until a game restart. Everything is put back when off and in Dispose, before KamiToolKit shuts down.
 - `NodePosition.AfterAllSiblings` can put pieces where they are never drawn (tooltips). `AfterTarget` is safe.
 - Never place a game window far off the screen without checking `WindowPlacer.EditingHud`: the game saves it.
+- Make every hook with `Hooks.At` or `Hooks.Find`, never with `GameInterop` directly: Dalamud switches a new hook on for a moment while making it, and the game crashes if it calls it then.
 - Anything a class uses every frame must be created before it in `Plugin.cs`: the game keeps running during loading.
 
 ## Conventions in the code

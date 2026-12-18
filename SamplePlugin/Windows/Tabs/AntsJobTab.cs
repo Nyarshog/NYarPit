@@ -12,7 +12,7 @@ namespace SamplePlugin.Windows;
 public partial class MainWindow
 {
     // Every button that adds something has green text, every button that removes something has red text.
-    private static bool AddButton(string label) => ColoredButton(label, new Vector4(0.4f, 1f, 0.4f, 1f));
+    internal static bool AddButton(string label) => ColoredButton(label, new Vector4(0.4f, 1f, 0.4f, 1f));
     private static bool RemoveButton(string label) => ColoredButton(label, new Vector4(1f, 0.4f, 0.4f, 1f));
 
     private static bool ColoredButton(string label, Vector4 color)

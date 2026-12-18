@@ -44,8 +44,8 @@ public sealed unsafe class SystemMenuLine : IDisposable
         text = [.. TextJobIcons.EmptyIcon, .. Encoding.UTF8.GetBytes(" " + Words)];
         try
         {
-            open = Plugin.GameInterop.HookFromAddress<AgentHUD.Delegates.OpenSystemMenu>((nint)AgentHUD.MemberFunctionPointers.OpenSystemMenu, OnOpen);
-            run = Plugin.GameInterop.HookFromAddress<UIModule.Delegates.ExecuteMainCommand>((nint)UIModule.StaticVirtualTablePointer->ExecuteMainCommand, OnRun);
+            open = Hooks.At<AgentHUD.Delegates.OpenSystemMenu>((nint)AgentHUD.MemberFunctionPointers.OpenSystemMenu, OnOpen);
+            run = Hooks.At<UIModule.Delegates.ExecuteMainCommand>((nint)UIModule.StaticVirtualTablePointer->ExecuteMainCommand, OnRun);
         }
         catch (Exception ex)
         {

@@ -11,7 +11,7 @@ namespace SamplePlugin.Windows;
 // Profiles: saved copies of all settings, to switch between and to send to someone.
 public partial class MainWindow
 {
-    private static readonly Vector4 Cyan = new(0.3f, 0.95f, 1f, 1f);
+    internal static readonly Vector4 Cyan = new(0.3f, 0.95f, 1f, 1f);
 
     private Profiles? profiles;
     private string newProfileName = "";
@@ -26,12 +26,15 @@ public partial class MainWindow
     private bool loadMeter = true;
     private bool loadUnitFrames = true;
 
+    // Made when first asked for: it reads the profiles folder. The setup window uses the same one.
+    internal Profiles ProfileList => profiles ??= new Profiles(System.IO.Path.Combine(Plugin.PluginInterface.GetPluginConfigDirectory(), "profiles"));
+
     private void DrawProfiles()
     {
         var config = plugin.Configuration;
         try
         {
-            profiles ??= new Profiles(System.IO.Path.Combine(Plugin.PluginInterface.GetPluginConfigDirectory(), "profiles"));
+            profiles = ProfileList;
         }
         catch (Exception e)
         {
@@ -62,6 +65,10 @@ public partial class MainWindow
         if (ImGui.Button("Copy changes of the current settings"))
             CopyChanges("Current settings", Profiles.Copy(config));
         Tip("Copies only what differs from the defaults, as readable text.");
+        ImGui.SameLine();
+        if (ImGui.Button("Run the setup again"))
+            plugin.SetupWindow.Start();
+        Tip("Goes through all modules one by one, as after a fresh install. Nothing changes until you change it there.");
 
         ImGui.Spacing();
         ImGui.Text("Load brings back:");
@@ -156,7 +163,7 @@ public partial class MainWindow
         ImGui.SameLine();
         ImGui.Text(profile.Name);
         ImGui.SameLine();
-        ImGui.TextDisabled(isDefault ? "(what a fresh install starts with)" : $"{profile.SavedAt:yyyy-MM-dd HH:mm}");
+        ImGui.TextDisabled(isDefault ? "(every module on, in the plugin's own look)" : $"{profile.SavedAt:yyyy-MM-dd HH:mm}");
     }
 
     private void CopyChanges(string name, JObject settings) => Try(() =>

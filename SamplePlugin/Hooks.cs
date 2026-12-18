@@ -1,0 +1,29 @@
+using System;
+using System.Threading.Tasks;
+using Dalamud.Hooking;
+
+namespace SamplePlugin;
+
+// Every hook of ours is made here, on the game's main thread. Dalamud switches a new hook on and off again while making it. Our plugin
+// starts beside the running game: if the game calls the function right then, our code runs before the hook is stored in its field, has
+// no original to call, and the game crashes (2026-12-18, seen in the crash dump: PitAction's "can this button be used").
+// On the main thread the game cannot call anything in between. The hook comes back switched off, Enable is for after it is stored.
+public static class Hooks
+{
+    private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(10);
+
+    public static Hook<T> At<T>(nint address, T detour) where T : Delegate
+    {
+        if (address == 0)
+            throw new InvalidOperationException($"No address for {typeof(T).Name}.");
+        var making = Plugin.Framework.RunOnFrameworkThread(() => Plugin.GameInterop.HookFromAddress(address, detour));
+        if (making.Wait(LongestWait))
+            return making.Result;
+        // Made later after all: nobody has it, so it goes away again.
+        making.ContinueWith(late => late.Result.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion);
+        throw new TimeoutException($"The game did not answer while making the hook for {typeof(T).Name}.");
+    }
+
+    // Looking for the function takes longest, and can be done beside the game.
+    public static Hook<T> Find<T>(string signature, T detour) where T : Delegate => At(Plugin.SigScanner.ScanText(signature), detour);
+}

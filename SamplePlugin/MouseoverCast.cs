@@ -31,7 +31,7 @@ public sealed unsafe class MouseoverCast : IDisposable
         this.plugin = plugin;
         try
         {
-            hook = Plugin.GameInterop.HookFromAddress<ActionManager.Delegates.UseAction>((nint)ActionManager.MemberFunctionPointers.UseAction, Detour);
+            hook = Hooks.At<ActionManager.Delegates.UseAction>((nint)ActionManager.MemberFunctionPointers.UseAction, Detour);
             Plugin.Framework.Update += OnUpdate;
         }
         catch (Exception ex)
