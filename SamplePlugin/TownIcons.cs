@@ -9,8 +9,9 @@ using KamiToolKit.Core.Enums;
 namespace SamplePlugin;
 
 // The icons on the map of the Aethernet window: filter, scale, shards in front of the others (MapIcons and MapAetherytes, as on
-// the big map). And the crosshair: the game's is its aim for a controller, always in the middle of the map. With a mouse it
-// says nothing, so ours stands where you are instead: your arrow is mostly under the icon of the shard you stand at.
+// the big map). And the crosshair: the game's is its aim for a controller, always in the middle of the map. The game moves the
+// map so that the shard picked in the list comes there, but not when the map stops at its edge, or is dragged or zoomed. So with
+// a mouse ours stands on that shard itself.
 //
 // What it writes to the game: what MapIcons does, and Alpha_2 of that crosshair. And a HOOK on the window's own test whether an
 // icon is under the mouse (clicks and tooltips), which only changes the answer: a shard in front also gets the click.
@@ -19,9 +20,10 @@ public sealed unsafe class TownIcons : IDisposable
     private const uint Map = 21, Ring = 17;
     private const int Numbers = 149;               // the window's list of numbers
     private const int Count = 11, First = 15, Step = 9; // in it: how many icons, the picture of the first one, to the next
+    private const int PickedX = 4, PickedY = 5;    // and the place the map goes to: the shard picked in the list
     private const int WithController = 0x5A9;      // in the window: the crosshair aims
 
-    private static readonly Vector2 RingMiddle = new(15f, 14f), RingSize = new(32f); // TeleportTown.uld
+    private static readonly Vector2 RingMiddle = new(15.75f, 14.75f), RingSize = new(32f); // in its picture
 
     private delegate byte IsIconAtDelegate(byte* marker, short x, short y, uint kinds);
 
@@ -80,21 +82,27 @@ public sealed unsafe class TownIcons : IDisposable
             }
         });
         aetherytes.Place();
-        PlaceRing(addon, look.RingOnPlayer);
+        PlaceRing(addon, look.RingOnShard);
         Switch(inFront.Count > 0 || filtered.Count > 0);
     }
 
     private void Go(AddonTeleportTown* addon, uint[] filter, Func<uint, int>? percentOf, Action<int, uint, nint, bool>? shown)
     {
-        var stage = AtkStage.Instance();
-        var numbers = stage == null ? null : stage->GetNumberArrayData((NumberArrayType)Numbers);
-        if (numbers == null || numbers->IntArray == null || numbers->AtkArrayData.Size <= First)
+        var numbers = NumbersOf();
+        if (numbers == null)
             return;
         var size = numbers->AtkArrayData.Size;
         // The pieces stay when a town has fewer icons, so all are looked at: those after the last one have none.
         var used = numbers->IntArray[Count];
         icons.Run(&addon->AreaMap, addon->AreaMap.MarkerMemorySize, i => i < used && First + i * Step < size ? (uint)Math.Max(0, numbers->IntArray[First + i * Step]) : 0,
             filter, percentOf, shown, false);
+    }
+
+    private static NumberArrayData* NumbersOf()
+    {
+        var stage = AtkStage.Instance();
+        var numbers = stage == null ? null : stage->GetNumberArrayData((NumberArrayType)Numbers);
+        return numbers == null || numbers->IntArray == null || numbers->AtkArrayData.Size <= First ? null : numbers;
     }
 
     private void PlaceRing(AddonTeleportTown* addon, bool on)
@@ -108,13 +116,16 @@ public sealed unsafe class TownIcons : IDisposable
         if (ours == null)
             return;
         var map = NodeLab.FindNode(&addon->AtkUnitBase.UldManager, Map);
-        var player = (AtkResNode*)addon->AreaMap.PlayerPin;
-        if (!on || map == null || player == null || !player->IsVisible())
+        var numbers = NumbersOf();
+        if (!on || map == null || numbers == null)
         {
             ours.IsVisible = false;
             return;
         }
-        var at = new Vector2(player->X + player->OriginX, player->Y + player->OriginY); // from the corner of the map's piece
+        // Where the game puts an icon with that place, from the corner of the map's piece.
+        ref var area = ref addon->AreaMap;
+        var picked = new Vector2(numbers->IntArray[PickedX], numbers->IntArray[PickedY]);
+        var at = new Vector2(area.Width, area.Height) + (picked - new Vector2(area.X, area.Y)) * area.MarkerPositionScaling;
         ours.IsVisible = at.X > 0f && at.Y > 0f && at.X < map->Width && at.Y < map->Height;
         ours.Position = new Vector2(map->X, map->Y) + at - RingMiddle;
     }
@@ -126,9 +137,9 @@ public sealed unsafe class TownIcons : IDisposable
             aetherytes.MakePieces(addon);
         else
             aetherytes.Remove();
-        if (!look.RingOnPlayer || ring is { Gone: true })
+        if (!look.RingOnShard || ring is { Gone: true })
             RemoveRing();
-        if (!look.RingOnPlayer || ring != null)
+        if (!look.RingOnShard || ring != null)
             return;
         var game = NodeLab.FindNode(&addon->UldManager, Ring);
         if (game == null)

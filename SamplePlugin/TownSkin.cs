@@ -22,7 +22,7 @@ public class TownLook
     public MapCoordinates Coordinates { get; set; } = new() { Y = 32 }; // where the game has them
 
     // TownIcons.
-    public bool RingOnPlayer { get; set; } = true; // the crosshair where you are, instead of in the middle
+    public bool RingOnShard { get; set; } = true; // the crosshair on the shard picked in the list, instead of in the middle
     public uint[] HiddenIcons { get; set; } = [];
     public int IconScale { get; set; } = 100; // percent
     public bool ShardsInFront { get; set; } = true; // aetherytes and aethernet shards

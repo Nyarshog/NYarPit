@@ -138,7 +138,7 @@ public partial class MainWindow
                 using var indent = ImRaii.PushIndent();
                 c |= DrawCoordinates(town.Coordinates, "From that corner or side. Under the map, where the game has them: anchor Bottom, X 0, Y 32.", ImGuiHelpers.GlobalScale);
             }
-            c |= Checkbox("Crosshair where you are", () => town.RingOnPlayer, v => town.RingOnPlayer = v);
+            c |= Checkbox("Crosshair on the shard you pick in the list", () => town.RingOnShard, v => town.RingOnShard = v);
             Tip("Off: the game's, always in the middle of the map. It is what a controller aims with, so it also stays there while you use one.");
             c |= Checkbox("Aetherytes and aethernet shards in front of other icons", () => town.ShardsInFront, v => town.ShardsInFront = v);
             if (town.ShardsInFront)

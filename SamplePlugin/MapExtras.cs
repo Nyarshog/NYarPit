@@ -10,6 +10,7 @@ using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
+using Lumina.Data.Files;
 using Lumina.Excel.Sheets;
 using static SamplePlugin.OwnPieces;
 
@@ -105,7 +106,7 @@ public sealed unsafe class MapZoomBar : IDisposable
 public sealed unsafe class MapAetherytes
 {
     private const int CurrentIcon = 60653; // the green sign of aether currents, seen in the game's files
-    private const float CurrentPicture = 48f, CurrentSide = 32f; // in its file, on the map
+    private const float CurrentSide = 32f; // on the map
 
     // Place: on the map, from its middle, at full size (2048).
     private readonly record struct Current(uint Id, Vector2 Place);
@@ -114,6 +115,7 @@ public sealed unsafe class MapAetherytes
     private readonly record struct Shown(uint Icon, Vector2 At, Vector2 Size, Vector2 From, Vector2 Part, float Alpha);
 
     private readonly HashSet<uint> icons = [];
+    private readonly Dictionary<uint, Vector2> sizes = [];
     private readonly List<Shown> wanted = [];
     private readonly List<OwnIcon> pieces = [];
     private OwnHolder? holder;
@@ -180,7 +182,7 @@ public sealed unsafe class MapAetherytes
                 continue;
             // Where the game would put an icon (read in its program file, 2026-12-18).
             var middle = new Vector2(area.Width, area.Height) + (current.Place - new Vector2(area.X, area.Y)) * area.MarkerPositionScaling;
-            AddFrom(map, marker->ParentNode, CurrentIcon, middle - new Vector2(side / 2f), new Vector2(side), new Vector2(CurrentPicture), 1f);
+            AddFrom(map, marker->ParentNode, CurrentIcon, middle - new Vector2(side / 2f), new Vector2(side), 1f);
         }
     }
 
@@ -191,15 +193,11 @@ public sealed unsafe class MapAetherytes
         var image = PictureOf(marker);
         if (map == null || image == null || !SkinBoxes.IsShown(image))
             return;
-        var part = PartOf((AtkImageNode*)image);
-        if (part == Vector2.Zero)
-            return;
-
-        AddFrom(map, image, icon, Vector2.Zero, new Vector2(image->Width, image->Height), part, 1f);
+        AddFrom(map, image, icon, Vector2.Zero, new Vector2(image->Width, image->Height), 1f);
     }
 
-    // at, size: in node. part: how large the picture is in its file.
-    private void AddFrom(AtkResNode* map, AtkResNode* node, uint icon, Vector2 at, Vector2 size, Vector2 part, float alpha)
+    // at, size: in node.
+    private void AddFrom(AtkResNode* map, AtkResNode* node, uint icon, Vector2 at, Vector2 size, float alpha)
     {
         // From there up to the map, piece by piece.
         for (var depth = 0; node != map; depth++, node = node->ParentNode)
@@ -213,12 +211,14 @@ public sealed unsafe class MapAetherytes
         }
         if (size.X < 1f || size.Y < 1f)
             return;
-        // The map cuts its icons off at its edge, ours are above it.
-        var from = Vector2.Max(at, Vector2.Zero);
-        var to = Vector2.Min(at + size, new Vector2(map->Width, map->Height));
+        // The map cuts its icons off at its edge, ours are above it. Only whole points of the picture can be cut off.
+        var picture = SizeOf(icon);
+        var from = Vector2.Max(-at, Vector2.Zero) / size * picture;
+        var to = Vector2.Min(new Vector2(map->Width, map->Height) - at, size) / size * picture;
+        (from, to) = (new Vector2(MathF.Ceiling(from.X - 0.01f), MathF.Ceiling(from.Y - 0.01f)), new Vector2(MathF.Floor(to.X + 0.01f), MathF.Floor(to.Y + 0.01f)));
         if (to.X - from.X < 1f || to.Y - from.Y < 1f)
             return;
-        wanted.Add(new Shown(icon, new Vector2(map->X, map->Y) + from, to - from, (from - at) / size * part, (to - from) / size * part, alpha));
+        wanted.Add(new Shown(icon, new Vector2(map->X, map->Y) + at + from / picture * size, (to - from) / picture * size, from, to - from, alpha));
     }
 
     public void Place()
@@ -261,7 +261,8 @@ public sealed unsafe class MapAetherytes
         }
         while (pieces.Count < wanted.Count)
         {
-            var piece = new OwnIcon { IsVisible = false, WrapMode = WrapMode.Stretch };
+            // No flags: the library sets one that always shows the whole picture, then one that is cut off would be squashed.
+            var piece = new OwnIcon { IsVisible = false, WrapMode = WrapMode.Stretch, ImageNodeFlags = 0 };
             pieces.Add(piece); // first, so it is cleaned up if attaching fails
             piece.AttachNode(holder);
         }
@@ -297,13 +298,12 @@ public sealed unsafe class MapAetherytes
         return found;
     }
 
-    // How large the picture is in its file.
-    private static Vector2 PartOf(AtkImageNode* image)
+    // How large the picture is in its file, in the units a part of it is given in (those of the small file).
+    private Vector2 SizeOf(uint icon)
     {
-        var list = image->PartsList;
-        if (list == null || list->Parts == null || image->PartId >= list->PartCount)
-            return Vector2.Zero;
-        var part = list->Parts[image->PartId];
-        return new Vector2(part.Width, part.Height);
+        if (sizes.TryGetValue(icon, out var size))
+            return size;
+        var file = Plugin.DataManager.GetFile<TexFile>($"ui/icon/{icon / 1000 * 1000:D6}/{icon:D6}.tex");
+        return sizes[icon] = file == null ? new Vector2(32f) : new Vector2(file.Header.Width, file.Header.Height);
     }
 }
