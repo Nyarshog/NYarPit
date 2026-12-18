@@ -30,8 +30,8 @@ public class BossCastLook
         Height = 24,
         Y = -250,
         Padding = 1,
-        BackColor = new Vector4(0f, 0f, 0f, 1f),
-        InterruptBackColor = new Vector4(0f, 0f, 0f, 1f),
+        BackColor = DefaultColors.Back,
+        InterruptBackColor = DefaultColors.Back,
         NameText = new() { Size = 12, Font = NameplateFont.Overpass },
         TimeText = new() { Size = 12, Font = NameplateFont.Overpass },
     };

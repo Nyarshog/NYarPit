@@ -51,7 +51,7 @@ public class UnitFrame
     public int Height { get; set; } = 49;
     public int Border { get; set; } = 1;   // also between health and mana
     public Vector4 BorderColor { get; set; } = new(0f, 0f, 0f, 1f);
-    public Vector4 BackColor { get; set; } = new(0.12f, 0.12f, 0.12f, 1f); // where health or mana is missing
+    public Vector4 BackColor { get; set; } = DefaultColors.Back; // where health or mana is missing
     public int ShadePercent { get; set; } = 100;
     public bool UseJobColor { get; set; } = true;
     public JobColorMode JobColorMode { get; set; } = JobColorMode.Job;
@@ -98,8 +98,8 @@ public class UnitFrame
         Width = width,
         Height = height,
         Padding = 1,
-        BackColor = new Vector4(0f, 0f, 0f, 1f),
-        InterruptBackColor = new Vector4(0f, 0f, 0f, 1f),
+        BackColor = DefaultColors.Back,
+        InterruptBackColor = DefaultColors.Back,
         NameText = new() { Size = 9, Font = NameplateFont.Overpass },
         TimeText = new() { Size = 9, Font = NameplateFont.Overpass },
     };

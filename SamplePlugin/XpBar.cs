@@ -32,7 +32,7 @@ public class XpBarLook
     public Vector4 FillColor { get; set; } = new(0.9f, 0.65f, 0.2f, 1f);
     public Vector4 RestedColor { get; set; } = new(0.25f, 0.55f, 0.85f, 0.7f);
     public Vector4 MaxColor { get; set; } = new(0.45f, 0.45f, 0.45f, 1f);
-    public Vector4 BackColor { get; set; } = new(0.12f, 0.12f, 0.12f, 0.8f);
+    public Vector4 BackColor { get; set; } = DefaultColors.Back;
     public Vector4 BorderColor { get; set; } = new(0f, 0f, 0f, 1f);
     public bool ShowJob { get; set; } = true;
     public bool ShowJobIcon { get; set; } = true;

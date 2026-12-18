@@ -28,13 +28,13 @@ public class MeterLook
     public int ShadePercent { get; set; } = 100;
     public JobIconColor ColorMode { get; set; } = JobIconColor.Job;
     public Vector4 FillColor { get; set; } = new(0.3f, 0.5f, 0.8f, 1f);
-    public Vector4 BackColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.7f);
+    public Vector4 BackColor { get; set; } = DefaultColors.Back;
     public NameplateText Name { get; set; } = new() { Size = 9, Font = NameplateFont.Overpass };
     public NameplateText Numbers { get; set; } = new() { Size = 9, Font = NameplateFont.Overpass };
 
     public bool ShowTimer { get; set; } = true; // a bar of its own on top
     public int TimerHeight { get; set; } = 20;
-    public Vector4 TimerColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.7f);
+    public Vector4 TimerColor { get; set; } = DefaultColors.Back;
     public NameplateText Timer { get; set; } = new() { Size = 9, Font = NameplateFont.Overpass };
 
     public int TabHeight { get; set; } = 20;

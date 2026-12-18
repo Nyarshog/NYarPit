@@ -133,7 +133,7 @@ public class NameplateCastbar
     // From its place: centered, right under everything else.
     public int X { get; set; } = 0;
     public int Y { get; set; } = 0;
-    public Vector4 BackColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.85f);
+    public Vector4 BackColor { get; set; } = DefaultColors.Back;
     public Vector4 FillColor { get; set; } = new(1f, 0.7f, 0.2f, 1f);
     // The name of the cast and its time ("1.2 / 2.5"). Content is not used.
     public NameplateText NameText { get; set; } = new();
@@ -142,7 +142,7 @@ public class NameplateCastbar
     // Casts that can be interrupted.
     public bool UseInterruptColors { get; set; } = true;
     public Vector4 InterruptFillColor { get; set; } = new(0.75f, 0.35f, 1f, 1f);
-    public Vector4 InterruptBackColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.85f);
+    public Vector4 InterruptBackColor { get; set; } = DefaultColors.Back;
     public bool Glow { get; set; } = true;
     public Vector4 GlowColor { get; set; } = new(0.85f, 0.5f, 1f, 1f);
     public int GlowSize { get; set; } = 8;
@@ -215,7 +215,7 @@ public class NameplateStyle
     public int Width { get; set; } = 200;
     public int Height { get; set; } = 24;
     public int Padding { get; set; } = 2;
-    public Vector4 BackColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.85f);
+    public Vector4 BackColor { get; set; } = DefaultColors.Back;
     public Vector4 FillColor { get; set; } = new(0.35f, 1f, 0.5f, 1f);
     // Player tabs only: fill colored by the player's current role or job instead of FillColor (JobColors).
     public bool UseJobColor { get; set; } = false;

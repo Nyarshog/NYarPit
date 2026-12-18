@@ -96,7 +96,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
     // Node: the piece ours goes in front of. Part: the component it is in. Others: pieces that go with it, like the
     // check box's check.
-    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null, MapSign Map = MapSign.None);
+    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null, MapSign Map = MapSign.None, AlignmentType? Align = null);
 
     // The buttons of the map: dark signs on gold, in a sheet of their own; + and - are drawn.
     private enum MapSign { None, Sheet, ZoomIn, ZoomOut }
@@ -271,6 +271,12 @@ public sealed unsafe class ButtonSkin : IDisposable
         for (var i = 0; i < found.Count; i++)
             if (found[i].Kind == Kind.Text && found[i].Node == mouse && mouse != 0)
                 found[i] = found[i] with { ToLeft = 80 };
+        // Your coordinates: against the side they are anchored to, the game has them in the middle of their place.
+        var own = (nint)NodeLab.FindNode(&addon->UldManager, MapSkin.CoordinatesText);
+        var side = ((int)map.Coordinates.Anchor % 3) switch { 0 => AlignmentType.Left, 1 => AlignmentType.Center, _ => AlignmentType.Right };
+        for (var i = 0; i < found.Count; i++)
+            if (map.Coordinates.Own && found[i].Kind == Kind.Text && found[i].Node == own && own != 0)
+                found[i] = found[i] with { Align = side };
         var listNode = NodeLab.FindNode(&addon->UldManager, 6); // the small list that opens on the map
         var list = NodeLab.ComponentOf(listNode);
         if (map.Texts && list != null && IsShownInPart(listNode) && Grids(list) is [var behind])
@@ -880,6 +886,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         entry.Text.KeepsOld = entry.Counts;
         var size = BagSkin.SizeOf(text->FontSize, text->FontType is FontType.TrumpGothic or FontType.Jupiter or FontType.JupiterLarge, look.SizePercent);
         var (position, box, alignment) = BagSkin.BoxOf(new Vector2(node->X, node->Y), new Vector2(node->Width, node->Height), (int)text->AlignmentType, text->FontSize);
+        alignment = item.Align ?? alignment;
         position.X += entry.IconRoom;
         box.X -= entry.IconRoom;
         if (item.ToLeft > 0)

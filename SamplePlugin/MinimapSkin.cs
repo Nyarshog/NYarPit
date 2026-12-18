@@ -173,7 +173,7 @@ public class MinimapLook
     private float ShownHeight() => Math.Clamp(MapHeight > 0f ? MapHeight : MapSize, Smallest, Largest);
     public int Rounding { get; set; } = 0;  // 100 = a circle
     public int Border { get; set; } = 1;    // in screen pixels
-    public Vector4 BorderColor { get; set; } = new(0.07f, 0.07f, 0.07f, 1f);
+    public Vector4 BorderColor { get; set; } = DefaultColors.Border;
     // Place and size of the whole minimap, instead of Edit HUD's. X and Y: the map's anchor, from the middle of the screen.
     public bool OwnPlace { get; set; } = false;
     public bool PlaceFilled { get; set; } = false; // false: starts from the game's
@@ -193,7 +193,7 @@ public class MinimapLook
     public MinimapSymbol Weather { get; set; } = new() { Show = true };
     public bool WeatherOwnBorder { get; set; } = true;
     public int WeatherBorder { get; set; } = 2; // in screen pixels
-    public Vector4 WeatherBorderColor { get; set; } = new(0.07f, 0.07f, 0.07f, 1f);
+    public Vector4 WeatherBorderColor { get; set; } = DefaultColors.Border;
     public int WeatherZoom { get; set; } = 115; // 100 = the whole icon, with its own dark edge
     public MinimapSymbol Compass { get; set; } = new();
     public NameplateText CompassText { get; set; } = new() { Font = NameplateFont.Overpass, Size = 16 }; // Axis: the game's letters
@@ -205,7 +205,7 @@ public class MinimapLook
     public int SunOffset { get; set; } = 0;          // its middle, outside the border
     public bool SunOwnIcon { get; set; } = true;
     public Vector4 SunColor { get; set; } = new(1f, 0.8f, 0.32f, 1f);
-    public Vector4 SunOutline { get; set; } = new(0.07f, 0.07f, 0.07f, 1f);
+    public Vector4 SunOutline { get; set; } = DefaultColors.Border;
     // The zoom buttons and the cog, all three the same look.
     public bool ButtonsOwnIcons { get; set; } = true;
     public int ButtonRounding { get; set; } = 0; // 100 = a circle
@@ -213,7 +213,7 @@ public class MinimapLook
     public Vector4 ButtonColor { get; set; } = new(0.88f, 0.88f, 0.88f, 1f);
     public Vector4 ButtonHighlight { get; set; } = new(1f, 0.8f, 0.32f, 1f); // under the mouse, and the cog while it is on
     public Vector4 ButtonBack { get; set; } = new(0.16f, 0.16f, 0.16f, 0.9f);
-    public Vector4 ButtonBorderColor { get; set; } = new(0.07f, 0.07f, 0.07f, 1f);
+    public Vector4 ButtonBorderColor { get; set; } = DefaultColors.Border;
     // Icons inside the map that do not show, by the game's icon number. An array: saved entries would be added to a list.
     public uint[] HiddenIcons { get; set; } = [];
 }

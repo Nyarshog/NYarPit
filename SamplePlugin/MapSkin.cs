@@ -21,8 +21,12 @@ public class MapLook
     // The rest is MapWindow.
     public bool TopBar { get; set; } = true;  // the buttons side by side in the top bar
     public uint[] HiddenIcons { get; set; } = [];
+    public int IconScale { get; set; } = 100; // percent, of the icons on the map
     public bool AetherytesInFront { get; set; } = true;
+    public bool AetheryteOwnScale { get; set; } = false; // else they follow IconScale
+    public int AetheryteScale { get; set; } = 100;
     public bool NoEmptySpace { get; set; } = true;
+    public MapCoordinates Coordinates { get; set; } = new();
     public bool OwnPlace { get; set; } = true; // off: place and size are the game's
     public SkinPlace Place { get; set; } = new(); // of the top left corner, inside the border
     public bool PlaceLocked { get; set; } = false;
@@ -31,6 +35,18 @@ public class MapLook
     public bool SizeFilled { get; set; } = false; // false: starts from the game's
     public int Width { get; set; } = 500;         // pixels, with the top bar, without the border
     public int Height { get; set; } = 400;
+}
+
+// Your own coordinates (X, Y, Z), under the map at first: where the game has them.
+[Serializable]
+public class MapCoordinates
+{
+    public bool Own { get; set; } = true; // off: the game's place and size
+    // This corner or side of the text sits on the same one of the map. X and Y: from there, in screen pixels.
+    public UnitTextPlace Anchor { get; set; } = UnitTextPlace.Bottom;
+    public int X { get; set; } = 0;
+    public int Y { get; set; } = 25;
+    public int Size { get; set; } = 100;
 }
 
 // The big map (window AreaMap). Its frame is not the one of other windows, so WindowSkin leaves it alone. The buttons, texts
@@ -44,7 +60,7 @@ public sealed unsafe class MapSkin : IDisposable
     // Node numbers (AreaMap.uld).
     public const uint ZoomIn = 17, ZoomOut = 15;
     public static readonly uint[] Buttons = [13, ZoomOut, ZoomIn, 18, 19, 20, 21, 22, 23];
-    public const uint MouseText = 46;
+    public const uint MouseText = 46, Coordinates = 42, CoordinatesText = 43;
     public const int SheetParts = 21; // how many pictures the map's own sheet has
     private const uint Title = 2, TitleBack = 4, Slider = 16, MousePlace = 45, MouseBack = 47, Cross = 49, Corner = 50, Frame = 51, Window = 54;
 

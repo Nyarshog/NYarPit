@@ -41,7 +41,7 @@ public class BarPreset
     public BarAnchor Anchor { get; set; } = BarAnchor.Top;
     public int X { get; set; } = 0;
     public int Y { get; set; } = 0;
-    public Vector4 BackColor { get; set; } = new(0f, 0f, 0f, 1f);
+    public Vector4 BackColor { get; set; } = DefaultColors.Back;
     public Vector4 FillColor { get; set; } = new(0xE9 / 255f, 0x72 / 255f, 0x72 / 255f, 1f);
     public bool FromRight { get; set; } = false;
     // Off: empties as the time runs out. On: fills up instead.

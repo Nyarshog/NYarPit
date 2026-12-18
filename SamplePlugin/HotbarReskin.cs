@@ -27,9 +27,9 @@ public class HotbarSkin
     // How much of the icon's 40 units is cut off on each side; the rest fills the same square.
     public int Zoom { get; set; } = 2;
     public bool Slots { get; set; } = true;
-    public Vector4 BorderColor { get; set; } = new(0.07f, 0.07f, 0.07f, 1f);
+    public Vector4 BorderColor { get; set; } = DefaultColors.Border;
     public int BorderWidth { get; set; } = 1; // in screen pixels
-    public Vector4 BackColor { get; set; } = new(0.07f, 0.07f, 0.07f, 0.6f);
+    public Vector4 BackColor { get; set; } = DefaultColors.Back;
     public bool Brackets { get; set; } = true;
     public Vector4 BracketsColor { get; set; } = new(1f, 1f, 1f, 1f);
     public bool Glow { get; set; } = true;

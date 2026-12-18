@@ -66,6 +66,27 @@ public partial class MainWindow
             c |= Checkbox("No empty space around the map", () => map.NoEmptySpace, v => map.NoEmptySpace = v);
             Tip("The map stops at its own edge when you drag it.");
             c |= Checkbox("Aetherytes in front of other icons", () => map.AetherytesInFront, v => map.AetherytesInFront = v);
+            if (map.AetherytesInFront)
+            {
+                using var indent = ImRaii.PushIndent();
+                c |= Checkbox("Separate aetheryte scale", () => map.AetheryteOwnScale, v => map.AetheryteOwnScale = v);
+                if (map.AetheryteOwnScale)
+                    c |= SliderInt("Aetheryte scale (%)", () => map.AetheryteScale, v => map.AetheryteScale = Math.Clamp(v, 20, 400), 50, 200, scale);
+            }
+            c |= SliderInt("Icon scale (%)", () => map.IconScale, v => map.IconScale = Math.Clamp(v, 20, 400), 50, 200, scale);
+            Tip("All icons on the map. Areas and circles keep their size, so they still show the right place.");
+            return c;
+        });
+        changed |= ElementFold("Coordinates (X, Y, Z)", () => map.Coordinates.Own, v => map.Coordinates.Own = v, () =>
+        {
+            var at = map.Coordinates;
+            using var own = ImRaii.Disabled(!at.Own);
+            var c = Dropdown("Anchor", UnitTextPlaceNames, () => at.Anchor, v => (at.Anchor, at.X, at.Y) = (v, 0, 0), scale);
+            Tip("Bottom right = its bottom right corner on the bottom right corner of the map. Choosing one puts it exactly there: X and Y become 0.");
+            c |= PixelSlider("X (pixels)", () => at.X, v => at.X = v, -300, 300, scale);
+            c |= PixelSlider("Y (pixels)", () => at.Y, v => at.Y = v, -300, 300, scale);
+            Tip("From that corner or side. Under the map, where the game has them: anchor Bottom, X 0, Y 25.");
+            c |= SliderInt("Scale (%)", () => at.Size, v => at.Size = Math.Clamp(v, 20, 400), 50, 200, scale);
             return c;
         });
         changed |= ElementFold("Icons on the map", null, null, () =>

@@ -260,6 +260,7 @@ public class Configuration : IPluginConfiguration
     public bool CompanionsSplit { get; set; } = false;
     public bool NameplateStylesMade { get; set; } = false;
     public bool NameplateNpcTitlesMade { get; set; } = false;
+    public bool DefaultColorsMade { get; set; } = false; // DefaultColors.Renew
 
     public NameplateStyle NameplateStyleOf(NameplateType type) => type switch
     {
@@ -281,7 +282,7 @@ public class Configuration : IPluginConfiguration
     public int NameplateBarWidth { get; set; } = 200;
     public int NameplateBarHeight { get; set; } = 24;
     public int NameplateBarPadding { get; set; } = 2;
-    public System.Numerics.Vector4 NameplateBarBackColor { get; set; } = new(0.08f, 0.08f, 0.08f, 0.85f);
+    public System.Numerics.Vector4 NameplateBarBackColor { get; set; } = DefaultColors.Back;
     public System.Numerics.Vector4 NameplateBarFillColor { get; set; } = new(0.35f, 1f, 0.5f, 1f);
 
     // Nameplates: "Simple nameplate" (our bar as a rectangle + name left + level right inside, icon left of it,
@@ -425,6 +426,12 @@ public class Configuration : IPluginConfiguration
             // Was always off before 2026-12-17, so nobody has chosen that.
             NameplateFriendlyNpc.TextOnly.ShowTitle = true;
             NameplateNpcTitlesMade = true;
+            moved = true;
+        }
+        if (!DefaultColorsMade)
+        {
+            DefaultColors.Renew(this);
+            DefaultColorsMade = true;
             moved = true;
         }
         moved |= ReskinIcons.MakeSets();

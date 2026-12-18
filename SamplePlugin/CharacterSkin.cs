@@ -20,7 +20,7 @@ public class CharacterLook
     public Vector4 OverColor { get; set; } = new(0.16f, 0.4f, 0.7f, 1f); // the part above 100%
     public Vector4 LowColor { get; set; } = new(0.7f, 0.2f, 0.15f, 1f);
     public int LowPercent { get; set; } = 30;
-    public Vector4 BackColor { get; set; } = new(0.12f, 0.12f, 0.12f, 1f);
+    public Vector4 BackColor { get; set; } = DefaultColors.Back;
     public int TextSize { get; set; } = 8;
 }
 

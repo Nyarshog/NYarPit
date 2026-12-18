@@ -34,7 +34,7 @@ public class LimitBreakLook
     public int Border { get; set; } = 1;
     public int ShadePercent { get; set; } = 100;
     public Vector4 BorderColor { get; set; } = new(0f, 0f, 0f, 1f);
-    public Vector4 BackColor { get; set; } = new(0.12f, 0.12f, 0.12f, 0.8f);
+    public Vector4 BackColor { get; set; } = DefaultColors.Back;
     public Vector4 ChargingColor { get; set; } = new(0.25f, 0.6f, 0.95f, 1f);
     public Vector4 FullColor { get; set; } = new(1f, 0.75f, 0.2f, 1f);
     public LimitBreakTextContent TextContent { get; set; } = LimitBreakTextContent.Percent;

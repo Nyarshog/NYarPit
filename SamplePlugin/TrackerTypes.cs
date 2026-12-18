@@ -54,7 +54,7 @@ public class TrackerBar
     public int Width { get; set; } = 200;
     public int Height { get; set; } = 24;
     public int Padding { get; set; } = 1;
-    public Vector4 BackColor { get; set; } = new(0f, 0f, 0f, 0.85f);
+    public Vector4 BackColor { get; set; } = DefaultColors.Back;
     public Vector4 FillColor { get; set; } = new(0xE9 / 255f, 0x72 / 255f, 0x72 / 255f, 1f);
     public bool FromRight { get; set; } = false;
     // Off: empties as the time runs out. On: fills up instead.
