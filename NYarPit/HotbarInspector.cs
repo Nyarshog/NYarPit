@@ -6,7 +6,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Read-only: only looks at the game's UI, never changes it.
 public unsafe class HotbarInspector

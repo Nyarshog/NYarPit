@@ -9,9 +9,9 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using MapSymbol = Lumina.Excel.Sheets.MapSymbol;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // One symbol around the minimap. X, Y and Size only for those that can be moved.
 [Serializable]

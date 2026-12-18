@@ -1,6 +1,6 @@
 using System;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The duration swipe over a debuff icon: white squares covered like a clock, colored by the piece that
 // shows them. Picture 0 = nothing covered, the last one = all covered. One sheet per direction, shared by every icon.

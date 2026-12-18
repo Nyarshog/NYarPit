@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Condition kinds. The numbers are saved in the settings file: never reorder, only add at the end.
 public enum ConditionType

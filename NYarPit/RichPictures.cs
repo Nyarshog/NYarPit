@@ -6,7 +6,7 @@ using System.Drawing.Imaging;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // A part of a text in one color. \n = a new line.
 public readonly record struct RichRun(string Text, Vector4 Color);

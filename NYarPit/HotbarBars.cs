@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Hotbars > Bars and > Texts: progress bars (background, fill, text) and texts inside hotbar slots, made of our own pieces.
 // They sit where our own glow sits (GlowPieces): in the slot's ants holder, slot -> #3 -> #2 -> Res #12.

@@ -2,7 +2,7 @@ using System;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The default settings have places for a screen of 2560x1440 (the owner's). On a smaller one, what is at the sides would be off
 // the screen while the game's own is hidden. So the first time they are used (Configuration.FitPlacesToScreen):

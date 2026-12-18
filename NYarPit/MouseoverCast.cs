@@ -7,7 +7,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using LuminaAction = Lumina.Excel.Sheets.Action;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Misc.: "Auto mouseover cast". An action you press goes to the character under the mouse, if it can be used on that one.
 // Otherwise (a harmful action on a friend, a heal on an enemy, nobody under the mouse) it goes to your target as always.

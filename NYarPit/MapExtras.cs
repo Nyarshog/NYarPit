@@ -12,9 +12,9 @@ using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
 using Lumina.Data.Files;
 using Lumina.Excel.Sheets;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The zoom slider lying down, for the top bar: the game's is upright. Ours only shows its value, and gives it a new one
 // with the game's own function (SetValue), which then zooms as if the game's slider was dragged.

@@ -5,7 +5,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // Reskin: our own look for parts of the game's interface, instead of texture mods.
 public partial class MainWindow

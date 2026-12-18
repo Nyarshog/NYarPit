@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Hotbars > Misc. "Cooldown swipe": our swipe instead of the game's, with a line on its moving side.
 [Serializable]

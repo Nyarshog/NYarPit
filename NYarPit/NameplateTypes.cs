@@ -4,7 +4,7 @@ using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.UI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The kinds of nameplates, each with its own tab and settings.
 public enum NameplateType

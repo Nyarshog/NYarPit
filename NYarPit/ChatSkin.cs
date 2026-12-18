@@ -15,9 +15,9 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
 using Lumina.Data.Files;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Reskin > Chat. Borders in screen pixels.
 [Serializable]

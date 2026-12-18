@@ -3,7 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // Reskin > Map: the big map (MapSkin.cs for the look, MapWindow.cs for the rest).
 public partial class MainWindow

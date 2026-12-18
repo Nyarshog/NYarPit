@@ -4,7 +4,7 @@ using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Hotbars > Misc. "Hide resource cost": hides the cost number in the bottom-left of hotbar slots
 // (slot -> #3 -> #2 -> Text #8, e.g. "50" Soul on Blood Stalk).

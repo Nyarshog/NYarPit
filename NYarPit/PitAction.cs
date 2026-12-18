@@ -8,7 +8,7 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Our own button on a hotbar: an action that does not exist in the game, with a number of its own. Pressing it does nothing for
 // now (owner, 2026-12-17: kept for something later, see Use). It is put on a hotbar by dragging our button from the minimap (PitButton).

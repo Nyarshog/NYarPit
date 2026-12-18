@@ -13,9 +13,9 @@ using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Misc. > Button on the minimap. Sizes in screen pixels.
 [Serializable]

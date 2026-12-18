@@ -11,9 +11,9 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
 using LuminaItem = Lumina.Excel.Sheets.Item;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Saved by number: never reorder.
 public enum CurrencySide { Right = 0, Left = 1 }

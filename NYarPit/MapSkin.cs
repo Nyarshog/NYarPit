@@ -7,7 +7,7 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Data.Files;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Reskin > Map.
 [Serializable]

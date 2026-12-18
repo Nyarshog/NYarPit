@@ -3,7 +3,7 @@ using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Hotbars > Misc. "Show action ID in tooltips": adds " [ID:24'393]" (color 86/236/236) after the action's name in the game's action
 // tooltip (addon "ActionDetail", name = Text #5, seen with the read-only TooltipInspector, 2026-12-14).

@@ -2,7 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Dalamud.Hooking;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Every hook of ours is made here, on the game's main thread. Dalamud switches a new hook on and off again while making it. Our plugin
 // starts beside the running game: if the game calls the function right then, our code runs before the hook is stored in its field, has

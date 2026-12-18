@@ -6,7 +6,7 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // READ-ONLY (Inspector tab): what the game does with its whole interface when it rebuilds it (visiting the Aesthetician).
 // To find out whether we could start that ourselves ("reload the UI", owner 2026-12-16): the game has a function for it

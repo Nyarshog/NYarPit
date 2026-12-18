@@ -11,7 +11,7 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Reskin > Map: where the big map stands, how large it is, its buttons inside the top bar, and which icons it shows.
 // How it looks is MapSkin and ButtonSkin.

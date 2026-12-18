@@ -14,9 +14,9 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using Lumina.Data.Files;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Reskin > Presets > Slots: one look for slots. The class keeps its first name: it is written in the saved settings.
 [Serializable]

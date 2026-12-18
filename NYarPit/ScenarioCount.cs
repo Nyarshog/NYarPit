@@ -5,7 +5,7 @@ using Lumina.Excel;
 using LuminaQuest = Lumina.Excel.Sheets.Quest;
 using LuminaScenario = Lumina.Excel.Sheets.ScenarioTree;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Done and Total: quests.
 public sealed record ScenarioPart(string Name, int Done, int Total);

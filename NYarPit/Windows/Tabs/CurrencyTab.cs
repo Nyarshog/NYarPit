@@ -9,7 +9,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using LuminaItem = Lumina.Excel.Sheets.Item;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // Reskin > Currency (CurrencyDisplay.cs).
 public partial class MainWindow

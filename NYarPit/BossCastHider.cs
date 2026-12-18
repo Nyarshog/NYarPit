@@ -8,7 +8,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 // Its full name: the library also has an old one with the same name outside any namespace.
 using EnemyCastbars = FFXIVClientStructs.FFXIV.Client.UI.AddonCastBarEnemy;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Nameplates: the game shows big castbars of its own over some enemies (bosses), in the window "CastBarEnemy" (name from
 // the game's program file). Hidden for enemies whose nameplate is ours with our castbar switched on; others keep theirs.

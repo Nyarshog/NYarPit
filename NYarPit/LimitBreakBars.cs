@@ -9,9 +9,9 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Saved by number: never reorder.
 public enum LimitBreakGrow { CenteredRow = 0, Right = 1, Left = 2, CenteredColumn = 3, Down = 4, Up = 5 }

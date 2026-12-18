@@ -6,7 +6,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Making and placing our own pieces. Shared by nameplates and hotbar bars.
 public static class OwnPieces

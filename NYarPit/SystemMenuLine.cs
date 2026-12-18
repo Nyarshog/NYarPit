@@ -11,7 +11,7 @@ using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Our own line in the game's System menu, with the eye of our icon in front. A click opens the plugin's window.
 //

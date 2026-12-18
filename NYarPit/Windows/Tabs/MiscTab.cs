@@ -5,7 +5,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // Misc.: options that belong to no other module.
 public partial class MainWindow

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // A window the game closes is no longer visible for the game at once, but it is still drawn while it fades out. Whoever hides
 // the game's pieces must go on that long, or they show behind ours (owner, 2026-12-18). Only reads.

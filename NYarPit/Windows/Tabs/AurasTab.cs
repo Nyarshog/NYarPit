@@ -3,7 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // Auras: the buffs and debuffs of the player, the target, its target and the focus (UnitAuraRows.cs).
 // The aura tracker is its own main tab (TrackersTab.cs).

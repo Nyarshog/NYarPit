@@ -7,7 +7,7 @@ using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // Reskin > Minimap (MinimapSkin.cs).
 public partial class MainWindow

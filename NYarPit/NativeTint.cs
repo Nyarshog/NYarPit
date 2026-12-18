@@ -4,7 +4,7 @@ using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Recolors the game's own marching ants on slots requested by rules. Only touches those slots.
 public unsafe class NativeTint : IDisposable

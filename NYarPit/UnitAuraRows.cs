@@ -14,7 +14,7 @@ using KamiToolKit.UI.Nodes;
 using Lumina.Text.ReadOnly;
 using LuminaStatus = Lumina.Excel.Sheets.Status;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Auras tab: rows of buffs and debuffs of the player, the target, its target and the focus, made of our own native pieces in
 // KamiToolKit's overlay windows. Hiding the game's is GameFramesHider. Everything runs on the game's main thread.

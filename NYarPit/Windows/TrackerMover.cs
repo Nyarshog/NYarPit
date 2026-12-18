@@ -3,7 +3,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // Trackers and Unit Frames > "Unlock positions": a frame around each tracker, and a name bar above each group, to drag with the mouse.
 // Only the frames are drawn here (ImGui); the trackers themselves are native.

@@ -1,4 +1,4 @@
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Only calculations, no game needed (so it can be tested outside of it).
 public static unsafe class CopyOrder

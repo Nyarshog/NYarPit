@@ -6,7 +6,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Zoom for the map of the Aethernet window, which the game does not have: the mouse wheel, and - bar + in the top strip.
 // And another height for that map (SetHeight), with the steps the game takes when the big map changes its size.

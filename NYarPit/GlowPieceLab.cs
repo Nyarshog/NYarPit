@@ -7,7 +7,7 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.UI.Nodes;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Lab step 2: adds ONE image piece of our own (made with KamiToolKit) inside a hotbar slot.
 // The game's own pieces are never changed. Our piece is removed on "Remove", and on plugin unload.

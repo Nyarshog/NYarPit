@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Saved in the settings file: never reorder, only add at the end.
 // Active: the aura is there / the action is on cooldown / the resource is above 0. Inactive: the opposite.

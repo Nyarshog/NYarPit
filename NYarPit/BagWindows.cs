@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Read-only: the windows of everything that holds items: your own bags, the Armoury Chest, saddlebags and retainers. The game has three forms (Inventory, InventoryLarge, InventoryExpansion);
 // the slots are in windows of their own on top of them. Names from the game's program file, parts from the .uld files.

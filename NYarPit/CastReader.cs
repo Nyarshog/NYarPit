@@ -5,7 +5,7 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 using Lumina.Excel.Sheets;
 using LuminaAction = Lumina.Excel.Sheets.Action;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // What a character is casting right now (seconds).
 public readonly record struct ShownCast(string Name, float Current, float Total, bool Interruptible);

@@ -8,7 +8,7 @@ using Lumina.Excel.Sheets;
 using LuminaAction = Lumina.Excel.Sheets.Action;
 using LuminaStatus = Lumina.Excel.Sheets.Status;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Buffs and debuffs whose time adds up (Death's Design, Surging Tempest: +30s, at most 60s). Their maximum is only written
 // in the English action descriptions: "Extends duration of Death's Design by 30s to a maximum of 60s."

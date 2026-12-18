@@ -4,7 +4,7 @@ using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // READ-ONLY (Inspector tab): the game's status info (your own buffs and debuffs). Made for a reskin that was removed again (CLAUDE.md, Auras).
 // Known from the game's layout files (StatusCustom.uld): each status is a component with #3 = icon 24x32, #2 = time text,

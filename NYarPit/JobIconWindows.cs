@@ -8,7 +8,7 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // One job icon of a game window: the part it is in, its picture, the square behind it (0: none) and the game's icon number.
 // Look: one of its own, for this job, instead of the one of the icon number's set.

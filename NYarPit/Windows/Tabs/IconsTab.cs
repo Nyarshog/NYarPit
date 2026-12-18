@@ -5,7 +5,7 @@ using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // Reskin > Icons: one row for each set of icons: (on/off) name [old] > one of our three looks.
 public partial class MainWindow

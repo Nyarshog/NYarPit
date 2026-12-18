@@ -8,7 +8,7 @@ using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Our own fonts. The game's text pieces only accept the game's fonts, so a text in one of our fonts is drawn here into a
 // small picture (letters + outline), which a picture piece then shows. No game access in this file.

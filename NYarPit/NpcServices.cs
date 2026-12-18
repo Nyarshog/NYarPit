@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Dalamud.Game;
 using Lumina.Excel.Sheets;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // What a friendly NPC does (shop, repairs, materia...), as the icon the game's map uses for it. Reads the game's data files
 // only. Checked outside the game against the NPCs standing on map icons (2026-12-15).

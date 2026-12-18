@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Where one of the game's windows stands while its reskin is on, instead of Edit HUD's place.
 // X and Y: the top left corner of our boxes, from the middle of the screen, in pixels.

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Saved by number: never reorder.
 public enum MeterKind { Damage = 0, Healing = 1 }

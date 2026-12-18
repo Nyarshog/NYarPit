@@ -7,7 +7,7 @@ using System.Text;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Inspector > "Bags speed test": what the open bags cost, and which part of it is ours. Writes nothing to the game: it only
 // switches our own bag reskin off for a few seconds (not the settings).

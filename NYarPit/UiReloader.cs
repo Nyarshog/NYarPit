@@ -7,7 +7,7 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Misc. "Reload the game's UI" and /nyprl: what a visit to the Aesthetician does to the interface, without the visit.
 // The game's own steps (read in its program file, and seen in the owner's recording of 2026-12-16): drop the current interface,

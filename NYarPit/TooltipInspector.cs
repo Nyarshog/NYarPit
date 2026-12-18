@@ -4,7 +4,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // READ-ONLY: while the game's action tooltip ("ActionDetail") is open, writes down every piece of it
 // (with the text of text pieces) and which action is hovered. Shown in the Inspector tab.

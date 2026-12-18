@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Game.ClientState.Objects.Types;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // One debuff to show: its picture (already the one for its number of stacks), the picture of one stack,
 // the stacks (0 = does not stack), the seconds left (0 = no timer) and how long it lasts in all.

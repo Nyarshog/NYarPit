@@ -6,7 +6,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // Hotbars > Bars and > Texts: one tab per job (the rules, same editor for both), and Presets (their looks).
 public partial class MainWindow

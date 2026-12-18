@@ -13,7 +13,7 @@ using Lumina.Excel;
 using BattleNpcSubKind = Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind;
 using NativeCharacter = FFXIVClientStructs.FFXIV.Client.Game.Character.Character;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Misc. > Boss castbars.
 [Serializable]

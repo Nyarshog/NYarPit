@@ -10,7 +10,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using LuminaClassJob = Lumina.Excel.Sheets.ClassJob;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Reskin > Icons > "Text": job icons that are part of a text, as in the job menu of shops ("[icon][icon]Paladin / Gladiator",
 // seen with the window recorder, 2026-12-17). Each is five bytes in the text: 02 12 02, the icon's number + 1, 03.

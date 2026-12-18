@@ -4,7 +4,7 @@ using Dalamud.Hooking;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 public unsafe class NativeHighlight : IDisposable
 {

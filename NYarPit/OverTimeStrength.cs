@@ -8,7 +8,7 @@ using Lumina.Excel.Sheets;
 using LuminaAction = Lumina.Excel.Sheets.Action;
 using LuminaStatus = Lumina.Excel.Sheets.Status;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Which statuses hurt or heal over time, and how strong each is (its potency). Both only exist in the English texts of the
 // game: the status says "damage over time", and the action of the same name says "Potency: 60".

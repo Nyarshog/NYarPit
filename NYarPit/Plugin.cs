@@ -3,14 +3,14 @@ using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
-using SamplePlugin.Windows;
+using NYarPit.Windows;
 using System;
 using System.IO;
 using System.Threading.Tasks;
 using KamiToolKit;
 using static FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 public sealed class Plugin : IDalamudPlugin
 {
@@ -46,7 +46,7 @@ public sealed class Plugin : IDalamudPlugin
     public NativeHighlight NativeHighlight { get; init; }
     public HotbarInspector HotbarInspector { get; init; }
 
-    public readonly WindowSystem WindowSystem = new("SamplePlugin");
+    public readonly WindowSystem WindowSystem = new("NYarPit");
 
     internal MainWindow MainWindow { get; init; }
     internal SetupWindow SetupWindow { get; init; }
@@ -280,6 +280,7 @@ public sealed class Plugin : IDalamudPlugin
         var file = PluginInterface.ConfigFile;
         try
         {
+            SettingsNames.Update(file.FullName, Path.Combine(PluginInterface.GetPluginConfigDirectory(), "settings-before-rename.json"));
             if (PluginInterface.GetPluginConfig() is Configuration saved)
                 return saved;
         }

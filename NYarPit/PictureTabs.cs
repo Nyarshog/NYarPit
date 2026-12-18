@@ -4,7 +4,7 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Lumina.Data.Files;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // A colored picture of the game (a tab of the Journal or the Duty Finder) as a square with our border. The colors stay: they tell
 // the tabs apart. The game's round frame is cut off. From the game's own files, so texture mods do not change them.

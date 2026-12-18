@@ -6,7 +6,7 @@ using Dalamud.Game.Config;
 using Dalamud.Plugin.Services;
 using Newtonsoft.Json;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Nameplates: the game makes no nameplate at all for a character its own settings hide (Character Configuration >
 // Nameplates > Display Name), so ours would have nothing to be on. While the module is on, those settings are "Always".

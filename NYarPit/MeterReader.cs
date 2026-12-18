@@ -14,7 +14,7 @@ using FFXIVClientStructs.FFXIV.Client.Network;
 
 using BattleNpcSubKind = Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Meter: counts the damage and healing of you, your party and your alliance (MeterFight adds it up).
 //

@@ -4,7 +4,7 @@ using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Read-only: all buttons of one hotbar with the pieces inside them, looked up ONCE per frame for everything that needs them
 // (HotbarReskin, HotbarCooldowns, CostHider). Never kept for a next frame: the game may have made the hotbar again by then.

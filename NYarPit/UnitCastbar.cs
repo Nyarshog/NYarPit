@@ -4,9 +4,9 @@ using System.Numerics;
 using Dalamud.Interface.Textures;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The castbar of one unit frame, made of our own pieces in the frame's holder. Same options as the nameplates' castbar,
 // with the shading of the unit frame's bars.

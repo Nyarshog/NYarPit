@@ -6,7 +6,7 @@ using Dalamud.Game.Gui.NamePlate;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // READ-ONLY nameplate inspector (Inspector tab). Step 1 of native nameplates.
 // - Which plates are in use and which character each belongs to (from Dalamud's nameplate service).

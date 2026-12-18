@@ -15,10 +15,10 @@ using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 using BattleNpcSubKind = Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // What a unit frame shows. Shield: what absorbs damage, in percent of the maximum HP (the game knows no more).
 public readonly record struct UnitValues(string Name, int Level, uint Job, uint Hp, uint MaxHp, uint Mana, uint MaxMana, bool IsPlayer = true, bool Hostile = false, int Shield = 0);

@@ -6,7 +6,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Newtonsoft.Json.Linq;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // Profiles: saved copies of all settings, to switch between and to send to someone.
 public partial class MainWindow

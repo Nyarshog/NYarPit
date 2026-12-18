@@ -1,6 +1,6 @@
 using System;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The marching ants and the brackets of the hotbar reskin, drawn here from simple shapes: no picture of anybody else's in the plugin.
 // One sheet, 4 bytes per pixel (blue, green, red, alpha), 2 pixels per unit of the game:

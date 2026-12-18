@@ -8,7 +8,7 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Data.Files;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Reskin > Misc. > Main Scenario. Border in screen pixels.
 [Serializable]

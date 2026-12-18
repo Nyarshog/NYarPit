@@ -6,7 +6,7 @@ using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Unit Frames, Auras, Reskin > Limit Break and Currency, and Misc. > Hide UI Elements: hides the game's own bars, buffs and debuffs that ours replace.
 // What it writes to game pieces: ONLY the alpha (Color.A, and Alpha_2 = what is really drawn) of those pieces, like

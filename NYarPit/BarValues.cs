@@ -4,7 +4,7 @@ using System.Linq;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // What a bar shows right now. Show = false: nothing to show, Explanation says why.
 // Icon, Stacks: for trackers (an aura's first picture, charges of an action, amount of a resource).

@@ -5,7 +5,7 @@ using System.Drawing.Imaging;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Our own flat signs for the main menu's buttons, after the shapes on the game's golden ones. Drawn for the exact size in pixels.
 public static class MenuSigns

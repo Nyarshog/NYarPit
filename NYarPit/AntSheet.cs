@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Draws "built-in ants" around a rounded (or square) outline, as a sheet of animation frames (white + transparency).
 // Styles: dashes, dots, or a soft glow with travelling bright sparks.

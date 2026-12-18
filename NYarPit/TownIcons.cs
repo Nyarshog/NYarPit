@@ -6,7 +6,7 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The icons on the map of the Aethernet window: filter, scale, shards in front of the others (MapIcons and MapAetherytes, as on
 // the big map). And the crosshair: the game's is its aim for a controller, always in the middle of the map. The game moves the

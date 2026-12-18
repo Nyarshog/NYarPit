@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 public enum MinimapButton { ZoomIn, ZoomOut, Cog, Close }
 

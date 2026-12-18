@@ -5,7 +5,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // The first-time setup (owner, 2026-12-18, like ElvUI in WoW). A fresh install starts with every module off and gets this window
 // after logging in, until it is finished or skipped (Configuration.SetupWanted). One page per module; every choice works at once, so

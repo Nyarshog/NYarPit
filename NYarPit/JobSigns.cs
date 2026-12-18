@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Saved in the settings file: never reorder, only add at the end.
 public enum JobIconStyle

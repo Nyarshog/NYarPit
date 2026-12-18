@@ -11,9 +11,9 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Nameplates: our own HP bar, and the "Simple nameplate" (rectangle + name left + level right + icon left of it),
 // inside every nameplate where the game shows its HP bar.

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using LuminaClassJob = Lumina.Excel.Sheets.ClassJob;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Saved in the settings file: never reorder, only add at the end.
 public enum JobColorMode

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Dalamud.Hooking;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Some game windows make their lines as copies of a template (DuplicateComponentNode), in groups.
 //

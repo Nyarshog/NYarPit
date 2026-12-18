@@ -3,9 +3,9 @@ using System.Numerics;
 using Dalamud.Interface.Textures;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Nameplates > Targeted/Hovered: the settings of one of the two.
 [Serializable]

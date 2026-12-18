@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using Newtonsoft.Json;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The frames, each with its own tab.
 public enum UnitKind { Player, Target, TargetOfTarget, Focus, Party, Alliance, Enemies }

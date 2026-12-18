@@ -7,7 +7,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Lumina.Data.Files;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Reskin > Hotbar > QoL Bar: the plugin QoL Bar draws its own buttons, with the frame and the hover brackets cut out of the
 // game's picture of them. Before it loads a picture it asks Dalamud whether a plugin replaces it (that is how Penumbra mods

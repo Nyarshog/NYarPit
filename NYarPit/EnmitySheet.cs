@@ -1,6 +1,6 @@
 using System;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The enmity sign of the enemy list: a white square with a black border and, if wanted, round corners. The white part takes
 // the color of the enmity (Multiply), the border stays black.

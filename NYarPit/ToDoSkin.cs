@@ -11,7 +11,7 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Reskin > Misc. > Duty List.
 [Serializable]

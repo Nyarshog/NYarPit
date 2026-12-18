@@ -5,7 +5,7 @@ The owner is NOT a programmer. Explain changes in plain language, work in small 
 
 ## Environment
 - Windows 11, XIVLauncher + Dalamud (API level 15, SDK `Dalamud.NET.Sdk/15.0.0`, `net10.0-windows`), KamiToolKit for native pieces.
-- Repo root: `D:\GitHub\NYarPit`. Project: `NYarPit\NYarPit.csproj`. The folder was called `SamplePlugin` until 2026-12-18; the C# namespace still is (never renamed, keep it).
+- Repo root: `D:\GitHub\NYarPit`. Project: `NYarPit\NYarPit.csproj`. C# namespace: `NYarPit`. Never rename it or a saved class without `SettingsNames.cs`: the settings file holds their full names.
 - Build with `dotnet build NYarPit\NYarPit.csproj -p:Platform=x64`. Without `-p:Platform=x64` it silently writes to `bin\Debug\` and the game keeps loading the old DLL. Check the timestamp of `NYarPit\bin\x64\Debug\NYarPit.dll` after building.
 - The game reloads the plugin by itself after a build. Then look in `%APPDATA%\XIVLauncher\dalamud.log` for "Finished loading NYarPit" and new errors.
 - You cannot test in game: ask the owner to test and to paste `/xllog` lines or screenshots. `/nyp` opens the window.

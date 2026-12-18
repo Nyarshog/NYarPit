@@ -1,6 +1,6 @@
 using System;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The line on the moving side of the cooldown swipe: white pictures of a clock hand, from the middle to the border.
 // Same number of steps as SwipeSheet. Picture 0 and the last one point up; they go round clockwise.

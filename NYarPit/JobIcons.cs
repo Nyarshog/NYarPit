@@ -9,7 +9,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using Lumina.Data.Files;
 using LuminaClassJob = Lumina.Excel.Sheets.ClassJob;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Saved in the settings file: never reorder, only add at the end.
 public enum JobIconColor

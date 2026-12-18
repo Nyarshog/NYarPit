@@ -1,7 +1,7 @@
 using System;
 using KamiToolKit.UI.Overlays.UiOverlay;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // KamiToolKit's own see-through game windows, shared by Trackers and Unit Frames. One controller for both: two would
 // each open their own windows. Opened when the first piece is shown. Main thread only.

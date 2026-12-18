@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The colors our pieces start with (owner, 2026-12-18). Also written out in DefaultSettings.json.
 public static class DefaultColors

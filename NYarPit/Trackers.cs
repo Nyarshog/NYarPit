@@ -9,9 +9,9 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
 using KamiToolKit.UI.Overlays.UiOverlay;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Holds one tracker, in one of KamiToolKit's own see-through game windows.
 public sealed class TrackerNode(OverlayLayer layer) : OverlayNode

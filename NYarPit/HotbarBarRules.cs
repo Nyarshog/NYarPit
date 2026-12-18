@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Saved in the settings file: never reorder, only add at the end.
 public enum BarAnchor { Top = 0, Middle = 1, Bottom = 2 }

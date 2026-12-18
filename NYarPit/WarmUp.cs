@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // .NET translates a method to machine code the first time it runs. All our parts run for the first time in the same few
 // frames, so the game stood still for about half a second at loading. Here it is done beforehand, while the plugin loads:

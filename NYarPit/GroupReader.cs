@@ -10,7 +10,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using LuminaFieldMarker = Lumina.Excel.Sheets.FieldMarker;
 using LuminaClassJob = Lumina.Excel.Sheets.ClassJob;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // One member on a party or alliance frame. Line: which row or column. Block: which of the other alliances (party: 0).
 // Enmity (enemy list): the game's sign, 0 green, 1 yellow, 2 orange, 3 red, -1 unknown.

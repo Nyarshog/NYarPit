@@ -8,7 +8,7 @@ using LuminaBeastTribe = Lumina.Excel.Sheets.BeastTribe;
 using LuminaItem = Lumina.Excel.Sheets.Item;
 using LuminaTomestone = Lumina.Excel.Sheets.TomestonesItem;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Reskin > Currency: the most you can have of a currency, the weekly cap, and the game's Currency window with the right tab.
 public sealed unsafe class CurrencyInfo

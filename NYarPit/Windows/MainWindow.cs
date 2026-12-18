@@ -8,7 +8,7 @@ using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
 using ClassJob = Lumina.Excel.Sheets.ClassJob;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // The main window: the tab structure. Each tab's content lives in Windows\Tabs\.
 //   Hotbars | Unit Frames | Auras | Nameplates | Trackers | Reskin | Meter | Misc. | Profiles  ............  Inspector | Lab   (tools on the right edge)

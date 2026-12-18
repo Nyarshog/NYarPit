@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Square debuff pictures without the game's frame, cut out of the game's own 48x64 icons. Measured on all debuff icons
 // (2026-12-15): the frame's inside starts at x 4, y 12 and ends in a point at the bottom, so the largest square without

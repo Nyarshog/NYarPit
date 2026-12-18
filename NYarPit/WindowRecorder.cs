@@ -6,7 +6,7 @@ using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Inspector > "Window recorder": writes every piece of the game windows that are open to a file, at once or a few seconds after
 // the button (so there is time to open a menu in that window). Each recording is added to the same file. Only reads.

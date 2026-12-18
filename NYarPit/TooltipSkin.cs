@@ -13,7 +13,7 @@ using KamiToolKit.Core.Enums;
 using Lumina.Text.Payloads;
 using Lumina.Text.ReadOnly;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Reskin > Windows > Tooltips. Borders in screen pixels. The font is that of the windows' labels.
 [Serializable]

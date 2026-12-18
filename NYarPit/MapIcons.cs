@@ -4,7 +4,7 @@ using System.Linq;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Filter and scale of the game's icons on a map: the big map (MapWindow) and the one of the Aethernet window (TownIcons).
 //

@@ -5,9 +5,9 @@ using System.Numerics;
 using Dalamud.Interface.Textures;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // In screen pixels, right and bottom not included.
 public readonly record struct PixelBox(int Left, int Top, int Right, int Bottom)

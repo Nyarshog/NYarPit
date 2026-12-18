@@ -6,7 +6,7 @@ using Dalamud.Interface.Textures;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.UI.Nodes;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Our own image node, plus a way to know if the game destroyed it (for example when the hotbar is rebuilt).
 public class OwnPiece : ImGuiImageNode

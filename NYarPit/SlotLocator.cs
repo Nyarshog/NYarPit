@@ -7,7 +7,7 @@ using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using LuminaAction = Lumina.Excel.Sheets.Action;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Read-only: finds which hotbar slots hold given actions, and which UI node each slot is.
 public unsafe class SlotLocator

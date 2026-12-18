@@ -7,7 +7,7 @@ using System.Text;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin.Services;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Inspector > "Speed test", or /nyp speed: how long each part of our code takes per frame, and how much memory it uses up.
 // Only measures: it writes nothing to the game and switches nothing off.

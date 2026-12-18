@@ -1,6 +1,6 @@
 using System;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // A soft glow around a rectangle: white, strongest at the rectangle's edge, fading out over "size" pixels. Nothing inside.
 public static class GlowSheet

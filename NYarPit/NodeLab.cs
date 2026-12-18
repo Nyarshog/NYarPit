@@ -8,7 +8,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Lab: force-show and tint the spare image pieces inside one hotbar slot, to see what they look like.
 // Session only (never saved). Every change is restored on untick, slot change, "Restore all" and Dispose.

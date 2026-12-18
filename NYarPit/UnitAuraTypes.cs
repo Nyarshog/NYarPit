@@ -1,7 +1,7 @@
 using System;
 using Newtonsoft.Json;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Saved by number: never reorder.
 public enum AuraSort { MineFirst = 0, ShortestFirst = 1, LongestFirst = 2 }

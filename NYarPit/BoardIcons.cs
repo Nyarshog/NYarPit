@@ -3,7 +3,7 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Lumina.Data.Files;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The Armoury Chest's icons (weapon, head, body...) as flat signs, lifted from the game's own golden pictures. From the game's
 // own file, so texture mods do not change them.

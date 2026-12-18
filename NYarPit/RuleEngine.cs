@@ -9,7 +9,7 @@ using Lumina.Excel.Sheets;
 using LuminaAction = Lumina.Excel.Sheets.Action;
 using LuminaStatus = Lumina.Excel.Sheets.Status;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 public readonly record struct GlowResult(bool ShouldGlow, string Explanation);
 

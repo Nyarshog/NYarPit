@@ -7,7 +7,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Newtonsoft.Json;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // Trackers: icons on the screen that follow auras, cooldowns and resources. Left: the list of groups and auras.
 // Right: the settings of the one picked, in tabs.

@@ -12,10 +12,10 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
-using static SamplePlugin.OwnPieces;
+using static NYarPit.OwnPieces;
 using LuminaAction = Lumina.Excel.Sheets.Action;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Hotbars > Misc.: our own cooldown swipe, cooldown text and charges text instead of the game's.
 //

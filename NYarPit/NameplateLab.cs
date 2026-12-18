@@ -9,7 +9,7 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Lab, nameplates step 2: adds ONE plain colored bar of our own (KamiToolKit image node) inside the nameplate of
 // your current target. The game's own pieces are never changed. The bar is removed on "Remove", when the game

@@ -7,7 +7,7 @@ using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // The plugin's own icon: a pit with an eye in it and two tentacles coming out. Only its sign is drawn here; JobSigns puts it on a square and
 // makes it sharp for any size, the same way as our job icons. Only calculations.

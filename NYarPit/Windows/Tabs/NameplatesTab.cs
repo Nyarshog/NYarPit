@@ -4,7 +4,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
-namespace SamplePlugin.Windows;
+namespace NYarPit.Windows;
 
 // Nameplates tab: our own nameplates inside the game's (NameplateBars).
 // Layout: "Replace the game's nameplates" (the whole module), then one sub-tab per kind of character,

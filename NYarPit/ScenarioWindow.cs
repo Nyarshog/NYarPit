@@ -14,7 +14,7 @@ using KamiToolKit.UI.Nodes;
 using LuminaQuest = Lumina.Excel.Sheets.Quest;
 using LuminaScenario = Lumina.Excel.Sheets.ScenarioTree;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // A real game window of our own, made with KamiToolKit: the game moves it, closes it with Escape and puts it in front or behind
 // others. Its frame is the game's normal one, so WindowSkin gives it our look by itself.

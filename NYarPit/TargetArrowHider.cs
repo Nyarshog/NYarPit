@@ -6,7 +6,7 @@ using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
-namespace SamplePlugin;
+namespace NYarPit;
 
 // Nameplates > Targeted/Hovered: hides the game's arrow above the target while our Targeted corners show on its nameplate.
 // A target without our corners (kind switched off, no nameplate, out of view) keeps the arrow.
