@@ -47,6 +47,7 @@ public sealed unsafe class TooltipSkin : IDisposable
         ("ItemDetailCompare", Frame.None), ("SelectYesno", Frame.None), ("ItemFinder", Frame.None), ("SelectString", Frame.None),
         ("SelectIconString", Frame.None), ("LookingForGroupDetail", Frame.None),
         ("ContactList", Frame.None), ("BlackList", Frame.None), ("MuteList", Frame.None), ("NgWordFilterList", Frame.None), ("CrossWorldLinkshell", Frame.None), ("CircleFinder", Frame.None),
+        ("LinkShell", Frame.None), ("InputString", Frame.None), ("WebGuidance", Frame.None),
     ];
 
     public static bool HasRichTexts(string window) => Array.Exists(Windows, w => w.Name == window && w.Frame == Frame.None);

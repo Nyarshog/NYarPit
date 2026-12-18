@@ -84,6 +84,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         "LookingForGroupDetail",
         // The social window, with its pages in PageOf, and what opens from there.
         "Social", "ContactList", "BlackList", "MuteList", "NgWordFilterList", "CrossWorldLinkshell", "CircleFinder",
+        "LinkShell", "PcSearchDetail", "CircleList", "InputString", "WebGuidance",
         MapSkin.Name, TownSkin.Name,
     ];
 
@@ -451,24 +452,25 @@ public sealed unsafe class ButtonSkin : IDisposable
             switch (part->GetComponentType())
             {
                 case ComponentType.RadioButton:
-                    // The linkshells in their list: highlights like those of a line, under a heading.
-                    if (Grids(part) is [var picked, var over] && ((AtkResNode*)picked)->Height == 22 && node->Height == 38)
-                    {
-                        foreach (var light in (ReadOnlySpan<nint>)[picked, over])
-                            if (look.Menus && ((AtkResNode*)light)->IsVisible())
-                                found.Add(new Found(Kind.Highlight, light, (nint)part, true));
-                    }
                     // Ours goes in front of the one behind, unless that is in a group of its own, hidden while picked (HUD Layout).
+                    if (CollectLinkshell(part, look))
+                    {
+                    }
                     else if (look.Tabs && Grids(part) is [var front, var back])
+                    {
                         found.Add(((AtkResNode*)front)->ParentNode == ((AtkResNode*)back)->ParentNode
                             ? new Found(Kind.Tab, back, (nint)part, false, front)
                             : new Found(Kind.Tab, front, (nint)part, false, back));
+                    }
                     else if (ImageIn(part, 4, 16) is var ring && ring != null && ImageIn(part, 3, 16) is var dot && dot != null)
                     {
                         if (look.Checks)
                             found.Add(new Found(Kind.Dot, (nint)ring, (nint)part, false, (nint)dot));
                     }
                     else if (look.Tabs)
+                    {
+                        CollectIconTab(part);
+                    }
                         CollectIconTab(part);
                     Collect(&part->UldManager, (nint)part, look, false, depth + 1);
                     break;
@@ -477,7 +479,7 @@ public sealed unsafe class ButtonSkin : IDisposable
                     Collect(&part->UldManager, (nint)part, look, inList, depth + 1);
                     break;
                 case ComponentType.CheckBox:
-                    if (look.Checks)
+                    if (!CollectLinkshell(part, look) && look.Checks)
                         CollectCheck(part);
                     Collect(&part->UldManager, (nint)part, look, inList, depth + 1);
                     break;
@@ -509,6 +511,18 @@ public sealed unsafe class ButtonSkin : IDisposable
                 // Everything else (the frame, scroll bars, icons) stays as it is.
             }
         }
+    }
+
+    // One of the linkshells in their list (38 high, its backgrounds only under the name): highlights like those of a line. False:
+    // something else.
+    private bool CollectLinkshell(AtkComponentBase* part, WindowButtonLook look)
+    {
+        if (part->OwnerNode == null || part->OwnerNode->AtkResNode.Height != 38 || Grids(part) is not [var picked, var over] || ((AtkResNode*)picked)->Height != 22)
+            return false;
+        foreach (var light in (ReadOnlySpan<nint>)[picked, over])
+            if (look.Menus && ((AtkResNode*)light)->IsVisible())
+                found.Add(new Found(Kind.Highlight, light, (nint)part, true));
+        return true;
     }
 
     // The company chest: how many of an item there are (#8 in the icon), or of a crystal (#3).

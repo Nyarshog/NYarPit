@@ -37,10 +37,11 @@ public sealed unsafe class JobIconWindows : IDisposable
             new WindowJobIcons(plugin, "GrandCompanySupplyList", (addon, rows) => FindListRows(addon, rows, 23, 65, 1, 4)),
             // Recent party members: six values per line, 24x24 (recorded 2026-12-18 for all 50).
             new WindowJobIcons(plugin, "ContactList", (addon, rows) => FindListRows(addon, rows, 9, 4, 6, 2)),
-            // Not known yet where their numbers are: only looked at, for the log.
-            new WindowJobIcons(plugin, "FriendList", (addon, rows) => ReportNumbers(addon, NumberArrayType.FriendList, 14, 13)),
-            new WindowJobIcons(plugin, "SocialList", (addon, rows) => ReportNumbers(addon, NumberArrayType.SocialList, 14, 13)),
-            new WindowJobIcons(plugin, "PartyMemberList", (addon, rows) => ReportNumbers(addon, NumberArrayType.PartyMemberList, 12, 14)),
+            // The pages of the social window, and linkshells: list, icon and level of a line.
+            new WindowJobIcons(plugin, "FriendList", (addon, rows) => FindPeople(addon, rows, NumberArrayType.FriendList, 14, 13, 14)),
+            new WindowJobIcons(plugin, "SocialList", (addon, rows) => FindPeople(addon, rows, NumberArrayType.SocialList, 14, 13, 14)),
+            new WindowJobIcons(plugin, "PartyMemberList", (addon, rows) => FindPeople(addon, rows, NumberArrayType.PartyMemberList, 12, 14, 15)),
+            new WindowJobIcons(plugin, "LinkShell", (addon, rows) => FindPeople(addon, rows, NumberArrayType.LinkShell, 22, 15, 16)),
             // The class tabs, and your own class. Icon numbers = the windows' own values (recorded 2026-12-17).
             new WindowJobIcons(plugin, "CollectablesShop", (addon, rows) => FindTabs(addon, rows, 3, 11, 3, 0)),
             new WindowJobIcons(plugin, "RecipeNote", (addon, rows) =>
@@ -145,42 +146,33 @@ public sealed unsafe class JobIconWindows : IDisposable
         }
     }
 
-    private readonly Dictionary<string, (string Last, int Times)> reported = [];
-
-    // Where the class icons of the social lists are in the game's number lists: written to the log a few times per window, only
-    // numbers. To be removed once it is known. Only reads.
-    private void ReportNumbers(AtkUnitBase* addon, NumberArrayType type, uint listId, uint image)
+    // Lists of people: twelve numbers per line in a number list of the game, the second is the level and the third the class icon
+    // (logged 2026-12-18 for the player search, all lines, and the first line of the party page). The other lists, and several
+    // people in a party, are assumed to be the same: so only where that level is also the one in the line.
+    private static void FindPeople(AtkUnitBase* addon, List<JobIconRow> rows, NumberArrayType type, uint listId, uint image, uint levelText)
     {
-        var name = addon->NameString;
-        var before = reported.GetValueOrDefault(name);
+        const int perLine = 12, level = 1, icon = 2;
         var stage = AtkStage.Instance();
         var numbers = stage == null ? null : stage->GetNumberArrayData(type);
         var list = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, listId));
-        if (before.Times >= 4 || numbers == null || numbers->IntArray == null || list == null)
+        if (list == null || numbers == null || numbers->IntArray == null)
             return;
-        var lines = new List<string>();
-        for (var i = 0; i < list->UldManager.NodeListCount && lines.Count < 12; i++)
+        var last = -1;
+        for (var i = 0; i < list->UldManager.NodeListCount; i++)
         {
             var node = list->UldManager.NodeList[i];
-            var part = node == null || !node->IsVisible() ? null : NodeLab.ComponentOf(node);
-            if (part == null || part->GetComponentType() != ComponentType.ListItemRenderer)
+            var part = node == null ? null : NodeLab.ComponentOf(node);
+            if (part == null || part->GetComponentType() != ComponentType.ListItemRenderer) // hidden ones too, so a row stays the same line
                 continue;
-            var icon = (AtkResNode*)ImageOf(part, image);
-            lines.Add($"{((AtkComponentListItemRenderer*)part)->ListItemIndex}{(icon != null && icon->IsVisible() ? "+" : "-")}");
+            var item = ((AtkComponentListItemRenderer*)part)->ListItemIndex;
+            var place = item * perLine;
+            var text = NodeLab.FindNode(&part->UldManager, levelText);
+            // Lines that are not used say 0 too, and come after the real ones.
+            var known = item >= 0 && (item != 0 || last < 0) && place + icon < numbers->AtkArrayData.Size && text != null && text->Type == NodeType.Text
+                && int.TryParse(((AtkTextNode*)text)->NodeText.ToString(), out var shown) && shown == numbers->IntArray[place + level];
+            last = Math.Max(last, item);
+            rows.Add(new JobIconRow((nint)part, ImageOf(part, image), 0, known ? (uint)Math.Max(0, numbers->IntArray[place + icon]) : 0));
         }
-        var size = numbers->AtkArrayData.Size;
-        var found = new List<string>();
-        for (var i = 0; i < size && found.Count < 24; i++)
-            if (icons.JobOf((uint)Math.Max(0, numbers->IntArray[i])).Set != 0)
-                found.Add($"{i}={numbers->IntArray[i]}");
-        var first = new List<string>();
-        for (var i = 0; i < Math.Min(size, 40); i++)
-            first.Add(numbers->IntArray[i].ToString());
-        var words = $"lines {string.Join(' ', lines)}; class icons {string.Join(' ', found)}; size {size}, starts with {string.Join(' ', first)}";
-        if (lines.Count == 0 || words == before.Last)
-            return;
-        reported[name] = (words, before.Times + 1);
-        Plugin.Log.Information($"JobIconWindows: {name}: {words}");
     }
 
     // The icon part #4 of the tooltip, its picture is #20 (ActionDetail.uld).
