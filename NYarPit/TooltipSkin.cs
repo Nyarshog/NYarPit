@@ -49,6 +49,7 @@ public sealed unsafe class TooltipSkin : IDisposable
         ("ContactList", Frame.None), ("BlackList", Frame.None), ("MuteList", Frame.None), ("NgWordFilterList", Frame.None), ("CrossWorldLinkshell", Frame.None), ("CircleFinder", Frame.None),
         ("LinkShell", Frame.None), ("InputString", Frame.None), ("WebGuidance", Frame.None),
         ("ContentsFinderMenu", Frame.None),
+        ("ConfigShareMain", Frame.None), ("PlayGuide", Frame.None), ("SupportDesk", Frame.None),
         ("MountNoteBook", Frame.None), ("MinionNoteBook", Frame.None), ("OrnamentNoteBook", Frame.None), ("FishGuide2", Frame.None), ("MiragePrismMiragePlateConfirm", Frame.None),
     ];
 
@@ -333,6 +334,8 @@ public sealed unsafe class TooltipSkin : IDisposable
                 var part = NodeLab.ComponentOf(node);
                 if (node->Type == NodeType.Text)
                 {
+                    if (state.Frame == Frame.None && ButtonSkin.IsOnBrightBar(manager, node))
+                        continue; // ButtonSkin's: it also draws the bar
                     Label((AtkTextNode*)node);
                     if (state.Plain != null && !state.Replaced.Contains((nint)node))
                         ShowPlain((AtkTextNode*)node);

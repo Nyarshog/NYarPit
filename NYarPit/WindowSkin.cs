@@ -56,6 +56,7 @@ public sealed unsafe class WindowSkin : IDisposable
 {
     // The glamour plates: a frame with colored art of its own.
     public const string Plates = "MiragePrismMiragePlate";
+    private const string Sharing = "ConfigShareMain";
     private const float PlatesSide = 8f, PlatesTitle = 28f;
 
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
@@ -73,6 +74,7 @@ public sealed unsafe class WindowSkin : IDisposable
         public AtkResNode* Cross; // the X's picture
         public AtkResNode* Ring;  // the round plate behind it, in some windows
         public bool IsPlates;     // the glamour plates' frame
+        public (float Side, float Top, float Bottom, float Title) Edge; // the invisible part around the frame, and the height of the title strip
         public bool HasCross; // the game shows its X
     }
 
@@ -234,7 +236,7 @@ public sealed unsafe class WindowSkin : IDisposable
 
     private static Parts Find(AtkUnitBase* addon)
     {
-        var parts = new Parts();
+        var parts = new Parts { Edge = (Side, Top, Bottom, TitleHeight) };
         var component = NodeLab.ComponentOf((AtkResNode*)addon->WindowNode);
         if (component == null || component->GetComponentType() != ComponentType.Window)
             return parts;
@@ -261,7 +263,8 @@ public sealed unsafe class WindowSkin : IDisposable
         }
 
         // #7 = the X, a button with one picture of 28x28. Also in many windows with another frame.
-        var button = NodeLab.ComponentOf(nodes[7]);
+        var crossId = highest == 11 && addon->NameString == Sharing ? 6 : 7;
+        var button = NodeLab.ComponentOf(nodes[crossId]);
         if (button != null && button->GetComponentType() == ComponentType.Button)
         {
             var picture = NodeLab.FindNode(&button->UldManager, 2);
@@ -270,9 +273,12 @@ public sealed unsafe class WindowSkin : IDisposable
             if (picture != null && picture->Type == NodeType.Image && picture->Width == 28)
             {
                 parts.Cross = picture;
-                parts.HasCross = nodes[7]->IsVisible() && picture->IsVisible() && (nodes[2] == null || nodes[2]->IsVisible());
+                parts.HasCross = nodes[crossId]->IsVisible() && picture->IsVisible() && (nodes[2] == null || nodes[2]->Type != NodeType.Res || nodes[2]->IsVisible());
             }
         }
+
+        if (highest is 10 or 11)
+            FindSmall(addon, (int)highest, nodes, ref parts);
 
         // The normal frame. 13 pieces: with a line (#8) under the title; 12: without.
         if (highest is not (12 or 13))
@@ -294,6 +300,38 @@ public sealed unsafe class WindowSkin : IDisposable
         return parts;
     }
 
+    // Three plain frames without a picture of their own, from the owner's recordings (2026-12-19). Each only for its window: others
+    // could have the same pieces and artwork.
+    private static void FindSmall(AtkUnitBase* addon, int highest, AtkResNode** nodes, ref Parts parts)
+    {
+        if (!Is(nodes[9], NodeType.NineGrid) || !Is(nodes[2], NodeType.Res) && !Is(nodes[3], NodeType.Res))
+            return;
+        switch (addon->NameString, highest)
+        {
+            // WindowB, #8 = the line, #3 = the title.
+            case ("LicenseViewer", 11) when Is(nodes[8], NodeType.NineGrid) && Is(nodes[3], NodeType.Text):
+                parts.Edge = (2f, 2f, 2f, 30f);
+                parts.Grid = parts.Gradation = nodes[9];
+                parts.TitleLine = nodes[8];
+                parts.TitleText = nodes[2]->IsVisible() ? nodes[3] : null;
+                break;
+            // WebLauncherWindow, #8 = the same with a glow while in use, #4 = the title in group #3.
+            case (Sharing, 11) when Is(nodes[8], NodeType.NineGrid) && Is(nodes[4], NodeType.Text) && Is(nodes[3], NodeType.Res):
+                parts.Edge = (3f, 3f, 3f, 30f);
+                parts.Grid = parts.Gradation = nodes[9];
+                parts.ActiveGrid = nodes[8];
+                parts.TitleText = nodes[3]->IsVisible() ? nodes[4] : null;
+                break;
+            // The normal frame without a title; the golden one is outside of this part (#14).
+            case ("PlayGuide", 10) when Is(nodes[8], NodeType.Image) && Is(nodes[10], NodeType.Collision):
+                parts.Grid = nodes[9];
+                parts.Gradation = nodes[8];
+                var golden = NodeLab.FindNode(&addon->UldManager, 14);
+                parts.ActiveGrid = Is(golden, NodeType.NineGrid) && golden->Width == nodes[9]->Width && golden->Height == nodes[9]->Height ? golden : null;
+                break;
+        }
+    }
+
     // #7 = the art, #6 = the line under the title, #5 = the X (picture #2, round plate #3), #3 = the title, #4 = the subtitle (MiragePrismPlate.uld).
     private static void FindPlates(AtkResNode** nodes, ref Parts parts)
     {
@@ -302,6 +340,7 @@ public sealed unsafe class WindowSkin : IDisposable
             || !Is(nodes[6], NodeType.NineGrid) || !Is(nodes[7], NodeType.NineGrid) || !Is(nodes[8], NodeType.Collision) || !Is(nodes[9], NodeType.Collision))
             return;
         parts.IsPlates = true;
+        parts.Edge = (PlatesSide, PlatesSide, PlatesSide, PlatesTitle);
         parts.Grid = parts.Gradation = nodes[7];
         parts.TitleLine = nodes[6];
         parts.TitleText = nodes[2]->IsVisible() ? nodes[3] : null;
@@ -350,7 +389,7 @@ public sealed unsafe class WindowSkin : IDisposable
         if (parent == null)
             return false;
         var scale = new Vector2(parent->Transform.M11, parent->Transform.M22);
-        var (side, top, bottom, titleSize) = parts.IsPlates ? (PlatesSide, PlatesSide, PlatesSide, PlatesTitle) : (Side, Top, Bottom, TitleHeight);
+        var (side, top, bottom, titleSize) = parts.Edge;
         var size = new Vector2(grid->Width - 2f * side, grid->Height - top - bottom);
         if (!(scale.X > 0.1f && scale.X < 20f && scale.Y > 0.1f && scale.Y < 20f) || size.X < 8f || size.Y < 8f)
             return false;
