@@ -117,7 +117,9 @@ public sealed unsafe class HotbarReskin : IDisposable
         return BagWindows.WindowOf(hotbar) switch
         {
             BagWindows.Equipment when slot == BagWindows.Facewear => (4u, 0u, 0u, 5u),
-            BagWindows.Armoury or BagWindows.Equipment => (10u, 0u, 8u, 12u),
+            BagWindows.Armoury or BagWindows.Equipment or BagWindows.Signs => (10u, 0u, 8u, 12u),
+            BagWindows.Waymarks => (6u, 0u, 4u, 8u),
+            BagWindows.Companion when slot is not (7 or 22) => (6u, 0u, 4u, 8u), // those two are items: greens to summon and feed
             _ => (12u, 11u, 9u, 15u),
         };
     }
@@ -125,6 +127,8 @@ public sealed unsafe class HotbarReskin : IDisposable
     // The saddlebag's slots have a container at #3, with the slot picture in it (#5).
     private static AtkImageNode* SlotPictureOf(AtkComponentBase* outer)
     {
+        if (BagWindows.IsLine(outer))
+            return ImageOf(outer, SlotPictureId + 1);
         var picture = ImageOf(outer, SlotPictureId);
         return picture != null ? picture : ImageOf(outer, SlotPictureId + 2);
     }
@@ -179,6 +183,10 @@ public sealed unsafe class HotbarReskin : IDisposable
     {
         var config = plugin.Configuration;
         if (BagWindows.IsGrid(hotbar) && (!config.ReskinBags.Enabled || BagSpeedTest.SlotsOff))
+            return null;
+        // Part of a window that the owner can leave the game's.
+        if (BagWindows.IsGrid(hotbar) && BagWindows.WindowOf(hotbar) is var name && BagWindows.IsIconWindow(name)
+            && (!config.ReskinWindows.Enabled || config.ReskinWindows.Skip.Contains(name) || (name == BagWindows.Companion && config.ReskinWindows.Skip.Contains("Buddy"))))
             return null;
         var choice = BagWindows.IsGrid(hotbar) ? config.ReskinBags.Slots : hotbar <= HotbarSlots.Normal ? config.ReskinHotbars : config.ReskinCrossHotbars;
         if (!config.ReskinEnabled || !choice.Enabled || config.ReskinSlotPresets.Count == 0)
@@ -307,7 +315,7 @@ public sealed unsafe class HotbarReskin : IDisposable
                         foreach (var (id, part) in BagWindows.Slots(addon))
                         {
                             var outer = (AtkComponentBase*)part;
-                            var inner = HotbarSlots.Inside(outer);
+                            var inner = BagWindows.Inside(outer);
                             if (inner == null)
                                 continue;
                             FindPieces(inner, IdsOf(hotbar, id), out var frame, out var ants, out var hover, out var icon);
@@ -512,7 +520,9 @@ public sealed unsafe class HotbarReskin : IDisposable
         var x = picture->AtkResNode.ScreenX;
         var y = picture->AtkResNode.ScreenY;
 
-        var (left, top, pixels) = PixelsAround(x, y, scale, look.Width);
+        // In a list the picture lies 2 lower than the icon's part, elsewhere both begin at the same place.
+        var shift = BagWindows.IsLine((AtkComponentBase*)entry.Outer) ? 2f : 0f;
+        var (left, top, pixels) = PixelsAround(x, y - shift * scale.Y, scale, look.Width);
         if (entry.Slot == null)
         {
             entry.Slot = NewPiece();
@@ -526,7 +536,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             entry.SlotPixels = pixels;
             entry.Look = look;
         }
-        Fit(entry.Slot, new Vector2(left - x, top - y) / scale, new Vector2(pixels.W, pixels.H) / scale, pixels.W, pixels.H);
+        Fit(entry.Slot, new Vector2(picture->AtkResNode.X, picture->AtkResNode.Y) + new Vector2(left - x, top - y) / scale, new Vector2(pixels.W, pixels.H) / scale, pixels.W, pixels.H);
         entry.Slot.IsVisible = picture->AtkResNode.IsVisible() || (inner->OwnerNode != null && inner->OwnerNode->AtkResNode.IsVisible());
         return true;
     }
@@ -902,7 +912,7 @@ public sealed unsafe class HotbarReskin : IDisposable
         {
             var ids = IdsOf(hotbar, id);
             var outer = (AtkComponentBase*)part;
-            var inner = HotbarSlots.Inside(outer);
+            var inner = BagWindows.Inside(outer);
             var ours = replaced.GetValueOrDefault((hotbar, id));
             HideOrRestore(SlotPictureOf(outer), hiddenHere, (ours & Ours.Slot) != 0, seen);
             if (inner == null)

@@ -55,6 +55,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Windows that copy lines from a template (duty list, item tooltip): check `CopiedLines.Unsafe(addon)` before adding or removing own pieces.
 - Hide game pieces by alpha (`Alpha_2`, in PostUpdate and PreDraw), not by their visible flag. Never write `Color.A` or another lasting value to pieces the game copies (map icons): every later copy has it too, until a game restart. Everything is put back when off and in Dispose, before KamiToolKit shuts down.
 - `NodePosition.AfterAllSiblings` can put pieces where they are never drawn (tooltips). `AfterTarget` is safe.
+- Never use `NodePosition.BeforeTarget` on a group (Res): its neighbour link may be its own child, then the pieces form a circle and the game crashes. Use `ButtonSkin.FindBehind` and `AfterTarget`.
 - Never place a game window far off the screen without checking `WindowPlacer.EditingHud`: the game saves it.
 - Make every hook with `Hooks.At` or `Hooks.Find`, never with `GameInterop` directly: Dalamud switches a new hook on for a moment while making it, and the game crashes if it calls it then.
 - Anything a class uses every frame must be created before it in `Plugin.cs`: the game keeps running during loading.

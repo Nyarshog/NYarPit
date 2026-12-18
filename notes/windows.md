@@ -147,10 +147,14 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Tabs that are a picture: Teleport (`Teleport_hr1.tex`, 23 pictures) and Emotes (`EmoteCategory_hr1.tex`, 5) have the picture #6 in a group #5; Currency is like the Journal (15 pictures instead of 13); the Raid Finder like the Duty Finder, with nine icons (`RaidIcons`, from its layout file).
 - Currency numbers its lines 170000 to 240000 without a list around them: `manyGroups`, only for parts.
 - Raid Finder: your own class icon = image #34, value 6. Its scrolling explanation stays the game's: `TooltipSkin` draws in front of everything and would not cut it off.
-- Left the game's: the art of the waymarks window, its presets and arrows, icons and their frames, the chocobo's bars, skills and gear.
+- Left the game's: the art of the waymarks window, its presets and arrows, the chocobo's bars.
 - Recorded, not done, they have a look of their own: `Dawn` and `DawnStory` (Trust, Duty Support), `ContentsFinderConfirm` (duty ready), `CFMenuJournalDetail` (the Duty Menu's details page).
 - After the owner's first look (2026-12-18, second version NOT yet verified in game):
   - Trap: `CornerPieces` attached to a piece that is a part (component) go INSIDE it: 2 pixels off and behind our picture (tabs of the Duty Finder and Currency). Now attached to our own plate.
   - `RaidFinder` is the High-end Duty tab of the Duty Finder, a window of its own with the same numbers: `AdjustDutyFinder` is for both. The check boxes in its lines have their Collision as #4.
   - Emotes: the lines have a 44x44 frame around the icon (#3), no highlight. Any background higher than its line and less than half as wide is skipped.
   - Amounts to type in have a white outline on white letters in the layout file (Emboss): an outline in the color of the letters becomes black.
+- Square icons (2026-12-18, asked by the owner, NOT yet verified in game):
+  - `Marker`, `FieldMarker`, `BuddyAction` go through `HotbarReskin` with the look of the bag slots (`BagWindows.IsIconWindow`; off when the bags' look is off, or the window is in `Skip`). In the two lists the icon's part is #3 of a line and the slot picture #4, 2 lower than usual. The chocobo's greens (#7, #22) have the numbers of a bag slot.
+  - `BuddySkill` and `BuddyAppearance`: their buttons have no icon part, so no icon number to draw it again without its edge: kind `Icon` in `ButtonSkin` puts our plate behind it and hides the game's frame. The frame of a skill not learned yet (360, 0) is also what makes it dark: `UpdateShade` does that now (half black, estimated from the picture).
+  - Crash (2026-12-18, owner opened the third Companion page): stack overflow in `AtkUldManager.GetNodeCount`, the pieces were linked in a circle. In `BuddyAppearance.uld` the group #8 has its own child #9 as neighbour (`NextSiblingNode`), and KamiToolKit's `BeforeTarget` links to whatever is there. Never use `BeforeTarget` on a group; `ButtonSkin.FindBehind` looks for the real neighbour and then uses `AfterTarget`. Links of a layout file: PrevSiblingId there = `NextSiblingNode` in memory.

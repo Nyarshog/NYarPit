@@ -104,8 +104,9 @@ public sealed unsafe class ButtonSkin : IDisposable
     // Frame: a tab with a class icon, which stays in front of ours. Picture: a tab that is one colored picture. Half: one side of
     // a button that switches between two or three things.
     // Section: the bar behind a heading in a list.
+    // Icon: an icon that keeps its place and gets our border around it, behind it.
     // Cell: a small icon that gets a plate BEHIND it (the Market Board's categories). Dot: one of several choices.
-    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section }
+    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section, Icon }
 
     // Middle: the height a text is centered on, in the units of the group it is in.
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
@@ -161,6 +162,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     private bool slotTexts;  // it has items with a number on them
     private bool deepLines;  // its lines have more backgrounds behind the two highlights than elsewhere
     private bool manyGroups; // the game numbers its lines up to 240000, in no list
+    private bool iconButtons; // its buttons are icons with a frame
 
     public ButtonSkin(Plugin plugin)
     {
@@ -226,6 +228,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         slotTexts = addon->NameString == BagWindows.CompanyChest;
         deepLines = addon->NameString is "ContactList" or "CircleFinder";
         manyGroups = addon->NameString == "Currency";
+        iconButtons = addon->NameString is "BuddySkill" or "BuddyAppearance";
         Collect(&addon->UldManager, (nint)addon, look, false, 0);
         if (addon->NameString is "ContentsFinder" or "RaidFinder") // two windows that look like one, with the same numbers
             AdjustDutyFinder(addon);
@@ -300,7 +303,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             if (!ours)
                 continue; // the game's stays
             entry.Used = true;
-            if (item.Kind is not (Kind.Picture or Kind.Cell)) // there it is the group around the picture, or an icon that stays
+            if (item.Kind is not (Kind.Picture or Kind.Cell or Kind.Icon)) // there it is the group around the picture, or an icon that stays
                 state.Replaced.Add(item.Node);
             foreach (var other in (ReadOnlySpan<nint>)[item.Other, item.Other2, item.Other3, item.Other4])
                 if (other != 0)
@@ -797,6 +800,17 @@ public sealed unsafe class ButtonSkin : IDisposable
         var back = NodeLab.FindNode(&part->UldManager, 3);
         if (second == null)
             return;
+        // The chocobo's skills (frame #7) and what it wears (#6): an icon at 2, 3 with #8 furthest behind, #3 = the light under the mouse.
+        if (iconButtons)
+        {
+            var behind = NodeLab.FindNode(&part->UldManager, 8);
+            var frame = ImageIn(part, 7, 48);
+            if (frame == null)
+                frame = ImageIn(part, 6, 48);
+            if (behind != null && frame != null && PartOf(frame).Count == 4)
+                found.Add(new Found(Kind.Icon, (nint)behind, (nint)part, false, (nint)frame, (nint)ImageIn(part, 3, 72)));
+            return;
+        }
         // A long one: a background and a text or picture. A round one: one picture out of the sheet of 24 and more.
         if (second->Type is NodeType.Text or NodeType.Image && back != null && back->Type == NodeType.NineGrid && back->Height is 28 or 36)
             found.Add(new Found(Kind.Button, (nint)back, (nint)part));
@@ -916,6 +930,13 @@ public sealed unsafe class ButtonSkin : IDisposable
 
         JobSigns? round = null;
         var place = (U: 0, V: 0, Side: 0);
+        if (item.Kind == Kind.Icon) // whole pixels around the icon, like the slots of the bags
+        {
+            var width = Math.Clamp(look.Border, 0, 6);
+            var (left, top, pixels) = HotbarReskin.PixelsAround(screen.X, screen.Y, scale, width);
+            (position, box, w, h) = (new Vector2(left - screen.X, top - screen.Y) / scale, new Vector2(pixels.W, pixels.H) / scale, pixels.W, pixels.H);
+        }
+
         if (item.Kind == Kind.Round && item.Map is not (MapSign.ZoomIn or MapSign.ZoomOut))
         {
             place = item.Map == MapSign.Sheet ? (PartOf(node).U, PartOf(node).V, 28) : SignOf(node);
@@ -935,11 +956,17 @@ public sealed unsafe class ButtonSkin : IDisposable
 
         if (entry.Plate == null)
         {
+            AtkResNode* behind = null;
+            if (item.Kind is Kind.Cell or Kind.Icon && !FindBehind((AtkComponentBase*)item.Part, node, out behind))
+                return false;
             entry.Plate = NewPiece(); // first, so it is cleaned up if attaching fails
-            if (item.Kind == Kind.Cell)
+            if (item.Kind is Kind.Cell or Kind.Icon)
             {
                 entry.Plate.IsVisible = false;
-                entry.Plate.AttachNode(node, NodePosition.BeforeTarget);
+                if (behind != null)
+                    entry.Plate.AttachNode(behind, NodePosition.AfterTarget);
+                else
+                    entry.Plate.AttachNode(node, NodePosition.BeforeTarget); // nothing is behind it
             }
             else
             {
@@ -966,6 +993,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         entry.Plate.Alpha = 1f;
         entry.Plate.IsVisible = true;
 
+        if (item.Kind == Kind.Icon)
+            UpdateShade(entry, (AtkResNode*)item.Other);
         if (item.Kind is Kind.Round or Kind.Check or Kind.Step or Kind.Dot)
             UpdateSign(entry, item, look, round, place, node, position, scale, w, h);
 
@@ -973,7 +1002,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             : item.Kind == Kind.Half ? IsLightHalf((AtkNineGridNode*)node)
             : item.Kind == Kind.Round && item.Other != 0 && ((AtkComponentCheckBox*)item.Part)->IsChecked;
         var owner = ((AtkComponentBase*)item.Part)->OwnerNode;
-        var hovered = item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Head or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot && owner != null && SkinBoxes.IsOver((AtkResNode*)owner);
+        var hovered = item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Head or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Icon && owner != null && SkinBoxes.IsOver((AtkResNode*)owner);
         var corners = selected ? look.SelectedCorners : look.HoverCorners;
         if (corners.Show && (selected || hovered))
         {
@@ -985,6 +1014,40 @@ public sealed unsafe class ButtonSkin : IDisposable
             entry.Corners?.Hide();
         }
         return true;
+    }
+
+    // The piece right behind this one in the same group. Null: there is none. False: the links are not right, add nothing.
+    // NextSiblingNode cannot be trusted: for some groups the game's layout files name the group's own child there. Putting a piece
+    // between those two made a circle, and the game crashed counting its pieces (the chocobo's gear page, 2026-12-18).
+    private static bool FindBehind(AtkComponentBase* part, AtkResNode* node, out AtkResNode* behind)
+    {
+        behind = null;
+        for (var i = 0; i < part->UldManager.NodeListCount; i++)
+        {
+            var other = part->UldManager.NodeList[i];
+            if (other != null && other != node && other->ParentNode == node->ParentNode && other->PrevSiblingNode == node)
+            {
+                behind = other;
+                return true;
+            }
+        }
+        return node->NextSiblingNode == null && node->ParentNode != null && node->ParentNode->ChildNode == node;
+    }
+
+    // The frame of a skill that is not learned yet also makes it darker (picture at 360, 0): so do we.
+    private static void UpdateShade(Entry entry, AtkResNode* frame)
+    {
+        var shows = frame != null && frame->IsVisible() && PartOf(frame) is (360, 0, 48, 4);
+        if (entry.Sign == null)
+        {
+            if (!shows)
+                return;
+            entry.Sign = NewPiece();
+            Attach(entry.Sign, frame);
+        }
+        if (shows)
+            Look(entry.Sign, new Vector2(2f, 3f), new Vector2(40f), 1f, new Vector4(0f, 0f, 0f, 0.5f * frame->Color.A / 255f));
+        entry.Sign.IsVisible = shows;
     }
 
     // The light pictures of a button that switches: left and right are in the second row of the sheet, the middle one beside them.

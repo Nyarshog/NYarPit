@@ -18,6 +18,9 @@ public static unsafe class BagWindows
     // The company chest: the same, its slots are like those of the bags.
     public const string CompanyChest = "FreeCompanyChest";
     public const uint Facewear = 62; // its slot, with other parts inside
+    // Signs, waymarks and the chocobo's actions: no items, but built of the same icons. Texts and buttons there are ButtonSkin's.
+    public const string Signs = "Marker", Waymarks = "FieldMarker", Companion = "BuddyAction";
+    public static bool IsIconWindow(string name) => name is Signs or Waymarks or Companion;
     // The saddlebags (the premium ones are its second tab, or the second window: not known) and the Armoury Chest hold their
     // slots themselves, the retainer's are in windows of their own like the bags'.
     public static readonly string[] OtherFrames = ["InventoryRetainer", "InventoryRetainerLarge"];
@@ -30,10 +33,10 @@ public static unsafe class BagWindows
         "InventoryEventGrid0E", "InventoryEventGrid1E", "InventoryEventGrid2E",
         Armoury, "InventoryBuddy", "InventoryBuddy2",
         "RetainerGrid", "RetainerGrid0", "RetainerGrid1", "RetainerGrid2", "RetainerGrid3", "RetainerGrid4",
-        Equipment, CompanyChest,
+        Equipment, CompanyChest, Signs, Waymarks, Companion,
     ];
 
-    public static readonly string[] All = [.. Frames, .. OtherFrames, .. Grids.Where(name => name is not (Equipment or CompanyChest)), .. Crystals];
+    public static readonly string[] All = [.. Frames, .. OtherFrames, .. Grids.Where(name => name is not (Equipment or CompanyChest) && !IsIconWindow(name)), .. Crystals];
     public static readonly int[] GridNumbers = Enumerable.Range(First, Grids.Length).ToArray();
 
     public static bool IsGrid(int number) => number >= First;
@@ -48,16 +51,35 @@ public static unsafe class BagWindows
         return addon == null || !addon->IsReady ? null : addon;
     }
 
+    // The part with the icon. In the lines of a list it is #3, elsewhere #2.
+    public static AtkComponentBase* Inside(AtkComponentBase* part)
+        => part != null && IsLine(part) ? NodeLab.ComponentOf(NodeLab.FindNode(&part->UldManager, 3)) : HotbarSlots.Inside(part);
+
+    public static bool IsLine(AtkComponentBase* part) => part->GetComponentType() == ComponentType.ListItemRenderer;
+
     // Each slot's node ID and its drag and drop part.
     public static List<(uint Slot, nint Part)> Slots(AtkUnitBase* addon)
     {
         var result = new List<(uint, nint)>();
+        // Signs and waymarks: each is a line of one list.
+        if (addon->NameString is Signs or Waymarks)
+        {
+            var list = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, addon->NameString == Signs ? 13u : 37u));
+            for (var i = 0; list != null && i < list->UldManager.NodeListCount; i++)
+            {
+                var line = NodeLab.ComponentOf(list->UldManager.NodeList[i]);
+                if (line != null && IsLine(line) && Inside(line) is var icon && icon != null && icon->GetComponentType() == ComponentType.Icon)
+                    result.Add((list->UldManager.NodeList[i]->NodeId, (nint)line));
+            }
+            return result;
+        }
+        var inGroup = addon->NameString == Companion ? 3u : 5u;
         for (var i = 0; i < addon->UldManager.NodeListCount; i++)
         {
             var part = NodeLab.ComponentOf(addon->UldManager.NodeList[i]);
             // In the Character window each slot is in a group with its bars.
             if (part != null && part->GetComponentType() == ComponentType.Base)
-                part = NodeLab.ComponentOf(NodeLab.FindNode(&part->UldManager, 5));
+                part = NodeLab.ComponentOf(NodeLab.FindNode(&part->UldManager, inGroup));
             if (part != null && part->GetComponentType() == ComponentType.DragDrop && HotbarSlots.Inside(part) != null)
                 result.Add((addon->UldManager.NodeList[i]->NodeId, (nint)part));
         }
