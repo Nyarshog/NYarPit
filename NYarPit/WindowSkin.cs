@@ -54,6 +54,10 @@ public class WindowLook
 // What it writes to game pieces: ONLY Alpha_2 (what is really drawn) of those that ours replace, like BagSkin.
 public sealed unsafe class WindowSkin : IDisposable
 {
+    // The glamour plates: a frame with colored art of its own.
+    public const string Plates = "MiragePrismMiragePlate";
+    private const float PlatesSide = 8f, PlatesTitle = 28f;
+
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
     private const int NewWindowsPerFrame = 4;
 
@@ -67,6 +71,8 @@ public sealed unsafe class WindowSkin : IDisposable
     {
         public AtkResNode* Grid, ActiveGrid, Gradation, TitleLine, TitleText; // the normal frame, or all null
         public AtkResNode* Cross; // the X's picture
+        public AtkResNode* Ring;  // the round plate behind it, in some windows
+        public bool IsPlates;     // the glamour plates' frame
         public bool HasCross; // the game shows its X
     }
 
@@ -81,6 +87,8 @@ public sealed unsafe class WindowSkin : IDisposable
         public readonly OwnPiece?[] Frame = new OwnPiece?[Enum.GetValues<Piece>().Length];
         public Seen? Last;
         public OwnPiece? Cross;
+        public OwnText? Title; // where the game's title is dark on light art
+        public byte[]? TitleShown;
         public CrossLook? CrossShown;
         // Ours shows now, and: the game's has been hidden by us.
         public bool FrameOn, CrossOn, FrameHidden, CrossHidden;
@@ -90,7 +98,7 @@ public sealed unsafe class WindowSkin : IDisposable
         public bool HideFrame => FrameOn || (Fresh > 0 && WantsFrame);
         public bool HideCross => CrossOn || (Fresh > 0 && WantsCross);
 
-        public bool AnyGone => Cross is { Gone: true } || Array.Exists(Frame, p => p is { Gone: true });
+        public bool AnyGone => Cross is { Gone: true } || Title is { Gone: true } || Array.Exists(Frame, p => p is { Gone: true });
     }
 
     private readonly Plugin plugin;
@@ -246,6 +254,12 @@ public sealed unsafe class WindowSkin : IDisposable
                 nodes[node->NodeId] = node;
         }
 
+        if (highest == 9 && addon->NameString == Plates)
+        {
+            FindPlates(nodes, ref parts);
+            return parts;
+        }
+
         // #7 = the X, a button with one picture of 28x28. Also in many windows with another frame.
         var button = NodeLab.ComponentOf(nodes[7]);
         if (button != null && button->GetComponentType() == ComponentType.Button)
@@ -278,6 +292,25 @@ public sealed unsafe class WindowSkin : IDisposable
             parts.TitleText = nodes[2]->IsVisible() ? nodes[3] : null;
         }
         return parts;
+    }
+
+    // #7 = the art, #6 = the line under the title, #5 = the X (picture #2, round plate #3), #3 = the title, #4 = the subtitle (MiragePrismPlate.uld).
+    private static void FindPlates(AtkResNode** nodes, ref Parts parts)
+    {
+        var button = NodeLab.ComponentOf(nodes[5]);
+        if (!Is(nodes[2], NodeType.Res) || !Is(nodes[3], NodeType.Text) || !Is(nodes[4], NodeType.Text) || button == null
+            || !Is(nodes[6], NodeType.NineGrid) || !Is(nodes[7], NodeType.NineGrid) || !Is(nodes[8], NodeType.Collision) || !Is(nodes[9], NodeType.Collision))
+            return;
+        parts.IsPlates = true;
+        parts.Grid = parts.Gradation = nodes[7];
+        parts.TitleLine = nodes[6];
+        parts.TitleText = nodes[2]->IsVisible() ? nodes[3] : null;
+        var picture = NodeLab.FindNode(&button->UldManager, 2);
+        if (!Is(picture, NodeType.Image) || picture->Width != 28)
+            return;
+        parts.Cross = picture;
+        parts.Ring = NodeLab.FindNode(&button->UldManager, 3);
+        parts.HasCross = nodes[5]->IsVisible() && picture->IsVisible() && nodes[2]->IsVisible();
     }
 
     // The one drawn first: ours comes after the game's.
@@ -317,17 +350,22 @@ public sealed unsafe class WindowSkin : IDisposable
         if (parent == null)
             return false;
         var scale = new Vector2(parent->Transform.M11, parent->Transform.M22);
-        var size = new Vector2(grid->Width - 2f * Side, grid->Height - Top - Bottom);
+        var (side, top, bottom, titleSize) = parts.IsPlates ? (PlatesSide, PlatesSide, PlatesSide, PlatesTitle) : (Side, Top, Bottom, TitleHeight);
+        var size = new Vector2(grid->Width - 2f * side, grid->Height - top - bottom);
         if (!(scale.X > 0.1f && scale.X < 20f && scale.Y > 0.1f && scale.Y < 20f) || size.X < 8f || size.Y < 8f)
             return false;
-        var (position, _, w, h) = BagSkin.Pixels(new Vector2(parent->ScreenX, parent->ScreenY), scale, new Vector2(grid->X + Side, grid->Y + Top), size);
+        var (position, _, w, h) = BagSkin.Pixels(new Vector2(parent->ScreenX, parent->ScreenY), scale, new Vector2(grid->X + side, grid->Y + top), size);
 
         // The game shows its golden frame on the window you are using, and we only ever change Alpha_2, never Color.A.
-        var active = parts.ActiveGrid->IsVisible() && parts.ActiveGrid->Color.A > 0;
+        var active = parts.ActiveGrid != null && parts.ActiveGrid->IsVisible() && parts.ActiveGrid->Color.A > 0;
         var hasTitle = parts.TitleText != null && parts.TitleText->IsVisible() && ((AtkTextNode*)parts.TitleText)->NodeText.AsSpan().Length > 0;
-        var titleHeight = hasTitle ? Math.Min((int)MathF.Round(TitleHeight * scale.Y), h) : 0;
+        var titleHeight = hasTitle ? Math.Min((int)MathF.Round(titleSize * scale.Y), h) : 0;
         var tint = TintAround(parent);
         var now = new Seen(position, scale, w, h, titleHeight, Math.Clamp(look.Border, 0, 10), look.BackColor, look.TitleColor, active ? look.ActiveBorderColor : look.BorderColor, tint);
+        if (parts.IsPlates && hasTitle)
+            UpdateTitle(entry, (AtkTextNode*)parts.TitleText);
+        else if (entry.Title is { Gone: false })
+            entry.Title.IsVisible = false;
         if (entry.Last == now)
             return true; // nothing has changed: ours is still right
 
@@ -365,6 +403,42 @@ public sealed unsafe class WindowSkin : IDisposable
         Put(Piece.Right, w, 0, border, h, now.Line);
         entry.Last = now;
         return true;
+    }
+
+    // The game's title again, with the colors of a normal window's (rows 2 and 7 of the game's UIColor, read in their layout files).
+    private static void UpdateTitle(Entry entry, AtkTextNode* text)
+    {
+        if (entry.Title == null)
+        {
+            entry.Title = NewText(); // first, so it is cleaned up if attaching fails
+            entry.Title.IsVisible = false;
+            entry.Title.AttachNode(&text->AtkResNode, NodePosition.AfterTarget);
+        }
+        var raw = text->NodeText.AsSpan();
+        if (entry.TitleShown == null || !raw.SequenceEqual(entry.TitleShown))
+        {
+            entry.TitleShown = raw.ToArray();
+            entry.Title.String = new Lumina.Text.ReadOnly.ReadOnlySeString(entry.TitleShown);
+            entry.Title.FontType = text->FontType;
+            entry.Title.FontSize = text->FontSize;
+            entry.Title.LineSpacing = text->LineSpacing;
+            entry.Title.AlignmentType = text->AlignmentType;
+            entry.Title.TextFlags = TextFlags.Emboss;
+            entry.Title.TextColor = UiColor(2, new Vector4(0.93f, 0.93f, 0.93f, 1f));
+            entry.Title.TextOutlineColor = UiColor(7, new Vector4(0f, 0f, 0f, 1f));
+        }
+        var node = &text->AtkResNode;
+        entry.Title.Position = new Vector2(node->X, node->Y);
+        entry.Title.Size = new Vector2(node->Width, node->Height);
+        entry.Title.IsVisible = true;
+    }
+
+    private static Vector4 UiColor(uint row, Vector4 otherwise)
+    {
+        if (!Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.UIColor>().TryGetRow(row, out var color))
+            return otherwise;
+        var c = color.Dark; // RRGGBBAA
+        return new Vector4(c >> 24, c >> 16 & 0xFF, c >> 8 & 0xFF, 255f) / 255f;
     }
 
     private static bool UpdateCross(Entry entry, AtkResNode* picture, AtkResNode* under, WindowLook look)
@@ -407,6 +481,8 @@ public sealed unsafe class WindowSkin : IDisposable
         foreach (var piece in entry.Frame)
             if (piece is { Gone: false })
                 piece.IsVisible = false;
+        if (entry.Title is { Gone: false })
+            entry.Title.IsVisible = false;
         entry.Last = null;
     }
 
@@ -484,8 +560,11 @@ public sealed unsafe class WindowSkin : IDisposable
             HideOrRestore(parts.ActiveGrid, frame, entry.FrameHidden);
             HideOrRestore(parts.Gradation, frame, entry.FrameHidden);
             HideOrRestore(parts.TitleLine, frame, entry.FrameHidden);
+            if (parts.IsPlates)
+                HideOrRestore(parts.TitleText, frame && entry.Title is { IsVisible: true }, entry.FrameHidden);
         }
         HideOrRestore(parts.Cross, cross, entry.CrossHidden);
+        HideOrRestore(parts.Ring, cross, entry.CrossHidden);
         entry.FrameHidden = frame;
         entry.CrossHidden = cross;
     }
@@ -557,6 +636,8 @@ public sealed unsafe class WindowSkin : IDisposable
         {
             if (entry.Cross is { Gone: false })
                 entry.Cross.Dispose();
+            if (entry.Title is { Gone: false })
+                entry.Title.Dispose();
             for (var i = entry.Frame.Length - 1; i >= 0; i--)
                 if (entry.Frame[i] is { Gone: false } piece)
                     piece.Dispose();

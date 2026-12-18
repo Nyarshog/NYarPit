@@ -109,9 +109,10 @@ public sealed unsafe class ButtonSkin : IDisposable
     // a button that switches between two or three things.
     // Section: the bar behind a heading in a list.
     // Icon: an icon that keeps its place and gets our border around it, behind it.
+    // Heading: one that folds a list open, like those of our main scenario window. Preview: only a border around a character.
     // Page: a page number of a guide. Picked: the glow around the chosen icon of a grid, brackets instead.
     // Cell: a small icon that gets a plate BEHIND it (the Market Board's categories). Dot: one of several choices.
-    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section, Icon, Page, Picked }
+    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section, Icon, Page, Picked, Heading, Preview }
 
     // Middle: the height a text is centered on, in the units of the group it is in.
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
@@ -169,6 +170,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     private bool manyGroups; // the game numbers its lines up to 240000, in no list
     private bool iconButtons; // its buttons are icons with a frame
     private int newIcons;
+    private bool darkWindow; // its art was light, our frame is dark: dark texts become light
 
     public ButtonSkin(Plugin plugin)
     {
@@ -236,6 +238,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         deepLines = addon->NameString is "ContactList" or "CircleFinder";
         manyGroups = addon->NameString == "Currency";
         iconButtons = addon->NameString is "BuddySkill" or "BuddyAppearance" or "FishGuide2" or "FishingNote" or "MiragePrismMiragePlate";
+        darkWindow = addon->NameString == WindowSkin.Plates && plugin.Configuration.ReskinWindows.Frame;
         Collect(&addon->UldManager, (nint)addon, look, false, 0);
         if (addon->NameString is "ContentsFinder" or "RaidFinder") // two windows that look like one, with the same numbers
             AdjustDutyFinder(addon);
@@ -555,7 +558,12 @@ public sealed unsafe class ButtonSkin : IDisposable
                     {
                         CollectIconTab(part);
                     }
+                    var first = found.Count;
+                    var isPage = first > 0 && found[first - 1] is { Kind: Kind.Page } last && last.Part == (nint)part;
                     Collect(&part->UldManager, (nint)part, look, false, depth + 1);
+                    for (var j = first; isPage && j < found.Count; j++) // the game's number is 3 left of the middle of its plate
+                        if (found[j].Kind == Kind.Text)
+                            found[j] = found[j] with { Align = AlignmentType.Center, ToRight = 6 };
                     break;
                 case ComponentType.Button:
                     CollectButton(part, look);
@@ -574,7 +582,12 @@ public sealed unsafe class ButtonSkin : IDisposable
                     break;
                 case ComponentType.ListItemRenderer:
                     CollectLine(part, look);
+                    var from = found.Count;
+                    var isHeading = look.Menus && CollectHeading(part);
                     Collect(&part->UldManager, (nint)part, look, true, depth + 1);
+                    for (var j = from; isHeading && j < found.Count; j++)
+                        if (found[j].Kind == Kind.Text)
+                            found[j] = found[j] with { Color = plugin.Configuration.ReskinScenario.TextColor };
                     break;
                 case ComponentType.TextInput:
                     // Only its box (#19): what you type and the golden line around it (#18) stay the game's.
@@ -587,6 +600,10 @@ public sealed unsafe class ButtonSkin : IDisposable
                 case ComponentType.DragDrop:
                     if (slotTexts)
                         CollectSlotTexts(part, look);
+                    break;
+                case ComponentType.Preview:
+                    if (darkWindow && NodeLab.FindNode(&part->UldManager, 3) is var around && around != null && around->Type == NodeType.NineGrid && around->Width == 300)
+                        found.Add(new Found(Kind.Preview, (nint)around, (nint)part));
                     break;
                 case ComponentType.Base:
                     Collect(&part->UldManager, (nint)part, look, inList, depth + 1); // only a group
@@ -937,6 +954,16 @@ public sealed unsafe class ButtonSkin : IDisposable
                 found.Add(new Found(Kind.Highlight, grids[i], (nint)part, true));
     }
 
+    // The gray bar with a round arrow (ListItemB): the logs, the Journal, the Duty Finder.
+    private bool CollectHeading(AtkComponentBase* part)
+    {
+        var arrow = ImageIn(part, 2, 24);
+        if (arrow == null || PartOf(arrow) is not (0 or 24, 0, 24, 3) || Grids(part) is not [var bar] || ((AtkResNode*)bar)->Height != 28)
+            return false;
+        found.Add(new Found(Kind.Heading, bar, (nint)part, true, (nint)arrow));
+        return true;
+    }
+
     // ---------- Buttons ----------
 
     private static void Attach(OwnPiece piece, AtkResNode* target)
@@ -959,7 +986,9 @@ public sealed unsafe class ButtonSkin : IDisposable
             Kind.Step => (corner + new Vector2(4f, 2f), new Vector2(20f, 22f)),
             Kind.Button when node->Height == 36 => (new Vector2(3f, 4f), new Vector2(whole.X - 6f, 28f)),
             Kind.Button => (new Vector2(3f, 2f), new Vector2(whole.X - 6f, 22f)),
-            Kind.Page => (new Vector2(3f, 1f), new Vector2(20f, 22f)),                              // they are 22 apart
+            Kind.Page => (PageCorner((AtkComponentBase*)item.Part), new Vector2(20f, 22f)), // they are 22 apart
+            Kind.Heading => (corner + new Vector2(3f, 1f), new Vector2(node->Width - 6f, 26f)),
+            Kind.Preview => (corner + new Vector2(4f, 3f), new Vector2(node->Width - 8f, node->Height - 8f)), // the picture in it
             Kind.Frame => (new Vector2(2f, 4f), new Vector2(28f)),                                  // where the class icon is
             Kind.Picture => (new Vector2(3f), new Vector2(30f)),
             Kind.Half => (corner + new Vector2(1f, 0f), new Vector2(node->Width - 2f, node->Height - 1f)),
@@ -972,6 +1001,13 @@ public sealed unsafe class ButtonSkin : IDisposable
             Kind.MenuBack => (corner + new Vector2(5f, 2f), new Vector2(node->Width - 10f, node->Height - 10f)), // ListB, as in ClickMenuSkin
             _ => (corner, new Vector2(node->Width, node->Height)),
         };
+    }
+
+    // Around the middle of the sign of the star and "all" (#2, 22 wide), or of the place of a number.
+    private static Vector2 PageCorner(AtkComponentBase* part)
+    {
+        var sign = NodeLab.FindNode(&part->UldManager, 2);
+        return new Vector2(sign != null && sign->Type == NodeType.Image && sign->Width == 22 ? sign->X + 1f : 3f, 1f);
     }
 
     // False: the place on screen is not known yet, or the sign is not ready.
@@ -1039,11 +1075,26 @@ public sealed unsafe class ButtonSkin : IDisposable
         var border = Math.Clamp(look.Border, 0, 6);
         if (item.Kind == Kind.Picked)
             border = 0;
-        var fill = item.Kind == Kind.Picked ? Vector4.Zero : look.Color; // only its brackets are seen
-        var wanted = (w, h, border, fill, look.BorderColor, item.Picture);
+        var edge = look.BorderColor;
+        var fill = item.Kind is Kind.Picked or Kind.Preview ? Vector4.Zero : look.Color; // only its brackets or border are seen
+        if (item.Kind == Kind.Heading)
+        {
+            var scenario = plugin.Configuration.ReskinScenario;
+            var line = ((AtkComponentBase*)item.Part)->OwnerNode;
+            border = Math.Clamp(scenario.Border, 0, 4);
+            edge = scenario.LineColor;
+            fill = line != null && SkinBoxes.IsOver((AtkResNode*)line) ? scenario.HoverColor : scenario.TitleColor;
+        }
+        else if (item.Kind == Kind.Preview)
+        {
+            border = Math.Clamp(plugin.Configuration.ReskinWindows.Border, 1, 10);
+            edge = plugin.Configuration.ReskinWindows.BorderColor;
+            (position, box, w, h) = (position - new Vector2(border) / scale, box + new Vector2(2f * border) / scale, w + 2 * border, h + 2 * border);
+        }
+        var wanted = (w, h, border, fill, edge, item.Picture);
         if (!wanted.Equals(entry.PlateShown))
         {
-            var drawn = item.Kind == Kind.Picture ? DrawPicture(item.Picture, w, h, border, look) : HotbarReskin.DrawSlot(w, h, border, look.BorderColor, fill);
+            var drawn = item.Kind == Kind.Picture ? DrawPicture(item.Picture, w, h, border, look) : HotbarReskin.DrawSlot(w, h, border, edge, fill);
             if (drawn == null)
             {
                 entry.Plate.IsVisible = false;
@@ -1061,6 +1112,8 @@ public sealed unsafe class ButtonSkin : IDisposable
 
         if (item.Kind == Kind.Icon)
             UpdateShade(entry, (AtkResNode*)item.Other);
+        if (item.Kind == Kind.Heading)
+            UpdateArrow(entry, (AtkResNode*)item.Other, position, scale, border, h);
         if (item.Kind is Kind.Round or Kind.Check or Kind.Step or Kind.Dot)
             UpdateSign(entry, item, look, round, place, node, position, scale, w, h);
 
@@ -1114,6 +1167,28 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (shows)
             Look(entry.Sign, new Vector2(2f, 3f), new Vector2(40f), 1f, new Vector4(0f, 0f, 0f, 0.5f * frame->Color.A / 255f));
         entry.Sign.IsVisible = shows;
+    }
+
+    // The same arrow as in our main scenario window. The game's picture at 24, 0 points down: open.
+    private void UpdateArrow(Entry entry, AtkResNode* arrow, Vector2 position, Vector2 scale, int border, int h)
+    {
+        if (entry.Sign == null)
+        {
+            entry.Sign = NewPiece();
+            Attach(entry.Sign, (AtkResNode*)entry.Plate!.Node);
+        }
+        var side = Math.Max(6, (int)MathF.Round(10f * scale.Y));
+        var wanted = (side, PartOf(arrow).U == 24, plugin.Configuration.ReskinScenario.SignColor);
+        if (!wanted.Equals(entry.SignShown))
+        {
+            var drawn = ScenarioWindow.DrawArrow(wanted.side, wanted.Item2, wanted.SignColor);
+            entry.Sign.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(side, side), drawn, "N'yar'pit arrow"));
+            entry.Sign.TextureSize = new Vector2(side, side);
+            entry.SignShown = wanted;
+        }
+        Fit(entry.Sign, position + new Vector2(border + side / 2 + 2, (h - side) / 2) / scale, new Vector2(side, side) / scale, side, side);
+        entry.Sign.Alpha = 1f;
+        entry.Sign.IsVisible = true;
     }
 
     // The light pictures of a button that switches: left and right are in the second row of the sheet, the middle one beside them.
@@ -1241,6 +1316,11 @@ public sealed unsafe class ButtonSkin : IDisposable
         // Glare: the orange glow of amounts like "10/50". Black, like in the bags (the owner's choice).
         var outline = (text->TextFlags & TextFlags.Glare) != 0 ? new Vector4(0f, 0f, 0f, 1f) : outlined ? new Vector4(text->EdgeColor.R, text->EdgeColor.G, text->EdgeColor.B, text->EdgeColor.A) / 255f : Vector4.Zero;
         var color = item.Color ?? entry.WordColor ?? SkinBoxes.ColorOf(text);
+        if (darkWindow && item.Color == null && 0.3f * color.X + 0.59f * color.Y + 0.11f * color.Z < 0.55f)
+        {
+            color = look.SignColor with { W = color.W };
+            outline.X = outline.Y = outline.Z = 0f;
+        }
         if (item.Glow != 0 && outlined)
         {
             // Another glow than usual means something: then the letters get that color.

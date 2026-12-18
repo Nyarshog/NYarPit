@@ -27,21 +27,23 @@ public sealed unsafe class TownZoom : IDisposable
     private readonly SkinBoxes signs;
     private readonly MapZoomBar bar = new();
     private readonly CollisionNode?[] zones = new CollisionNode?[2];
-    private readonly delegate* unmanaged<Atk2DAreaMap*, void> placeIcons;
+    private static readonly delegate* unmanaged<Atk2DAreaMap*, void> placeIcons = FindPlaceIcons();
     private float? game;   // the game's zoom, once ours counts
     private float? wanted; // from the bar or a button, done in the window's next update
 
-    public TownZoom()
+    public TownZoom() => signs = new SkinBoxes(texts);
+
+    private static delegate* unmanaged<Atk2DAreaMap*, void> FindPlaceIcons()
     {
-        signs = new SkinBoxes(texts);
         try
         {
             // Not in ClientStructs: read from the game's own code (2026-12-18). Puts every icon in its place for the zoom.
-            placeIcons = (delegate* unmanaged<Atk2DAreaMap*, void>)Plugin.SigScanner.ScanText("48 8B C4 48 89 58 18 56 48 81 EC 80 00 00 00 0F 29 70 E8 33 F6 48 8B D9 0F 29");
+            return (delegate* unmanaged<Atk2DAreaMap*, void>)Plugin.SigScanner.ScanText("48 8B C4 48 89 58 18 56 48 81 EC 80 00 00 00 0F 29 70 E8 33 F6 48 8B D9 0F 29");
         }
         catch (Exception ex)
         {
-            Plugin.Log.Error(ex, "TownZoom: the game's function was not found, no zoom in the Aethernet window.");
+            Plugin.Log.Error(ex, "TownZoom: the game's function was not found, no zoom in the Aethernet window, and the fishing map keeps its height.");
+            return null;
         }
     }
 
@@ -111,9 +113,8 @@ public sealed unsafe class TownZoom : IDisposable
     }
 
     // False: not now. The place on the map stays, as far as its edge allows.
-    public bool SetHeight(AddonTeleportTown* addon, AtkResNode* node, int height)
+    public static bool SetHeight(Atk2DAreaMap* map, AtkResNode* node, int height)
     {
-        var map = &addon->AreaMap;
         if (placeIcons == null || node == null || map->ComponentMap == null || (nint)NodeLab.ComponentOf(node) != (nint)map->ComponentMap || height < 100)
             return false;
         node->SetHeight((ushort)height);
