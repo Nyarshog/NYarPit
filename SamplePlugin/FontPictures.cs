@@ -58,7 +58,22 @@ public sealed class FontPictures : IDisposable
     private readonly Dictionary<(NameplateFont, bool), FontFile?> files = new();
     private readonly Dictionary<Key, Picture> kept = new();
 
-    public FontPictures(string folder) => this.folder = folder;
+    // The fonts are read and used once here, while the plugin loads: the first text takes far longer than the next ones.
+    public FontPictures(string folder)
+    {
+        this.folder = folder;
+        try
+        {
+            foreach (var font in Enum.GetValues<NameplateFont>())
+                foreach (var bold in (ReadOnlySpan<bool>)[false, true])
+                    if (IsInstalled(font) && Load(font, bold) is { } file)
+                        DrawNow("Ag", file, 28f, 0f, Color.White, Color.Black);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "FontPictures: no head start, the fonts are read when the first text is drawn.");
+        }
+    }
 
     public static string FileName(NameplateFont font, bool bold) => font switch
     {

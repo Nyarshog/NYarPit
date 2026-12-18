@@ -120,6 +120,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? Configuration.FirstStart();
         Configuration.EnsureDefaults();
+        WarmUp.Run(); // first: from here on the game runs our code
         CopiedLines = new CopiedLines(); // before anything puts pieces in the game's windows
         SlotSet.Start(); // before everything that looks at hotbars every frame
         RuleEngine = new RuleEngine(Configuration);

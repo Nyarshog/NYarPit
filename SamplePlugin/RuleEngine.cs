@@ -19,6 +19,12 @@ public unsafe partial class RuleEngine(Configuration config)
     private readonly Dictionary<string, HashSet<uint>> statusIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HashSet<uint>> actionIds = new(StringComparer.OrdinalIgnoreCase);
 
+    // All names in one go, while the plugin loads: one name at a time meant going through the whole list for each, in one frame.
+    private readonly ILookup<string, uint> statusesByName = Plugin.DataManager.GetExcelSheet<LuminaStatus>()
+        .Select(row => (row.RowId, Name: row.Name.ToString())).Where(row => row.Name != "").ToLookup(row => row.Name, row => row.RowId, StringComparer.OrdinalIgnoreCase);
+    private readonly ILookup<string, uint> actionsByName = Plugin.DataManager.GetExcelSheet<LuminaAction>()
+        .Where(row => !row.IsPvP).Select(row => (row.RowId, Name: row.Name.ToString())).Where(row => row.Name != "").ToLookup(row => row.Name, row => row.RowId, StringComparer.OrdinalIgnoreCase);
+
     public static string CurrentJob()
     {
         var playerState = Plugin.PlayerState;
@@ -48,13 +54,7 @@ public unsafe partial class RuleEngine(Configuration config)
         if (statusIds.TryGetValue(name, out var cached))
             return cached;
 
-        var ids = new HashSet<uint>();
-        foreach (var row in Plugin.DataManager.GetExcelSheet<LuminaStatus>())
-        {
-            if (string.Equals(row.Name.ToString(), name, StringComparison.OrdinalIgnoreCase))
-                ids.Add(row.RowId);
-        }
-
+        var ids = statusesByName[name].ToHashSet();
         statusIds[name] = ids;
         return ids;
     }
@@ -64,14 +64,7 @@ public unsafe partial class RuleEngine(Configuration config)
         if (actionIds.TryGetValue(name, out var cached))
             return cached;
 
-        var ids = new HashSet<uint>();
-        foreach (var row in Plugin.DataManager.GetExcelSheet<LuminaAction>())
-        {
-            if (!row.IsPvP &&
-                string.Equals(row.Name.ToString(), name, StringComparison.OrdinalIgnoreCase))
-                ids.Add(row.RowId);
-        }
-
+        var ids = actionsByName[name].ToHashSet();
         actionIds[name] = ids;
         return ids;
     }

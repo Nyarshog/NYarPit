@@ -25,7 +25,10 @@
 - Lists and sets used every frame are fields that are cleared, not made again: memory cleanups make every plugin stop for a moment.
 
 ## Seen in the owner's logs (2026-12-18)
-- Long frames at loading, once each: `NativeHighlight.OnUpdate` about 100 ms, `ChatSkin.OnUpdate` 66, `NameplateBars.OnUpdate` 55, and `ButtonSkin.OnUpdate` 51 to 561 at logging in. Causes not looked into yet.
+- Freezes at loading, cause found (2026-12-18, measured through the log): .NET translates every method to machine code the first time it runs, and nearly all our parts run for the first time in the same few frames once KamiToolKit is ready. Dalamud's HITCH warnings only show parts above 50 ms, the sum was several frames of 60 to about 450 ms.
+  - `WarmUp.cs`, first thing in the `Plugin` constructor: translates all our methods and KamiToolKit's beforehand (about 2.5 s on 4 threads, off the main thread; the game ran on, slowest frame 20 ms). Nothing is run. So our look comes about 2 seconds later at loading and after a build.
+  - `RuleEngine`: all action and status names in one list, made in the constructor (was: the whole list per name, in one frame). `FontPictures`: reads its fonts and draws one text in its constructor.
+  - After: one frame of about 150 ms at loading (all pieces being made), then a few around 30. The freezes at logging in (`ButtonSkin` up to 561 ms, `SystemMenuLine` 83) are probably the same cause: NOT yet checked.
 - "attaching to AddonNamePlate is not supported" is a warning of KamiToolKit, one per piece put on a nameplate (2351 in two logs, in bursts, not every frame). Harmless so far.
 - `BufferAllocationException` while making hooks (13:00 to 13:32, gone after a game restart at 13:34): no memory left near the game's program for new hooks. Every hook of ours can fail that way, and KamiToolKit too. Probably from the many reloads in one game session, not proven. Some classes try a second way of making the hook; what still works when one fails is not checked.
 
