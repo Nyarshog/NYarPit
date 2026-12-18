@@ -60,7 +60,7 @@ public class BagLook
 // cannot show (the game's own symbols, Japanese) stays the game's.
 public sealed unsafe class BagSkin : IDisposable
 {
-    private const int NewTextsPerFrame = 3;
+    private const int NewTextsPerFrame = 3, NewTextsMs = 10;
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
     private const string SignSheet = "ui/uld/Inventory.tex";
 
@@ -154,7 +154,7 @@ public sealed unsafe class BagSkin : IDisposable
 
     private void UpdateAll()
     {
-        texts.NewFrame(NewTextsPerFrame);
+        texts.NewFrame(NewTextsPerFrame, NewTextsMs);
         var look = plugin.Configuration.ReskinBags;
         var on = Plugin.KamiReady && plugin.Configuration.ReskinEnabled && look.Enabled && !BagSpeedTest.RestOff;
         foreach (var (name, window) in windows)
@@ -524,7 +524,10 @@ public sealed unsafe class BagSkin : IDisposable
         var outline = (style->TextFlags & TextFlags.Glare) != 0 ? new Vector4(0f, 0f, 0f, 1f) : outlined ? ColorOf(style->EdgeColor.R, style->EdgeColor.G, style->EdgeColor.B, style->EdgeColor.A) : Vector4.Zero;
         var color = ColorOf(style->TextColor.R, style->TextColor.G, style->TextColor.B, style->TextColor.A);
         var width = texts.Update(entry.Text, position, box, 1f, alignment, entry.Words, size, look.Font, look.Bold, color, outline);
-        // Still waiting for its turn to be drawn, or not in our font.
+        // Nothing for a few frames instead of the game's text, see ButtonSkin.
+        if (entry.Text.IsWaiting)
+            return true;
+        // Not in our font, or it waits too long.
         if (width <= 0f || entry.Text.Picture is not { Gone: false, IsVisible: true } picture)
             return false;
         HotbarReskin.CopyColors(&node->AtkResNode, picture);

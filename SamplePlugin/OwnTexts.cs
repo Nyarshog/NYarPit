@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Numerics;
 using Dalamud.Interface.Textures;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -81,11 +82,17 @@ public sealed unsafe class OwnTexts : IDisposable
 {
     private readonly FontPictures fontPictures = new(System.IO.Path.Combine(Plugin.PluginInterface.AssemblyLocation.DirectoryName ?? "", "Fonts"));
     private int picturesLeft;
+    private long timeLeft;
 
     public bool IsFontInstalled(NameplateFont font) => FontPictures.FileName(font, false) == "" || fontPictures.IsInstalled(font);
 
     // Every frame: how many new texts in our fonts may be drawn.
-    public void NewFrame(int newPictures) => picturesLeft = newPictures;
+    // milliseconds: more than that number as long as they took less time than this together (windows full of texts).
+    public void NewFrame(int newPictures, int milliseconds = 0)
+    {
+        picturesLeft = newPictures;
+        timeLeft = milliseconds * Stopwatch.Frequency / 1000;
+    }
 
     public void Dispose() => fontPictures.Dispose();
 
@@ -102,6 +109,7 @@ public sealed unsafe class OwnTexts : IDisposable
         }
 
         node.HidePicture();
+        node.Waited = 0;
         return SetText(node, position, size, k, alignment, text, textSize, TextFlags.Edge, color, outline);
     }
 
@@ -112,11 +120,13 @@ public sealed unsafe class OwnTexts : IDisposable
 
         if (node.Picture == null || node.PictureLook != look)
         {
-            // Drawing a new text takes about 1.5 ms, so only a few per frame; texts seen before are kept and cost nothing.
-            if (!fontPictures.TryGetKept(look.Text, look.Font, look.Size, look.Bold, look.Color, look.Outline, out var drawn) && picturesLeft > 0)
+            // Drawing a new text takes 0.5 to 0.9 ms, so only a few per frame; texts seen before are kept and cost nothing.
+            if (!fontPictures.TryGetKept(look.Text, look.Font, look.Size, look.Bold, look.Color, look.Outline, out var drawn) && (picturesLeft > 0 || timeLeft > 0))
             {
                 picturesLeft--;
+                var started = Stopwatch.GetTimestamp();
                 drawn = fontPictures.Draw(look.Text, look.Font, look.Size, look.Bold, look.Color, look.Outline);
+                timeLeft -= Stopwatch.GetTimestamp() - started;
             }
 
             if (drawn != null)
@@ -142,9 +152,11 @@ public sealed unsafe class OwnTexts : IDisposable
             {
                 // Its turn comes in one of the next frames. Never show another character's text meanwhile.
                 node.HidePicture();
+                node.Waited++;
                 return 0f;
             }
         }
+        node.Waited = 0;
 
         var picture = node.Drawn!;
         var fix = node.Unstretch;

@@ -178,7 +178,7 @@ public sealed unsafe class CharacterSkin : IDisposable
     private void OnUpdate(IFramework framework)
     {
         using var measured = SpeedTest.Of("CharacterSkin.OnUpdate");
-        texts.NewFrame(2);
+        texts.NewFrame(2, 5);
         var addon = Window();
         UpdatePreview(addon);
         if (!Plugin.KamiReady || !IsOn(l => l.Bars))

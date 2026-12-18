@@ -44,6 +44,9 @@ public class OwnText : TextNode
     public FontPictures.Picture? Drawn;
     // While a new picture waits for its turn: keep showing the last one (timers), instead of nothing (names).
     public bool KeepsOld;
+    // How many frames in a row nothing shows because its picture waits for its turn. Too long: the game's text should show again.
+    public int Waited;
+    public bool IsWaiting => Waited is > 0 and < 30;
     // On a stretched hotbar button: the opposite, so letters keep their shape.
     public System.Numerics.Vector2 Unstretch = System.Numerics.Vector2.One;
 

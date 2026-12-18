@@ -84,7 +84,8 @@ public sealed unsafe class ButtonSkin : IDisposable
 
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
     private const uint MostOuterNodeId = 100_000; // the same for what is in no part: the game's lists count on from 1000, inside them
-    private const int NewTextsPerFrame = 4;
+    // A window that opens for the first time has up to a hundred new texts.
+    private const int NewTextsPerFrame = 4, NewTextsMs = 10;
     private const int DeepestLevel = 5;
 
     // Field: the box of an amount to type in. Step: its + and -.
@@ -168,7 +169,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     private void OnUpdate(IFramework framework)
     {
         using var measured = SpeedTest.Of("ButtonSkin.OnUpdate");
-        texts.NewFrame(NewTextsPerFrame);
+        texts.NewFrame(NewTextsPerFrame, NewTextsMs);
         var windowLook = plugin.Configuration.ReskinWindows;
         var on = Plugin.KamiReady && plugin.Configuration.ReskinEnabled && windowLook.Enabled;
         foreach (var (name, state) in windows)
@@ -959,7 +960,10 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (item.Sign.Side > 0 && shown.TrimStart('0') is { Length: > 0 } level)
             shown = level;
         var width = texts.Update(entry.Text, position, box, 1f, alignment, shown, size, look.Font, look.Bold, color, outline);
-        // Still waiting for its turn to be drawn, or not in our font.
+        // Nothing for a few frames instead of the game's text: that seemed to grow when ours took its place (owner, 2026-12-18).
+        if (entry.Text.IsWaiting)
+            return true;
+        // Not in our font, or it waits too long.
         if (width <= 0f || entry.Text.Picture is not { Gone: false, IsVisible: true } picture)
             return false;
         if (width > box.X + 2f)
