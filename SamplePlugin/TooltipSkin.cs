@@ -206,8 +206,26 @@ public sealed unsafe class TooltipSkin : IDisposable
         var frame = FrameOf(addon);
         if (frame == null || frame->Width <= 4 || frame->Height <= 4 || PixelSpace.Of(frame) is not { } at)
             return null;
-        var border = StateOf("Tooltip") is { Anchor: not 0 } ? Math.Clamp(plugin.Configuration.ReskinWindows.Tooltips.Border, 0, 10) : 0;
+        var ours = StateOf("Tooltip") is { Anchor: not 0 };
+        if (ours && IsEmpty(addon))
+            return null;
+        var border = ours ? Math.Clamp(plugin.Configuration.ReskinWindows.Tooltips.Border, 0, 10) : 0;
         return new PixelBox(at.X(2f) - border, at.Y(2f) - border, at.X(frame->Width - 2f) + border, at.Y(frame->Height - 2f) + border);
+    }
+
+    // The small tooltip has no text, or only spaces. Only reads.
+    private static bool IsEmpty(AtkUnitBase* addon)
+    {
+        for (var i = 0; i < addon->UldManager.NodeListCount; i++)
+        {
+            var node = addon->UldManager.NodeList[i];
+            if (node == null || node->NodeId >= MostNodeId || node->Type != NodeType.Text || !node->IsVisible())
+                continue;
+            foreach (var payload in new ReadOnlySeStringSpan(((AtkTextNode*)node)->NodeText.AsSpan()))
+                if (payload.Type == ReadOnlySePayloadType.Text ? !string.IsNullOrWhiteSpace(Encoding.UTF8.GetString(payload.Body)) : payload.MacroCode is MacroCode.Icon or MacroCode.Icon2)
+                    return false;
+        }
+        return true;
     }
 
     // The frame: a part of its own; in the small tooltip it is the picture #3.
@@ -268,7 +286,13 @@ public sealed unsafe class TooltipSkin : IDisposable
         if (state.Plain != null)
             state.Plain.IsVisible = false;
 
-        if (state.Frame != Frame.None)
+        // An empty hotbar slot opens the small tooltip without a text: then nothing at all is drawn, the game's frame neither.
+        var empty = state.Frame == Frame.Small && IsEmpty(addon);
+        if (empty)
+        {
+            state.Replaced.Add(state.Anchor);
+        }
+        else if (state.Frame != Frame.None)
         {
             var frame = (AtkResNode*)state.Anchor;
             var inset = state.Frame == Frame.Small ? 2f : 4f; // the visible part of the game's picture (measured)
@@ -283,7 +307,8 @@ public sealed unsafe class TooltipSkin : IDisposable
                     if (part->UldManager.NodeList[i] != null && part->UldManager.NodeList[i]->Type == NodeType.NineGrid)
                         state.Replaced.Add((nint)part->UldManager.NodeList[i]);
         }
-        Walk(&addon->UldManager, 0);
+        if (!empty)
+            Walk(&addon->UldManager, 0);
         (state.BoxesNeeded, state.TextsNeeded) = (boxes, labels);
         for (var i = boxes; i < state.Boxes.Count; i++)
             state.Boxes[i].Own.IsVisible = false;

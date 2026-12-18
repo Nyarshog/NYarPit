@@ -25,7 +25,7 @@ public sealed unsafe class PitAction : IDisposable
     // A game icon that no player action, macro or command uses. Ours is drawn over it (JobIcons.Replacing).
     public const uint IconId = 1693;
     private const string Name = "N'yar'pit";
-    private const string Description = "XX"; // to be written by the owner
+    private const string Description = "Soon™";
     private const int ScanMs = 500;
 
     private delegate void* RowOf(uint id);
