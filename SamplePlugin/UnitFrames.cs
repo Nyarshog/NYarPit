@@ -20,8 +20,8 @@ using BattleNpcSubKind = Dalamud.Game.ClientState.Objects.Enums.BattleNpcSubKind
 
 namespace SamplePlugin;
 
-// What a unit frame shows.
-public readonly record struct UnitValues(string Name, int Level, uint Job, uint Hp, uint MaxHp, uint Mana, uint MaxMana, bool IsPlayer = true, bool Hostile = false);
+// What a unit frame shows. Shield: what absorbs damage, in percent of the maximum HP (the game knows no more).
+public readonly record struct UnitValues(string Name, int Level, uint Job, uint Hp, uint MaxHp, uint Mana, uint MaxMana, bool IsPlayer = true, bool Hostile = false, int Shield = 0);
 
 // Unit Frames tab: the player, the target, its target and the focus, made of our own native pieces, each with a castbar
 // (UnitCastbar), and the party, alliance and enemy list (GroupReader). Hiding the game's bars is GameFramesHider.
@@ -46,7 +46,7 @@ public sealed unsafe class UnitFrames : IDisposable
         public uint EntityId; // groups only: who it shows now
         public UnitCastbar? Castbar;
         // Back to front.
-        public OwnPiece? Border, HealthBack, Health, ManaBack, Mana, Enmity;
+        public OwnPiece? Border, HealthBack, Health, ManaBack, Mana, Shield, Enmity;
         public (int Height, int Percent) HealthShade, ManaShade;
         public (int Size, int Border, int Rounding) EnmityDrawn;
         public OwnIcon? Icon; // the job, or the letter of an alliance
@@ -58,7 +58,7 @@ public sealed unsafe class UnitFrames : IDisposable
         public uint DebuffsOf;
         public long DebuffsReadAt;
 
-        public IEnumerable<OwnPiece> Pieces => new[] { Border, HealthBack, Health, ManaBack, Mana, Enmity }.OfType<OwnPiece>();
+        public IEnumerable<OwnPiece> Pieces => new[] { Border, HealthBack, Health, ManaBack, Mana, Shield, Enmity }.OfType<OwnPiece>();
         public bool AnyGone => Pieces.Any(p => p.Gone) || Texts.Exists(t => t.AnyGone) || Debuffs.Exists(d => d.AnyGone) || Castbar is { AnyGone: true } || Icon is { Gone: true } || Job is { Gone: true };
     }
 
@@ -308,7 +308,7 @@ public sealed unsafe class UnitFrames : IDisposable
         if (who is not IPlayerCharacter)
         {
             var hostile = who is IBattleNpc npc && npc.BattleNpcKind is not (BattleNpcSubKind.Pet or BattleNpcSubKind.Buddy or BattleNpcSubKind.NpcPartyMember);
-            return new UnitValues(who.Name.TextValue, character.Level, 0, character.CurrentHp, character.MaxHp, 0, 0, false, hostile);
+            return new UnitValues(who.Name.TextValue, character.Level, 0, character.CurrentHp, character.MaxHp, 0, 0, false, hostile, character.ShieldPercentage);
         }
 
         // Gatherers have GP and crafters CP instead of MP, only known for yourself. ClassJobCategory: 32 Disciple of the Land, 33 of the Hand.
@@ -319,7 +319,7 @@ public sealed unsafe class UnitFrames : IDisposable
             33 => isMe ? (me.CurrentCp, me.MaxCp) : (0u, 0u),
             _ => (character.CurrentMp, character.MaxMp),
         };
-        return new UnitValues(who.Name.TextValue, character.Level, character.ClassJob.RowId, character.CurrentHp, character.MaxHp, mana, maxMana, true, character.StatusFlags.HasFlag(StatusFlags.Hostile));
+        return new UnitValues(who.Name.TextValue, character.Level, character.ClassJob.RowId, character.CurrentHp, character.MaxHp, mana, maxMana, true, character.StatusFlags.HasFlag(StatusFlags.Hostile), character.ShieldPercentage);
     }
 
     // ---------- Our pieces ----------
@@ -369,6 +369,8 @@ public sealed unsafe class UnitFrames : IDisposable
             entry.Health = Attached(entry);
             entry.ManaBack = Attached(entry);
             entry.Mana = Attached(entry);
+            if (key.Kind == UnitKind.Party)
+                entry.Shield = Attached(entry); // in front of the health, behind the job icon and the texts
             if (key.Kind == UnitKind.Enemies)
                 entry.Enmity = Attached(entry);
             entry.Made = true;
@@ -387,6 +389,15 @@ public sealed unsafe class UnitFrames : IDisposable
             entry.ManaShade = Bar(entry.ManaBack!, entry.Mana!, mana, Part(values.Mana, values.MaxMana), frame.ManaColor, frame, false, entry.ManaShade);
         else
             entry.ManaBack!.IsVisible = entry.Mana!.IsVisible = false;
+
+        if (entry.Shield != null && group != null)
+        {
+            var bar = places.Health;
+            var wide = group.ShowShield ? FillWidth(bar.Z, values.Shield / 100f) : 0f;
+            if (wide > 0f)
+                Look(entry.Shield, new Vector2(bar.X, bar.Y), new Vector2(wide, Math.Clamp(group.ShieldHeight, 1, Math.Max(1, (int)bar.W))), 1f, group.ShieldColor);
+            entry.Shield.IsVisible = wide > 0f;
+        }
 
         if (entry.Enmity != null && group != null)
         {

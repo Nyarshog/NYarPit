@@ -169,11 +169,22 @@ public partial class MainWindow
     private bool DrawMapIcons(MinimapLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        mapIcons ??= MinimapSkin.KnownIcons();
         var resized = SliderInt("Icon scale (%)", () => look.IconScale, v => look.IconScale = Math.Clamp(v, 30, 300), 50, 200, scale);
         Tip("All icons at once. Icons with a circle around them (FATE and quest areas) and the arrows at the edge keep their size.");
         ImGui.TextDisabled("Untick an icon to hide it on the minimap. The large map is not changed.");
-        var hidden = look.HiddenIcons;
+        var hidden = DrawIconFilter(look.HiddenIcons, plugin.MinimapSkin.SeenIcons, "Others your minimap showed so far (quests, FATEs, ...). These have no name in the game:");
+        if (hidden == look.HiddenIcons)
+            return resized;
+        look.HiddenIcons = hidden; // a new array each time: that is how MinimapSkin notices
+        return true;
+    }
+
+    // Also for the big map (MapTab.cs). The same array again: nothing changed.
+    private uint[] DrawIconFilter(uint[] before, IReadOnlyCollection<uint> seen, string othersText)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        mapIcons ??= MinimapSkin.KnownIcons();
+        var hidden = before;
         if (ImGui.Button("Show all"))
             hidden = [];
         ImGui.SameLine();
@@ -188,18 +199,14 @@ public partial class MainWindow
 
         // Quests, FATEs, flags...: the game has no names for these pictures.
         var named = mapIcons.Select(i => i.Icon).ToHashSet();
-        var others = plugin.MinimapSkin.SeenIcons.Union(look.HiddenIcons).Where(i => !named.Contains(i)).Order().Select(i => (i, $"Icon {i}")).ToList();
+        var others = seen.Union(before).Where(i => !named.Contains(i)).Order().Select(i => (i, $"Icon {i}")).ToList();
         if (others.Count > 0)
         {
             ImGui.Spacing();
-            ImGui.TextDisabled("Others your minimap showed so far (quests, FATEs, ...). These have no name in the game:");
+            ImGui.TextDisabled(othersText);
             hidden = DrawMapIconList("others", others, hidden, scale);
         }
-
-        if (hidden == look.HiddenIcons)
-            return resized;
-        look.HiddenIcons = hidden; // a new array each time: that is how MinimapSkin notices
-        return true;
+        return hidden;
     }
 
     private uint[] DrawMapIconList(string id, List<(uint Icon, string Name)> icons, uint[] hidden, float scale)

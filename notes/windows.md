@@ -78,3 +78,14 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
   - Coordinates go through `MinimapSkin.PlainText` (the game's own dot and small digits), now in `ButtonSkin.Read`. Those of the mouse (#46) had too little room ("Y:..."): they may go 80 units further left (`ToLeft`, NOT yet verified in game).
   - Left the game's: the map itself, its icons and names, the shades #41 and #52.
   - Seen in the log: the game fades the whole window by the alpha of #1, so ours fade along. It hides the place #8, the column #14 and the shade #52 at times (assumed: when the window is not in use), and #45 while the mouse is not on the map.
+
+## Map, part 2 (2026-12-18, NOT yet verified in game)
+- Own tab Reskin > Map (`MapTab.cs`), settings still `ReskinWindows.Map` (`MapLook`). `MapWindow.cs`: place, size, locks, buttons in the top bar, icon filter. `MapSkin.cs`: only the look.
+- Place and scale through `WindowPlacer`. The map works out the mouse from X/Y of the window's top piece, so ours count. It does NOT use the window's scale when dragging the map: at another scale than 100% the map moves faster or slower than the mouse.
+- Dragging the window while ours count: the game moves its own values, so `FollowMouse` only takes from the game THAT it is dragged, and follows the mouse itself.
+- Size through `SetSizeFromConfig` (like the chat). It does not keep to the game's smallest and largest size. Zoomed out all the way (0.25) the map is 512 x 512 units: "Fit" = window of 530 x 550.
+- Buttons: 80%, 20 units apart, in the bar of 21 high. #13 is in group #8, the others in #14, both at 8, 6. The zoom slider #16 is upright and does not fit: switched off.
+- Icons: `AreaMap.MarkerMemory[i].NodeContainer` (its piece is at +0x70, not in ClientStructs) goes with `ExtendArrayType.AreaMapSubZones` entry i (`MapMarkerBase`, has the icon).
+- Not built yet, needs the owner's yes (new kinds of write):
+  - No empty space: the game's `Atk2DAreaMap.ClampPosition` (RVA 0x123EE40 in this version) only keeps the map's MIDDLE in the window (`MapOffsetX/Y` within `MapCenterX/Y`, 1024). Idea: a hook that first limits the offset, only for `AddonAreaMap.AreaMap` (other windows use it too), then calls the original; the icons are placed right after it. With L, T, R, B the visible area and W, H the window: offset between (W/2 - L)/zoom - 1024 and 1024 - (R - W/2)/zoom, the middle if the map is smaller.
+  - Aetherytes in front: `AtkResNode.Priority` of their pieces plus `UpdateDrawNodeList` (lower = in front, presumably). Which icons: `MapMarker` with DataType 3 (aetheryte) and 4 (aethernet).

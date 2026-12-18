@@ -209,6 +209,10 @@ public class GroupFrame : UnitFrame
     public bool ShowAlone { get; set; } = false;
     public bool ShowChocobo { get; set; } = true; // party only: your own
     public bool HealerManaOnly { get; set; } = false;
+    // Party only: shields, a see-through strip along the top of the health bar.
+    public bool ShowShield { get; set; } = true;
+    public int ShieldHeight { get; set; } = 12; // pixels, at most the whole bar
+    public Vector4 ShieldColor { get; set; } = new(1f, 1f, 1f, 0.35f);
     public UnitIcon JobIcon { get; set; } = new();
     // Alliance only: A, B or C, on the whole block of each alliance.
     public UnitIcon LetterIcon { get; set; } = new() { Place = UnitIconPlace.Above, Size = 32 };

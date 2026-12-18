@@ -98,6 +98,7 @@ public sealed class Plugin : IDalamudPlugin
     public ClickMenuSkin ClickMenuSkin { get; init; }
     public CharacterSkin CharacterSkin { get; init; }
     public MapSkin MapSkin { get; init; }
+    public MapWindow MapWindow { get; init; }
     public ButtonSkin ButtonSkin { get; init; }
     public TooltipSkin TooltipSkin { get; init; }
     public ToDoSkin ToDoSkin { get; init; }
@@ -140,6 +141,7 @@ public sealed class Plugin : IDalamudPlugin
         ClickMenuSkin = new ClickMenuSkin(this);
         CharacterSkin = new CharacterSkin(this);
         MapSkin = new MapSkin(this);
+        MapWindow = new MapWindow(this);
         ButtonSkin = new ButtonSkin(this);
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
         CostHider = new CostHider(this);
@@ -292,6 +294,7 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => ScenarioSkin.Dispose(), "main scenario");
         RunOnMainThread(() => ClickMenuSkin.Dispose(), "click menus");
         RunOnMainThread(() => CharacterSkin.Dispose(), "Character window");
+        RunOnMainThread(() => MapWindow.Dispose(), "map window");
         RunOnMainThread(() => MapSkin.Dispose(), "map");
         RunOnMainThread(() => ButtonSkin.Dispose(), "buttons in windows");
         RunOnMainThread(() => TooltipSkin.Dispose(), "tooltips");

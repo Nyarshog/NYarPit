@@ -9,7 +9,7 @@ using Lumina.Data.Files;
 
 namespace SamplePlugin;
 
-// Reskin > Windows > Map.
+// Reskin > Map.
 [Serializable]
 public class MapLook
 {
@@ -17,6 +17,18 @@ public class MapLook
     public bool Frame { get; set; } = true;   // border, background, title strip, X and the corner for resizing
     public bool Buttons { get; set; } = true; // and the zoom bar
     public bool Texts { get; set; } = true;   // ButtonSkin
+
+    // The rest is MapWindow.
+    public bool TopBar { get; set; } = true;  // the buttons side by side in the top bar
+    public uint[] HiddenIcons { get; set; } = [];
+    public bool OwnPlace { get; set; } = true; // off: place and size are the game's
+    public SkinPlace Place { get; set; } = new(); // of the top left corner, inside the border
+    public bool PlaceLocked { get; set; } = false;
+    public bool SizeLocked { get; set; } = false;
+    public bool FitMap { get; set; } = false;     // as large as the whole map, instead of Width and Height
+    public bool SizeFilled { get; set; } = false; // false: starts from the game's
+    public int Width { get; set; } = 500;         // pixels, with the top bar, without the border
+    public int Height { get; set; } = 400;
 }
 
 // The big map (window AreaMap). Its frame is not the one of other windows, so WindowSkin leaves it alone. The buttons, texts
@@ -35,7 +47,7 @@ public sealed unsafe class MapSkin : IDisposable
     private const uint Title = 2, TitleBack = 4, Slider = 16, MousePlace = 45, MouseBack = 47, Cross = 49, Corner = 50, Frame = 51, Window = 54;
 
     // From the edge of the game's frame to the map, and to the top of the visible frame (measured on its picture).
-    private const float Left = 9f, Right = 9f, Top = 6f, Bottom = 11f, MapTop = 27f;
+    public const float Left = 9f, Right = 9f, Top = 6f, Bottom = 11f, MapTop = 27f;
 
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();

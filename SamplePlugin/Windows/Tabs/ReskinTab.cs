@@ -38,7 +38,7 @@ public partial class MainWindow
                 config.Save();
             ImGui.EndTabItem();
         }
-        foreach (var name in new[] { "Minimap", "Limit Break", "Currency", "Bags", "Windows", "Chat", "Misc." })
+        foreach (var name in new[] { "Minimap", "Map", "Limit Break", "Currency", "Bags", "Windows", "Chat", "Misc." })
         {
             if (!ImGui.BeginTabItem(name))
                 continue;
@@ -46,6 +46,10 @@ public partial class MainWindow
             {
                 case "Minimap":
                     if (DrawMinimap(config.ReskinMinimap))
+                        config.Save();
+                    break;
+                case "Map":
+                    if (DrawMap(config.ReskinWindows))
                         config.Save();
                     break;
                 case "Limit Break":

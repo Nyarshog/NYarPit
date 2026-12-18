@@ -63,16 +63,6 @@ public partial class MainWindow
             ImGui.SameLine();
             return c | Color("Empty part", () => own.BackColor, v => own.BackColor = v);
         });
-        changed |= ElementFold("Map", () => look.Map.Enabled, v => look.Map.Enabled = v, () =>
-        {
-            var map = look.Map;
-            ImGui.TextDisabled("The big map. Colors, border and font are those of windows, their X and their buttons.");
-            var c = Checkbox("Frame, background and X", () => map.Frame, v => map.Frame = v);
-            c |= Checkbox("Buttons and zoom", () => map.Buttons, v => map.Buttons = v);
-            c |= Checkbox("Texts and menus", () => map.Texts, v => map.Texts = v);
-            Tip("Coordinates, names of the area and the menus. The names on the map itself stay the game's.");
-            return c;
-        });
         changed |= ElementFold("Windows that keep the game's look", null, null, () =>
         {
             ImGui.TextDisabled("Open a window in the game and it shows up here. Ticked: it keeps the game's look.");

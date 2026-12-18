@@ -106,6 +106,14 @@ public partial class MainWindow
             }
             return c;
         });
+        if (group != null && kind == UnitKind.Party)
+            changed |= ElementFold("Absorb (shields)", () => group.ShowShield, v => group.ShowShield = v, () =>
+            {
+                ImGui.TextDisabled("\"Show test members\" above shows test shields too.");
+                var c = SliderInt("Height", () => group.ShieldHeight, v => group.ShieldHeight = Math.Clamp(v, 1, 400), 1, 100, scale);
+                Tip("From the top of the health bar down. Higher than the bar: it covers the whole bar.");
+                return c | Color("Absorb color", () => group.ShieldColor, v => group.ShieldColor = v);
+            });
         if (kind != UnitKind.Enemies)
             changed |= ElementFold("Mana (GP and CP too)", () => frame.ShowMana, v => frame.ShowMana = v, () =>
         {
