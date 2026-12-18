@@ -149,3 +149,8 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Raid Finder: your own class icon = image #34, value 6. Its scrolling explanation stays the game's: `TooltipSkin` draws in front of everything and would not cut it off.
 - Left the game's: the art of the waymarks window, its presets and arrows, icons and their frames, the chocobo's bars, skills and gear.
 - Recorded, not done, they have a look of their own: `Dawn` and `DawnStory` (Trust, Duty Support), `ContentsFinderConfirm` (duty ready), `CFMenuJournalDetail` (the Duty Menu's details page).
+- After the owner's first look (2026-12-18, second version NOT yet verified in game):
+  - Trap: `CornerPieces` attached to a piece that is a part (component) go INSIDE it: 2 pixels off and behind our picture (tabs of the Duty Finder and Currency). Now attached to our own plate.
+  - `RaidFinder` is the High-end Duty tab of the Duty Finder, a window of its own with the same numbers: `AdjustDutyFinder` is for both. The check boxes in its lines have their Collision as #4.
+  - Emotes: the lines have a 44x44 frame around the icon (#3), no highlight. Any background higher than its line and less than half as wide is skipped.
+  - Amounts to type in have a white outline on white letters in the layout file (Emboss): an outline in the color of the letters becomes black.

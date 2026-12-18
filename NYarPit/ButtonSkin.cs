@@ -227,7 +227,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         deepLines = addon->NameString is "ContactList" or "CircleFinder";
         manyGroups = addon->NameString == "Currency";
         Collect(&addon->UldManager, (nint)addon, look, false, 0);
-        if (addon->NameString == "ContentsFinder")
+        if (addon->NameString is "ContentsFinder" or "RaidFinder") // two windows that look like one, with the same numbers
             AdjustDutyFinder(addon);
         else if (addon->NameString == "Character")
         {
@@ -247,6 +247,18 @@ public sealed unsafe class ButtonSkin : IDisposable
                 for (var i = 0; i < found.Count; i++)
                     if (words != 0 && found[i].Node == words)
                         found[i] = found[i] with { ToRight = 36 };
+            }
+        }
+        else if (addon->NameString == "BuddySkill")
+        {
+            // "Defender" and "Attacker": 64 wide, the icons begin 28 further.
+            for (var id = 6u; id <= 8; id++)
+            {
+                var role = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, id));
+                var words = role == null ? 0 : (nint)NodeLab.FindNode(&role->UldManager, 3);
+                for (var i = 0; i < found.Count; i++)
+                    if (words != 0 && found[i].Node == words)
+                        found[i] = found[i] with { ToRight = 26 };
             }
         }
         else if (addon->NameString == "FreeCompanyChest")
@@ -521,7 +533,6 @@ public sealed unsafe class ButtonSkin : IDisposable
                     {
                         CollectIconTab(part);
                     }
-                        CollectIconTab(part);
                     Collect(&part->UldManager, (nint)part, look, false, depth + 1);
                     break;
                 case ComponentType.Button:
@@ -619,7 +630,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         }
         // While you type it stays the game's: its typing mark goes by the game's letters.
         if ((inList ? look.Lines : look.Labels) && !typing->IsVisible())
-            found.Add(new Found(Kind.Text, (nint)amount, (nint)part, inList));
+            found.Add(new Found(Kind.Text, (nint)amount, (nint)part, inList, Middle: box->Y + box->Height / 2f));
     }
 
     private static AtkResNode* ImageIn(AtkComponentBase* part, uint id, int side) => part == null ? null : ImageIn(&part->UldManager, id, side);
@@ -807,7 +818,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (box != null && check != null && box->Type == NodeType.Image && check->Type == NodeType.Image && box->Width == 16 && check->Width == 16)
             found.Add(new Found(Kind.Check, (nint)box, (nint)part, false, (nint)check));
         // Without a text, in the lines of the Duty Finder: #3 and #2.
-        else if (box == null && ImageIn(part, 3, 16) is var bare && bare != null && ImageIn(part, 2, 16) is var mark && mark != null)
+        else if ((box == null || box->Type == NodeType.Collision) && ImageIn(part, 3, 16) is var bare && bare != null && ImageIn(part, 2, 16) is var mark && mark != null)
             found.Add(new Found(Kind.Check, (nint)bare, (nint)part, false, (nint)mark));
         // Round ones that stay on: a golden ring around them (Character window).
         else if (ImageIn(part, 3, 24) is var sign && sign != null && IsSmallSign(PartOf(sign)) && ImageIn(part, 2, 28) is var ring && ring != null)
@@ -844,6 +855,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (!look.Menus)
             return;
         var grids = Grids(part);
+        // Emotes: the frame around the icon, higher than the line itself.
+        grids.RemoveAll(g => ((AtkResNode*)g)->Height > part->OwnerNode->AtkResNode.Height && ((AtkResNode*)g)->Width < part->OwnerNode->AtkResNode.Width / 2);
         if (deepLines) // not the plate around an activity, which is in front of them
             grids.RemoveAll(g => ((AtkResNode*)g)->Width < part->OwnerNode->AtkResNode.Width);
         for (var i = 0; i < Math.Min(2, grids.Count); i++)
@@ -964,7 +977,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         var corners = selected ? look.SelectedCorners : look.HoverCorners;
         if (corners.Show && (selected || hovered))
         {
-            entry.Corners ??= new CornerPieces(node);
+            entry.Corners ??= new CornerPieces((AtkResNode*)entry.Plate.Node); // not the game's piece: if that is a part, they would go inside it
             entry.Corners.Layout(position, box.X / w, Vector2.Zero, new Vector2(w, h), selected, corners);
         }
         else
@@ -1106,6 +1119,9 @@ public sealed unsafe class ButtonSkin : IDisposable
                 color = outline with { W = 1f };
             outline = new Vector4(0f, 0f, 0f, 1f);
         }
+        // The amount in a box to type in: white around white letters, the game only draws that as a faint shade.
+        if (outlined && Vector3.Distance(new Vector3(outline.X, outline.Y, outline.Z), new Vector3(color.X, color.Y, color.Z)) < 0.1f)
+            outline = new Vector4(0f, 0f, 0f, outline.W);
         var shown = entry.Cut is { } cut && cut.Words == entry.Words && cut.Most == box.X ? cut.Shown : entry.Words;
         if (item.Sign.Side > 0 && shown.TrimStart('0') is { Length: > 0 } level)
             shown = level;
