@@ -45,6 +45,7 @@ public sealed unsafe class TooltipSkin : IDisposable
     [
         ("ItemDetail", Frame.Tooltip), ("ActionDetail", Frame.Tooltip), ("Tooltip", Frame.Small),
         ("ItemDetailCompare", Frame.None), ("SelectYesno", Frame.None), ("ItemFinder", Frame.None), ("SelectString", Frame.None),
+        ("SelectIconString", Frame.None), ("LookingForGroupDetail", Frame.None),
     ];
 
     public static bool HasRichTexts(string window) => Array.Exists(Windows, w => w.Name == window && w.Frame == Frame.None);
@@ -446,6 +447,8 @@ public sealed unsafe class TooltipSkin : IDisposable
             var wraps = !small && (text->TextFlags & TextFlags.WordWrap) != 0;
             var scale = there.Scale.Y;
             var edge = (text->TextFlags & (TextFlags.Edge | TextFlags.Emboss | TextFlags.Glare)) != 0 ? PackedOf(text->EdgeColor.R, text->EdgeColor.G, text->EdgeColor.B, text->EdgeColor.A) : 0u;
+            if (state.Frame == Frame.None && (text->TextFlags & TextFlags.Glare) != 0)
+                edge = PackedOf(0, 0, 0, 255); // no orange glow, see ButtonSkin
             var key = new Key(Encoding.Latin1.GetString(raw), BagSkin.SizeOf(text->FontSize, text->FontType is FontType.TrumpGothic or FontType.Jupiter or FontType.JupiterLarge, font.SizePercent),
                 font.Font, font.Bold, PackedOf(text->TextColor.R, text->TextColor.G, text->TextColor.B, text->TextColor.A), edge,
                 new RichPlace((int)MathF.Round(width * there.Scale.X), (int)MathF.Round(text->AtkResNode.Height * scale), alignment % 3, alignment / 3,

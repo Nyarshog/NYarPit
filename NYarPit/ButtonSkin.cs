@@ -52,7 +52,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     private static readonly Dictionary<string, string> PageOf = new()
     {
         ["FreeCompanyStatus"] = "FreeCompany", ["FreeCompanyActivity"] = "FreeCompany", ["FreeCompanyAction"] = "FreeCompany",
-        ["FreeCompanyRank"] = "FreeCompany", ["FreeCompanyRights"] = "FreeCompany", ["FreeCompanyMember"] = "FreeCompany",
+        ["FreeCompanyRank"] = "FreeCompany", ["FreeCompanyRights"] = "FreeCompany", ["FreeCompanyMember"] = "FreeCompany", ["FreeCompanyTopics"] = "FreeCompany",
         ["CharacterRepute"] = "Character", ["CharacterStatus"] = "Character", ["CharacterProfile"] = "Character", ["CharacterClass"] = "Character",
         // Only the first one was seen; the other names are from the game's program file.
         ["ConfigCharaOpeGeneral"] = "ConfigCharacter", ["ConfigCharaOpeChara"] = "ConfigCharacter", ["ConfigCharaOpeCircle"] = "ConfigCharacter",
@@ -79,7 +79,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         "RetainerSell", "MiragePrism", "HousingSignBoard", "FreeCompanyProfile", "ConfigCharacter",
         "_HudLayoutWindow",
         "ItemDetailCompare", "ItemFinder", "InputNumeric", "SelectYesno",
-        "FreeCompanyChest", "Bank", "FreeCompanyExchange", "FreeCompanyCreditShop", "GrandCompanyExchange", "GrandCompanySupplyList", "SelectString",
+        "FreeCompanyChest", "Bank", "FreeCompanyExchange", "FreeCompanyCreditShop", "GrandCompanyExchange", "GrandCompanySupplyList", "SelectString", "SelectIconString",
+        "LookingForGroupDetail",
         MapSkin.Name, TownSkin.Name,
     ];
 
@@ -98,9 +99,10 @@ public sealed unsafe class ButtonSkin : IDisposable
 
     // Middle: the height a text is centered on, in the units of the group it is in.
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
+    // Slot: a text on an item, with the font of the bags.
     // Node: the piece ours goes in front of. Part: the component it is in. Others: pieces that go with it, like the
     // check box's check.
-    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null, MapSign Map = MapSign.None, AlignmentType? Align = null, float? Middle = null);
+    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null, MapSign Map = MapSign.None, AlignmentType? Align = null, float? Middle = null, bool Slot = false);
 
     // The buttons of the map: dark signs on gold, in a sheet of their own; + and - are drawn.
     private enum MapSign { None, Sheet, ZoomIn, ZoomOut }
@@ -142,9 +144,10 @@ public sealed unsafe class ButtonSkin : IDisposable
     private readonly List<Found> found = []; // filled anew at every use
     private readonly HashSet<string> loggedErrors = [];
 
-    // Here the game's signs for gil and high quality are written out, like in the tooltips. Only where there is room for it.
+    // Here the game's signs for gil, high quality and the numbers in a box are written out, like in the tooltips. Only where there is room for it.
     private static readonly string[] SignsWritten = ["FreeCompanyChest", "Bank", "GrandCompanySupplyList"];
     private bool writeSigns; // the window being updated is one of those
+    private bool slotTexts;  // it has items with a number on them
 
     public ButtonSkin(Plugin plugin)
     {
@@ -207,6 +210,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         // All found before anything of ours is added: each new piece goes into the list we would be walking through.
         found.Clear();
         writeSigns = Array.IndexOf(SignsWritten, addon->NameString) >= 0;
+        slotTexts = addon->NameString == BagWindows.CompanyChest;
         Collect(&addon->UldManager, (nint)addon, look, false, 0);
         if (addon->NameString == "ContentsFinder")
             AdjustDutyFinder(addon);
@@ -483,12 +487,26 @@ public sealed unsafe class ButtonSkin : IDisposable
                 case ComponentType.NumericInput:
                     CollectAmount(part, look, inList);
                     break;
+                case ComponentType.DragDrop:
+                    if (slotTexts)
+                        CollectSlotTexts(part, look);
+                    break;
                 case ComponentType.Base:
                     Collect(&part->UldManager, (nint)part, look, inList, depth + 1); // only a group
                     break;
                 // Everything else (the frame, scroll bars, icons) stays as it is.
             }
         }
+    }
+
+    // The company chest: how many of an item there are (#8 in the icon), or of a crystal (#3).
+    private void CollectSlotTexts(AtkComponentBase* part, WindowButtonLook look)
+    {
+        var inside = HotbarSlots.Inside(part);
+        var owner = inside != null ? inside : part;
+        var text = NodeLab.FindNode(&owner->UldManager, inside != null ? 8u : 3u);
+        if (look.Labels && text != null && text->Type == NodeType.Text && IsShownInPart(text))
+            found.Add(new Found(Kind.Text, (nint)text, (nint)owner, Slot: true));
     }
 
     // Visible, and so are the groups around it in the same part: windows keep whole pages hidden that way.
@@ -953,7 +971,9 @@ public sealed unsafe class ButtonSkin : IDisposable
             entry.Cut = null;
             entry.IconRoom = entry.EmptyIcons > 0 ? entry.EmptyIcons * TextJobIcons.StepOf(text) : 0f;
         }
-        if (entry.Words == "" || look.Font == NameplateFont.Axis || node->ScaleX != 1f || node->ScaleY != 1f)
+        var bags = plugin.Configuration.ReskinBags;
+        var (font, bold, percent) = item.Slot && bags is { Enabled: true, Texts: true } ? (bags.Font, bags.Bold, bags.SizePercent) : (look.Font, look.Bold, look.SizePercent);
+        if (entry.Words == "" || font == NameplateFont.Axis || node->ScaleX != 1f || node->ScaleY != 1f)
             return false;
 
         if (entry.Text == null)
@@ -962,7 +982,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             entry.Text.AttachNode(node, NodePosition.AfterTarget);
         }
         entry.Text.KeepsOld = entry.Counts;
-        var size = BagSkin.SizeOf(text->FontSize, text->FontType is FontType.TrumpGothic or FontType.Jupiter or FontType.JupiterLarge, look.SizePercent);
+        var size = BagSkin.SizeOf(text->FontSize, text->FontType is FontType.TrumpGothic or FontType.Jupiter or FontType.JupiterLarge, percent);
         var (position, box, alignment) = BagSkin.BoxOf(new Vector2(node->X, node->Y), new Vector2(node->Width, node->Height), (int)text->AlignmentType, text->FontSize);
         alignment = item.Align ?? alignment;
         position.X += entry.IconRoom;
@@ -976,12 +996,13 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (item.Middle is { } middle)
             position.Y = middle - box.Y / 2f;
         var outlined = (text->TextFlags & (TextFlags.Edge | TextFlags.Emboss | TextFlags.Glare)) != 0;
-        var outline = outlined ? new Vector4(text->EdgeColor.R, text->EdgeColor.G, text->EdgeColor.B, text->EdgeColor.A) / 255f : Vector4.Zero;
+        // Glare: the orange glow of amounts like "10/50". Black, like in the bags (the owner's choice).
+        var outline = (text->TextFlags & TextFlags.Glare) != 0 ? new Vector4(0f, 0f, 0f, 1f) : outlined ? new Vector4(text->EdgeColor.R, text->EdgeColor.G, text->EdgeColor.B, text->EdgeColor.A) / 255f : Vector4.Zero;
         var color = item.Color ?? entry.WordColor ?? SkinBoxes.ColorOf(text);
         var shown = entry.Cut is { } cut && cut.Words == entry.Words && cut.Most == box.X ? cut.Shown : entry.Words;
         if (item.Sign.Side > 0 && shown.TrimStart('0') is { Length: > 0 } level)
             shown = level;
-        var width = texts.Update(entry.Text, position, box, 1f, alignment, shown, size, look.Font, look.Bold, color, outline);
+        var width = texts.Update(entry.Text, position, box, 1f, alignment, shown, size, font, bold, color, outline);
         // Nothing for a few frames instead of the game's text: that seemed to grow when ours took its place (owner, 2026-12-18).
         if (entry.Text.IsWaiting)
             return true;
@@ -1048,7 +1069,10 @@ public sealed unsafe class ButtonSkin : IDisposable
         }
         var all = MinimapSkin.PlainText(text.TextValue);
         if (signs)
+        {
             all = all.Replace("\uE049", " gil").Replace("  gil", " gil").Replace("\uE03C", "HQ");
+            all = string.Concat(all.Select(c => c is >= '\uE090' and <= '\uE098' ? (char)('1' + (c - '\uE090')) : c)); // "1" to "9"
+        }
         return all.All(c => c < '⺀' && !char.IsControl(c)) ? (all.Trim(), color, icons) : ("", null, 0);
     }
 
