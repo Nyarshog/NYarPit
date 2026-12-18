@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading.Tasks;
 using FFXIVClientStructs.FFXIV.Client.System.Input;
+using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Enums;
 using KamiToolKit.UI.Nodes;
@@ -84,12 +87,18 @@ public sealed unsafe class MapZoomBar : IDisposable
     }
 }
 
-// Aetherytes in front of all other icons of the big map: our own copy of their icons, right above the map.
+// Our own icons on the big map, right above it: aether currents you do not have yet, and the aetherytes in front of all others.
+// Aetherytes are our own copy of the game's icons.
 // Not by changing the order of the game's icons: those are copies of a template, and the game crashes when their order is
 // not its own (CopiedLines). Writes nothing to the game's pieces.
 public sealed unsafe class MapAetherytes
 {
     private const uint Map = 53;
+    private const int CurrentIcon = 60653; // the green sign of aether currents, seen in the game's files
+    private const float CurrentPicture = 48f, CurrentSide = 32f; // in its file, on the map
+
+    // Place: on the map, from its middle, at full size (2048).
+    private readonly record struct Current(uint Id, Vector2 Place);
 
     // In the window's units. From, Part: what of the icon's picture is inside the map.
     private readonly record struct Shown(uint Icon, Vector2 At, Vector2 Size, Vector2 From, Vector2 Part, float Alpha);
@@ -99,6 +108,8 @@ public sealed unsafe class MapAetherytes
     private readonly List<OwnIcon> pieces = [];
     private OwnHolder? holder;
     private nint anchor;
+    private readonly Task<Dictionary<uint, List<Current>>> currents = Task.Run(FindCurrents); // per map. The sheets are large
+    private bool logged;
 
     public MapAetherytes()
     {
@@ -113,6 +124,53 @@ public sealed unsafe class MapAetherytes
 
     public void Begin() => wanted.Clear();
 
+    // The game knows each current of a zone, the object that stands for it, and where that is. Those of quests have no place.
+    private static Dictionary<uint, List<Current>> FindCurrents()
+    {
+        var found = new Dictionary<uint, List<Current>>();
+        var objects = new Dictionary<uint, uint>(); // object -> current
+        var wanted = Plugin.DataManager.GetExcelSheet<AetherCurrentCompFlgSet>().SelectMany(s => s.AetherCurrents)
+            .Where(c => c.RowId != 0 && c.ValueNullable is { } row && row.Quest.RowId == 0).Select(c => c.RowId).ToHashSet();
+        foreach (var thing in Plugin.DataManager.GetExcelSheet<EObj>())
+            if (wanted.Remove(thing.Data.RowId))
+                objects[thing.RowId] = thing.Data.RowId;
+        foreach (var level in Plugin.DataManager.GetExcelSheet<Level>())
+        {
+            if (!objects.Remove(level.Object.RowId, out var id) || level.Map.ValueNullable is not { } map)
+                continue;
+            if (!found.TryGetValue(map.RowId, out var list))
+                found[map.RowId] = list = [];
+            list.Add(new Current(id, (new Vector2(level.X, level.Z) + new Vector2(map.OffsetX, map.OffsetY)) * map.SizeFactor / 100f));
+        }
+        return found;
+    }
+
+    // Only reads. percent: the scale of the icons.
+    public void AddCurrents(AddonAreaMap* addon, AtkResNode* marker, int percent)
+    {
+        if (currents.IsFaulted && !logged)
+        {
+            logged = true;
+            Plugin.Log.Error(currents.Exception, "MapWindow: no aether currents.");
+        }
+        var map = NodeLab.FindNode(&addon->AtkUnitBase.UldManager, Map);
+        var agent = AgentMap.Instance();
+        var player = PlayerState.Instance();
+        if (map == null || marker == null || agent == null || player == null || !currents.IsCompletedSuccessfully
+            || !currents.Result.TryGetValue(agent->SelectedMapId, out var list))
+            return;
+        ref var area = ref addon->AreaMap;
+        var side = CurrentSide * Math.Clamp(percent, 20, 400) / 100f;
+        foreach (var current in list)
+        {
+            if (player->IsAetherCurrentUnlocked(current.Id))
+                continue;
+            // Where the game would put an icon (read in its program file, 2026-12-18).
+            var middle = new Vector2(area.Width, area.Height) + (current.Place - new Vector2(area.X, area.Y)) * area.MarkerPositionScaling;
+            AddFrom(map, marker->ParentNode, CurrentIcon, middle - new Vector2(side / 2f), new Vector2(side), new Vector2(CurrentPicture), 1f);
+        }
+    }
+
     // marker: the game's piece for this icon, after it was put in its place.
     public void Add(AtkUnitBase* addon, AtkResNode* marker, uint icon)
     {
@@ -124,9 +182,13 @@ public sealed unsafe class MapAetherytes
         if (part == Vector2.Zero)
             return;
 
-        // From the picture up to the map, piece by piece.
-        var (at, size, alpha) = (Vector2.Zero, new Vector2(image->Width, image->Height), 1f);
-        var node = image;
+        AddFrom(map, image, icon, Vector2.Zero, new Vector2(image->Width, image->Height), part, 1f);
+    }
+
+    // at, size: in node. part: how large the picture is in its file.
+    private void AddFrom(AtkResNode* map, AtkResNode* node, uint icon, Vector2 at, Vector2 size, Vector2 part, float alpha)
+    {
+        // From there up to the map, piece by piece.
         for (var depth = 0; node != map; depth++, node = node->ParentNode)
         {
             if (node == null || depth > 8)

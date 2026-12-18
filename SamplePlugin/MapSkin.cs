@@ -25,6 +25,7 @@ public class MapLook
     public bool AetherytesInFront { get; set; } = true;
     public bool AetheryteOwnScale { get; set; } = false; // else they follow IconScale
     public int AetheryteScale { get; set; } = 100;
+    public bool AetherCurrents { get; set; } = true; // those you do not have yet
     public bool NoEmptySpace { get; set; } = true;
     public MapCoordinates Coordinates { get; set; } = new();
     public bool OwnPlace { get; set; } = true; // off: place and size are the game's

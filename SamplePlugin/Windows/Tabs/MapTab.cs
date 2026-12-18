@@ -91,10 +91,12 @@ public partial class MainWindow
         });
         changed |= ElementFold("Icons on the map", null, null, () =>
         {
+            var currents = Checkbox("Aether currents you don't have yet", () => map.AetherCurrents, v => map.AetherCurrents = v);
+            Tip("Those you find in the zone itself. Currents you get from quests have no place on the map.");
             ImGui.TextDisabled("Untick an icon to hide it on the big map. The minimap has its own list.");
             var hidden = DrawIconFilter(map.HiddenIcons, plugin.MapWindow.SeenIcons, "Others your map showed so far (quests, FATEs, ...). These have no name in the game:");
             if (hidden == map.HiddenIcons)
-                return false;
+                return currents;
             map.HiddenIcons = hidden;
             return true;
         });

@@ -140,14 +140,14 @@ public sealed unsafe class MapWindow : IDisposable
             return;
         if (look is not { TopBar: true })
             Try("removing our zoom bar", zoomBar.Remove);
-        if (look is not { AetherytesInFront: true })
+        if (look is not { AetherytesInFront: true } and not { AetherCurrents: true })
             Try("removing our aetherytes", aetherytes.Remove);
         var addon = (AtkUnitBase*)Plugin.GameGui.GetAddonByName(MapSkin.Name).Address;
         if (look == null || addon == null || !addon->IsReady || !addon->IsVisible)
             return;
         if (look.TopBar && switchedOff.ContainsKey(Slider))
             Try("our zoom bar", () => zoomBar.Update(addon, plugin.Configuration.ReskinWindows.Inside, RailLeft, ButtonMiddle, RailLength));
-        if (look.AetherytesInFront)
+        if (look.AetherytesInFront || look.AetherCurrents)
             Try("our aetherytes", () => aetherytes.MakePieces(addon));
     }
 
@@ -443,8 +443,22 @@ public sealed unsafe class MapWindow : IDisposable
         if (addon == null || !addon->AtkUnitBase.IsReady || Look() is not { } look)
             return; // OnBeforeUpdate puts them back
         aetherytes.Begin();
+        if (look.AetherCurrents)
+            Try("the aether currents", () => ShowCurrents(addon, look.IconScale)); // first: aetherytes are in front of them
         Try("the icons", () => DoIcons(addon, look.HiddenIcons, look));
         Try("our aetherytes", aetherytes.Place);
+    }
+
+    private void ShowCurrents(AddonAreaMap* addon, int percent)
+    {
+        // +0x7BD: the player hides all icons with the check box in the top bar.
+        var markers = addon->AreaMap.MarkerMemory;
+        if (*((byte*)addon + 0x7BD) != 0 || markers == null)
+            return;
+        AtkResNode* any = null; // only to know what the icons are in
+        for (var i = 0; any == null && i < addon->AreaMap.MarkerMemorySize; i++)
+            any = NodeOf(markers[i].NodeContainer);
+        aetherytes.AddCurrents(addon, any, percent);
     }
 
     // Which icon the mouse is on: for its tooltip and for clicks. The game takes the last one in its list, so an icon lying over

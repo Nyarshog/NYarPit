@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Dalamud.Game.Addon.Lifecycle;
@@ -38,6 +39,7 @@ public class PitButtonLook
 // Our own icon on the minimap: a click opens or closes the plugin's window, a right click reloads the game's UI (UiReloader),
 // and dragging it puts our own button on a hotbar (PitAction). It is in KamiToolKit's overlay window, not in the
 // game's: nothing of the game is written. That overlay is above the game's windows, so it hides while one of them is over it.
+// It is also above the game's small tooltip: what that covers is left out of our picture, so it looks as if it is behind it.
 // Everything runs on the game's main thread.
 public sealed unsafe class PitButton : IDisposable
 {
@@ -52,7 +54,7 @@ public sealed unsafe class PitButton : IDisposable
     private readonly Plugin plugin;
     private readonly Dictionary<Picture, Task<byte[]>> pictures = []; // drawn in the background
     private TrackerNode? node;
-    private OwnPiece? piece;
+    private readonly OwnPiece?[] pieces = new OwnPiece?[4]; // the first one, or up to four strips around a tooltip
     private CollisionNode? zone;
     private Picture? shown;
     private bool hovered, clicked, rightClicked, logged;
@@ -94,7 +96,7 @@ public sealed unsafe class PitButton : IDisposable
         }
         try
         {
-            if (piece is { Gone: true })
+            if (pieces.Any(p => p is { Gone: true }))
                 Remove();
             Show(config.MiscMinimapButton);
             // Not in the click itself: the game is still busy with the mouse then.
@@ -127,8 +129,12 @@ public sealed unsafe class PitButton : IDisposable
         if (node == null)
         {
             node = new TrackerNode(OverlayLayer.AboveUserInterface) { Size = new Vector2(side) }; // first, so it is cleaned up if attaching fails
-            piece = NewPiece();
-            piece.AttachNode(node);
+            for (var i = 0; i < pieces.Length; i++)
+            {
+                pieces[i] = NewPiece();
+                pieces[i]!.IsVisible = false;
+                pieces[i]!.AttachNode(node);
+            }
             zone = new CollisionNode { Size = new Vector2(side), IsVisible = true, ShowClickableCursor = true };
             // The tooltip and the zone have to be there before the window gets our node.
             zone.TextTooltip = new Lumina.Text.SeStringBuilder().Append("N'yar'pit").AppendNewLine().Append("Click: open or close").AppendNewLine().Append("Right click: reload the game's UI")
@@ -171,14 +177,44 @@ public sealed unsafe class PitButton : IDisposable
             }
             if (drawing.IsCompleted)
             {
-                piece!.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(side, side), drawing.GetAwaiter().GetResult(), "N'yar'pit icon"));
-                piece.TextureSize = new Vector2(side);
+                // Each its own texture: a piece frees the one it has.
+                foreach (var piece in pieces)
+                    piece!.LoadTexture(Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(side, side), drawing.GetAwaiter().GetResult(), "N'yar'pit icon"));
                 shown = wanted;
             }
         }
-        piece!.IsVisible = shown != null;
-        if (shown != null)
-            Fit(piece, Vector2.Zero, Vector2.One * side, side, side);
+        ShowParts(place, side);
+    }
+
+    private void ShowParts(Vector2 place, int side)
+    {
+        // What the tooltip covers, in pixels of our picture.
+        var (left, top, right, bottom) = (0, 0, 0, 0);
+        if (plugin.TooltipSkin?.SmallTooltip() is { } tooltip)
+        {
+            var (x, y) = ((int)MathF.Round(place.X), (int)MathF.Round(place.Y));
+            (left, right) = (Math.Clamp(tooltip.Left - x, 0, side), Math.Clamp(tooltip.Right - x, 0, side));
+            (top, bottom) = (Math.Clamp(tooltip.Top - y, 0, side), Math.Clamp(tooltip.Bottom - y, 0, side));
+        }
+        if (right <= left || bottom <= top)
+            (left, top, right, bottom) = (0, side, 0, side); // not covered: the first strip is all of it
+        Part(0, 0, 0, side, top);
+        Part(1, 0, bottom, side, side - bottom);
+        Part(2, 0, top, left, bottom - top);
+        Part(3, right, top, side - right, bottom - top);
+
+        void Part(int index, int x, int y, int w, int h)
+        {
+            var piece = pieces[index]!;
+            piece.IsVisible = shown != null && w > 0 && h > 0;
+            if (!piece.IsVisible)
+                return;
+            Fit(piece, new Vector2(x, y), new Vector2(w, h), w, h);
+            if (piece.TextureCoordinates != new Vector2(x, y))
+                piece.TextureCoordinates = new Vector2(x, y);
+            if (piece.TextureSize != new Vector2(w, h))
+                piece.TextureSize = new Vector2(w, h);
+        }
     }
 
     private static Vector2 Mouse()
@@ -306,14 +342,16 @@ public sealed unsafe class PitButton : IDisposable
         try
         {
             Hide();
-            if (piece is { Gone: false })
-                piece.Dispose();
+            foreach (var piece in pieces)
+                if (piece is { Gone: false })
+                    piece.Dispose();
             plugin.OverlayWindows.Remove(holder); // the zone goes with it
         }
         catch (Exception ex)
         {
             Plugin.Log.Error(ex, "Minimap button: removing it failed.");
         }
-        (node, piece, zone, shown) = (null, null, null, null);
+        Array.Clear(pieces);
+        (node, zone, shown) = (null, null, null);
     }
 }

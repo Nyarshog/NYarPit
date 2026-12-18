@@ -33,6 +33,9 @@ public class TooltipLook
 //
 // Each window gets two groups of ours: boxes and lines right in front of its frame, texts in front of everything. The texts are
 // drawn in the background (a tooltip has about 25), so for a moment after it opens there may be none.
+// The small one is different: both groups come after the game's text, because Lifestream takes the third piece of that window
+// for its text at every click on the map (2026-12-18). Our box then lies over the game's text, so a text that our fonts cannot
+// show gets a copy in the game's own font (Plain).
 // What it writes to game pieces: ONLY Alpha_2 (what is really drawn) of those ours replace, like BagSkin.
 public sealed unsafe class TooltipSkin : IDisposable
 {
@@ -71,13 +74,14 @@ public sealed unsafe class TooltipSkin : IDisposable
         public readonly string Name = name;
         public readonly Frame Frame = frame;
         public OwnHolder? Back, Front;
+        public OwnText? Plain; // small tooltip only
         public nint Anchor;
         public readonly List<Piece> Boxes = [], Texts = [];
         public int BoxesNeeded, TextsNeeded; // last time
         public readonly Dictionary<nint, Wait> Waits = [];
         public readonly HashSet<nint> Replaced = [], Hidden = [];
 
-        public bool AnyGone => Back is null or { Gone: true } || Front is null or { Gone: true } || Boxes.Exists(p => p.Own.Gone) || Texts.Exists(p => p.Own.Gone);
+        public bool AnyGone => Back is null or { Gone: true } || Front is null or { Gone: true } || Plain is { Gone: true } || Boxes.Exists(p => p.Own.Gone) || Texts.Exists(p => p.Own.Gone);
     }
 
     private readonly Plugin plugin;
@@ -156,14 +160,20 @@ public sealed unsafe class TooltipSkin : IDisposable
                 if (state.Anchor == 0)
                 {
                     state.Anchor = (nint)anchor;
-                    state.Back = new OwnHolder { IsVisible = true };
-                    state.Back.AttachNode(anchor, NodePosition.AfterTarget);
-                    state.Front = new OwnHolder { IsVisible = true };
                     // Not AfterAllSiblings: the game's links of these windows lead that into another group, and ours was never drawn.
                     var front = anchor;
                     for (var i = 0; i < 500 && front->PrevSiblingNode != null && front->PrevSiblingNode->ParentNode == anchor->ParentNode; i++)
                         front = front->PrevSiblingNode;
-                    state.Front.AttachNode(front, NodePosition.AfterTarget);
+                    var small = state.Frame == Frame.Small;
+                    state.Back = new OwnHolder { IsVisible = true };
+                    state.Back.AttachNode(small ? front : anchor, NodePosition.AfterTarget);
+                    state.Front = new OwnHolder { IsVisible = true };
+                    state.Front.AttachNode(small || front == anchor ? (AtkResNode*)state.Back.Node : front, NodePosition.AfterTarget);
+                    if (small)
+                    {
+                        state.Plain = OwnPieces.NewText();
+                        state.Plain.AttachNode(state.Front);
+                    }
                 }
                 Grow(state.Boxes, state.BoxesNeeded, state.Back!);
                 Grow(state.Texts, state.TextsNeeded, state.Front!);
@@ -185,6 +195,19 @@ public sealed unsafe class TooltipSkin : IDisposable
                 piece.Own.AttachNode(holder);
             }
         }
+    }
+
+    // Where the small tooltip is on screen, with its border. Null: it is closed. Only reads.
+    public PixelBox? SmallTooltip()
+    {
+        var addon = Window("Tooltip");
+        if (addon == null || !addon->IsReady || !addon->IsVisible || addon->RootNode == null || !addon->RootNode->IsVisible())
+            return null;
+        var frame = FrameOf(addon);
+        if (frame == null || frame->Width <= 4 || frame->Height <= 4 || PixelSpace.Of(frame) is not { } at)
+            return null;
+        var border = StateOf("Tooltip") is { Anchor: not 0 } ? Math.Clamp(plugin.Configuration.ReskinWindows.Tooltips.Border, 0, 10) : 0;
+        return new PixelBox(at.X(2f) - border, at.Y(2f) - border, at.X(frame->Width - 2f) + border, at.Y(frame->Height - 2f) + border);
     }
 
     // The frame: a part of its own; in the small tooltip it is the picture #3.
@@ -228,6 +251,8 @@ public sealed unsafe class TooltipSkin : IDisposable
             foreach (var piece in state.Boxes.Concat(state.Texts))
                 if (!piece.Own.Gone)
                     piece.Own.IsVisible = false;
+            if (state.Plain is { Gone: false })
+                state.Plain.IsVisible = false;
         }
         HideGamePieces(addon, state);
     }
@@ -240,6 +265,8 @@ public sealed unsafe class TooltipSkin : IDisposable
         var look = plugin.Configuration.ReskinWindows;
         var tips = look.Tooltips;
         var root = addon->RootNode;
+        if (state.Plain != null)
+            state.Plain.IsVisible = false;
 
         if (state.Frame != Frame.None)
         {
@@ -272,7 +299,11 @@ public sealed unsafe class TooltipSkin : IDisposable
                     continue;
                 var part = NodeLab.ComponentOf(node);
                 if (node->Type == NodeType.Text)
+                {
                     Label((AtkTextNode*)node);
+                    if (state.Plain != null && !state.Replaced.Contains((nint)node))
+                        ShowPlain((AtkTextNode*)node);
+                }
                 else if (part == null && state.Frame == Frame.Tooltip && node->Type is NodeType.NineGrid or NodeType.Image)
                     Line(node, depth);
                 else if (part != null && depth < 3 && part->GetComponentType() == ComponentType.Base)
@@ -332,6 +363,39 @@ public sealed unsafe class TooltipSkin : IDisposable
                 return;
             var border = Math.Clamp(tips.Border, 0, 4);
             Box(new PixelBox(there.X(0f) - border, there.Y(0f) - border, there.X(40f) + border, there.Y(40f) + border), border, tips.BackColor, tips.BorderColor);
+        }
+
+        // The game's text once more, in its own font, in front of our box.
+        void ShowPlain(AtkTextNode* text)
+        {
+            var from = &text->AtkResNode;
+            var raw = text->NodeText.AsSpan();
+            if (raw.Length == 0 || PixelSpace.Of(from) is not { } there)
+                return;
+            var plain = state.Plain!;
+            var words = Encoding.Latin1.GetString(raw); // only to see whether it changed
+            if (plain.Shown != words)
+            {
+                plain.String = new ReadOnlySeString(raw.ToArray());
+                plain.Shown = words;
+            }
+            plain.FontType = text->FontType;
+            plain.FontSize = text->FontSize;
+            plain.LineSpacing = text->LineSpacing;
+            plain.TextFlags = text->TextFlags;
+            plain.AlignmentType = text->AlignmentType;
+            plain.TextColor = ColorOf(PackedOf(text->TextColor.R, text->TextColor.G, text->TextColor.B, text->TextColor.A));
+            plain.TextOutlineColor = ColorOf(PackedOf(text->EdgeColor.R, text->EdgeColor.G, text->EdgeColor.B, text->EdgeColor.A));
+            plain.Size = new Vector2(from->Width, from->Height);
+            plain.Position = at.In(there.Screen.X, there.Screen.Y);
+            plain.Scale = there.Scale / at.Scale;
+            plain.IsVisible = true;
+            var node = (AtkResNode*)plain.Node;
+            node->ScreenX = from->ScreenX;
+            node->ScreenY = from->ScreenY;
+            node->Transform = from->Transform;
+            node->Alpha_2 = (byte)(from->Color.A * root->Alpha_2 / 255);
+            state.Replaced.Add((nint)text);
         }
 
         void Label(AtkTextNode* text)
@@ -551,6 +615,8 @@ public sealed unsafe class TooltipSkin : IDisposable
             foreach (var piece in state.Texts.Concat(state.Boxes))
                 if (!piece.Own.Gone)
                     piece.Own.Dispose();
+            if (state.Plain is { Gone: false })
+                state.Plain.Dispose();
             if (state.Front is { Gone: false })
                 state.Front.Dispose();
             if (state.Back is { Gone: false })
@@ -563,6 +629,7 @@ public sealed unsafe class TooltipSkin : IDisposable
         state.Texts.Clear();
         state.Boxes.Clear();
         state.Front = state.Back = null;
+        state.Plain = null;
     }
 
     private void LogOnce(Exception ex, string what)
