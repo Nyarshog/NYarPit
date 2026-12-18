@@ -115,9 +115,7 @@ public sealed unsafe class WindowRecorder
                 if (addon == null || !addon->IsReady || !addon->IsVisible || (addon->WindowNode == null && AlwaysThere(addon->NameString)))
                     continue;
                 found.Add(addon->NameString);
-                sb.AppendLine($"==== {addon->NameString} at {addon->X},{addon->Y} scale {addon->Scale}");
-                WriteValues(addon, sb);
-                WritePieces(&addon->UldManager, sb, 1);
+                Describe(addon, sb);
             }
 
             // In case it was left out: the names of all open ones.
@@ -147,8 +145,16 @@ public sealed unsafe class WindowRecorder
         }
     }
 
+    // Everything one window is made of. Also used by WindowCollector.
+    public static void Describe(AtkUnitBase* addon, StringBuilder sb)
+    {
+        sb.AppendLine($"==== {addon->NameString} at {addon->X},{addon->Y} scale {addon->Scale}");
+        WriteValues(addon, sb);
+        WritePieces(&addon->UldManager, sb, 1);
+    }
+
     // The HUD, nameplates, chat and plugins' overlays.
-    private static bool AlwaysThere(string name)
+    public static bool AlwaysThere(string name)
         => name.StartsWith('_') || name.StartsWith("KTK_", StringComparison.Ordinal) || name.StartsWith("ChatLog", StringComparison.Ordinal)
            || name is "NamePlate" or "ScreenText" or "ScenarioTree" or "CastBarEnemy" or "Hud" or "HudLayout";
 

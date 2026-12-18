@@ -130,6 +130,9 @@ public class Configuration : IPluginConfiguration
     // Hotbars tab on/off as a whole module (off = no rules, no ants changes, no cost hiding, no tooltip IDs).
     public bool HotbarsEnabled { get; set; } = true;
 
+    // Inspector: write down every window that opens and is not ours yet (WindowCollector, development copy only).
+    public bool CollectWindows { get; set; } = true;
+
     // Hotbars > Misc.: hide the game's own marching ants everywhere (rules that force ants still show them).
     public bool DisableGameAnts { get; set; } = false;
 

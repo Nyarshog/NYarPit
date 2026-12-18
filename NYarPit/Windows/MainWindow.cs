@@ -153,6 +153,8 @@ public partial class MainWindow : Window, IDisposable
                 plugin.UiSceneRecorder.Draw();
             if (ImGui.CollapsingHeader("Window recorder"))
                 plugin.WindowRecorder.Draw();
+            if (plugin.WindowCollector != null && ImGui.CollapsingHeader("Windows found while playing"))
+                plugin.WindowCollector.Draw();
             if (ImGui.CollapsingHeader("Speed test"))
                 plugin.SpeedTest.Draw();
             if (ImGui.CollapsingHeader("Bags speed test"))
