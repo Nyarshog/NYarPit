@@ -21,6 +21,8 @@ public class MapLook
     // The rest is MapWindow.
     public bool TopBar { get; set; } = true;  // the buttons side by side in the top bar
     public uint[] HiddenIcons { get; set; } = [];
+    public bool AetherytesInFront { get; set; } = true;
+    public bool NoEmptySpace { get; set; } = true;
     public bool OwnPlace { get; set; } = true; // off: place and size are the game's
     public SkinPlace Place { get; set; } = new(); // of the top left corner, inside the border
     public bool PlaceLocked { get; set; } = false;

@@ -53,7 +53,7 @@ public partial class MainWindow
         if (hideGame != "")
         {
             changed |= Checkbox(hideGame, () => auras.HideGame, v => auras.HideGame = v);
-            Tip("Ours have no tooltips yet, and you cannot right click them to remove a buff.");
+            Tip("Ours have tooltips too, and a right click on your own buff removes it.");
         }
         // Not a setting: off again after a reload.
         var tests = plugin.UnitAuraRows.Tests;

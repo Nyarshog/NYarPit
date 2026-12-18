@@ -147,7 +147,7 @@ public sealed unsafe class AuraIcons(OwnTexts texts) : IDisposable
         }
     }
 
-    private static Vector2 IconSize(NameplateDebuffs style) => new(style.Square ? style.Size : MathF.Round(style.Size * 0.75f), style.Size);
+    public static Vector2 IconSize(NameplateDebuffs style) => new(style.Square ? style.Size : MathF.Round(style.Size * 0.75f), style.Size);
 
     // The room one icon takes. A time above or below it needs that much more (Above: how far the icon itself is moved down).
     public static (Vector2 Cell, float Above) CellOf(NameplateDebuffs style)

@@ -241,7 +241,8 @@ public sealed unsafe class Trackers : IDisposable
     {
         TrackerShow.Active => value.Show,
         TrackerShow.Inactive => value.Absent,
-        _ => value.Show || value.Known,
+        // There or not. Neither: there is nothing it could be on (no target, or not of the chosen kind).
+        _ => value.Show || value.Absent,
     };
 
     // The icon number chosen by hand, or that of what it follows. 0 = none found.

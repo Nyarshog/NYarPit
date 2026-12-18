@@ -419,6 +419,8 @@ public partial class MainWindow
             _ => ["Above 0", "At 0", "Always"],
         };
         changed |= Dropdown("Show when", names, () => tracker.ShowWhen, v => tracker.ShowWhen = v, scale);
+        if (source.Type == ConditionType.Aura)
+            Tip("Always: there or not. For an aura on the target, only while you have a living target of the chosen kind.");
 
         ImGui.Spacing();
         ImGui.Text("And only if:");

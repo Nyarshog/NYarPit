@@ -7,7 +7,7 @@ namespace SamplePlugin;
 
 // One debuff to show: its picture (already the one for its number of stacks), the picture of one stack,
 // the stacks (0 = does not stack), the seconds left (0 = no timer) and how long it lasts in all.
-public readonly record struct ShownDebuff(uint IconId, uint FirstIcon, int Stacks, int MaxStacks, float SecondsLeft, float FullSeconds, bool CanDispel = false);
+public readonly record struct ShownDebuff(uint IconId, uint FirstIcon, int Stacks, int MaxStacks, float SecondsLeft, float FullSeconds, bool CanDispel = false, uint Status = 0, uint Source = 0);
 
 // Reads the debuffs on a character. Only reads.
 public static class DebuffReader
@@ -56,7 +56,7 @@ public static class DebuffReader
             // Debuffs with stacks have one picture per stack, one after the other.
             var stacks = data.MaxStacks > 1 ? Math.Clamp((int)status.Param, 1, data.MaxStacks) : 1;
             var canDispel = !buffs && data.CanDispel;
-            found.Add((mine ? 0 : canDispel ? 1 : 2, new ShownDebuff(data.Icon + (uint)(stacks - 1), data.Icon, data.MaxStacks > 1 ? stacks : 0, data.MaxStacks, left, full, canDispel)));
+            found.Add((mine ? 0 : canDispel ? 1 : 2, new ShownDebuff(data.Icon + (uint)(stacks - 1), data.Icon, data.MaxStacks > 1 ? stacks : 0, data.MaxStacks, left, full, canDispel, status.StatusId, status.SourceId)));
         }
 
         // Without a timer = as if it lasts the longest.

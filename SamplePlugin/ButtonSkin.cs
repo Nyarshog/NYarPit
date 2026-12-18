@@ -820,7 +820,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         var wanted = (place, side, color, mirrored, isStep ? step : default);
         if (!wanted.Equals(entry.SignShown))
         {
-            var drawn = item.Kind == Kind.Step ? MinimapIcons.DrawButton(step, side, 0, 0, color, Vector4.Zero, Vector4.Zero)
+            var drawn = isStep ? MinimapIcons.DrawButton(step, side, 0, 0, color, Vector4.Zero, Vector4.Zero)
                 : item.Kind == Kind.Dot ? HotbarReskin.DrawSlot(side, side, 0, color, color) // a filled square
                 : round == null ? MenuSigns.Draw(MenuSigns.Check, side, color) : round.Draw(JobIconStyle.Sign, side, side, 0, color);
             if (mirrored)

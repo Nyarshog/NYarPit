@@ -22,7 +22,7 @@ public partial class MainWindow
         using var off = ImRaii.Disabled(!config.MeterEnabled);
         ImGui.Spacing();
         if (plugin.MeterReader.Failed)
-            ImGui.TextColored(Orange, "The meter cannot count, see /xllog. Reloading the plugin often helps.");
+            ImGui.TextColored(Orange, "The meter cannot count, see /xllog. Restart the game if reloading the plugin does not help.");
         ImGui.TextDisabled("Starts from 0 when you enter combat, and keeps the last fight until then.");
         ImGui.TextDisabled("Damage over time of several players on one enemy is divided by strength: an estimate. Healing includes overhealing.");
         ImGui.Spacing();

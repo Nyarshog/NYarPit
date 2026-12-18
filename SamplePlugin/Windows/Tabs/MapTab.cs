@@ -62,7 +62,10 @@ public partial class MainWindow
             c |= Checkbox("Texts and menus", () => map.Texts, v => map.Texts = v);
             Tip("Coordinates, names of the area and the menus. The names on the map itself stay the game's.");
             c |= Checkbox("Buttons in the top bar", () => map.TopBar, v => map.TopBar = v);
-            Tip("Side by side instead of in a column, with the names of the region further to the left. The zoom slider has no room there: + and -, or the mouse wheel.");
+            Tip("Side by side instead of in a column, with the names of the region further to the left. The zoom slider lies down between - and +.");
+            c |= Checkbox("No empty space around the map", () => map.NoEmptySpace, v => map.NoEmptySpace = v);
+            Tip("The map stops at its own edge when you drag it.");
+            c |= Checkbox("Aetherytes in front of other icons", () => map.AetherytesInFront, v => map.AetherytesInFront = v);
             return c;
         });
         changed |= ElementFold("Icons on the map", null, null, () =>

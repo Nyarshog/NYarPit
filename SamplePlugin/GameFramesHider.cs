@@ -10,6 +10,7 @@ namespace SamplePlugin;
 // Unit Frames, Auras, Reskin > Limit Break and Currency, and Misc. > Hide UI Elements: hides the game's own bars, buffs and debuffs that ours replace.
 // What it writes to game pieces: ONLY the alpha (Color.A, and Alpha_2 = what is really drawn) of those pieces, like
 // TargetArrowHider. Originals are remembered, and written back when ours goes away and in Dispose.
+// Hidden buffs and debuffs also lose NodeFlags.RespondToMouse: they still showed their tooltips, a bit beside our icons.
 // The inventory grid is also clickable, which alpha does not change: there the visible flag too, like the currency's button.
 public sealed unsafe class GameFramesHider : IDisposable
 {
@@ -65,6 +66,7 @@ public sealed unsafe class GameFramesHider : IDisposable
 
     private readonly Plugin plugin;
     private readonly Dictionary<string, Dictionary<nint, (byte Alpha, byte Drawn)>> hidden = Windows.Keys.ToDictionary(w => w, _ => new Dictionary<nint, (byte, byte)>());
+    private readonly Dictionary<string, HashSet<nint>> deaf = Windows.Keys.ToDictionary(w => w, _ => new HashSet<nint>()); // the mouse no longer finds them
     private readonly HashSet<nint> switchedOff = []; // parts of the inventory grid whose visible flag we took away
     private readonly HashSet<string> loggedErrors = [];
     private long castbarSince, castbarSeen;
@@ -164,19 +166,44 @@ public sealed unsafe class GameFramesHider : IDisposable
         var pieces = hidden[window];
         var (main, others) = Windows[window];
         var seen = new HashSet<nint>();
+        var heard = new HashSet<nint>();
         for (var i = 0; i < addon->UldManager.NodeListCount; i++)
         {
             var node = addon->UldManager.NodeList[i];
             // Not the window's root: its alpha also counts for the pieces that stay.
-            if (node != null && node->ParentNode != null)
-                HideOrRestore(node, unwanted.Contains(PartOf(node, main, others)), pieces, seen, 0);
+            if (node == null || node->ParentNode == null)
+                continue;
+            var part = PartOf(node, main, others);
+            HideOrRestore(node, unwanted.Contains(part), pieces, seen, 0);
+            if (part is Part.PlayerAuras or Part.TargetAuras or Part.FocusAuras)
+                Deafen(node, unwanted.Contains(part), deaf[window], heard, 0);
         }
+        deaf[window].IntersectWith(heard);
         if (main == Part.InventoryGrid)
             SwitchClicks(addon, !unwanted.Contains(main));
 
         // No longer there (interface rebuilt): forget them, never write to an old address.
         foreach (var address in pieces.Keys.Where(a => !seen.Contains(a)).ToList())
             pieces.Remove(address);
+    }
+
+    // Only gives the flag back to what we took it from.
+    private static void Deafen(AtkResNode* node, bool off, HashSet<nint> deaf, HashSet<nint> heard, int level)
+    {
+        if (!heard.Add((nint)node))
+            return;
+        if (off && (node->NodeFlags & NodeFlags.RespondToMouse) != 0)
+        {
+            deaf.Add((nint)node);
+            node->NodeFlags &= ~NodeFlags.RespondToMouse;
+        }
+        else if (!off && deaf.Remove((nint)node))
+            node->NodeFlags |= NodeFlags.RespondToMouse;
+
+        var component = level >= DeepestLevel ? null : NodeLab.ComponentOf(node);
+        for (var i = 0; component != null && component->UldManager.NodeList != null && i < component->UldManager.NodeListCount; i++)
+            if (component->UldManager.NodeList[i] != null)
+                Deafen(component->UldManager.NodeList[i], off, deaf, heard, level + 1);
     }
 
     // Only switches back on what we switched off ourselves.
