@@ -68,3 +68,8 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - The corners work in game and were committed (owner, 2026-12-15); corners when hovering the character itself are wanted too.
 - `TargetArrowHider.cs` (verified and committed by the owner 2026-12-15): hides the game's target arrow while our Targeted corners show on the target's nameplate (`NameplateBars.TargetCornersShown`); otherwise the arrow stays. The arrow is the window `_TargetCursor` (name from the game's exe, picture from `TargetCursor.uld`). New write: alpha (Color.A + Alpha_2) of that window's pieces, restored when the corners go and in Dispose. `_TargetCursorGround` (ground targeting) is never touched.
 
+## Still the game's own nameplates (checked in our code and the game's lists, 2026-12-18; left out on purpose for now)
+- `NameplateTypes.Of` only takes characters (`ICharacter`). Left out: Objects (`UIObjectKind.EventObject`), Minions (object kind Companion, in the plate kind `EventNpcCompanion` with quest NPCs), Housing Furniture and Housing Gardens.
+- Own plate kinds in the game without a setting of their own: treasure coffers (`Treasure`), gathering points (`GatheringPoint`), and `Other`. Which of the game's settings they follow is not checked.
+- Other players' chocobos and pets (the game's "Other Companions" and "Other Pets") are battle NPCs: they ARE ours, as Companions.
+- Any fighter or player without HP (`MaxHp` 0) keeps the game's. Race chocobos (`BattleNpcSubkind6`) and Lord of Verminion minions are battle NPCs: ours if they have HP, not checked in game.

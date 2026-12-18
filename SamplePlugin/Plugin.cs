@@ -99,8 +99,10 @@ public sealed class Plugin : IDalamudPlugin
     public ScenarioWindow ScenarioWindow { get; init; }
     public ClickMenuSkin ClickMenuSkin { get; init; }
     public CharacterSkin CharacterSkin { get; init; }
+    public MapLimits MapLimits { get; init; }
     public MapSkin MapSkin { get; init; }
     public MapWindow MapWindow { get; init; }
+    public TownSkin TownSkin { get; init; }
     public ButtonSkin ButtonSkin { get; init; }
     public TooltipSkin TooltipSkin { get; init; }
     public ToDoSkin ToDoSkin { get; init; }
@@ -142,8 +144,10 @@ public sealed class Plugin : IDalamudPlugin
         MenuSkin = new MenuSkin(this); // after ScenarioSkin, which has the meteor
         ClickMenuSkin = new ClickMenuSkin(this);
         CharacterSkin = new CharacterSkin(this);
+        MapLimits = new MapLimits(); // before MapWindow and TownSkin, which use it every frame
         MapSkin = new MapSkin(this);
         MapWindow = new MapWindow(this);
+        TownSkin = new TownSkin(this);
         ButtonSkin = new ButtonSkin(this);
         HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
         CostHider = new CostHider(this);
@@ -296,6 +300,8 @@ public sealed class Plugin : IDalamudPlugin
         RunOnMainThread(() => ScenarioSkin.Dispose(), "main scenario");
         RunOnMainThread(() => ClickMenuSkin.Dispose(), "click menus");
         RunOnMainThread(() => CharacterSkin.Dispose(), "Character window");
+        RunOnMainThread(() => MapLimits.Dispose(), "map edges"); // a hook: before the windows
+        RunOnMainThread(() => TownSkin.Dispose(), "Aethernet window");
         RunOnMainThread(() => MapWindow.Dispose(), "map window");
         RunOnMainThread(() => MapSkin.Dispose(), "map");
         RunOnMainThread(() => ButtonSkin.Dispose(), "buttons in windows");

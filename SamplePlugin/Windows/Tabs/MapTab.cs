@@ -102,4 +102,25 @@ public partial class MainWindow
         });
         return changed;
     }
+
+    // The window of an aethernet shard, with its own small map.
+    private bool DrawTown(WindowLook windows)
+    {
+        var town = windows.Town;
+        return ElementFold("Aethernet window", () => town.Enabled, v => town.Enabled = v, () =>
+        {
+            using var off = ImRaii.Disabled(!town.Enabled);
+            ImGui.TextDisabled("What opens at an aethernet shard. Colors, border and font are those of Reskin > Windows.");
+            if (!windows.Enabled)
+                ImGui.TextColored(Orange, "Reskin > Windows is off, so the first two do nothing.");
+            if (windows.Skip.Contains(TownSkin.Name))
+                ImGui.TextColored(Orange, "TelepotTown is ticked under Windows > Windows that keep the game's look, so nothing here works.");
+            var c = Checkbox("Frame around its map, and both X", () => town.Frame, v => town.Frame = v);
+            c |= Checkbox("Texts and list", () => town.Texts, v => town.Texts = v);
+            Tip("The names on the map itself stay the game's.");
+            c |= Checkbox("No empty space around its map", () => town.NoEmptySpace, v => town.NoEmptySpace = v);
+            Tip("The map stops at its own edge when you drag it.");
+            return c;
+        });
+    }
 }

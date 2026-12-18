@@ -79,7 +79,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         "RetainerSell", "MiragePrism", "HousingSignBoard", "FreeCompanyProfile", "ConfigCharacter",
         "_HudLayoutWindow",
         "ItemDetailCompare", "ItemFinder", "InputNumeric", "SelectYesno",
-        MapSkin.Name,
+        MapSkin.Name, TownSkin.Name,
     ];
 
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
@@ -90,8 +90,9 @@ public sealed unsafe class ButtonSkin : IDisposable
     // Field: the box of an amount to type in. Step: its + and -.
     // Frame: a tab with a class icon, which stays in front of ours. Picture: a tab that is one colored picture. Half: one side of
     // a button that switches between two or three things.
+    // Section: the bar behind a heading in a list.
     // Cell: a small icon that gets a plate BEHIND it (the Market Board's categories). Dot: one of several choices.
-    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot }
+    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section }
 
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
     // Node: the piece ours goes in front of. Part: the component it is in. Others: pieces that go with it, like the
@@ -174,7 +175,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             if (addon == null)
                 continue; // everything went in OnClosing
             if (!on || windowLook.Skip.Contains(name) || (PageOf.TryGetValue(name, out var whole) && windowLook.Skip.Contains(whole)) || CopiedLines.Unsafe(addon)
-                || (name == MapSkin.Name && !windowLook.Map.Enabled))
+                || (name == MapSkin.Name && !windowLook.Map.Enabled) || (name == TownSkin.Name && windowLook.Town is not { Enabled: true, Texts: true }))
             {
                 PutBack(name, state);
                 continue;
@@ -208,6 +209,10 @@ public sealed unsafe class ButtonSkin : IDisposable
         else if (addon->NameString == MapSkin.Name)
         {
             AdjustMap(addon, plugin.Configuration.ReskinWindows.Map);
+        }
+        else if (addon->NameString == TownSkin.Name)
+        {
+            AdjustTown(addon, look);
         }
         else if (TooltipSkin.HasRichTexts(addon->NameString))
             found.RemoveAll(f => f.Kind == Kind.Text && !f.Line && (f.Part == (nint)addon || ((AtkComponentBase*)f.Part)->GetComponentType() == ComponentType.Base));
@@ -277,10 +282,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         for (var i = 0; i < found.Count; i++)
             if (map.Coordinates.Own && found[i].Kind == Kind.Text && found[i].Node == own && own != 0)
                 found[i] = found[i] with { Align = side };
-        var listNode = NodeLab.FindNode(&addon->UldManager, 6); // the small list that opens on the map
-        var list = NodeLab.ComponentOf(listNode);
-        if (map.Texts && list != null && IsShownInPart(listNode) && Grids(list) is [var behind])
-            found.Add(new Found(Kind.MenuBack, behind, (nint)list));
+        if (map.Texts)
+            AddListBack(addon, 6);
         if (!map.Buttons)
             return;
         foreach (var id in MapSkin.Buttons)
@@ -299,6 +302,44 @@ public sealed unsafe class ButtonSkin : IDisposable
             if (type is not (ComponentType.CheckBox or ComponentType.Button) || sign == null || (kind == MapSign.Sheet && PartOf(sign).Count != MapSkin.SheetParts))
                 continue;
             found.Add(new Found(Kind.Round, (nint)sign, (nint)part, false, (nint)ring, (nint)shine, Map: kind));
+        }
+    }
+
+    // The small list that opens on a map, where icons lie on top of each other.
+    private void AddListBack(AtkUnitBase* addon, uint id)
+    {
+        var node = NodeLab.FindNode(&addon->UldManager, id);
+        var list = NodeLab.ComponentOf(node);
+        if (list != null && IsShownInPart(node) && Grids(list) is [var behind])
+            found.Add(new Found(Kind.MenuBack, behind, (nint)list));
+    }
+
+    // The Aethernet window. Its list has headings: a light bar (#3) with a text (#2).
+    private void AdjustTown(AtkUnitBase* addon, WindowButtonLook look)
+    {
+        var mouse = (nint)NodeLab.FindNode(&addon->UldManager, TownSkin.MouseText); // no room for our wider letters, as on the map
+        for (var i = 0; i < found.Count; i++)
+            if (found[i].Kind == Kind.Text && found[i].Node == mouse && mouse != 0)
+                found[i] = found[i] with { ToLeft = 80 };
+        if (look.Menus)
+            AddListBack(addon, TownSkin.SmallList);
+        var list = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, TownSkin.List));
+        if (list == null || !look.Menus)
+            return;
+        for (var i = 0; i < list->UldManager.NodeListCount; i++)
+        {
+            var node = list->UldManager.NodeList[i];
+            var line = node == null || node->NodeId >= MostNodeId || !IsShownInPart(node) ? null : NodeLab.ComponentOf(node);
+            if (line == null || line->GetComponentType() != ComponentType.ListItemRenderer)
+                continue;
+            var bar = NodeLab.FindNode(&line->UldManager, 3);
+            var words = (nint)NodeLab.FindNode(&line->UldManager, 2);
+            if (bar == null || bar->Type != NodeType.Image || bar->Width < 100 || !bar->IsVisible())
+                continue;
+            found.Add(new Found(Kind.Section, (nint)bar, (nint)line, true));
+            for (var j = 0; j < found.Count; j++)
+                if (found[j].Kind == Kind.Text && found[j].Node == words && words != 0)
+                    found[j] = found[j] with { Color = look.SignColor }; // the game's is made for a light bar
         }
     }
 
@@ -684,6 +725,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             Kind.Half => (corner + new Vector2(1f, 0f), new Vector2(node->Width - 2f, node->Height - 1f)),
             Kind.Round when node->Width == 32 => (corner + new Vector2(3f), new Vector2(26f)),
             Kind.Round => (corner + new Vector2((node->Width - 22f) / 2f), new Vector2(22f)),
+            Kind.Section => (corner + new Vector2(0f, 2f), new Vector2(node->Width - 4f, node->Height - 4f)),
             Kind.Cell => (corner + new Vector2(-2f), new Vector2(24f)), // they are 27 and 25 apart
             Kind.Check or Kind.Dot => (corner + new Vector2(1f), new Vector2(14f)),
             Kind.Head => (corner + new Vector2(2f, 1f), new Vector2(node->Width - 4f, node->Height - 2f)),

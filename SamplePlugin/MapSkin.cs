@@ -171,29 +171,12 @@ public sealed unsafe class MapSkin : IDisposable
         if (SkinBoxes.IsShown(node))
         {
             var strip = at.Y(node->Y + MapTop);
-            Plain(frame, at, "title", box with { Bottom = strip - 1 }, 0, look.TitleColor, look.BorderColor, tint);
-            Plain(frame, at, "line", box with { Top = strip - 1, Bottom = strip }, 1, look.BorderColor, look.BorderColor, tint);
-            Plain(frame, at, "above", new PixelBox(box.Left - border, box.Top - border, box.Right + border, box.Top), 0, look.BorderColor, look.BorderColor, tint);
-            Plain(frame, at, "below", new PixelBox(box.Left - border, box.Bottom, box.Right + border, box.Bottom + border), 0, look.BorderColor, look.BorderColor, tint);
-            Plain(frame, at, "left", new PixelBox(box.Left - border, box.Top, box.Left, box.Bottom), 0, look.BorderColor, look.BorderColor, tint);
-            Plain(frame, at, "right", new PixelBox(box.Right, box.Top, box.Right + border, box.Bottom), 0, look.BorderColor, look.BorderColor, tint);
+            DrawAround(frame, at, box, at.Y(node->Y + MapTop), look, tint);
             if (mouse != null)
                 frame.Replaced.Add((nint)mouse); // a soft shade behind the place of the mouse: our strip is dark enough
         }
 
-        if (look.Close && cross != null && SkinBoxes.IsShown(cross) && PixelSpace.Of(cross->ParentNode) is { } there)
-        {
-            var wanted = Math.Clamp(look.CloseSize, 10, 28);
-            var side = Math.Max(4, (int)MathF.Round(wanted * there.Scale.Y));
-            var (left, top) = (there.X(cross->X + (28f - wanted) / 2f), there.Y(cross->Y + (28f - wanted) / 2f));
-            var sign = SkinBoxes.IsOver(crossButton) ? look.CloseHighlight : look.CloseColor;
-            var edge = Math.Clamp(look.CloseBorder, 0, 6);
-            frame.Picture(at, "cross", new PixelBox(left, top, left + side, top + side), (side, edge, look.CloseRounding, sign, look.CloseBack, look.CloseBorderColor),
-                () => MinimapIcons.DrawButton(MinimapButton.Close, side, edge, look.CloseRounding, sign, look.CloseBack, look.CloseBorderColor), PixelTint.Of(cross, node->ParentNode));
-            frame.Replaced.Add((nint)cross);
-            if (ring != null)
-                frame.Replaced.Add((nint)ring);
-        }
+        DrawCross(frame, at, node->ParentNode, cross, ring, crossButton, look);
 
         if (corner != null && SkinBoxes.IsShown(corner))
         {
@@ -210,6 +193,35 @@ public sealed unsafe class MapSkin : IDisposable
             frame.Replaced.Add((nint)title);
         }
         frame.End();
+    }
+
+    // Title strip and border. strip: where the strip ends and the map starts.
+    internal static void DrawAround(SkinBoxes boxes, PixelSpace at, PixelBox box, int strip, WindowLook look, PixelTint tint)
+    {
+        var border = Math.Clamp(look.Border, 1, 10);
+        Plain(boxes, at, "title", box with { Bottom = strip - 1 }, 0, look.TitleColor, look.BorderColor, tint);
+        Plain(boxes, at, "line", box with { Top = strip - 1, Bottom = strip }, 1, look.BorderColor, look.BorderColor, tint);
+        Plain(boxes, at, "above", new PixelBox(box.Left - border, box.Top - border, box.Right + border, box.Top), 0, look.BorderColor, look.BorderColor, tint);
+        Plain(boxes, at, "below", new PixelBox(box.Left - border, box.Bottom, box.Right + border, box.Bottom + border), 0, look.BorderColor, look.BorderColor, tint);
+        Plain(boxes, at, "left", new PixelBox(box.Left - border, box.Top, box.Left, box.Bottom), 0, look.BorderColor, look.BorderColor, tint);
+        Plain(boxes, at, "right", new PixelBox(box.Right, box.Top, box.Right + border, box.Bottom), 0, look.BorderColor, look.BorderColor, tint);
+    }
+
+    // Our X. container: what our pieces are in. cross: the game's picture of 28 x 28, ring: the one behind it, or null.
+    internal static void DrawCross(SkinBoxes boxes, PixelSpace at, AtkResNode* container, AtkResNode* cross, AtkResNode* ring, AtkResNode* button, WindowLook look)
+    {
+        if (!look.Close || cross == null || !SkinBoxes.IsShown(cross) || PixelSpace.Of(cross->ParentNode) is not { } there)
+            return;
+        var wanted = Math.Clamp(look.CloseSize, 10, 28);
+        var side = Math.Max(4, (int)MathF.Round(wanted * there.Scale.Y));
+        var (left, top) = (there.X(cross->X + (28f - wanted) / 2f), there.Y(cross->Y + (28f - wanted) / 2f));
+        var sign = SkinBoxes.IsOver(button) ? look.CloseHighlight : look.CloseColor;
+        var edge = Math.Clamp(look.CloseBorder, 0, 6);
+        boxes.Picture(at, "cross", new PixelBox(left, top, left + side, top + side), (side, edge, look.CloseRounding, sign, look.CloseBack, look.CloseBorderColor),
+            () => MinimapIcons.DrawButton(MinimapButton.Close, side, edge, look.CloseRounding, sign, look.CloseBack, look.CloseBorderColor), PixelTint.Of(cross, container));
+        boxes.Replaced.Add((nint)cross);
+        if (ring != null)
+            boxes.Replaced.Add((nint)ring);
     }
 
     // Inside the border, title strip included. Null: too small, or its place on screen is not known yet.
@@ -304,7 +316,7 @@ public sealed unsafe class MapSkin : IDisposable
 
     private static AtkResNode* ImageOf(AtkUnitBase* addon, uint id, uint image) => ImageOf(NodeLab.FindNode(&addon->UldManager, id), image);
 
-    private static AtkResNode* ImageOf(AtkResNode* owner, uint image)
+    internal static AtkResNode* ImageOf(AtkResNode* owner, uint image)
     {
         var part = NodeLab.ComponentOf(owner);
         var node = part == null ? null : NodeLab.FindNode(&part->UldManager, image);

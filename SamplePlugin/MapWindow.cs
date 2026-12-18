@@ -21,7 +21,7 @@ namespace SamplePlugin;
 // - the window's size, with the game's own function (as in ChatSkin)
 // - X, Y and scale of the buttons and the place menus (as in CharacterSkin)
 // - visible or not: the zoom slider and the corner for resizing
-// - a HOOK on the game's function that keeps the map in its window: it stops at the map's edge instead of its middle
+// - the hook of MapLimits: the map stops at its edge instead of its middle
 // - Alpha_2 (what is really drawn) of the icons that are filtered out, never their own alpha: see ShowIcon
 // - scale of the icons
 public sealed unsafe class MapWindow : IDisposable
@@ -48,8 +48,7 @@ public sealed unsafe class MapWindow : IDisposable
     private readonly WindowPlacer placer = new();
     private readonly MapZoomBar zoomBar = new();
     private readonly MapAetherytes aetherytes = new();
-    private readonly Hook<Atk2DAreaMap.Delegates.ClampPosition>? limit;
-    private nint limited; // the window the hooks are for
+    private nint limited; // the window the hook is for
     private readonly Hook<IconAtDelegate>? iconAt;
     private readonly delegate* unmanaged<AddonAreaMap*, uint, short, short, uint, byte> isIconAt;
     private readonly List<uint> inFrontIcons = []; // places of the aetherytes in the window's list
@@ -76,14 +75,6 @@ public sealed unsafe class MapWindow : IDisposable
         this.plugin = plugin;
         try
         {
-            limit = Plugin.GameInterop.HookFromAddress<Atk2DAreaMap.Delegates.ClampPosition>((nint)Atk2DAreaMap.MemberFunctionPointers.ClampPosition, OnLimit);
-        }
-        catch (Exception ex)
-        {
-            Plugin.Log.Error(ex, "MapWindow: no hook, the map can show empty space around it.");
-        }
-        try
-        {
             // Not in ClientStructs: read from the game's own code (2026-12-18). Which icon is at this place, and: is this icon there.
             isIconAt = (delegate* unmanaged<AddonAreaMap*, uint, short, short, uint, byte>)Plugin.SigScanner.ScanText(
                 "40 53 4C 8B 91 38 04 00 00 45 0F B7 D9 41 0F B7 D8 4D 85 D2");
@@ -108,7 +99,7 @@ public sealed unsafe class MapWindow : IDisposable
     // Must run on the game's main thread (Plugin.Dispose takes care of that).
     public void Dispose()
     {
-        limit?.Dispose();
+        plugin.MapLimits.Remove(MapSkin.Name);
         iconAt?.Dispose();
         limited = 0;
         Plugin.Framework.Update -= OnFrame;
@@ -134,7 +125,8 @@ public sealed unsafe class MapWindow : IDisposable
     private void OnFrame(IFramework framework)
     {
         var look = Look();
-        Try("the hook", () => Switch(limit, look is { NoEmptySpace: true }));
+        if (look is not { NoEmptySpace: true })
+            plugin.MapLimits.Remove(MapSkin.Name);
         Try("the hook for clicks", () => Switch(iconAt, look is { AetherytesInFront: true }));
         if (!Plugin.KamiReady)
             return;
@@ -151,8 +143,6 @@ public sealed unsafe class MapWindow : IDisposable
             Try("our aetherytes", () => aetherytes.MakePieces(addon));
     }
 
-    // ---------- No empty space around the map ----------
-
     private static void Switch<T>(Hook<T>? hook, bool on) where T : Delegate
     {
         if (hook == null || hook.IsEnabled == on)
@@ -161,42 +151,6 @@ public sealed unsafe class MapWindow : IDisposable
             hook.Enable();
         else
             hook.Disable();
-    }
-
-    // The game uses the same for other maps: only the big one is ours.
-    private bool OnLimit(Atk2DAreaMap* map)
-    {
-        try
-        {
-            if (limited != 0 && map == &((AddonAreaMap*)limited)->AreaMap)
-                Limit(map);
-        }
-        catch (Exception ex)
-        {
-            if (loggedErrors.Add("limit" + ex.Message))
-                Plugin.Log.Error(ex, "MapWindow: limiting the map failed.");
-        }
-        return limit!.Original(map);
-    }
-
-    private void Limit(Atk2DAreaMap* map)
-    {
-        // The piece that cuts the map off (#53), and the map's picture in it (#9).
-        var window = NodeLab.FindNode(&((AtkUnitBase*)limited)->UldManager, 53);
-        var part = NodeLab.ComponentOf(window);
-        var picture = part == null ? null : NodeLab.FindNode(&part->UldManager, 9);
-        if (picture == null || (nint)part != (nint)map->ComponentMap || !(map->MapScale > 0.01f))
-            return;
-        // Width and Height are half the size the map is drawn for: its middle.
-        map->MapOffsetX = Keep(map->MapOffsetX, -picture->X, window->Width - picture->X, map->Width, map->MapScale);
-        map->MapOffsetY = Keep(map->MapOffsetY, -picture->Y, window->Height - picture->Y, map->Height, map->MapScale);
-
-        // from, to: what is visible. The map is 2048 large, the offset counts from its middle.
-        static float Keep(float offset, float from, float to, float middle, float zoom)
-        {
-            var (least, most) = ((middle - from) / zoom - 1024f, 1024f - (to - middle) / zoom);
-            return least > most ? (least + most) / 2f : Math.Clamp(offset, least, most); // smaller than the window: in the middle
-        }
     }
 
     // Before the game works out where everything is on screen, also for the mouse.
@@ -217,6 +171,8 @@ public sealed unsafe class MapWindow : IDisposable
                 RestoreAll(addon);
             return;
         }
+        if (look.NoEmptySpace)
+            Try("the map's edge", () => plugin.MapLimits.Set(MapSkin.Name, addon, &((AddonAreaMap*)addon)->AreaMap, 53, 0f));
         // Each on its own: a problem with one leaves the others working.
         Try("the buttons", () => Arrange(addon, look.TopBar));
         Try("the coordinates", () => PlaceCoordinates(addon, look.Coordinates));
@@ -592,6 +548,7 @@ public sealed unsafe class MapWindow : IDisposable
     // The game is about to take the window apart.
     private void OnClosing(AddonEvent type, AddonArgs args)
     {
+        plugin.MapLimits.Remove(MapSkin.Name);
         limited = 0;
         inFrontIcons.Clear();
         Try("removing our zoom bar", zoomBar.Remove);

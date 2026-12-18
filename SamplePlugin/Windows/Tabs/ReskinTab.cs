@@ -49,7 +49,7 @@ public partial class MainWindow
                         config.Save();
                     break;
                 case "Map":
-                    if (DrawMap(config.ReskinWindows))
+                    if (DrawMap(config.ReskinWindows) | DrawTown(config.ReskinWindows)) // | and not ||: both are always drawn
                         config.Save();
                     break;
                 case "Limit Break":
