@@ -890,7 +890,7 @@ public sealed unsafe class HotbarReskin : IDisposable
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
-            if (addon == null || !addon->IsVisible)
+            if (!FadingWindows.MayBeDrawn(addon))
                 return; // not drawn: put back or hidden again when it shows
             var started = BagSpeedTest.Start();
             // Found earlier in this same frame, and nothing to put back: no need to look them up again.

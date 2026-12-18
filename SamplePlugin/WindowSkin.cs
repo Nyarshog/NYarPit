@@ -459,8 +459,11 @@ public sealed unsafe class WindowSkin : IDisposable
             return;
         try
         {
-            if (addon->IsReady && addon->IsVisible && addon->WindowNode != null)
-                HideGamePieces(addon, entry);
+            if (addon->WindowNode == null || !FadingWindows.MayBeDrawn(addon))
+                return;
+            HideGamePieces(addon, entry);
+            if (type == AddonEvent.PreDraw)
+                FadingWindows.LogDrawn(addon);
         }
         catch (Exception ex)
         {

@@ -208,7 +208,7 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
     // After the game's update (which works out Alpha_2 again) and right before drawing.
     public void HideGamePieces(AtkUnitBase* addon)
     {
-        if ((Replaced.Count == 0 && hidden.Count == 0) || addon == null || !addon->IsReady || !addon->IsVisible)
+        if ((Replaced.Count == 0 && hidden.Count == 0) || !FadingWindows.MayBeDrawn(addon))
             return;
         BagSkin.HideGamePieces(&addon->UldManager, Replaced, hidden, 0);
         hidden.IntersectWith(Replaced); // forget those that no longer exist

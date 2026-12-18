@@ -9,6 +9,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - The visible part of the game's frame inside its picture: 6 units from the left, right and top, 14 from the bottom (measured on the picture).
 - All windows are found in `AllLoadedUnitsList` each frame, visible ones only. Listeners are added per window name the first time one is seen. Writes ONLY `Alpha_2` of the replaced pieces. ASSUMED: the golden frame is visible only on the window in use.
 - A window that opens is drawn once before `OnUpdate` sees it, so the game's frame showed for one frame (owner, 2026-12-18). `WindowSkin.OnFirstDraw` (PreDraw of all windows) hides the game's frame and X from that first drawing on, for at most 10 frames until ours is there. NOT yet verified in game. The buttons and texts inside (`ButtonSkin`) still show the game's for that one frame.
+- Closing: the game's border also showed behind ours while a window closed (owner, 2026-12-18). Cause ASSUMED: `IsVisible` goes off at once while the window is still drawn fading out, and we stopped hiding then. `FadingWindows.MayBeDrawn` goes on for one second after (windows, buttons and texts, bags, slots, `SkinBoxes`). It writes one line "is still drawn after closing" to the log if that is right. NOT yet verified in game.
 - `Skip` = windows that keep the game's look (ticked in the tab). The X settings were copied once from the bags (`MakeWindows`, flag `ReskinWindowsMade`).
 
 ## 2026-12-17 (NOT yet verified in game)

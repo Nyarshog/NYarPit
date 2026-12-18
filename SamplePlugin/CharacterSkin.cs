@@ -190,7 +190,8 @@ public sealed unsafe class CharacterSkin : IDisposable
             return;
         if (!addon->IsVisible)
         {
-            boxes.HideOurs();
+            if (!FadingWindows.MayBeDrawn(addon))
+                boxes.HideOurs();
             return;
         }
         try

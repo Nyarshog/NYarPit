@@ -576,7 +576,7 @@ public sealed unsafe class BagSkin : IDisposable
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
-            if (addon == null || !addon->IsReady || !addon->IsVisible)
+            if (!FadingWindows.MayBeDrawn(addon))
                 return; // not drawn: put back or hidden again when it shows
             var started = BagSpeedTest.Start();
             // Found earlier in this same frame, and nothing to put back: no need to look through the window again.

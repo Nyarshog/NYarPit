@@ -1039,7 +1039,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
-            if (addon == null || !addon->IsReady || !addon->IsVisible)
+            if (!FadingWindows.MayBeDrawn(addon))
                 return;
             BagSkin.HideGamePieces(&addon->UldManager, state.Replaced, state.Hidden, 0);
             state.Hidden.IntersectWith(state.Replaced); // forget those that no longer exist
