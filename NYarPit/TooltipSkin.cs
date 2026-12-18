@@ -44,7 +44,7 @@ public sealed unsafe class TooltipSkin : IDisposable
     private static readonly (string Name, Frame Frame)[] Windows =
     [
         ("ItemDetail", Frame.Tooltip), ("ActionDetail", Frame.Tooltip), ("Tooltip", Frame.Small),
-        ("ItemDetailCompare", Frame.None), ("SelectYesno", Frame.None), ("ItemFinder", Frame.None),
+        ("ItemDetailCompare", Frame.None), ("SelectYesno", Frame.None), ("ItemFinder", Frame.None), ("SelectString", Frame.None),
     ];
 
     public static bool HasRichTexts(string window) => Array.Exists(Windows, w => w.Name == window && w.Frame == Frame.None);

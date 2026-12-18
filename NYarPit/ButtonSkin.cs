@@ -79,6 +79,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         "RetainerSell", "MiragePrism", "HousingSignBoard", "FreeCompanyProfile", "ConfigCharacter",
         "_HudLayoutWindow",
         "ItemDetailCompare", "ItemFinder", "InputNumeric", "SelectYesno",
+        "FreeCompanyChest", "Bank", "FreeCompanyExchange", "FreeCompanyCreditShop", "GrandCompanyExchange", "GrandCompanySupplyList", "SelectString",
         MapSkin.Name, TownSkin.Name,
     ];
 
@@ -141,6 +142,10 @@ public sealed unsafe class ButtonSkin : IDisposable
     private readonly List<Found> found = []; // filled anew at every use
     private readonly HashSet<string> loggedErrors = [];
 
+    // Here the game's signs for gil and high quality are written out, like in the tooltips. Only where there is room for it.
+    private static readonly string[] SignsWritten = ["FreeCompanyChest", "Bank", "GrandCompanySupplyList"];
+    private bool writeSigns; // the window being updated is one of those
+
     public ButtonSkin(Plugin plugin)
     {
         this.plugin = plugin;
@@ -201,6 +206,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     {
         // All found before anything of ours is added: each new piece goes into the list we would be walking through.
         found.Clear();
+        writeSigns = Array.IndexOf(SignsWritten, addon->NameString) >= 0;
         Collect(&addon->UldManager, (nint)addon, look, false, 0);
         if (addon->NameString == "ContentsFinder")
             AdjustDutyFinder(addon);
@@ -208,6 +214,10 @@ public sealed unsafe class ButtonSkin : IDisposable
         {
             AddLevelSign(71, ImageIn(&addon->UldManager, 70, 24), new LevelSign("ui/uld/Character.tex", 176, 136, 24), addon);
             ColorJobName(addon);
+        }
+        else if (addon->NameString == "FreeCompanyChest")
+        {
+            AddMoneyButton(addon, look);
         }
         else if (addon->NameString == MapSkin.Name)
         {
@@ -253,6 +263,18 @@ public sealed unsafe class ButtonSkin : IDisposable
         foreach (var entry in state.Entries.Values)
             if (!entry.Used)
                 Hide(entry);
+    }
+
+    // The gil of the company chest (#18): a button with a lower background than all others.
+    private void AddMoneyButton(AtkUnitBase* addon, WindowButtonLook look)
+    {
+        var node = NodeLab.FindNode(&addon->UldManager, 18);
+        var part = NodeLab.ComponentOf(node);
+        if (!look.Buttons || part == null || !IsShownInPart(node) || part->GetComponentType() != ComponentType.Button)
+            return;
+        var back = NodeLab.FindNode(&part->UldManager, 3);
+        if (back != null && back->Type == NodeType.NineGrid && back->Height == 24)
+            found.Add(new Found(Kind.Button, (nint)back, (nint)part));
     }
 
     // "Role:" has no room for our wider letters, but there is nothing left of it. The little person (#2) is the sign of the
@@ -925,7 +947,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         {
             entry.Raw = raw.ToArray();
             var before = entry.Words;
-            (entry.Words, entry.WordColor, entry.EmptyIcons) = Read(entry.Raw);
+            (entry.Words, entry.WordColor, entry.EmptyIcons) = Read(entry.Raw, writeSigns);
             // Numbers that count (coordinates under the mouse) keep their old picture until the new one is drawn: no blinking.
             entry.Counts = before != "" && SkinBoxes.WithoutDigits(before) == SkinBoxes.WithoutDigits(entry.Words);
             entry.Cut = null;
@@ -970,7 +992,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         {
             // The game breaks some into several lines: those stay its own. Others are cut off, like the game does.
             // A number is never cut off: it may stick out a little (your HP in the Character window), or else it stays the game's.
-            var number = IsNumber(shown);
+            var number = IsNumber(writeSigns ? shown.Replace("gil", "").Replace("HQ", "") : shown);
             if ((text->TextFlags & (TextFlags.MultiLine | TextFlags.WordWrap)) != 0 || shown.Length <= 4 || box.X < 20f || (number && width > box.X * 1.3f))
             {
                 entry.Text.Hide();
@@ -994,7 +1016,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     }
 
     // Nothing for what our fonts cannot show: icons and the game's own symbols, several colors or lines.
-    private static (string Words, Vector4? Color, int EmptyIcons) Read(byte[] raw)
+    private static (string Words, Vector4? Color, int EmptyIcons) Read(byte[] raw, bool signs)
     {
         var icons = 0;
         while (TextJobIcons.IsEmptyIcon(raw.AsSpan(icons * TextJobIcons.IconBytes)))
@@ -1025,6 +1047,8 @@ public sealed unsafe class ButtonSkin : IDisposable
             }
         }
         var all = MinimapSkin.PlainText(text.TextValue);
+        if (signs)
+            all = all.Replace("\uE049", " gil").Replace("  gil", " gil").Replace("\uE03C", "HQ");
         return all.All(c => c < '⺀' && !char.IsControl(c)) ? (all.Trim(), color, icons) : ("", null, 0);
     }
 

@@ -327,6 +327,19 @@ public unsafe class NameplateBars : IDisposable
         bar.K = style!.IsFixedSize() ? 1f / MathF.Max(SmallestScale, plateScale) : 1f;
         bar.Pivot = PivotOf((AtkResNode*)plate->RootComponentNode);
 
+        // A dead enemy has no nameplate, however long its body stays (owner, 2026-12-18: very visible in duties). The game
+        // keeps the plate, so the game's pieces stay hidden too (SimpleShown), and the click zone shrinks to one point.
+        if (kind == NameplateType.HostileNpc && owner!.IsDead)
+        {
+            HideOurs(bar);
+            bar.SimpleShown = true;
+            bar.ZoneOffset = bar.ZoneSize = Vector2.Zero;
+            // Still the target for a moment: the game's arrow must not flash up now that our corners are gone.
+            if (Config.NameplateTargeted.Show && Plugin.TargetManager.Target?.GameObjectId == owner.GameObjectId)
+                TargetCornersShown = true;
+            return;
+        }
+
         if (style.Mode == NameplateMode.TextOnly)
             LayoutTextOnly(key, bar, owner!, style.TextOnly);
         else

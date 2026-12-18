@@ -68,3 +68,4 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Version 0.69.0.1 is released (custom repository). The 69 stays forever. Other people may use it now: saved settings must survive every update.
 - Next to reskin: the windows the owner collects while playing, in `pluginConfigs\NYarPit\windows\` (one file each, see `notes/windows.md`). It is user data, never commit it.
 - Later, when the owner asks: nameplates that are still the game's (`notes/nameplates.md`), a separate way to share hotbar rules and trackers.
+- Add brackets to actual target in the enemy list and the hover brackets too.

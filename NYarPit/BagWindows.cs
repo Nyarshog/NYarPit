@@ -15,6 +15,8 @@ public static unsafe class BagWindows
     public const string Armoury = "ArmouryBoard";
     // What you wear, in the Character window. Only its slots: buttons and texts there are ButtonSkin's.
     public const string Equipment = "Character";
+    // The company chest: the same, its slots are like those of the bags.
+    public const string CompanyChest = "FreeCompanyChest";
     public const uint Facewear = 62; // its slot, with other parts inside
     // The saddlebags (the premium ones are its second tab, or the second window: not known) and the Armoury Chest hold their
     // slots themselves, the retainer's are in windows of their own like the bags'.
@@ -28,10 +30,10 @@ public static unsafe class BagWindows
         "InventoryEventGrid0E", "InventoryEventGrid1E", "InventoryEventGrid2E",
         Armoury, "InventoryBuddy", "InventoryBuddy2",
         "RetainerGrid", "RetainerGrid0", "RetainerGrid1", "RetainerGrid2", "RetainerGrid3", "RetainerGrid4",
-        Equipment,
+        Equipment, CompanyChest,
     ];
 
-    public static readonly string[] All = [.. Frames, .. OtherFrames, .. Grids.Where(name => name != Equipment), .. Crystals];
+    public static readonly string[] All = [.. Frames, .. OtherFrames, .. Grids.Where(name => name is not (Equipment or CompanyChest)), .. Crystals];
     public static readonly int[] GridNumbers = Enumerable.Range(First, Grids.Length).ToArray();
 
     public static bool IsGrid(int number) => number >= First;

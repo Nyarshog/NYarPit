@@ -32,7 +32,9 @@ public sealed unsafe class JobIconWindows : IDisposable
             new WindowJobIcons(plugin, "CharacterClass", FindCharacterRows),
             new WindowJobIcons(plugin, "SocialDetailA", (addon, rows) => FindSearchInfoRows(addon, rows, OwnInfo)),
             new WindowJobIcons(plugin, "SocialDetailB", (addon, rows) => FindSearchInfoRows(addon, rows, OthersInfo)),
-            new WindowJobIcons(plugin, "SalvageItemSelector", FindSalvageRows),
+            new WindowJobIcons(plugin, "SalvageItemSelector", (addon, rows) => FindListRows(addon, rows, 12, 16, 8, 5)),
+            // Supply and provisioning missions: one class per line (recorded 2026-12-18: 62008 and on).
+            new WindowJobIcons(plugin, "GrandCompanySupplyList", (addon, rows) => FindListRows(addon, rows, 23, 65, 1, 4)),
             // The class tabs, and your own class. Icon numbers = the windows' own values (recorded 2026-12-17).
             new WindowJobIcons(plugin, "CollectablesShop", (addon, rows) => FindTabs(addon, rows, 3, 11, 3, 0)),
             new WindowJobIcons(plugin, "RecipeNote", (addon, rows) =>
@@ -115,12 +117,11 @@ public sealed unsafe class JobIconWindows : IDisposable
         }
     }
 
-    // Desynthesis: the list #12, each line with the crafter's icon #5 (20x20). The icon numbers are in the window's own values,
-    // eight per item, the first at place 16 (recorded 2026-12-17: the numbers fit the class names of all lines).
-    private static void FindSalvageRows(AtkUnitBase* addon, List<JobIconRow> rows)
+    // A list with one class icon (20x20) per line. The icon numbers are in the window's own values: the first at place "first", the
+    // next "step" further. Desynthesis: list #12, icon #5, eight per item, from 16 (recorded 2026-12-17: the numbers fit the class names of all lines).
+    private static void FindListRows(AtkUnitBase* addon, List<JobIconRow> rows, uint listId, int first, int step, uint image)
     {
-        const int first = 16, step = 8;
-        var list = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, 12));
+        var list = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, listId));
         if (list == null)
             return;
         for (var i = 0; i < list->UldManager.NodeListCount; i++)
@@ -134,7 +135,7 @@ public sealed unsafe class JobIconWindows : IDisposable
             var icon = 0u;
             if (item >= 0 && addon->AtkValues != null && place < addon->AtkValuesCount && addon->AtkValues[place].Type is AtkValueType.Int or AtkValueType.UInt)
                 icon = (uint)Math.Max(0, addon->AtkValues[place].Int);
-            rows.Add(new JobIconRow((nint)part, ImageOf(part, 5), 0, icon));
+            rows.Add(new JobIconRow((nint)part, ImageOf(part, image), 0, icon));
         }
     }
 

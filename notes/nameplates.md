@@ -73,3 +73,6 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Own plate kinds in the game without a setting of their own: treasure coffers (`Treasure`), gathering points (`GatheringPoint`), and `Other`. Which of the game's settings they follow is not checked.
 - Other players' chocobos and pets (the game's "Other Companions" and "Other Pets") are battle NPCs: they ARE ours, as Companions.
 - Any fighter or player without HP (`MaxHp` 0) keeps the game's. Race chocobos (`BattleNpcSubkind6`) and Lord of Verminion minions are battle NPCs: ours if they have HP, not checked in game.
+
+## Dead enemies (2026-12-18, NOT yet verified in game)
+- The plate of a dead enemy stayed until its body was gone (owner, duties): ours shows wherever the game shows a name, and nothing looked at death. `UpdatePlate` now hides ours for `HostileNpc` with `IsDead`, keeps the game's pieces hidden (`SimpleShown` stays true) and makes the click zone one point. Players and companions keep theirs when dead.
