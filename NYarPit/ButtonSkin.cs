@@ -54,6 +54,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         ["FreeCompanyStatus"] = "FreeCompany", ["FreeCompanyActivity"] = "FreeCompany", ["FreeCompanyAction"] = "FreeCompany",
         ["FreeCompanyRank"] = "FreeCompany", ["FreeCompanyRights"] = "FreeCompany", ["FreeCompanyMember"] = "FreeCompany", ["FreeCompanyTopics"] = "FreeCompany",
         ["PartyMemberList"] = "Social", ["FriendList"] = "Social", ["SocialList"] = "Social",
+        ["BuddyAction"] = "Buddy", ["BuddySkill"] = "Buddy", ["BuddyAppearance"] = "Buddy",
         ["CharacterRepute"] = "Character", ["CharacterStatus"] = "Character", ["CharacterProfile"] = "Character", ["CharacterClass"] = "Character",
         // Only the first one was seen; the other names are from the game's program file.
         ["ConfigCharaOpeGeneral"] = "ConfigCharacter", ["ConfigCharaOpeChara"] = "ConfigCharacter", ["ConfigCharaOpeCircle"] = "ConfigCharacter",
@@ -68,6 +69,8 @@ public sealed unsafe class ButtonSkin : IDisposable
     // The Duty Finder's tabs: the game's icon numbers of its eight pictures, in the order of its layout file (read there,
     // 2026-12-17).
     private static readonly uint[] DutyIcons = [61801, 61802, 61803, 61804, 61806, 61807, 61820, 61832];
+    // The nine of the Raid Finder (read in its layout file, 2026-12-18).
+    private static readonly uint[] RaidIcons = [61801, 61802, 61803, 61804, 61806, 61807, 61820, 61832, 61850];
     // The same for the Party Finder's sixteen.
     private static readonly uint[] PartyIcons = [61807, 61801, 61802, 61803, 61804, 61806, 61820, 61809, 61808, 61819, 61815, 61824, 61832, 61833, 61837, 61846];
 
@@ -85,6 +88,9 @@ public sealed unsafe class ButtonSkin : IDisposable
         // The social window, with its pages in PageOf, and what opens from there.
         "Social", "ContactList", "BlackList", "MuteList", "NgWordFilterList", "CrossWorldLinkshell", "CircleFinder",
         "LinkShell", "PcSearchDetail", "CircleList", "InputString", "WebGuidance",
+        // Everyday windows. ContentsFinderMenu: the menu inside a duty. ContentsInfo: the timers. Buddy: the chocobo.
+        "ContentsFinderMenu", "Teleport", "Emote", "Marker", "FieldMarker", "CountDownSettingDialog", "Materialize", "PurifyItemSelector",
+        "ContentsInfo", "Currency", "RaidFinder", "Buddy",
         MapSkin.Name, TownSkin.Name,
     ];
 
@@ -154,6 +160,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     private bool writeSigns; // the window being updated is one of those
     private bool slotTexts;  // it has items with a number on them
     private bool deepLines;  // its lines have more backgrounds behind the two highlights than elsewhere
+    private bool manyGroups; // the game numbers its lines up to 240000, in no list
 
     public ButtonSkin(Plugin plugin)
     {
@@ -218,6 +225,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         writeSigns = Array.IndexOf(SignsWritten, addon->NameString) >= 0;
         slotTexts = addon->NameString == BagWindows.CompanyChest;
         deepLines = addon->NameString is "ContactList" or "CircleFinder";
+        manyGroups = addon->NameString == "Currency";
         Collect(&addon->UldManager, (nint)addon, look, false, 0);
         if (addon->NameString == "ContentsFinder")
             AdjustDutyFinder(addon);
@@ -480,7 +488,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         for (var i = 0; i < manager->NodeListCount; i++)
         {
             var node = manager->NodeList[i];
-            if (node == null || node->NodeId >= (depth == 0 ? MostOuterNodeId : MostNodeId) || !IsShownInPart(node))
+            if (node == null || node->NodeId >= (depth == 0 && !(manyGroups && (ushort)node->Type >= 1000) ? MostOuterNodeId : MostNodeId) || !IsShownInPart(node))
                 continue;
             if (node->Type == NodeType.Text)
             {
@@ -646,7 +654,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         if ((next != null && next->Type != NodeType.Collision) || NodeLab.FindNode(&part->UldManager, 4) != null)
             return null;
         var picture = ImageIn(part, 2, 28);
-        if (picture != null && (PartOf(picture).Count >= 20 || PartOf(picture) is (28 or 56, 0, 28, 3) || PartOf(picture) is { Count: 1, U: > 0 })) // one alone: the quest details' button
+        if (picture != null && (PartOf(picture).Count >= 20 || PartOf(picture) is (28 or 56 or 84, 0, 28, 3 or 4) || PartOf(picture) is { Count: 1, U: > 0 })) // one alone: the quest details' button
             return picture;
         picture = ImageIn(part, 2, 24);
         if (picture != null && IsSmallSign(PartOf(picture)))
@@ -712,7 +720,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         var group = NodeLab.FindNode(&part->UldManager, 3);
         var inside = NodeLab.ComponentOf(group);
         var picture = ImageIn(inside, 4, 36);
-        if (picture != null && PartOf(picture) is { Width: 36, Count: 13 } journal)
+        if (picture != null && PartOf(picture) is { Width: 36, Count: 13 or 15 } journal) // 15: the Currency window
         {
             var number = NodeLab.FindNode(&inside->UldManager, 2);
             var small = number != null && number->Type == NodeType.Image && number->IsVisible() ? PartOf(number) : default;
@@ -724,12 +732,30 @@ public sealed unsafe class ButtonSkin : IDisposable
         // The Duty Finder: each picture is an icon of its own. Its "1" or "2" (#3) stays in front of ours.
         group = NodeLab.FindNode(&part->UldManager, 5);
         picture = ImageIn(NodeLab.ComponentOf(group), 3, 32);
-        if (picture != null && PartOf(picture).Count == DutyIcons.Length)
+        if (picture != null && PartOf(picture).Count is var many && (many == DutyIcons.Length || many == RaidIcons.Length))
         {
-            var icon = DutyIcons[((AtkImageNode*)picture)->PartId];
+            var icon = (many == DutyIcons.Length ? DutyIcons : RaidIcons)[((AtkImageNode*)picture)->PartId];
             found.Add(new Found(Kind.Picture, (nint)group, (nint)part, false, (nint)picture, (nint)ImageIn(part, 6, 36), (nint)ImageIn(part, 4, 36), 0,
                 new TabPicture($"ui/icon/{icon / 1000 * 1000:D6}/{icon:D6}_hr1.tex", 0, 0, 64, 6)));
             return;
+        }
+
+        // Teleport and Emotes: the picture #6 in a group #5, behind the frame #4 of the selected one.
+        group = NodeLab.FindNode(&part->UldManager, 5);
+        if (group != null && group->Type == NodeType.Res && ImageIn(part, 4, 36) is var golden && golden != null && PartOf(golden).Count == 11)
+        {
+            picture = ImageIn(part, 6, 32);
+            TabPicture? shownHere = picture != null && PartOf(picture) is { Width: 32, Count: 23 } town ? new TabPicture("ui/uld/Teleport_hr1.tex", town.U * 2, town.V * 2, 64, 6) : null;
+            if (shownHere == null)
+            {
+                picture = ImageIn(part, 6, 36);
+                shownHere = picture != null && PartOf(picture) is { Width: 36, Count: 5 } emote ? new TabPicture("ui/uld/EmoteCategory_hr1.tex", emote.U * 2, emote.V * 2, 72, 10) : null;
+            }
+            if (shownHere is { } known)
+            {
+                found.Add(new Found(Kind.Picture, (nint)group, (nint)part, false, (nint)picture, (nint)golden, 0, 0, known));
+                return;
+            }
         }
 
         // The rights of a Free Company's rank.

@@ -62,6 +62,7 @@ public sealed unsafe class JobIconWindows : IDisposable
                 rows[^1] = rows[^1] with { Square = (nint)NodeLab.FindNode(&addon->UldManager, 68), Look = plugin.Configuration.ReskinIcons.Character, Job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0 };
             }),
             new WindowJobIcons(plugin, "ContentsFinder", (addon, rows) => FindOwn(addon, rows, 34, 14)),
+            new WindowJobIcons(plugin, "RaidFinder", (addon, rows) => FindOwn(addon, rows, 34, 6)), // recorded 2026-12-18
             new WindowJobIcons(plugin, "ActionDetail", (addon, rows) => FindTooltipJobs(addon, rows, plugin.Configuration.ReskinIcons.Tooltip)),
             // The action tooltip, only for our own hotbar button (PitAction). Not part of the Reskin tab.
             new WindowJobIcons(plugin, "ActionDetail", FindOurTooltip, always: true),
