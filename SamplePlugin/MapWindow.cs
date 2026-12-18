@@ -42,12 +42,17 @@ public sealed unsafe class MapWindow : IDisposable
 
     private readonly record struct Spot(float X, float Y, float Scale);
 
+    private delegate int IconAtDelegate(AddonAreaMap* addon, short x, short y, uint kinds, byte first);
+
     private readonly Plugin plugin;
     private readonly WindowPlacer placer = new();
     private readonly MapZoomBar zoomBar = new();
     private readonly MapAetherytes aetherytes = new();
     private readonly Hook<Atk2DAreaMap.Delegates.ClampPosition>? limit;
-    private nint limited; // the window the hook is for
+    private nint limited; // the window the hooks are for
+    private readonly Hook<IconAtDelegate>? iconAt;
+    private readonly delegate* unmanaged<AddonAreaMap*, uint, short, short, uint, byte> isIconAt;
+    private readonly List<uint> inFrontIcons = []; // places of the aetherytes in the window's list
     private readonly Dictionary<uint, (Spot Game, Spot Ours)> moved = [];
     private readonly Dictionary<uint, nint> switchedOff = [];
     private readonly HashSet<nint> fadedIcons = [];
@@ -77,8 +82,24 @@ public sealed unsafe class MapWindow : IDisposable
         {
             Plugin.Log.Error(ex, "MapWindow: no hook, the map can show empty space around it.");
         }
+        try
+        {
+            // Not in ClientStructs: read from the game's own code (2026-12-18). Which icon is at this place, and: is this icon there.
+            isIconAt = (delegate* unmanaged<AddonAreaMap*, uint, short, short, uint, byte>)Plugin.SigScanner.ScanText(
+                "40 53 4C 8B 91 38 04 00 00 45 0F B7 D9 41 0F B7 D8 4D 85 D2");
+            iconAt = Plugin.GameInterop.HookFromSignature<IconAtDelegate>(
+                "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 56 41 57 48 83 EC 30 8B B9 64 07 00 00", OnIconAt);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "MapWindow: no hook, icons over an aetheryte get its clicks.");
+        }
         Plugin.Framework.Update += OnFrame;
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreUpdate, MapSkin.Name, OnBeforeUpdate);
+        // The game puts its icons in place in its requested update, and works out where they are drawn in the update after it:
+        // a scale that comes later is never seen, the next requested update already has the game's again.
+        Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, MapSkin.Name, OnIcons);
+        Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreUpdate, MapSkin.Name, OnIcons);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, MapSkin.Name, OnIcons);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, MapSkin.Name, OnIcons);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, MapSkin.Name, OnClosing);
@@ -88,6 +109,7 @@ public sealed unsafe class MapWindow : IDisposable
     public void Dispose()
     {
         limit?.Dispose();
+        iconAt?.Dispose();
         limited = 0;
         Plugin.Framework.Update -= OnFrame;
         Plugin.AddonLifecycle.UnregisterListener(OnBeforeUpdate);
@@ -112,7 +134,8 @@ public sealed unsafe class MapWindow : IDisposable
     private void OnFrame(IFramework framework)
     {
         var look = Look();
-        Try("the hook", () => SwitchLimit(look is { NoEmptySpace: true }));
+        Try("the hook", () => Switch(limit, look is { NoEmptySpace: true }));
+        Try("the hook for clicks", () => Switch(iconAt, look is { AetherytesInFront: true }));
         if (!Plugin.KamiReady)
             return;
         if (look is not { TopBar: true })
@@ -130,14 +153,14 @@ public sealed unsafe class MapWindow : IDisposable
 
     // ---------- No empty space around the map ----------
 
-    private void SwitchLimit(bool on)
+    private static void Switch<T>(Hook<T>? hook, bool on) where T : Delegate
     {
-        if (limit == null || limit.IsEnabled == on)
+        if (hook == null || hook.IsEnabled == on)
             return;
         if (on)
-            limit.Enable();
+            hook.Enable();
         else
-            limit.Disable();
+            hook.Disable();
     }
 
     // The game uses the same for other maps: only the big one is ours.
@@ -416,11 +439,39 @@ public sealed unsafe class MapWindow : IDisposable
     private void OnIcons(AddonEvent type, AddonArgs args)
     {
         var addon = (AddonAreaMap*)args.Addon.Address;
-        if (addon == null || Look() is not { } look)
+        inFrontIcons.Clear();
+        if (addon == null || !addon->AtkUnitBase.IsReady || Look() is not { } look)
             return; // OnBeforeUpdate puts them back
         aetherytes.Begin();
         Try("the icons", () => DoIcons(addon, look.HiddenIcons, look));
         Try("our aetherytes", aetherytes.Place);
+    }
+
+    // Which icon the mouse is on: for its tooltip and for clicks. The game takes the last one in its list, so an icon lying over
+    // an aetheryte would get the click, while ours is drawn in front. Changes nothing in the game, only the answer.
+    private int OnIconAt(AddonAreaMap* addon, short x, short y, uint kinds, byte first)
+    {
+        var found = iconAt!.Original(addon, x, y, kinds, first);
+        try
+        {
+            // first: the game itself looks for one kind of icon first (a key is held). Mode 1 is the map of a region, with areas.
+            if (first != 0 || found < 0 || addon == null || (nint)addon != limited || *(ushort*)((byte*)addon + 0x768) == 1 || inFrontIcons.Contains((uint)found))
+                return found;
+            var markers = addon->AreaMap.MarkerMemory;
+            for (var i = inFrontIcons.Count - 1; markers != null && i >= 0; i--)
+            {
+                var index = inFrontIcons[i];
+                // +0x32: what a click does, 0 = nothing.
+                if (index < addon->AreaMap.MarkerMemorySize && *((byte*)&markers[index] + 0x32) != 0 && isIconAt(addon, index, x, y, kinds) != 0)
+                    return (int)index;
+            }
+        }
+        catch (Exception ex)
+        {
+            if (loggedErrors.Add("icon at" + ex.Message))
+                Plugin.Log.Error(ex, "MapWindow: finding the icon under the mouse failed.");
+        }
+        return found;
     }
 
     // look: null when everything is put back.
@@ -453,7 +504,10 @@ public sealed unsafe class MapWindow : IDisposable
                     RepairIcon(node);
                 ScaleIcon(node, (byte*)&markers[i], look == null || icon == 0 ? 100 : isAetheryte && look.AetheryteOwnScale ? look.AetheryteScale : look.IconScale);
                 if (isAetheryte && !hide)
+                {
                     aetherytes.Add((AtkUnitBase*)addon, node, icon);
+                    inFrontIcons.Add((uint)i);
+                }
                 if (hide)
                 {
                     fadedIcons.Add((nint)node);
@@ -525,6 +579,7 @@ public sealed unsafe class MapWindow : IDisposable
     private void OnClosing(AddonEvent type, AddonArgs args)
     {
         limited = 0;
+        inFrontIcons.Clear();
         Try("removing our zoom bar", zoomBar.Remove);
         Try("removing our aetherytes", aetherytes.Remove);
         placer.Forget();
