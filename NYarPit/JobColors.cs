@@ -34,6 +34,8 @@ public static class JobColors
     public static Vector4 Tank => RoleColors[Role.Tank];
     public static Vector4 Healer => RoleColors[Role.Healer];
     public static Vector4 Damage => RoleColors[Role.Melee];
+    public static Vector4 Ranged => RoleColors[Role.Ranged];
+    public static Vector4 Caster => RoleColors[Role.Caster];
 
     // FF Logs' own style sheet (global-ff.css, archived 2026-06-29). Classes share the color of their job;
     // Arcanist = Summoner. Jobs not listed (Beastmaster, crafters, gatherers: FF Logs has none) use their role color.

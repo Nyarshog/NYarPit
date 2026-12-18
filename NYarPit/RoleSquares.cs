@@ -15,7 +15,8 @@ using Lumina.Data.Files;
 
 namespace NYarPit;
 
-// Reskin > Icons > Roles: the places of a group in the Party Finder, in its list and in the window of one group. Flat squares
+// Reskin > Icons > Roles: the places of a group in the Party Finder, in its list and in the window of one group. Also the
+// roles of the party bonus, in the social window. Flat squares
 // in our role colors; a taken place shows its job as a light sign on the color of its role, an open one the sign of the role.
 // The check marks of taken places stay the game's, in front of ours.
 //
@@ -24,8 +25,8 @@ namespace NYarPit;
 // What it writes to game pieces: ONLY Alpha_2 (what is really drawn) of those ours replace, like BagSkin.
 public sealed unsafe class RoleSquares : IDisposable
 {
-    private const string List = "LookingForGroup", Detail = "LookingForGroupDetail";
-    private const string Signs = "ui/uld/LFG_hr1.tex";
+    private const string List = "LookingForGroup", Detail = "LookingForGroupDetail", Party = "PartyMemberList";
+    private const string Signs = "ui/uld/LFG_hr1.tex", SquareSigns = "ui/uld/LFGSelectRole_hr1.tex";
     private const int SignSide = 28;
     private const int NewPiecesPerFrame = 40; // the list has eight per line
     private const int MostPictures = 200;
@@ -34,9 +35,11 @@ public sealed unsafe class RoleSquares : IDisposable
 
     // The colors of a square, from top to bottom.
     private readonly record struct Bands(Vector4 One, Vector4? Two = null, Vector4? Three = null);
+    // Where a role's sign is in its file. OnSquare: in SquareSigns, where each is on a colored square.
+    private readonly record struct SignAt(int U, int V, bool OnSquare = false);
     // Job and role sign: one of them, or none (0 and null).
-    private readonly record struct Look(Bands Bands, uint Job, (int U, int V)? Sign, int W, int H);
-    private readonly record struct Found(nint Square, Vector2 Corner, Vector2 Size, Bands Bands, uint Job, (int U, int V)? Sign, nint Other, nint Other2);
+    private readonly record struct Look(Bands Bands, uint Job, SignAt? Sign, int W, int H);
+    private readonly record struct Found(nint Square, Vector2 Corner, Vector2 Size, Bands Bands, uint Job, SignAt? Sign, nint Other, nint Other2);
 
     private sealed class Entry
     {
@@ -51,9 +54,9 @@ public sealed unsafe class RoleSquares : IDisposable
     }
 
     private readonly Plugin plugin;
-    private readonly Dictionary<string, State> windows = new() { [List] = new(), [Detail] = new() };
+    private readonly Dictionary<string, State> windows = new() { [List] = new(), [Detail] = new(), [Party] = new() };
     private readonly List<Found> found = []; // filled anew at every use
-    private readonly Dictionary<(int U, int V), Task<JobSigns>> signs = [];
+    private readonly Dictionary<SignAt, Task<JobSigns>> signs = [];
     private readonly Dictionary<Look, Task<byte[]>> drawing = [];
     private readonly Dictionary<Look, IDalamudTextureWrap> pictures = [];
     private readonly HashSet<string> loggedErrors = [];
@@ -122,6 +125,8 @@ public sealed unsafe class RoleSquares : IDisposable
         found.Clear();
         if (name == Detail)
             FindGroup(addon);
+        else if (name == Party)
+            FindBonus(addon);
         else
             FindLines(addon);
         state.Replaced.Clear();
@@ -192,7 +197,7 @@ public sealed unsafe class RoleSquares : IDisposable
             var icon = ImageIn(part, 6, 28);
             var frame = ImageIn(part, 4, 36);
             uint job = 0;
-            (int U, int V)? role = null;
+            SignAt? role = null;
             nint other = 0, other2 = 0;
             if (icon != null && icon->IsVisible())
             {
@@ -215,7 +220,7 @@ public sealed unsafe class RoleSquares : IDisposable
             }
             else if (sign != null && sign->IsVisible() && bands.Two == null && PlaceIn(sign) is { V: 108 or 136 } shown)
             {
-                role = shown;
+                role = new SignAt(shown.U, shown.V);
                 other = (nint)sign;
             }
             if (frame != null && frame->IsVisible())
@@ -262,6 +267,31 @@ public sealed unsafe class RoleSquares : IDisposable
     {
         var wanted = role == JobColors.Tank || role == JobColors.Healer ? role : JobColors.Damage;
         return bands.One == Any || bands.One == wanted || bands.Two == wanted || bands.Three == wanted;
+    }
+
+    // The party page of the social window: the five roles that give a bonus (#18 to #22, in each the picture #3 in a group #2). The
+    // game dims that group while the role is missing (seen 2026-12-18), and ours is in it.
+    private void FindBonus(AtkUnitBase* addon)
+    {
+        for (var id = 18u; id <= 22; id++)
+        {
+            var node = NodeLab.FindNode(&addon->UldManager, id);
+            var part = NodeLab.ComponentOf(node);
+            var square = part == null || !SkinBoxes.IsShown(node) ? null : ImageIn(part, 3, 28);
+            if (square == null || !square->IsVisible())
+                continue;
+            (Vector4 Color, SignAt Sign)? role = PlaceIn(square) switch
+            {
+                (0, 28) => (JobColors.Tank, new SignAt(0, 108)),
+                (28, 28) => (JobColors.Healer, new SignAt(28, 108)),
+                (0, 0) => (JobColors.Damage, new SignAt(0, 0, true)),
+                (28, 0) => (JobColors.Ranged, new SignAt(28, 0, true)),
+                (56, 0) => (JobColors.Caster, new SignAt(56, 0, true)),
+                _ => null,
+            };
+            if (role is { } known)
+                found.Add(new Found((nint)square, new Vector2(4f), new Vector2(20f), new Bands(known.Color), 0, known.Sign, 0, 0));
+        }
     }
 
     // The list: eight small squares per line (#8 to #15, in each the square #5 and the check mark #3).
@@ -369,13 +399,21 @@ public sealed unsafe class RoleSquares : IDisposable
         return pictures[look] = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(look.W, look.H), task.Result, "N'yar'pit role square");
     }
 
-    private static JobSigns ReadSign((int U, int V) place)
+    private static JobSigns ReadSign(SignAt place)
     {
-        const int side = SignSide * 2;
-        var file = Plugin.DataManager.GetFile<TexFile>(Signs) ?? throw new InvalidOperationException($"{Signs} not found");
+        const int side = SignSide * 2, around = 10;
+        var name = place.OnSquare ? SquareSigns : Signs;
+        var file = Plugin.DataManager.GetFile<TexFile>(name) ?? throw new InvalidOperationException($"{name} not found");
         var one = new byte[side * side * 4];
         for (var y = 0; y < side; y++)
             Array.Copy(file.ImageData, ((place.V * 2 + y) * file.Header.Width + place.U * 2) * 4, one, y * side * 4, side * 4);
+        // The squares are red: how green a pixel is tells the sign from them. Tried outside the game (2026-12-18).
+        for (var i = 0; place.OnSquare && i < side * side; i++)
+        {
+            var inside = i % side is >= around and < side - around && i / side is >= around and < side - around;
+            one[i * 4] = one[i * 4 + 1] = one[i * 4 + 2] = inside ? (byte)(one[i * 4 + 1] * 0.72f) : (byte)0;
+            one[i * 4 + 3] = 255;
+        }
         return JobSigns.FromLight(one, side, side);
     }
 

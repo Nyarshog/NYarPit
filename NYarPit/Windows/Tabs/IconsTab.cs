@@ -41,8 +41,8 @@ public partial class MainWindow
         ImGui.Spacing();
         changed |= DrawJobIcon("Tooltips", "The job at the bottom of action tooltips", icons.Tooltip, job, JobIcons.Framed);
         changed |= DrawJobIcon("Text", "The job menu of shops", icons.Text, job, 0);
-        changed |= Checkbox("Party Finder roles", () => icons.Roles, v => icons.Roles = v);
-        ImGui.TextDisabled("Flat squares in our role colors, with the job of those who joined.");
+        changed |= Checkbox("Roles", () => icons.Roles, v => icons.Roles = v);
+        ImGui.TextDisabled("Party Finder: flat squares in our role colors, with the job of those who joined. Also the party bonus.");
         ImGui.Spacing();
         if (character == 0)
             ImGui.TextDisabled("Open Classes/Jobs in the Character window once to see here which set it uses.");

@@ -103,10 +103,11 @@ public sealed unsafe class ButtonSkin : IDisposable
 
     // Middle: the height a text is centered on, in the units of the group it is in.
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
+    // ToRight: the same to the right, where it begins stays the same.
     // Slot: a text on an item, with the font of the bags.
     // Node: the piece ours goes in front of. Part: the component it is in. Others: pieces that go with it, like the
     // check box's check.
-    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null, MapSign Map = MapSign.None, AlignmentType? Align = null, float? Middle = null, bool Slot = false);
+    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null, MapSign Map = MapSign.None, AlignmentType? Align = null, float? Middle = null, bool Slot = false, uint Glow = 0, int ToRight = 0);
 
     // The buttons of the map: dark signs on gold, in a sheet of their own; + and - are drawn.
     private enum MapSign { None, Sheet, ZoomIn, ZoomOut }
@@ -225,6 +226,21 @@ public sealed unsafe class ButtonSkin : IDisposable
             AddLevelSign(71, ImageIn(&addon->UldManager, 70, 24), new LevelSign("ui/uld/Character.tex", 176, 136, 24), addon);
             ColorJobName(addon);
         }
+        else if (addon->NameString == "PartyMemberList")
+        {
+            SetGlow(addon, 14, 36); // "Party Bonus"
+            SetGlow(addon, 16, 65); // the stats that get it
+            SetGlow(addon, 17, 65); // how much
+            // The role names: the next one is only 122 further, the game uses 64 of that.
+            for (var id = 18u; id <= 22; id++)
+            {
+                var role = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, id));
+                var words = role == null ? 0 : (nint)NodeLab.FindNode(&role->UldManager, 4);
+                for (var i = 0; i < found.Count; i++)
+                    if (words != 0 && found[i].Node == words)
+                        found[i] = found[i] with { ToRight = 36 };
+            }
+        }
         else if (addon->NameString == "FreeCompanyChest")
         {
             AddMoneyButton(addon, look);
@@ -273,6 +289,32 @@ public sealed unsafe class ButtonSkin : IDisposable
         foreach (var entry in state.Entries.Values)
             if (!entry.Used)
                 Hide(entry);
+    }
+
+    // A text whose glow we draw black. usual: the color of the glow in the window's layout file (row of the game's UIColor).
+    private void SetGlow(AtkUnitBase* addon, uint id, uint usual)
+    {
+        var node = (nint)NodeLab.FindNode(&addon->UldManager, id);
+        for (var i = 0; i < found.Count; i++)
+            if (node != 0 && found[i].Node == node)
+                found[i] = found[i] with { Glow = usual };
+    }
+
+    private readonly Dictionary<uint, bool> usualGlows = []; // per color on screen and row: is it that one
+
+    // The game may color the glow of the party bonus when there is one (the owner remembers changing colors, not seen yet).
+    private bool IsUsualGlow(AtkTextNode* text, uint row)
+    {
+        var edge = (uint)(text->EdgeColor.R << 24 | text->EdgeColor.G << 16 | text->EdgeColor.B << 8);
+        var key = edge | row;
+        if (usualGlows.TryGetValue(key, out var usual))
+            return usual;
+        // One color per theme of the game, as RRGGBBAA.
+        usual = !Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.UIColor>().TryGetRow(row, out var colors)
+            || Array.Exists([colors.Dark, colors.Light, colors.ClassicFF, colors.ClearBlue], c => (c & 0xFFFFFF00) == edge);
+        if (!usual)
+            Plugin.Log.Information($"ButtonSkin: party bonus text {text->AtkResNode.NodeId} has another glow now: {edge >> 8:X6}");
+        return usualGlows[key] = usual;
     }
 
     // The gil of the company chest (#18): a button with a lower background than all others.
@@ -1018,6 +1060,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         alignment = item.Align ?? alignment;
         position.X += entry.IconRoom;
         box.X -= entry.IconRoom;
+        box.X += item.ToRight;
         if (item.ToLeft > 0)
         {
             position.X -= item.ToLeft;
@@ -1030,6 +1073,13 @@ public sealed unsafe class ButtonSkin : IDisposable
         // Glare: the orange glow of amounts like "10/50". Black, like in the bags (the owner's choice).
         var outline = (text->TextFlags & TextFlags.Glare) != 0 ? new Vector4(0f, 0f, 0f, 1f) : outlined ? new Vector4(text->EdgeColor.R, text->EdgeColor.G, text->EdgeColor.B, text->EdgeColor.A) / 255f : Vector4.Zero;
         var color = item.Color ?? entry.WordColor ?? SkinBoxes.ColorOf(text);
+        if (item.Glow != 0 && outlined)
+        {
+            // Another glow than usual means something: then the letters get that color.
+            if (!IsUsualGlow(text, item.Glow))
+                color = outline with { W = 1f };
+            outline = new Vector4(0f, 0f, 0f, 1f);
+        }
         var shown = entry.Cut is { } cut && cut.Words == entry.Words && cut.Most == box.X ? cut.Shown : entry.Words;
         if (item.Sign.Side > 0 && shown.TrimStart('0') is { Length: > 0 } level)
             shown = level;
