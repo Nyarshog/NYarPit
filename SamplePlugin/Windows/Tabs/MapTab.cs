@@ -138,6 +138,28 @@ public partial class MainWindow
                 using var indent = ImRaii.PushIndent();
                 c |= DrawCoordinates(town.Coordinates, "From that corner or side. Under the map, where the game has them: anchor Bottom, X 0, Y 32.", ImGuiHelpers.GlobalScale);
             }
+            c |= Checkbox("Crosshair where you are", () => town.RingOnPlayer, v => town.RingOnPlayer = v);
+            Tip("Off: the game's, always in the middle of the map. It is what a controller aims with, so it also stays there while you use one.");
+            c |= Checkbox("Aetherytes and aethernet shards in front of other icons", () => town.ShardsInFront, v => town.ShardsInFront = v);
+            if (town.ShardsInFront)
+            {
+                using var indent = ImRaii.PushIndent();
+                c |= Checkbox("Separate scale for them", () => town.ShardOwnScale, v => town.ShardOwnScale = v);
+                if (town.ShardOwnScale)
+                    c |= SliderInt("Aetheryte and shard scale (%)", () => town.ShardScale, v => town.ShardScale = Math.Clamp(v, 20, 400), 50, 200, ImGuiHelpers.GlobalScale);
+            }
+            c |= SliderInt("Icon scale (%)", () => town.IconScale, v => town.IconScale = Math.Clamp(v, 20, 400), 50, 200, ImGuiHelpers.GlobalScale);
+            Tip("All icons on its map. Areas and circles keep their size, so they still show the right place.");
+            using (var icons = ImRaii.TreeNode("Icons on its map"))
+            {
+                if (icons.Success)
+                {
+                    ImGui.TextDisabled("Untick an icon to hide it in this window. The big map and the minimap have their own lists.");
+                    var hidden = DrawIconFilter(town.HiddenIcons, plugin.TownSkin.SeenIcons, "Others this map showed so far (quests, FATEs, ...). These have no name in the game:");
+                    c |= hidden != town.HiddenIcons;
+                    town.HiddenIcons = hidden;
+                }
+            }
             return c;
         });
     }

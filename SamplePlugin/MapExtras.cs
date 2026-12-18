@@ -98,13 +98,12 @@ public sealed unsafe class MapZoomBar : IDisposable
     }
 }
 
-// Our own icons on the big map, right above it: aether currents you do not have yet, and the aetherytes in front of all others.
+// Our own icons on a map (the big one, and that of the Aethernet window), right above it: aether currents you do not have yet, and the aetherytes in front of all others.
 // Aetherytes are our own copy of the game's icons.
 // Not by changing the order of the game's icons: those are copies of a template, and the game crashes when their order is
 // not its own (CopiedLines). Writes nothing to the game's pieces.
 public sealed unsafe class MapAetherytes
 {
-    private const uint Map = 53;
     private const int CurrentIcon = 60653; // the green sign of aether currents, seen in the game's files
     private const float CurrentPicture = 48f, CurrentSide = 32f; // in its file, on the map
 
@@ -119,11 +118,14 @@ public sealed unsafe class MapAetherytes
     private readonly List<OwnIcon> pieces = [];
     private OwnHolder? holder;
     private nint anchor;
-    private readonly Task<Dictionary<uint, List<Current>>> currents = Task.Run(FindCurrents); // per map. The sheets are large
+    private readonly uint mapId; // the piece that cuts the map off
+    private readonly Task<Dictionary<uint, List<Current>>> currents; // per map. The sheets are large
     private bool logged;
 
-    public MapAetherytes()
+    public MapAetherytes(uint map, bool withCurrents)
     {
+        mapId = map;
+        currents = withCurrents ? Task.Run(FindCurrents) : Task.FromResult(new Dictionary<uint, List<Current>>());
         // 3 = aetheryte, 4 = aethernet
         foreach (var rows in Plugin.DataManager.GetSubrowExcelSheet<MapMarker>())
             foreach (var row in rows)
@@ -164,7 +166,7 @@ public sealed unsafe class MapAetherytes
             logged = true;
             Plugin.Log.Error(currents.Exception, "MapWindow: no aether currents.");
         }
-        var map = NodeLab.FindNode(&addon->AtkUnitBase.UldManager, Map);
+        var map = NodeLab.FindNode(&addon->AtkUnitBase.UldManager, mapId);
         var agent = AgentMap.Instance();
         var player = PlayerState.Instance();
         if (map == null || marker == null || agent == null || player == null || !currents.IsCompletedSuccessfully
@@ -185,7 +187,7 @@ public sealed unsafe class MapAetherytes
     // marker: the game's piece for this icon, after it was put in its place.
     public void Add(AtkUnitBase* addon, AtkResNode* marker, uint icon)
     {
-        var map = NodeLab.FindNode(&addon->UldManager, Map);
+        var map = NodeLab.FindNode(&addon->UldManager, mapId);
         var image = PictureOf(marker);
         if (map == null || image == null || !SkinBoxes.IsShown(image))
             return;
@@ -244,7 +246,7 @@ public sealed unsafe class MapAetherytes
     // Not while the game is busy with the window: adding pieces makes its list again.
     public void MakePieces(AtkUnitBase* addon)
     {
-        var map = NodeLab.FindNode(&addon->UldManager, Map);
+        var map = NodeLab.FindNode(&addon->UldManager, mapId);
         if (map == null || CopiedLines.Unsafe(addon))
             return;
         if (anchor != 0 && (anchor != (nint)map || holder is null or { Gone: true } || pieces.Any(p => p.Gone)))

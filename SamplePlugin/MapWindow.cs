@@ -22,8 +22,7 @@ namespace SamplePlugin;
 // - X, Y and scale of the buttons and the place menus (as in CharacterSkin)
 // - visible or not: the zoom slider and the corner for resizing
 // - the hook of MapLimits: the map stops at its edge instead of its middle
-// - Alpha_2 (what is really drawn) of the icons that are filtered out, never their own alpha: see ShowIcon
-// - scale of the icons
+// - filter and scale of the icons (MapIcons)
 public sealed unsafe class MapWindow : IDisposable
 {
     // Node numbers and places from AreaMap.uld.
@@ -47,20 +46,16 @@ public sealed unsafe class MapWindow : IDisposable
     private readonly Plugin plugin;
     private readonly WindowPlacer placer = new();
     private readonly MapZoomBar zoomBar = new();
-    private readonly MapAetherytes aetherytes = new();
+    private readonly MapAetherytes aetherytes = new(53, true);
     private nint limited; // the window the hook is for
     private readonly Hook<IconAtDelegate>? iconAt;
     private readonly delegate* unmanaged<AddonAreaMap*, uint, short, short, uint, byte> isIconAt;
     private readonly List<uint> inFrontIcons = []; // places of the aetherytes in the window's list
     private readonly Dictionary<uint, (Spot Game, Spot Ours)> moved = [];
     private readonly Dictionary<uint, nint> switchedOff = [];
-    private readonly HashSet<nint> fadedIcons = [];
+    private readonly MapIcons icons = new();
     private bool repaired;
-    private readonly Dictionary<nint, (float Game, float Ours)> scaledIcons = [];
-    private readonly SortedSet<uint> seenIcons = [];
     private readonly HashSet<string> loggedErrors = [];
-    private HashSet<uint> hiddenIcons = [];
-    private uint[]? hiddenIconsFrom;
 
     private (int W, int H)? gameSize; // before ours. In the window's own units, like the next two
     private (int W, int H) asked, last;
@@ -68,7 +63,7 @@ public sealed unsafe class MapWindow : IDisposable
     private bool dragging;
     private long nextResize, saveAt, waitUntil;
 
-    public IReadOnlyCollection<uint> SeenIcons => seenIcons;
+    public IReadOnlyCollection<uint> SeenIcons => icons.SeenIcons;
 
     public MapWindow(Plugin plugin)
     {
@@ -119,7 +114,7 @@ public sealed unsafe class MapWindow : IDisposable
         return config.ReskinEnabled && windows.Map.Enabled && !windows.Skip.Contains(MapSkin.Name) ? windows.Map : null;
     }
 
-    private bool Touched => placer.Moved || gameSize != null || moved.Count > 0 || switchedOff.Count > 0 || fadedIcons.Count > 0 || scaledIcons.Count > 0;
+    private bool Touched => placer.Moved || gameSize != null || moved.Count > 0 || switchedOff.Count > 0 || icons.Touched;
 
     // Our own pieces, outside the game's own work on the window.
     private void OnFrame(IFramework framework)
@@ -419,7 +414,7 @@ public sealed unsafe class MapWindow : IDisposable
             return;
         AtkResNode* any = null; // only to know what the icons are in
         for (var i = 0; any == null && i < addon->AreaMap.MarkerMemorySize; i++)
-            any = NodeOf(markers[i].NodeContainer);
+            any = MapIcons.NodeOf(markers[i].NodeContainer);
         aetherytes.AddCurrents(addon, any, percent);
     }
 
@@ -454,99 +449,21 @@ public sealed unsafe class MapWindow : IDisposable
     private void DoIcons(AddonAreaMap* addon, uint[] wanted, MapLook? look)
     {
         var inFront = look is { AetherytesInFront: true };
-        if (wanted != hiddenIconsFrom)
-            (hiddenIcons, hiddenIconsFrom) = ([.. wanted], wanted);
         var stage = AtkStage.Instance();
         var list = stage == null ? null : stage->GetExtendArrayData(ExtendArrayType.AreaMapSubZones);
-        var markers = addon->AreaMap.MarkerMemory;
-        var seen = new HashSet<nint>();
-        if (list != null && list->DataArray != null && markers != null)
-        {
-            var count = Math.Min(list->AtkArrayData.Size, addon->AreaMap.MarkerMemorySize);
-            for (var i = 0; i < count; i++)
+        if (list == null || list->DataArray == null)
+            return;
+        // What the game gives the window to show.
+        uint IconOf(int i) => list->DataArray[i] == null ? 0 : ((MapMarkerBase*)list->DataArray[i])->IconId;
+        repaired |= icons.Run(&addon->AreaMap, list->AtkArrayData.Size, IconOf, wanted,
+            look == null ? null : icon => inFront && look.AetheryteOwnScale && aetherytes.Is(icon) ? look.AetheryteScale : look.IconScale,
+            (i, icon, node, hide) =>
             {
-                // What the game gives the window to show, and the piece it shows it with.
-                var marker = (MapMarkerBase*)list->DataArray[i];
-                var node = NodeOf(markers[i].NodeContainer);
-                if (node == null)
-                    continue;
-                var icon = marker == null ? 0 : marker->IconId;
-                if (icon != 0 && node->IsVisible())
-                    seenIcons.Add(icon);
-                var hide = icon != 0 && hiddenIcons.Contains(icon);
-                var isAetheryte = inFront && aetherytes.Is(icon);
-                seen.Add((nint)node);
-                if (!repaired)
-                    RepairIcon(node);
-                ScaleIcon(node, (byte*)&markers[i], look == null || icon == 0 ? 100 : isAetheryte && look.AetheryteOwnScale ? look.AetheryteScale : look.IconScale);
-                if (isAetheryte && !hide)
-                {
-                    aetherytes.Add((AtkUnitBase*)addon, node, icon);
-                    inFrontIcons.Add((uint)i);
-                }
-                if (hide)
-                {
-                    fadedIcons.Add((nint)node);
-                    ShowIcon(node, false);
-                }
-                else if (fadedIcons.Remove((nint)node))
-                    ShowIcon(node, true);
-            }
-            repaired |= seen.Count > 0;
-        }
-        // No longer there: forget them, never write to an old address.
-        fadedIcons.IntersectWith(seen);
-        foreach (var address in scaledIcons.Keys.Where(a => !seen.Contains(a)).ToList())
-            scaledIcons.Remove(address);
-    }
-
-    // The game makes the map's icons again for every map, as copies of one of them. An icon that is made invisible by its own
-    // alpha can be that one: then all copies are invisible too, until the game is restarted (2026-12-18). Alpha_2 is worked out
-    // again by the game from that alpha, so it is safe, but must be written every frame.
-    private static void ShowIcon(AtkResNode* node, bool show)
-    {
-        node->Alpha_2 = show ? node->Color.A : (byte)0;
-        var part = NodeLab.ComponentOf(node);
-        for (var i = 0; part != null && part->UldManager.NodeList != null && i < part->UldManager.NodeListCount; i++)
-            if (part->UldManager.NodeList[i] is var piece && piece != null)
-                piece->Alpha_2 = show ? piece->Color.A : (byte)0;
-    }
-
-    // Once: what an earlier version left invisible. In AreaMap.uld every piece of these icons has alpha 255, and no animation goes to 0.
-    private static void RepairIcon(AtkResNode* node)
-    {
-        if (node->Color.A == 0)
-            node->Color.A = 255;
-        var part = NodeLab.ComponentOf(node);
-        for (var i = 0; part != null && part->UldManager.NodeList != null && i < part->UldManager.NodeListCount; i++)
-            if (part->UldManager.NodeList[i] is var piece && piece != null && piece->Color.A == 0)
-                piece->Color.A = 255;
-    }
-
-    // The game gives an icon its scale when it puts it in its place, and turns it around its middle: so it stays there.
-    // Only icons with one size at every zoom: areas and circles must keep the size of what they mark.
-    private void ScaleIcon(AtkResNode* node, byte* marker, int percent)
-    {
-        // Not in ClientStructs: read from the game's own code that places the icons (2026-12-18).
-        const uint circle = 1u << 21, withTheMap = 1u << 25;
-        if (*(float*)(marker + 0x8) != 0f || (*(uint*)(marker + 0xC) & (circle | withTheMap)) != 0)
-            percent = 100;
-        var now = node->ScaleX;
-        var game = scaledIcons.TryGetValue((nint)node, out var known) && Math.Abs(now - known.Ours) < 0.001f ? known.Game : now;
-        var ours = game * Math.Clamp(percent, 20, 400) / 100f;
-        if (Math.Abs(now - ours) > 0.001f)
-            node->SetScale(ours, ours);
-        if (percent == 100)
-            scaledIcons.Remove((nint)node);
-        else
-            scaledIcons[(nint)node] = (game, ours);
-    }
-
-    // Not in ClientStructs: read from the game's own code for the map (2026-12-18).
-    private static AtkResNode* NodeOf(MapMarkerNodeContainer* container)
-    {
-        var node = container == null ? null : *(AtkResNode**)((byte*)container + 0x70);
-        return node != null && (ushort)node->Type >= 1000 ? node : null;
+                if (!inFront || hide || !aetherytes.Is(icon))
+                    return;
+                aetherytes.Add((AtkUnitBase*)addon, (AtkResNode*)node, icon);
+                inFrontIcons.Add((uint)i);
+            }, !repaired);
     }
 
     // ---------- Cleaning up ----------
@@ -562,8 +479,7 @@ public sealed unsafe class MapWindow : IDisposable
         placer.Forget();
         moved.Clear();
         switchedOff.Clear();
-        fadedIcons.Clear();
-        scaledIcons.Clear();
+        icons.Forget();
         gameSize = null;
         asked = last = default;
         pressed = null;
@@ -585,8 +501,7 @@ public sealed unsafe class MapWindow : IDisposable
         placer.Forget();
         moved.Clear();
         switchedOff.Clear();
-        fadedIcons.Clear();
-        scaledIcons.Clear();
+        icons.Forget();
         gameSize = null;
     }
 

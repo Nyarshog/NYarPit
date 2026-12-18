@@ -20,6 +20,14 @@ public class TownLook
     public bool Zoom { get; set; } = true; // TownZoom
     public bool SameHeight { get; set; } = true; // the map as high as the list, only with Frame
     public MapCoordinates Coordinates { get; set; } = new() { Y = 32 }; // where the game has them
+
+    // TownIcons.
+    public bool RingOnPlayer { get; set; } = true; // the crosshair where you are, instead of in the middle
+    public uint[] HiddenIcons { get; set; } = [];
+    public int IconScale { get; set; } = 100; // percent
+    public bool ShardsInFront { get; set; } = true; // aetherytes and aethernet shards
+    public bool ShardOwnScale { get; set; } = true; // else they follow IconScale. Only with ShardsInFront
+    public int ShardScale { get; set; } = 100;
 }
 
 // The window of an aethernet shard (TelepotTown, TeleportTown.uld): a list on the left, a map on the right. The frame of the left
@@ -27,7 +35,8 @@ public class TownLook
 // Lifestream only reads the values the game gives this window and answers for it, not its pieces (read in its file, 2026-12-18).
 //
 // What it writes to game pieces: Alpha_2 of the replaced ones, like SkinBoxes everywhere, place and scale of your
-// coordinates and of the map's X, and place and height of the map. And the hook of MapLimits, and the zoom of TownZoom. All put back when off and in Dispose.
+// coordinates and of the map's X, and place and height of the map. And the hook of MapLimits, the zoom of TownZoom
+// and the icons of TownIcons. All put back when off and in Dispose.
 public sealed unsafe class TownSkin : IDisposable
 {
     public const string Name = "TelepotTown";
@@ -48,6 +57,7 @@ public sealed unsafe class TownSkin : IDisposable
     private readonly OwnTexts texts = new();
     private readonly SkinBoxes frame, cross; // around the map; the X of the list
     private readonly TownZoom zoom = new();
+    private readonly TownIcons icons = new();
     private readonly Dictionary<uint, (MapWindow.Spot Game, MapWindow.Spot Ours)> moved = [];
     private bool shorter;
     private readonly HashSet<string> loggedErrors = [];
@@ -60,6 +70,8 @@ public sealed unsafe class TownSkin : IDisposable
         // Before the game puts the map in its place: in its requested update, and while it is dragged.
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreRequestedUpdate, Name, OnBefore);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreUpdate, Name, OnBefore);
+        // The game has just placed its icons, and works out where they are drawn in the update after it.
+        Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostRequestedUpdate, Name, OnIcons);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, Name, OnWindow);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, Name, OnWindow);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, Name, OnClosing);
@@ -72,12 +84,16 @@ public sealed unsafe class TownSkin : IDisposable
         Plugin.Framework.Update -= OnUpdate;
         Plugin.AddonLifecycle.UnregisterListener(OnBefore);
         Plugin.AddonLifecycle.UnregisterListener(OnWindow);
+        Plugin.AddonLifecycle.UnregisterListener(OnIcons);
         Plugin.AddonLifecycle.UnregisterListener(OnClosing);
         RestoreMap(Addon());
+        icons.Dispose();
         zoom.Dispose();
         PutBack(Addon());
         texts.Dispose();
     }
+
+    public IReadOnlyCollection<uint> SeenIcons => icons.SeenIcons;
 
     private static AtkUnitBase* Addon() => (AtkUnitBase*)Plugin.GameGui.GetAddonByName(Name).Address;
 
@@ -117,6 +133,22 @@ public sealed unsafe class TownSkin : IDisposable
         catch (Exception ex)
         {
             LogOnce(ex, "TownSkin: placing the map failed.");
+        }
+        if (type == AddonEvent.PreUpdate)
+            OnIcons(type, args); // after the zoom, which places them again
+    }
+
+    private void OnIcons(AddonEvent type, AddonArgs args)
+    {
+        try
+        {
+            var addon = (AtkUnitBase*)args.Addon.Address;
+            if (addon != null && addon->IsReady && Look() is { } look)
+                icons.Run((AddonTeleportTown*)addon, look);
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "TownSkin: the icons failed.");
         }
     }
 
@@ -204,6 +236,14 @@ public sealed unsafe class TownSkin : IDisposable
         plugin.MapLimits.Remove(Name);
         try
         {
+            icons.PutBack((AddonTeleportTown*)addon);
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "TownSkin: putting the game's icons back failed.");
+        }
+        try
+        {
             foreach (var id in (ReadOnlySpan<uint>)[Coordinates, MapCross, Half])
                 MoveBack(addon, id);
         }
@@ -235,6 +275,7 @@ public sealed unsafe class TownSkin : IDisposable
         var addon = Addon();
         var look = plugin.Configuration.ReskinWindows;
         UpdateBar(addon, look);
+        UpdateIcons(addon);
         if (!Plugin.KamiReady || !look.Enabled || Look() is not { Frame: true } || CopiedLines.Unsafe(addon))
         {
             PutBack(addon);
@@ -251,6 +292,22 @@ public sealed unsafe class TownSkin : IDisposable
         {
             LogOnce(ex, "TownSkin: update failed.");
             PutBack(addon);
+        }
+    }
+
+    private void UpdateIcons(AtkUnitBase* addon)
+    {
+        try
+        {
+            if (!Plugin.KamiReady || Look() is not { } town || CopiedLines.Unsafe(addon))
+                icons.RemovePieces();
+            else if (addon != null && addon->IsReady && addon->IsVisible)
+                icons.MakePieces(addon, town);
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "TownSkin: our own icons failed.");
+            icons.RemovePieces();
         }
     }
 
@@ -320,12 +377,15 @@ public sealed unsafe class TownSkin : IDisposable
         {
             LogOnce(ex, "TownSkin: hiding the game's pieces failed.");
         }
+        OnIcons(type, args);
     }
 
     // The game is about to take the window apart.
     private void OnClosing(AddonEvent type, AddonArgs args)
     {
         plugin.MapLimits.Remove(Name);
+        icons.Forget();
+        icons.RemovePieces();
         zoom.Forget();
         zoom.RemoveBar();
         moved.Clear();
