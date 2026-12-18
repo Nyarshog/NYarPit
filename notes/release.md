@@ -6,11 +6,13 @@ Own repository (owner, 2026-12-18), not Dalamud's official list: that one allows
 1. `Version` and `Changelog` in `NYarPit.csproj`. The version is 0.69.x.y, the first one 0.69.0.1: the 69 stays forever (owner).
 2. `powershell -ExecutionPolicy Bypass -File release.ps1`: builds Release (the game does not load that one), checks the download and writes `repo.json`.
 3. Commit, but first upload: on GitHub a new release with the tag `v<version>` (as in `repo.json`) and `NYarPit\bin\x64\Release\NYarPit\latest.zip`. Push `repo.json` last, or the installer offers a download that is not there yet.
+   - The zip goes in the box "Attach binaries" BELOW the description, not in the text (went wrong the first time). The link can say "Not Found" for a few minutes after that.
+   - Check: the DownloadLinkInstall in `repo.json` on GitHub gives a file with the same checksum as the one built here.
 - Punchline, exactly as the owner wrote it: "This is where I keep all my stuff ! :>".
 - Inspector, Lab, and the "loaded" line in chat only show in a development copy (`IsDev`).
 - `AcceptsFeedback` is off: the feedback button would go to the Dalamud team.
 
-## Still to do for the first one
+## The first one: 0.69.0.1, released 2026-12-18. Still to do
 - Email: done 2026-12-18. All commits have GitHub's private address and `HotbarSkin.png` is out of the history (every commit number changed). Backup with the OLD address, never upload: `D:\GitHub\NYarPit-backup-2026-12-18`. GitHub still shows old commits to who knows their number; only GitHub Support can remove those.
 - Pictures for the installer: `Data\images`, at most 5 of at most 730x380 (Dalamud refuses larger ones), listed in `ImageUrls` in the csproj.
 - Test: a fresh install from the link, an update, a 1920x1080 screen, a controller, another game language. The places for a smaller screen were only calculated.
