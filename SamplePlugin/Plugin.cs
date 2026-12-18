@@ -121,6 +121,7 @@ public sealed class Plugin : IDalamudPlugin
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? Configuration.FirstStart();
         Configuration.EnsureDefaults();
         CopiedLines = new CopiedLines(); // before anything puts pieces in the game's windows
+        SlotSet.Start(); // before everything that looks at hotbars every frame
         RuleEngine = new RuleEngine(Configuration);
         HotbarGlow = new HotbarGlow(this);
         GlowPieces = new GlowPieces();
@@ -343,6 +344,7 @@ public sealed class Plugin : IDalamudPlugin
         // The one hook that goes last: removing our pieces above still needs it.
         RunOnMainThread(() => CopiedLines.Dispose(), "copied lines repair");
 
+        SlotSet.Stop();
         TooltipInspector.Dispose();
         UiSceneRecorder.Dispose();
         BagSpeedTest.Dispose();

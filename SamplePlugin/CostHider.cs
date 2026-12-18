@@ -133,12 +133,12 @@ public unsafe class CostHider : IDisposable
     private List<(uint Slot, nint Address)> CostTexts(int hotbar, AtkUnitBase* addon)
     {
         var result = new List<(uint, nint)>(16);
-        foreach (var (slot, part) in HotbarSlots.Of(hotbar, addon))
+        var set = SlotSet.Of(hotbar, addon);
+        for (var i = 0; i < set.Count; i++)
         {
-            var inside = HotbarSlots.Inside((AtkComponentBase*)part);
-            var node = inside == null ? null : NodeLab.FindNode(&inside->UldManager, CostTextId);
+            var node = set.Node(i, CostTextId);
             if (node != null && node->Type == NodeType.Text)
-                result.Add((slot, (nint)node));
+                result.Add((set.Id(i), (nint)node));
         }
 
         return result;

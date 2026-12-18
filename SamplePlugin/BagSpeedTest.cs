@@ -33,6 +33,7 @@ public sealed unsafe class BagSpeedTest : IDisposable
     private static readonly Dictionary<Step, Result> Results = [];
 
     // Asked by BagSkin and HotbarReskin.
+    public static bool Measuring => measuring;
     public static bool Paused => step == Step.Paused;
     public static bool SlotsOff => step is Step.GameLook or Step.WaitForClose;
     public static bool RestOff => step is Step.SlotsOnly or Step.GameLook or Step.WaitForClose;

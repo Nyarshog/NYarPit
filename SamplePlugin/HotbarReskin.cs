@@ -302,16 +302,35 @@ public sealed unsafe class HotbarReskin : IDisposable
                     var cut = CutOf(hotbar);
                     var pieces = toHide.TryGetValue(hotbar, out var last) ? last.Pieces : [];
                     pieces.Clear();
-                    foreach (var (id, part) in SlotsOf(hotbar, addon))
+                    if (bags)
+                    {
+                        foreach (var (id, part) in BagWindows.Slots(addon))
+                        {
+                            var outer = (AtkComponentBase*)part;
+                            var inner = HotbarSlots.Inside(outer);
+                            if (inner == null)
+                                continue;
+                            FindPieces(inner, IdsOf(hotbar, id), out var frame, out var ants, out var hover, out var icon);
+                            One(id, new Pieces(outer, inner, SlotPictureOf(outer), frame, ants, hover, icon));
+                        }
+                    }
+                    else
+                    {
+                        var set = SlotSet.Of(hotbar, addon);
+                        for (var i = 0; i < set.Count; i++)
+                            if (set.Inside(i) != null)
+                                One(set.Id(i), new Pieces(set.Part(i), set.Inside(i), set.Picture(i) != null ? set.Picture(i) : SlotPictureOf(set.Part(i)),
+                                    set.Image(i, FrameId), set.Image(i, AntsId), set.Image(i, HoverId), set.Image(i, IconId)));
+                    }
+
+                    void One(uint id, in Pieces found)
                     {
                         var key = (hotbar, id);
-                        var outer = (AtkComponentBase*)part;
-                        var inner = HotbarSlots.Inside(outer);
-                        if (settings == null && JobOn(inner) == null)
-                            continue;
+                        if (settings == null && JobOn(found.Inner) == null)
+                            return;
                         if (!entries.ContainsKey(key) && newLeft-- <= 0)
-                            continue;
-                        if (inner != null && UpdateSlot(key, outer, inner, settings, cut, pieces))
+                            return;
+                        if (UpdateSlot(key, found, settings, cut, pieces))
                             seen.Add(key);
                     }
                     toHide[hotbar] = (frameNumber, pieces);
@@ -337,11 +356,20 @@ public sealed unsafe class HotbarReskin : IDisposable
         }
     }
 
+    // The game's parts and pieces of one slot, found in this frame.
+    private readonly struct Pieces(AtkComponentBase* outer, AtkComponentBase* inner, AtkImageNode* picture, AtkImageNode* frame, AtkImageNode* ants, AtkImageNode* hover, AtkImageNode* icon)
+    {
+        public readonly AtkComponentBase* Outer = outer, Inner = inner;
+        public readonly AtkImageNode* Picture = picture, Frame = frame, Ants = ants, Hover = hover, Icon = icon;
+    }
+
     // False = something went wrong: the caller removes our pieces, and the game's stay.
-    private bool UpdateSlot((int Hotbar, uint Slot) key, AtkComponentBase* outer, AtkComponentBase* inner, HotbarSkin? settings, (Vector2 Corner, Vector2 Size) cut, List<nint> pieces)
+    private bool UpdateSlot((int Hotbar, uint Slot) key, in Pieces found, HotbarSkin? settings, (Vector2 Corner, Vector2 Size) cut, List<nint> pieces)
     {
         try
         {
+            AtkComponentBase* outer = found.Outer, inner = found.Inner;
+            AtkImageNode* picture = found.Picture, frame = found.Frame, ants = found.Ants, hover = found.Hover, icon = found.Icon;
             if (entries.TryGetValue(key, out var entry) && (entry.AnyGone || entry.Outer != (nint)outer || entry.Inner != (nint)inner))
             {
                 Remove(key);
@@ -350,8 +378,6 @@ public sealed unsafe class HotbarReskin : IDisposable
             if (entry == null)
                 entries[key] = entry = new Entry { Outer = (nint)outer, Inner = (nint)inner };
 
-            var picture = SlotPictureOf(outer);
-            FindPieces(inner, IdsOf(key.Hotbar, key.Slot), out var frame, out var ants, out var hover, out var icon);
 
             var look = settings == null ? default : new SlotLook(settings.BorderColor, settings.BackColor, Math.Clamp(settings.BorderWidth, 1, 6));
             var jobHere = JobOn(inner);
@@ -373,7 +399,8 @@ public sealed unsafe class HotbarReskin : IDisposable
                 return true;
             }
             entry.Settled = false;
-            BagSpeedTest.Count((BagWindows.IsGrid(key.Hotbar) ? "bag slots redone, " : "hotbar slots redone, ") + (same ? jobHere != null ? "job icon not ready" : "still waiting" : "changed"));
+            if (BagSpeedTest.Measuring)
+                BagSpeedTest.Count((BagWindows.IsGrid(key.Hotbar) ? "bag slots redone, " : "hotbar slots redone, ") + (same ? jobHere != null ? "job icon not ready" : "still waiting" : "changed"));
 
             var ours = Ours.None;
             if (icon != null && jobHere is { } job && UpdateJob(entry, icon, job.Job, job.Look))
@@ -425,7 +452,8 @@ public sealed unsafe class HotbarReskin : IDisposable
             AddPieces(pieces, ours, picture, frame, ants, hover, icon);
             entry.Last = now;
             entry.Ours = ours;
-            var iconWaits = now.Icon.Visible && component->IconId != 0 && (jobHere != null ? !entry.JobRight : cut.Size != new Vector2(IconSide) && (ours & Ours.Icon) == 0);
+            // An empty button has no icon: 0 or the highest number there is.
+            var iconWaits = now.Icon.Visible && component->IconId is not (0 or uint.MaxValue) && (jobHere != null ? !entry.JobRight : cut.Size != new Vector2(IconSide) && (ours & Ours.Icon) == 0);
             var slotWaits = settings is { Slots: true } && (ours & Ours.Slot) == 0;
             entry.Settled = !iconWaits && !slotWaits;
             return true;

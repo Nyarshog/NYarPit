@@ -114,6 +114,8 @@ public sealed class JobIcons : IDisposable
     // Which job and which of the four sets a game icon is. Set 0: not a job icon.
     public (uint Job, uint Set) JobOf(uint icon)
     {
+        if (icon <= Sets[0] || icon > Sets[^1] + 1000) // by far most icons: asked for every slot, every frame
+            return default;
         foreach (var first in Sets)
             if (icon > first && jobs.Contains(icon - first))
                 return (icon - first, first);

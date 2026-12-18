@@ -75,7 +75,14 @@ public sealed unsafe class GameFramesHider : IDisposable
         public readonly Dictionary<nint, (byte Alpha, byte Drawn)> Hidden = [];
         public readonly HashSet<nint> Deaf = []; // the mouse no longer finds them
         public long LastVisible = long.MinValue / 2;
+        // The last time everything in the window was gone through, for which window and to hide what.
+        public long LastFull = long.MinValue / 2;
+        public nint Window;
+        public uint Wanted;
     }
+
+    // This often everything is gone through. In between only what must be hidden, and nothing is done to what still is.
+    private const int FullMs = 1000;
 
     // A window that has not been on screen for this long is skipped (it may still fade out just after it is closed). Its
     // pieces stay hidden meanwhile, and are looked at again as soon as it shows: before drawing at the latest.
@@ -145,7 +152,16 @@ public sealed unsafe class GameFramesHider : IDisposable
                 return;
             var unwanted = Unwanted();
             if ((unwanted & state.Parts) != 0 || state.Hidden.Count > 0)
+            {
+                var wanted = unwanted & state.Parts;
+                if (state.Window == (nint)addon && state.Wanted == wanted && now - state.LastFull < FullMs && state.Main != Part.InventoryGrid)
+                {
+                    KeepHidden(addon, state, unwanted);
+                    return;
+                }
                 Update(addon, state, unwanted);
+                (state.Window, state.Wanted, state.LastFull) = ((nint)addon, wanted, now);
+            }
         }
         catch (Exception ex)
         {
@@ -204,6 +220,47 @@ public sealed unsafe class GameFramesHider : IDisposable
         if (config is { MiscEnabled: true, MiscHideInventoryGrid: true }) result.Add(Part.InventoryGrid);
         if (config is { MiscEnabled: true, MiscHideJobGauges: true }) result.Add(Part.JobGauges);
         return result;
+    }
+
+    // Nothing to put back: only hides again what the game has written since, and what is new.
+    private static void KeepHidden(AtkUnitBase* addon, State state, uint unwanted)
+    {
+        for (var i = 0; i < addon->UldManager.NodeListCount; i++)
+        {
+            var node = addon->UldManager.NodeList[i];
+            if (node == null || node->ParentNode == null)
+                continue;
+            var part = state.Others.Count == 0 ? state.Main : PartOf(node, state.Main, state.Others);
+            if ((unwanted & Bit(part)) != 0)
+                KeepHidden(node, state, part is Part.PlayerAuras or Part.TargetAuras or Part.FocusAuras, 0);
+        }
+    }
+
+    private static void KeepHidden(AtkResNode* node, State state, bool auras, int level)
+    {
+        if (node->Color.A != 0 || node->Alpha_2 != 0)
+            Hide(node, state.Hidden);
+        if (auras && (node->NodeFlags & NodeFlags.RespondToMouse) != 0)
+        {
+            state.Deaf.Add((nint)node);
+            node->NodeFlags &= ~NodeFlags.RespondToMouse;
+        }
+        var component = level >= DeepestLevel ? null : NodeLab.ComponentOf(node);
+        for (var i = 0; component != null && component->UldManager.NodeList != null && i < component->UldManager.NodeListCount; i++)
+            if (component->UldManager.NodeList[i] != null)
+                KeepHidden(component->UldManager.NodeList[i], state, auras, level + 1);
+    }
+
+    // Remembers what the game wrote last, then hides.
+    private static void Hide(AtkResNode* node, Dictionary<nint, (byte Alpha, byte Drawn)> pieces)
+    {
+        var known = pieces.TryGetValue((nint)node, out var before);
+        if (known && node->Color.A == 0 && node->Alpha_2 == 0)
+            return;
+        pieces[(nint)node] = (!known || node->Color.A != 0 ? node->Color.A : before.Alpha,
+                              !known || node->Alpha_2 != 0 ? node->Alpha_2 : before.Drawn);
+        node->Color.A = 0;
+        node->Alpha_2 = 0;
     }
 
     private void Update(AtkUnitBase* addon, State state, uint unwanted)
@@ -285,19 +342,11 @@ public sealed unsafe class GameFramesHider : IDisposable
     {
         if (!seen.Add((nint)node))
             return;
-        var known = pieces.TryGetValue((nint)node, out var before);
         if (hide)
         {
-            // Not 0: the first time, or the game wrote a new value. Remember it, then hide.
-            if (!known || node->Color.A != 0 || node->Alpha_2 != 0)
-            {
-                pieces[(nint)node] = (!known || node->Color.A != 0 ? node->Color.A : before.Alpha,
-                                      !known || node->Alpha_2 != 0 ? node->Alpha_2 : before.Drawn);
-                node->Color.A = 0;
-                node->Alpha_2 = 0;
-            }
+            Hide(node, pieces);
         }
-        else if (known)
+        else if (pieces.TryGetValue((nint)node, out var before))
         {
             if (node->Color.A == 0)
                 node->Color.A = before.Alpha;

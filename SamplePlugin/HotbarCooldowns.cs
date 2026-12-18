@@ -181,18 +181,15 @@ public sealed unsafe class HotbarCooldowns : IDisposable
                     var addon = HotbarSlots.Window(hotbar);
                     if (addon == null || !addon->IsVisible)
                         continue;
-                    var buttons = HotbarSlots.Of(hotbar, addon);
+                    var buttons = SlotSet.Of(hotbar, addon);
                     for (var i = 0; i < buttons.Count; i++)
                     {
-                        var slot = HotbarSlots.Content(hotbar, addon, hotbar <= HotbarSlots.Normal ? i : (int)buttons[i].Slot - 1);
-                        var component = HotbarSlots.Inside((AtkComponentBase*)buttons[i].Part);
-                        if (slot == null || component == null)
+                        var slot = HotbarSlots.Content(hotbar, addon, hotbar <= HotbarSlots.Normal ? i : (int)buttons.Id(i) - 1);
+                        var holder = buttons.Node(i, HolderId);
+                        if (slot == null || holder == null)
                             continue;
-                        var holder = NodeLab.FindNode(&component->UldManager, HolderId);
-                        if (holder == null)
-                            continue;
-                        var key = (hotbar, buttons[i].Slot);
-                        if (UpdateButton(key, slot, component, holder, ShortcutOf(hotbar, addon, buttons[i].Slot), config))
+                        var key = (hotbar, buttons.Id(i));
+                        if (UpdateButton(key, slot, new SlotView(buttons, i), holder, buttons.Shortcut(i), config))
                             seen.Add(key);
                     }
                 }
@@ -215,7 +212,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     }
 
     // False = something went wrong: the caller removes our pieces, and the game's stay.
-    private bool UpdateButton((int Hotbar, uint Slot) key, RaptureHotbarModule.HotbarSlot* slot, AtkComponentBase* component, AtkResNode* holder, AtkTextNode* shortcut, Configuration config)
+    private bool UpdateButton((int Hotbar, uint Slot) key, RaptureHotbarModule.HotbarSlot* slot, SlotView component, AtkResNode* holder, AtkTextNode* shortcut, Configuration config)
     {
         try
         {
@@ -291,7 +288,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
 
     // True = the game's sweep and ring are replaced on this button.
     // ownFrame: the slot has the border of our reskin, so the copy of the game's frame stays off. cut: the part of the icon to show.
-    private bool UpdateSwipe(Entry entry, RaptureHotbarModule.HotbarSlot* slot, AtkComponentBase* component, AtkResNode* holder, CooldownSwipeLook look, bool ownFrame, (Vector2 Corner, Vector2 Size) cut)
+    private bool UpdateSwipe(Entry entry, RaptureHotbarModule.HotbarSlot* slot, SlotView component, AtkResNode* holder, CooldownSwipeLook look, bool ownFrame, (Vector2 Corner, Vector2 Size) cut)
     {
         Timer? blocking = null, recharge = null;
         var spent = false;
@@ -330,7 +327,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         var size = new Vector2(HotbarBars.IconSize);
 
         // Only for the cooldown itself: an icon dimmed for another reason (not enough Soul) stays dim, also during a cooldown.
-        var icon = NodeLab.FindNode(&component->UldManager, IconId);
+        var icon = component.Find(IconId);
         var bright = spent && slot->IconId != 0 && icon != null && icon->MultiplyRed < 100 && CanPay(slot)
             && (icon->Type != NodeType.Image || HotbarReskin.PictureOfPlugin((AtkImageNode*)icon) == 0);
         if (bright)
@@ -413,9 +410,9 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     }
 
     // Out of range: a see-through color over the icon. The game's own check for its cross, which also works during cooldowns.
-    private static void UpdateRange(Entry entry, RaptureHotbarModule.HotbarSlot* slot, AtkComponentBase* component, AtkResNode* holder, Configuration config)
+    private static void UpdateRange(Entry entry, RaptureHotbarModule.HotbarSlot* slot, SlotView component, AtkResNode* holder, Configuration config)
     {
-        var icon = NodeLab.FindNode(&component->UldManager, IconId);
+        var icon = component.Find(IconId);
         var show = config.OutOfRangeOverlay && slot->ApparentActionId != 0 && icon != null && icon->IsVisible() && !slot->IsSlotActionTargetInRange();
         if (!show)
         {
@@ -437,11 +434,11 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     }
 
     // Shown where our swipe covers the game's frame, or where the game has switched its frame off for its sweep.
-    private static void UpdateFrame(Entry entry, AtkComponentBase* component, bool ours, bool covered)
+    private static void UpdateFrame(Entry entry, SlotView component, bool ours, bool covered)
     {
         if (entry.Frame == null)
             return;
-        var game = NodeLab.FindNode(&component->UldManager, FrameId);
+        var game = component.Find(FrameId);
         var isImage = game != null && game->Type == NodeType.Image;
         var gameShows = isImage && game->IsVisible();
         entry.Frame.IsVisible = ours && isImage && (covered || !gameShows);
@@ -583,14 +580,6 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         return true;
     }
 
-    // Null: none (cross hotbars).
-    private static AtkTextNode* ShortcutOf(int hotbar, AtkUnitBase* addon, uint slot)
-    {
-        var whole = hotbar > HotbarSlots.Normal ? null : NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, slot));
-        var node = whole == null ? null : NodeLab.FindNode(&whole->UldManager, ShortcutId);
-        return node == null || node->Type != NodeType.Text ? null : (AtkTextNode*)node;
-    }
-
     // Only normal letters, digits and signs.
     private static bool IsPlain(string text)
     {
@@ -601,9 +590,9 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     }
 
     // The game's own countdown, with 90 as 1:30. "" = none. The same piece shows the resource cost in a smaller form.
-    private static string CountdownOf(AtkComponentBase* component, Entry entry)
+    private static string CountdownOf(SlotView component, Entry entry)
     {
-        var node = NodeLab.FindNode(&component->UldManager, CountdownId);
+        var node = component.Find(CountdownId);
         if (node == null || node->Type != NodeType.Text || !node->IsVisible() || CostHider.IsCostLine(node))
             return "";
         var shown = entry.CountdownRead.Of(ref ((AtkTextNode*)node)->NodeText);
@@ -612,9 +601,9 @@ public sealed unsafe class HotbarCooldowns : IDisposable
 
     private static readonly string[] Digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-    private static string ChargesOf(AtkComponentBase* component, Dictionary<nint, (byte Alpha, byte Drawn)> hidden)
+    private static string ChargesOf(SlotView component, Dictionary<nint, (byte Alpha, byte Drawn)> hidden)
     {
-        var node = NodeLab.FindNode(&component->UldManager, ChargesId);
+        var node = component.Find(ChargesId);
         if (node == null || node->Type != NodeType.Image || !node->IsVisible())
             return "";
         // Alpha 0: hidden by us, or by the game itself?
@@ -651,24 +640,16 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         var pieces = hidden[hotbar];
         var seen = seenPieces;
         seen.Clear();
-        foreach (var (id, part) in HotbarSlots.Of(hotbar, addon))
+        var buttons = SlotSet.Of(hotbar, addon);
+        for (var i = 0; i < buttons.Count; i++)
         {
-            var component = HotbarSlots.Inside((AtkComponentBase*)part);
-            if (component == null)
+            if (buttons.Inside(i) == null)
                 continue;
-            var ours = replaced.GetValueOrDefault((hotbar, id));
-            HideOrRestore((AtkResNode*)ShortcutOf(hotbar, addon, id), NodeType.Text, pieces, (ours & Ours.Shortcut) != 0, seen);
-            // One go through the button for all three.
-            for (var i = 0; i < component->UldManager.NodeListCount; i++)
-            {
-                var node = component->UldManager.NodeList[i];
-                if (node == null)
-                    continue;
-                if (node->NodeId is SweepId or RingId)
-                    HideOrRestore(node, NodeType.Image, pieces, (ours & Ours.Swipe) != 0, seen);
-                else if (node->NodeId == ChargesId)
-                    HideOrRestore(node, NodeType.Image, pieces, (ours & Ours.Charges) != 0, seen);
-            }
+            var ours = replaced.GetValueOrDefault((hotbar, buttons.Id(i)));
+            HideOrRestore((AtkResNode*)buttons.Shortcut(i), NodeType.Text, pieces, (ours & Ours.Shortcut) != 0, seen);
+            HideOrRestore(buttons.Node(i, SweepId), NodeType.Image, pieces, (ours & Ours.Swipe) != 0, seen);
+            HideOrRestore(buttons.Node(i, RingId), NodeType.Image, pieces, (ours & Ours.Swipe) != 0, seen);
+            HideOrRestore(buttons.Node(i, ChargesId), NodeType.Image, pieces, (ours & Ours.Charges) != 0, seen);
         }
 
         // Pieces that no longer exist (hotbar rebuilt): forget them, never write to their old address. (Removing while looping is allowed.)

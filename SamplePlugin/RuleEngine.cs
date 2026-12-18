@@ -80,8 +80,15 @@ public unsafe partial class RuleEngine(Configuration config)
     public static string StatusNameOf(uint id) =>
         Plugin.DataManager.GetExcelSheet<LuminaStatus>().GetRowOrDefault(id)?.Name.ToString() ?? "";
 
-    public static string ActionNameOf(uint id) =>
-        Plugin.DataManager.GetExcelSheet<LuminaAction>().GetRowOrDefault(id)?.Name.ToString() ?? "";
+    // Remembered: the glow rules ask it every frame.
+    public static string ActionNameOf(uint id)
+    {
+        if (!actionNames.TryGetValue(id, out var name))
+            actionNames[id] = name = Plugin.DataManager.GetExcelSheet<LuminaAction>().GetRowOrDefault(id)?.Name.ToString() ?? "";
+        return name;
+    }
+
+    private static readonly Dictionary<uint, string> actionNames = new();
 
     // False: above your level now (level sync), and it does not turn into something lower. Not an action of a job: true.
     public static bool ReachesLevel(uint actionId)

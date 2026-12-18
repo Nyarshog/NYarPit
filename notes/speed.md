@@ -9,11 +9,18 @@
 ## Results
 - Before any change (owner, 2026-12-18): plugin off 144 to 146 FPS (6.9 ms). On, standing still: 110 FPS (9.12 ms), of which our code 2.09 ms: so drawing our pieces costs next to nothing, the code is what counts. City 2.75 ms, fight 3.22 ms. Memory 614 to 833 KB per frame, 4 to 6 cleanups per second (those include the game and other plugins).
 - Most expensive, standing still: GameFramesHider 0.55, HotbarReskin.OnUpdate 0.32, HotbarCooldowns 0.19 + 0.16, HotbarLayout 0.16, NativeHighlight 0.12.
-- Round 1 (2026-12-18, NOT yet verified in game), the same writes at the same moments, only less work for them:
+- Round 1 (2026-12-18, works in game), the same writes at the same moments, only less work for them:
   - `GameFramesHider`: what ours replace is worked out once per frame (the player castbar always); windows off screen for a second are skipped. Their pieces stay hidden, and are handled again in PostUpdate or PreDraw when the window shows.
   - `HotbarCooldowns` and `CostHider`: hidden hotbars are skipped; remembered pieces are kept per hotbar or no longer copied every time.
   - `HotbarSlots.ButtonNodes`: all 12 buttons in one go through the list. `HotbarLayout` looks for texts and for pieces to put back only on hotbars where it changed some (`textsMoved`, `placed`).
   - `RuleEngine`: job name, split names and gauge functions are remembered.
+- Round 1 measured (owner, 2026-12-18, all still works): standing still 2.09 to about 1.67 ms, duty 3.22 to 2.64, memory 614 to about 102 KB per frame.
+- Round 2 (2026-12-18, measured standing still through the log: 1.58 to 1.38 ms, NOT yet checked by eye):
+  - `SlotSet.cs`: the buttons of a hotbar and the pieces inside them, looked up once per frame and shared by `HotbarReskin`, `HotbarCooldowns` and `CostHider`. Never kept for a next frame, and dropped in PreFinalize. Only the place in the list is remembered, and checked against the node ID.
+  - `GameFramesHider.KeepHidden`: while nothing has to be put back, only pieces the game wrote to are touched; everything is gone through once a second, or when what must be hidden changes.
+- Checked with a counter: slots are NOT redone every frame standing still (less than 1 of 152 per frame), so the open question in notes/bags.md is closed. The time goes into looking at 152 slots every frame. Empty buttons have icon number 0xFFFFFFFF.
+- The FPS of two tests at other moments cannot be compared (104 to 110 with less of our code running): compare "Our code", or plugin on and off right after each other.
+- Claude can measure without the owner: start the test by itself some frames after loading (temporary line in `SpeedTest.OnUpdate`), build, and read the report in `dalamud.log`.
 - Looking up a window by name costs under 1 microsecond: not worth remembering (and a remembered address can be freed memory).
 - Lists and sets used every frame are fields that are cleared, not made again: memory cleanups make every plugin stop for a moment.
 
