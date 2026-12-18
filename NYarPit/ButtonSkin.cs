@@ -733,18 +733,18 @@ public sealed unsafe class ButtonSkin : IDisposable
             found.Add(new Found(Kind.Square, (nint)slot, (nint)part, false, (nint)frame, (nint)ImageIn(inside, 4, 72), (nint)ImageIn(inside, 3, 64)));
     }
 
-    // #5 = the bar (a button with one background), #4 = its colored part, #3 = the knob (a button with one picture).
+    // #5 = the bar (a button with one background), #4 = its colored part (the game makes it as long as the value), #3 = the knob (a button with one picture).
     private void CollectSlider(AtkComponentBase* part)
     {
         var bar = NodeLab.ComponentOf(NodeLab.FindNode(&part->UldManager, 5));
         var color = NodeLab.FindNode(&part->UldManager, 4);
         var knob = NodeLab.FindNode(&part->UldManager, 3);
         var inside = NodeLab.ComponentOf(knob);
-        if (bar == null || inside == null || color == null || color->Type != NodeType.NineGrid || color->Height != 7 || color->Width < 40)
+        if (bar == null || inside == null || color == null || color->Type != NodeType.NineGrid || color->Height != 7)
             return;
         var back = NodeLab.FindNode(&bar->UldManager, 2);
         var picture = NodeLab.FindNode(&inside->UldManager, 2);
-        if (back == null || back->Type != NodeType.NineGrid || picture == null || picture->Type != NodeType.Image || picture->Width != 14)
+        if (back == null || back->Type != NodeType.NineGrid || back->Width < 40 || picture == null || picture->Type != NodeType.Image || picture->Width != 14)
             return;
         found.Add(new Found(Kind.Track, (nint)color, (nint)part, false, (nint)back, Goal: (nint)knob));
         found.Add(new Found(Kind.Knob, (nint)picture, (nint)inside));
@@ -1148,7 +1148,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             Kind.Button when node->Height == 36 => (new Vector2(3f, 4f), new Vector2(whole.X - 6f, 28f)),
             Kind.Button when node->Height == 56 => (new Vector2(4f, 4f), whole - new Vector2(8f, 8f)),
             Kind.Key => (new Vector2(8f, 5f), new Vector2(196f, 22f)), // the visible part of the game's box, cut in two
-            Kind.Track => (corner, new Vector2(node->Width, 8f)),
+            Kind.Track => (corner, new Vector2(((AtkResNode*)item.Other)->Width, 8f)), // the bar's length, not that of its colored part
             Kind.Knob => (corner + new Vector2(2f, 0f), new Vector2(10f, 14f)),
             Kind.Turn => (corner + new Vector2(7f, 2f), new Vector2(22f)),
             Kind.Button => (new Vector2(3f, 2f), new Vector2(whole.X - 6f, 22f)),
