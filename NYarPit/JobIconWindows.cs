@@ -37,6 +37,7 @@ public sealed unsafe class JobIconWindows : IDisposable
             new WindowJobIcons(plugin, "GrandCompanySupplyList", (addon, rows) => FindListRows(addon, rows, 23, 65, 1, 4)),
             // Recent party members: six values per line, 24x24 (recorded 2026-12-18 for all 50).
             new WindowJobIcons(plugin, "ContactList", (addon, rows) => FindListRows(addon, rows, 9, 4, 6, 2)),
+            new WindowJobIcons(plugin, "BannerList", FindGearSets),
             // The pages of the social window, and linkshells: list, icon and level of a line.
             new WindowJobIcons(plugin, "FriendList", (addon, rows) => FindPeople(addon, rows, NumberArrayType.FriendList, 14, 13, 14)),
             new WindowJobIcons(plugin, "SocialList", (addon, rows) => FindPeople(addon, rows, NumberArrayType.SocialList, 14, 13, 14)),
@@ -173,6 +174,30 @@ public sealed unsafe class JobIconWindows : IDisposable
                 && int.TryParse(((AtkTextNode*)text)->NodeText.ToString(), out var shown) && shown == numbers->IntArray[place + level];
             last = Math.Max(last, item);
             rows.Add(new JobIconRow((nint)part, ImageOf(part, image), 0, known ? (uint)Math.Max(0, numbers->IntArray[place + icon]) : 0));
+        }
+    }
+
+    // Portraits: one gear set per line, seven values each: the icon at 22, the number of the set at 23 (recorded 2026-12-18 for 18 sets).
+    // The list has headings too, so it goes by the number written in the line (#5).
+    private static void FindGearSets(AtkUnitBase* addon, List<JobIconRow> rows)
+    {
+        const int first = 22, step = 7, most = 100;
+        var list = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, 6));
+        if (list == null)
+            return;
+        for (var i = 0; i < list->UldManager.NodeListCount; i++)
+        {
+            var node = list->UldManager.NodeList[i];
+            var part = node == null ? null : NodeLab.ComponentOf(node);
+            if (part == null || part->GetComponentType() != ComponentType.ListItemRenderer) // hidden ones too, so a row stays the same line
+                continue;
+            var text = NodeLab.FindNode(&part->UldManager, 5);
+            var icon = 0u;
+            if (text != null && text->Type == NodeType.Text && uint.TryParse(((AtkTextNode*)text)->NodeText.ToString(), out var number) && number > 0)
+                for (var set = 0; set < most && icon == 0; set++)
+                    if (ValueOf(addon, first + set * step + 1) == number)
+                        icon = ValueOf(addon, first + set * step);
+            rows.Add(new JobIconRow((nint)part, ImageOf(part, 4), 0, icon));
         }
     }
 

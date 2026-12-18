@@ -119,6 +119,8 @@ public sealed unsafe class HotbarReskin : IDisposable
             BagWindows.Equipment when slot == BagWindows.Facewear => (4u, 0u, 0u, 5u),
             BagWindows.Armoury or BagWindows.Equipment or BagWindows.Signs => (10u, 0u, 8u, 12u),
             BagWindows.Waymarks => (6u, 0u, 4u, 8u),
+            BagWindows.Mounts or BagWindows.Minions => (9u, 0u, 7u, 11u),
+            BagWindows.Accessories => (11u, 0u, 9u, 13u),
             BagWindows.Companion when slot is not (7 or 22) => (6u, 0u, 4u, 8u), // those two are items: greens to summon and feed
             _ => (12u, 11u, 9u, 15u),
         };

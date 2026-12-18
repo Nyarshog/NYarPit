@@ -20,7 +20,8 @@ public static unsafe class BagWindows
     public const uint Facewear = 62; // its slot, with other parts inside
     // Signs, waymarks and the chocobo's actions: no items, but built of the same icons. Texts and buttons there are ButtonSkin's.
     public const string Signs = "Marker", Waymarks = "FieldMarker", Companion = "BuddyAction";
-    public static bool IsIconWindow(string name) => name is Signs or Waymarks or Companion;
+    public const string Mounts = "MountNoteBook", Minions = "MinionNoteBook", Accessories = "OrnamentNoteBook"; // the same, the guides of your collection
+    public static bool IsIconWindow(string name) => name is Signs or Waymarks or Companion or Mounts or Minions or Accessories;
     // The saddlebags (the premium ones are its second tab, or the second window: not known) and the Armoury Chest hold their
     // slots themselves, the retainer's are in windows of their own like the bags'.
     public static readonly string[] OtherFrames = ["InventoryRetainer", "InventoryRetainerLarge"];
@@ -33,7 +34,7 @@ public static unsafe class BagWindows
         "InventoryEventGrid0E", "InventoryEventGrid1E", "InventoryEventGrid2E",
         Armoury, "InventoryBuddy", "InventoryBuddy2",
         "RetainerGrid", "RetainerGrid0", "RetainerGrid1", "RetainerGrid2", "RetainerGrid3", "RetainerGrid4",
-        Equipment, CompanyChest, Signs, Waymarks, Companion,
+        Equipment, CompanyChest, Signs, Waymarks, Companion, Mounts, Minions, Accessories,
     ];
 
     public static readonly string[] All = [.. Frames, .. OtherFrames, .. Grids.Where(name => name is not (Equipment or CompanyChest) && !IsIconWindow(name)), .. Crystals];

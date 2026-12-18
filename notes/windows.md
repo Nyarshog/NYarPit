@@ -142,19 +142,30 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Party bonus texts (#14, #16, #17): black outline instead of the blue and orange glow (`SetGlow`, NOT yet verified in game). Those colors are the fixed ones of the layout file (UIColor 36 and 65), also at +0%. The owner remembers colors that change with the party: if the glow ever becomes another color, the letters take it, and the log says "party bonus text ... has another glow now". Changes of the letters' own color, and the dimmed names of roles that are missing (alpha 76), are followed as everywhere.
 - Trap (2026-12-18): after changing a file with a search and replace script, look at the whole `git diff`: one pattern had cut out the normal tabs of every window.
 
-## Everyday windows (2026-12-18, from the owner's recordings, NOT yet verified in game)
+## Everyday windows (2026-12-18, from the owner's recordings, work in game, owner 2026-12-19)
 - `ButtonSkin.Names`: `ContentsFinderMenu` (the Duty Menu, only inside a duty), `Teleport`, `Emote`, `Marker` (signs), `FieldMarker` (waymarks), `CountDownSettingDialog`, `Materialize`, `PurifyItemSelector` (aetherial reduction), `ContentsInfo` (timers), `Currency`, `RaidFinder`, `Buddy` with `BuddyAction`, `BuddySkill`, `BuddyAppearance`.
 - Tabs that are a picture: Teleport (`Teleport_hr1.tex`, 23 pictures) and Emotes (`EmoteCategory_hr1.tex`, 5) have the picture #6 in a group #5; Currency is like the Journal (15 pictures instead of 13); the Raid Finder like the Duty Finder, with nine icons (`RaidIcons`, from its layout file).
 - Currency numbers its lines 170000 to 240000 without a list around them: `manyGroups`, only for parts.
 - Raid Finder: your own class icon = image #34, value 6. Its scrolling explanation stays the game's: `TooltipSkin` draws in front of everything and would not cut it off.
 - Left the game's: the art of the waymarks window, its presets and arrows, the chocobo's bars.
 - Recorded, not done, they have a look of their own: `Dawn` and `DawnStory` (Trust, Duty Support), `ContentsFinderConfirm` (duty ready), `CFMenuJournalDetail` (the Duty Menu's details page).
-- After the owner's first look (2026-12-18, second version NOT yet verified in game):
+- After the owner's first look (2026-12-18, second version works, owner 2026-12-19):
   - Trap: `CornerPieces` attached to a piece that is a part (component) go INSIDE it: 2 pixels off and behind our picture (tabs of the Duty Finder and Currency). Now attached to our own plate.
   - `RaidFinder` is the High-end Duty tab of the Duty Finder, a window of its own with the same numbers: `AdjustDutyFinder` is for both. The check boxes in its lines have their Collision as #4.
   - Emotes: the lines have a 44x44 frame around the icon (#3), no highlight. Any background higher than its line and less than half as wide is skipped.
   - Amounts to type in have a white outline on white letters in the layout file (Emboss): an outline in the color of the letters becomes black.
-- Square icons (2026-12-18, asked by the owner, NOT yet verified in game):
+- Square icons (2026-12-18, asked by the owner, work in game, owner 2026-12-19):
   - `Marker`, `FieldMarker`, `BuddyAction` go through `HotbarReskin` with the look of the bag slots (`BagWindows.IsIconWindow`; off when the bags' look is off, or the window is in `Skip`). In the two lists the icon's part is #3 of a line and the slot picture #4, 2 lower than usual. The chocobo's greens (#7, #22) have the numbers of a bag slot.
   - `BuddySkill` and `BuddyAppearance`: their buttons have no icon part, so no icon number to draw it again without its edge: kind `Icon` in `ButtonSkin` puts our plate behind it and hides the game's frame. The frame of a skill not learned yet (360, 0) is also what makes it dark: `UpdateShade` does that now (half black, estimated from the picture).
   - Crash (2026-12-18, owner opened the third Companion page): stack overflow in `AtkUldManager.GetNodeCount`, the pieces were linked in a circle. In `BuddyAppearance.uld` the group #8 has its own child #9 as neighbour (`NextSiblingNode`), and KamiToolKit's `BeforeTarget` links to whatever is there. Never use `BeforeTarget` on a group; `ButtonSkin.FindBehind` looks for the real neighbour and then uses `AfterTarget`. Links of a layout file: PrevSiblingId there = `NextSiblingNode` in memory.
+
+## Collection windows (2026-12-19, from the owner's recordings, NOT yet verified in game)
+- `ButtonSkin.Names`: `MountNoteBook`, `MinionNoteBook`, `OrnamentNoteBook` (fashion accessories), `FishGuide2`, `FishingNote` (fishing log), `BannerList` (portraits), `MiragePrismMiragePlate` (glamour plates), `MiragePrismMiragePlateConfirm`, `BuddyEquipList` (choose the chocobo's gear). Layout files with another name: `FishGuide.uld`, `FishingNoteBook.uld`, `MiragePrismPlate.uld`.
+- Mounts, minions, accessories: their icons are drag and drop slots, so they go through `HotbarReskin` with the bags' look (`BagWindows.IsIconWindow`), numbers in `IdsOf`.
+- Fish and glamour plates: buttons with an icon, kind `Icon`, numbers in `ButtonSkin.IconButtons`. The Fish Guide has a hundred: at most ten new ones per frame (`NewIconsPerFrame`).
+- New kinds: `Page` (page numbers, star and "all" of a guide: image (0,32) 26x24 of `MinionNoteBook` is the chosen one's plate), `Picked` (the glow 72x72 around the chosen icon: our brackets; #27, in the Fish Guide #20).
+- Signs from other sheets than `CircleButtons`: `SheetOf` (page arrows, the buttons that change the view).
+- Portraits: class icon #4 of a line = the window's values, found by the gear set number written in the line (`FindGearSets`).
+- Longer texts of the three guides, the Fish Guide and the dye question are drawn by `TooltipSkin`.
+- Left the game's: icons in the lists of search results (34x36), the "!" in the Mount Guide, the map of the fishing log, the on/off switch (50x26) of the glamour plates, pictures of mounts and minions.
+- Recorded, not done, they have art of their own all over: `Achievement`, `Orchestrion`, `AOZNotebook` (blue magic), `BannerParty`.
