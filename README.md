@@ -12,6 +12,11 @@ A plugin for FINAL FANTASY XIV (with XIVLauncher and Dalamud). It gives the game
 - **Trackers:** icons and bars for cooldowns, buffs and job gauges, anywhere on the screen
 - **Meter:** damage and healing of your group
 
+![Map and minimap](Data/images/maps.png)
+![Enemy nameplates](Data/images/nameplates.png)
+![Hotbars and trackers](Data/images/hotbars.png)
+![NPC names](Data/images/npcs.png)
+
 ## Install
 
 1. In the game, type `/xlsettings` and open the **Experimental** tab.
@@ -39,3 +44,7 @@ This is a plugin from outside Dalamud's official list, so please do not ask the 
 ## License
 
 [AGPL-3.0](LICENSE.md). Uses [KamiToolKit](https://github.com/MidoriKami/KamiToolKit) (AGPL-3.0) and the fonts Overpass (OFL 1.1) and Roboto Condensed (Apache 2.0).
+
+The pit must be fed \o/
+
+PS : The 69 stays, forever.

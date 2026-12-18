@@ -2,7 +2,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
     <PropertyGroup>
         <!-- The 69 stays forever (owner), only the rest changes. -->
-        <Version>0.69.1.0</Version>
+        <Version>0.69.0.1</Version>
         <!-- Manifest fields (see https://github.com/goatcorp/DalamudPackager/blob/827d88dc/DalamudPackager/DalamudPackager.cs#L420) -->
         <Author>N'yar'shog</Author>
         <Name>N'yar'pit</Name>
@@ -15,9 +15,14 @@
 - Trackers for cooldowns, buffs and job gauges, anywhere on the screen
 - A damage and healing meter
 
-A short setup helps you choose when you log in for the first time. Later, /nyp opens everything.</Description>
+A short setup helps you choose when you log in for the first time. Later, /nyp opens everything.
+
+The pit must be fed \o/
+PS : The 69 stays, forever.</Description>
         <RepoUrl>https://github.com/Nyarshog/NYarPit</RepoUrl>
         <IconUrl>https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/icon.png</IconUrl>
+        <!-- At most 5, at most 730x380. -->
+        <ImageUrls>https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/maps.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/nameplates.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/hotbars.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/npcs.png</ImageUrls>
         <AcceptsFeedback>false</AcceptsFeedback>
         <Changelog>The first release.</Changelog>
         <Tags>ui;hotbar;nameplates;unit frames;trackers;meter</Tags>
