@@ -17,7 +17,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 ## First-time setup (2026-12-18, owner's wish, like ElvUI in WoW; settings checked outside the game, window not yet verified in game)
 - `Windows\SetupWindow.cs`. `Plugin.LoadSettings` calls `SetupWindow.Prepare` for a fresh install: default settings, all 8 modules off, mouseover cast off, hotbars/minimap/currency/chat/menus/duty list start from the game's places, `SetupWanted` on. The window opens once per login until "Finish" or "Skip"; until then `/nyp` opens it too.
 - One page per module, choices work at once. Welcome page: step by step, everything on, or paste a profile code (for the owner's other clients).
-- The plugin's own layout can only be chosen on a 2560x1440 screen (`ScreenFit.IsOwnSize`), before the reskin is on, and only in the first setup: it puts the default minimap and currency settings back.
+- The owner's own places are never offered (owner, 2026-12-18: made for an unusual keypad with joystick). The "Default" profile starts at the game's places too. A fresh install and a pasted profile on a second client work (owner, same day).
 - Again later: `/nyp setup` or Profiles > "Run the setup again". Then it starts from what is on. `SetupWanted` is never taken from a profile.
 - The built-in "Default" profile still has every module on.
 - A pasted profile keeps its own places: they are not fitted to another screen size.

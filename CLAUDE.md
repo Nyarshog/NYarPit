@@ -38,7 +38,8 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/bags.md` | Bags, Armoury Chest, saddlebags, retainers, speed |
 | `notes/windows.md` | Window frames, buttons and lists inside windows, tooltips, Character window, map, Aethernet window, sharp edges, window recorder |
 | `notes/reskin-misc.md` | Main menu, main scenario, click menus, duty list, XP bar, chat |
-| `notes/speed.md` | Speed test, speed findings, safety checks, list for the first release |
+| `notes/speed.md` | Speed test, speed findings, safety checks |
+| `notes/release.md` | First release: where, what is still to do |
 
 ## Owner's standing wishes
 - Every main tab is a module whose FIRST option switches the whole module on or off; off = greyed out and the game left alone.

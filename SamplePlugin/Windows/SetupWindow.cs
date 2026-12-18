@@ -18,7 +18,6 @@ public sealed class SetupWindow : Window
     private readonly Page[] pages;
     private int at; // 0: welcome, then the pages, then the last one
     private bool offered; // once per login, when closed without finishing
-    private bool? ownLayout; // null: the pieces have a place already
     private string message = "";
 
     private Configuration Config => plugin.Configuration;
@@ -66,7 +65,6 @@ public sealed class SetupWindow : Window
     public void Start()
     {
         (at, message) = (0, "");
-        ownLayout = Config.ReskinHotbarPlaces[0].Filled ? null : false;
         IsOpen = true;
     }
 
@@ -170,27 +168,6 @@ public sealed class SetupWindow : Window
 
     private void DrawReskin()
     {
-        if (Config.SetupWanted && ScreenFit.IsOwnSize())
-            using (ImRaii.Disabled(Config.ReskinEnabled))
-            {
-                ImGui.Text("Hotbars, minimap, chat, menus and duty list:");
-                if (ImGui.RadioButton("stay where I have them", ownLayout == false))
-                {
-                    ownLayout = false;
-                    ScreenFit.StartAtGamePlaces(Config);
-                    Config.Save();
-                }
-                if (ImGui.RadioButton("go to the plugin's own layout", ownLayout == true))
-                {
-                    ownLayout = true;
-                    ScreenFit.UseOwnLayout(Config);
-                    Config.Save();
-                }
-                if (Config.ReskinEnabled)
-                    ImGui.TextDisabled("(choose this while the new look is off)");
-                ImGui.Spacing();
-            }
-
         using var off = ImRaii.Disabled(!Config.ReskinEnabled);
         ImGui.Text("Parts:");
         using var table = ImRaii.Table("parts", 3);

@@ -121,6 +121,9 @@ public sealed class Profiles
 
         foreach (var (property, value) in values)
             property.SetValue(config, value);
+        // The places in the defaults are the owner's, for an unusual keypad: never for others (owner, 2026-12-18).
+        if (profile == defaults && reskin)
+            ScreenFit.StartAtGamePlaces(config);
         config.FitPlacesToScreen = profile == defaults && hotbars && misc && unitFrames && reskin && meter && auras; // a saved profile has its own places
         config.EnsureDefaults(); // profiles saved by an older version
         config.Save();

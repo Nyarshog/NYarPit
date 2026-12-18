@@ -46,8 +46,3 @@
 - The crash log can leave out plugin code. The .dmp has it: `Microsoft.Diagnostics.Runtime.dll` (in the plugin Henchman's folder) and `mscordaccore.dll` (runtime folder) read it; take the byte array inside `_stackTrace` of the thread's exception. Never walk the whole stack with it: endless loop, 50 GB of memory.
 - A new user gets everything off and the setup window (`notes/profiles.md`).
 
-## Before a release
-- Expressway.ttf may not be distributed. The build now only leaves it out through the csproj: check the release folder.
-- Version is 0.0.0.1, description and punchline are still from the first version (glows only), log line "A cool log message", `goat.png`, README "WIP".
-- `DefaultSettings.json`: look at what a new user gets.
-- The owner's other clients each have their own XIVLauncher folder, so also their own settings.

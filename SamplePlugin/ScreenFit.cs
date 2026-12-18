@@ -32,13 +32,6 @@ public static unsafe class ScreenFit
         config.Save();
     }
 
-    // The screen the default places were made on.
-    public static bool IsOwnSize()
-    {
-        var stage = AtkStage.Instance();
-        return stage != null && stage->ScreenSize.Width == MadeForWidth && stage->ScreenSize.Height == MadeForHeight;
-    }
-
     // What has a place in the game too takes over that one, when its reskin is switched on.
     public static void StartAtGamePlaces(Configuration config)
     {
@@ -46,21 +39,6 @@ public static unsafe class ScreenFit
             place.Filled = false;
         config.ReskinChat.Place.Filled = config.ReskinMainMenu.Place.Filled = config.ReskinScenario.Place.Filled = config.ReskinDutyList.Place.Filled = false;
         config.ReskinChat.SizeFilled = config.ReskinMinimap.PlaceFilled = config.ReskinCurrency.PlaceFilled = false;
-    }
-
-    // The same pieces, at the places of the default settings. Only for the first-time setup: the minimap and currency get all their
-    // default settings again (their sizes belong to the place).
-    public static void UseOwnLayout(Configuration config)
-    {
-        var own = Configuration.Defaults();
-        config.ReskinHotbarPlaces = own.ReskinHotbarPlaces;
-        config.ReskinChat.Place = own.ReskinChat.Place;
-        (config.ReskinChat.Width, config.ReskinChat.Height, config.ReskinChat.SizeFilled) = (own.ReskinChat.Width, own.ReskinChat.Height, true);
-        config.ReskinMainMenu.Place = own.ReskinMainMenu.Place;
-        config.ReskinScenario.Place = own.ReskinScenario.Place;
-        config.ReskinDutyList.Place = own.ReskinDutyList.Place;
-        (own.ReskinMinimap.Enabled, own.ReskinCurrency.Enabled) = (config.ReskinMinimap.Enabled, config.ReskinCurrency.Enabled);
-        (config.ReskinMinimap, config.ReskinCurrency) = (own.ReskinMinimap, own.ReskinCurrency);
     }
 
     private static void Fit(Configuration config, int width, int height)
