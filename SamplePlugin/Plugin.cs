@@ -200,11 +200,14 @@ public sealed class Plugin : IDalamudPlugin
                         Log.Information("KamiToolKit ready.");
                     else
                         Log.Error(t.Exception, "KamiToolKit failed to start. Own glow pieces are disabled.");
+                    if (!t.IsCompletedSuccessfully || Hooks.NoRoom)
+                        SayRestart();
                 });
             }
             catch (Exception ex)
             {
                 Log.Error(ex, "KamiToolKit failed to start. Own glow pieces are disabled.");
+                SayRestart();
             }
             PluginInterface.UiBuilder.Draw += HotbarGlow.Draw;
 
@@ -255,6 +258,19 @@ public sealed class Plugin : IDalamudPlugin
             Log.Error(ex, "N'yar'pit could not start. Everything that did start is taken away again.");
             StopAll();
             throw;
+        }
+    }
+
+    // Without this, most of the plugin is missing and only the log says why.
+    private static void SayRestart()
+    {
+        try
+        {
+            ChatGui.PrintError("N'yar'pit could not start completely, so parts of it are missing. Please restart the game.");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Could not print the restart message in chat.");
         }
     }
 

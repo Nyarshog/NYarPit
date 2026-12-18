@@ -11,7 +11,7 @@ Own repository (owner, 2026-12-18), not Dalamud's official list: that one allows
 - `AcceptsFeedback` is off: the feedback button would go to the Dalamud team.
 
 ## Still to do for the first one
-- Email: new commits have GitHub's private address since c5315cc. The 116 before it still have to be rewritten, BEFORE the first release (every commit changes, so also what a tag points to). Rehearsed on a copy: `git filter-branch` with `--env-filter` for the address and `--index-filter` to take `HotbarSkin.png` out; same files, dates and messages. Needs a backup and the owner's OK for the force push.
+- Email: done 2026-12-18. All commits have GitHub's private address and `HotbarSkin.png` is out of the history (every commit number changed). Backup with the OLD address, never upload: `D:\GitHub\NYarPit-backup-2026-12-18`. GitHub still shows old commits to who knows their number; only GitHub Support can remove those.
 - Pictures for the installer: `Data\images`, at most 5 of at most 730x380 (Dalamud refuses larger ones), listed in `ImageUrls` in the csproj.
 - Test: a fresh install from the link, an update, a 1920x1080 screen, a controller, another game language. The places for a smaller screen were only calculated.
 - License: AGPL-3.0, the same as KamiToolKit. Fonts: Overpass (OFL), Roboto Condensed (Apache 2.0), both texts are in the download. Expressway never.

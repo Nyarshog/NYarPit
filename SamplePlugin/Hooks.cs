@@ -12,13 +12,33 @@ public static class Hooks
 {
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(10);
 
+    // The game had no room left for a hook (notes/speed.md). Only a game restart helps.
+    public static bool NoRoom { get; private set; }
+
+    // By name: the exception is of a library of Dalamud's that we do not use ourselves.
+    private static bool IsNoRoom(Exception ex)
+    {
+        for (Exception? one = ex; one != null; one = one.InnerException)
+            if (one.GetType().Name == "BufferAllocationException")
+                return true;
+        return false;
+    }
+
     public static Hook<T> At<T>(nint address, T detour) where T : Delegate
     {
         if (address == 0)
             throw new InvalidOperationException($"No address for {typeof(T).Name}.");
         var making = Plugin.Framework.RunOnFrameworkThread(() => Plugin.GameInterop.HookFromAddress(address, detour));
-        if (making.Wait(LongestWait))
-            return making.Result;
+        try
+        {
+            if (making.Wait(LongestWait))
+                return making.Result;
+        }
+        catch (Exception ex) when (IsNoRoom(ex))
+        {
+            NoRoom = true;
+            throw;
+        }
         // Made later after all: nobody has it, so it goes away again.
         making.ContinueWith(late => late.Result.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion);
         throw new TimeoutException($"The game did not answer while making the hook for {typeof(T).Name}.");
