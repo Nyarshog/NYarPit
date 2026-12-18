@@ -45,6 +45,8 @@ This is a plugin from outside Dalamud's official list, so please do not ask the 
 
 [AGPL-3.0](LICENSE.md). Uses [KamiToolKit](https://github.com/MidoriKami/KamiToolKit) (AGPL-3.0) and the fonts Overpass (OFL 1.1) and Roboto Condensed (Apache 2.0).
 
+##
+
 The pit must be fed \o/
 
 PS : The 69 stays, forever.
