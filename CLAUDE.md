@@ -5,8 +5,8 @@ The owner is NOT a programmer. Explain changes in plain language, work in small 
 
 ## Environment
 - Windows 11, XIVLauncher + Dalamud (API level 15, SDK `Dalamud.NET.Sdk/15.0.0`, `net10.0-windows`), KamiToolKit for native pieces.
-- Repo root: `D:\GitHub\NYarPit`. Project: `SamplePlugin\NYarPit.csproj`. C# namespace is still `SamplePlugin` (never renamed, keep it).
-- Build with `dotnet build SamplePlugin\NYarPit.csproj -p:Platform=x64`. Without `-p:Platform=x64` it silently writes to `bin\Debug\` and the game keeps loading the old DLL. Check the timestamp of `SamplePlugin\bin\x64\Debug\NYarPit.dll` after building.
+- Repo root: `D:\GitHub\NYarPit`. Project: `NYarPit\NYarPit.csproj`. The folder was called `SamplePlugin` until 2026-12-18; the C# namespace still is (never renamed, keep it).
+- Build with `dotnet build NYarPit\NYarPit.csproj -p:Platform=x64`. Without `-p:Platform=x64` it silently writes to `bin\Debug\` and the game keeps loading the old DLL. Check the timestamp of `NYarPit\bin\x64\Debug\NYarPit.dll` after building.
 - The game reloads the plugin by itself after a build. Then look in `%APPDATA%\XIVLauncher\dalamud.log` for "Finished loading NYarPit" and new errors.
 - You cannot test in game: ask the owner to test and to paste `/xllog` lines or screenshots. `/nyp` opens the window.
 - Plugin files in game: `%APPDATA%\XIVLauncher\pluginConfigs\NYarPit\` (settings beside it in `NYarPit.json`).
@@ -15,7 +15,7 @@ The owner is NOT a programmer. Explain changes in plain language, work in small 
 - Reading game memory is fine. WRITING to game memory (pieces, hooks) must always: be wrapped in try/catch, be restored on stop, and be released in Dispose before anything else. Discuss before adding any new kind of write.
 - Hooks can crash the game if wrong: enable behind try/catch, log clearly, never leave a hook alive after Dispose.
 - The owner commits themself, after testing. Every reply after a change says what to test and gives a commit message. Do not commit user data.
-- Never commit `SamplePlugin/Fonts/Expressway.ttf` (may not be distributed; in .gitignore).
+- Never commit `NYarPit/Fonts/Expressway.ttf` (may not be distributed; in .gitignore).
 - Do not hard-code action or status IDs from memory; look them up by name or verify them.
 - If unsure about a game structure, say so and add a read-only debug view first (like the Inspector) instead of guessing.
 

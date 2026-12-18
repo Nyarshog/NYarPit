@@ -1,10 +1,10 @@
 # Makes the download of a release and writes repo.json, the file that the plugin installer reads.
-# First change Version (and Changelog) in SamplePlugin\NYarPit.csproj. Then see notes\release.md.
+# First change Version (and Changelog) in NYarPit\NYarPit.csproj. Then see notes\release.md.
 $ErrorActionPreference = 'Stop'
-dotnet build "$PSScriptRoot\SamplePlugin\NYarPit.csproj" -c Release -p:Platform=x64 --nologo -v q
+dotnet build "$PSScriptRoot\NYarPit\NYarPit.csproj" -c Release -p:Platform=x64 --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
 
-$out = "$PSScriptRoot\SamplePlugin\bin\x64\Release\NYarPit"
+$out = "$PSScriptRoot\NYarPit\bin\x64\Release\NYarPit"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead("$out\latest.zip")
 $names = $zip.Entries | ForEach-Object { $_.FullName }
