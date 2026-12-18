@@ -18,6 +18,7 @@ public class TownLook
     public bool Texts { get; set; } = true; // and the list: ButtonSkin
     public bool NoEmptySpace { get; set; } = true;
     public bool Zoom { get; set; } = true; // TownZoom
+    public bool SameHeight { get; set; } = true; // the map as high as the list, only with Frame
     public MapCoordinates Coordinates { get; set; } = new() { Y = 32 }; // where the game has them
 }
 
@@ -25,24 +26,30 @@ public class TownLook
 // half is an ordinary one (WindowSkin), the map's is the same as that of the big map. Texts and list: ButtonSkin (AdjustTown).
 // Lifestream only reads the values the game gives this window and answers for it, not its pieces (read in its file, 2026-12-18).
 //
-// What it writes to game pieces: Alpha_2 of the replaced ones, like SkinBoxes everywhere, and place and scale of your
-// coordinates. And the hook of MapLimits, and the zoom of TownZoom. All put back when off and in Dispose.
+// What it writes to game pieces: Alpha_2 of the replaced ones, like SkinBoxes everywhere, place and scale of your
+// coordinates and of the map's X, and place and height of the map. And the hook of MapLimits, and the zoom of TownZoom. All put back when off and in Dispose.
 public sealed unsafe class TownSkin : IDisposable
 {
     public const string Name = "TelepotTown";
 
     // Node numbers (TeleportTown.uld).
     public const uint List = 9, MouseText = 12, CoordinatesText = 15, SmallList = 18, Frame = 20;
-    private const uint ListCross = 2, Header = 3, MouseBack = 13, Coordinates = 14, MapCross = 19, Map = 21;
+    private const uint ListCross = 2, Header = 3, MouseBack = 13, Half = 10, Coordinates = 14, MapCross = 19, Map = 21, MapBack = 22;
 
     // From the edge of the map's frame to the map. The map also goes on under the top strip, which ends at Strip.
     private const float Side = 10f, Top = 6f, Bottom = 10f, Strip = 27f, MapTop = 10f;
+
+    // The map's half starts 4 above the list's and ends 4 below it (WindowSkin: its frame is 6 and 14 inside 640).
+    private const float HalfY = 0f;
+    private const int Shorter = 8;
+    private static readonly uint[] Shortened = [Frame, MapBack];
 
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();
     private readonly SkinBoxes frame, cross; // around the map; the X of the list
     private readonly TownZoom zoom = new();
-    private (MapWindow.Spot Game, MapWindow.Spot Ours)? moved; // your coordinates
+    private readonly Dictionary<uint, (MapWindow.Spot Game, MapWindow.Spot Ours)> moved = [];
+    private bool shorter;
     private readonly HashSet<string> loggedErrors = [];
 
     public TownSkin(Plugin plugin)
@@ -97,6 +104,10 @@ public sealed unsafe class TownSkin : IDisposable
                 plugin.MapLimits.Remove(Name);
             if (type != AddonEvent.PreUpdate || !addon->IsReady)
                 return;
+            var windows = plugin.Configuration.ReskinWindows;
+            var framed = windows.Enabled && look.Frame;
+            SetShorter(addon, framed && look.SameHeight);
+            PlaceCross(addon, framed && windows.Close);
             PlaceCoordinates(addon, look.Coordinates);
             if (look.Zoom)
                 zoom.Update(town, NodeLab.FindNode(&addon->UldManager, Map), Strip - MapTop, look.NoEmptySpace);
@@ -116,27 +127,73 @@ public sealed unsafe class TownSkin : IDisposable
         var root = addon->RootNode;
         if (!look.Own || node == null || around == null || node->ParentNode != around->ParentNode || root == null || !(root->Transform.M11 > 0.1f))
         {
-            MoveBack(addon);
+            MoveBack(addon, Coordinates);
             return;
         }
-        // Whatever is not as we left it comes from the game.
+        Move(node, Coordinates, MapWindow.CoordinatesSpot(node, GameOf(node, Coordinates).Scale, look, new Vector2(around->X + Side, around->Y + Strip),
+            new Vector2(around->Width - 2f * Side, around->Height - Strip - Bottom), 1f / root->Transform.M11));
+    }
+
+    // In the top strip, as far from the right as the zoom buttons are from the left. The whole button, so clicks go along.
+    private void PlaceCross(AtkUnitBase* addon, bool on)
+    {
+        var node = NodeLab.FindNode(&addon->UldManager, MapCross);
+        var around = NodeLab.FindNode(&addon->UldManager, Frame);
+        if (!on || node == null || around == null || node->ParentNode != around->ParentNode)
+        {
+            MoveBack(addon, MapCross);
+            return;
+        }
+        // The middle of its sign is at 20, 19.
+        var (x, y) = (around->X + around->Width - Side - TownZoom.Margin - TownZoom.Side / 2f, around->Y + MapSkin.StripMiddle);
+        Move(node, MapCross, new MapWindow.Spot(x - 20f, y - 19f, GameOf(node, MapCross).Scale));
+    }
+
+    // The map's half as high as the list's, top and bottom.
+    private void SetShorter(AtkUnitBase* addon, bool on)
+    {
+        if (on)
+        {
+            var half = NodeLab.FindNode(&addon->UldManager, Half);
+            if (half != null)
+                Move(half, Half, new MapWindow.Spot(half->X, HalfY, half->ScaleX));
+        }
+        else
+        {
+            MoveBack(addon, Half);
+        }
+        if (on == shorter)
+            return;
+        var change = on ? -Shorter : Shorter;
+        var map = NodeLab.FindNode(&addon->UldManager, Map);
+        if (map == null || !zoom.SetHeight((AddonTeleportTown*)addon, map, map->Height + change))
+            return;
+        shorter = on;
+        foreach (var id in Shortened)
+            if (NodeLab.FindNode(&addon->UldManager, id) is var node && node != null)
+                node->SetHeight((ushort)(node->Height + change));
+    }
+
+    // Whatever is not as we left it comes from the game.
+    private MapWindow.Spot GameOf(AtkResNode* node, uint id)
+    {
         var now = MapWindow.Of(node);
-        var game = now;
-        if (moved is { } known)
-            game = new MapWindow.Spot(now.X == known.Ours.X ? known.Game.X : now.X, now.Y == known.Ours.Y ? known.Game.Y : now.Y, now.Scale == known.Ours.Scale ? known.Game.Scale : now.Scale);
-        var ours = MapWindow.CoordinatesSpot(node, game.Scale, look, new Vector2(around->X + Side, around->Y + Strip),
-            new Vector2(around->Width - 2f * Side, around->Height - Strip - Bottom), 1f / root->Transform.M11);
-        moved = (game, ours);
-        if (now != ours)
+        return !moved.TryGetValue(id, out var known) ? now
+            : new MapWindow.Spot(now.X == known.Ours.X ? known.Game.X : now.X, now.Y == known.Ours.Y ? known.Game.Y : now.Y, now.Scale == known.Ours.Scale ? known.Game.Scale : now.Scale);
+    }
+
+    private void Move(AtkResNode* node, uint id, MapWindow.Spot ours)
+    {
+        moved[id] = (GameOf(node, id), ours);
+        if (MapWindow.Of(node) != ours)
             MapWindow.Put(node, ours);
     }
 
-    private void MoveBack(AtkUnitBase* addon)
+    private void MoveBack(AtkUnitBase* addon, uint id)
     {
-        if (moved is not { } known)
+        if (!moved.Remove(id, out var known))
             return;
-        moved = null;
-        var node = addon == null ? null : NodeLab.FindNode(&addon->UldManager, Coordinates);
+        var node = addon == null ? null : NodeLab.FindNode(&addon->UldManager, id);
         if (node != null && MapWindow.Of(node) == known.Ours)
             MapWindow.Put(node, known.Game);
     }
@@ -147,11 +204,12 @@ public sealed unsafe class TownSkin : IDisposable
         plugin.MapLimits.Remove(Name);
         try
         {
-            MoveBack(addon);
+            foreach (var id in (ReadOnlySpan<uint>)[Coordinates, MapCross, Half])
+                MoveBack(addon, id);
         }
         catch (Exception ex)
         {
-            LogOnce(ex, "TownSkin: putting the coordinates back failed.");
+            LogOnce(ex, "TownSkin: putting the game's places back failed.");
         }
         try
         {
@@ -160,6 +218,15 @@ public sealed unsafe class TownSkin : IDisposable
         catch (Exception ex)
         {
             LogOnce(ex, "TownSkin: putting the game's zoom back failed.");
+        }
+        try
+        {
+            if (shorter && addon != null && addon->IsReady)
+                SetShorter(addon, false);
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "TownSkin: putting the game's height back failed.");
         }
     }
 
@@ -193,8 +260,8 @@ public sealed unsafe class TownSkin : IDisposable
         {
             if (!Plugin.KamiReady || Look() is not { Zoom: true } town || CopiedLines.Unsafe(addon))
                 zoom.RemoveBar();
-            else if (addon != null && addon->IsReady && addon->IsVisible)
-                zoom.DrawBar((AddonTeleportTown*)addon, NodeLab.FindNode(&addon->UldManager, Header), NodeLab.FindNode(&addon->UldManager, Map), Strip - MapTop, town.NoEmptySpace, look.Inside);
+            else if (addon != null && addon->IsReady && addon->IsVisible && NodeLab.FindNode(&addon->UldManager, Frame) is var around && around != null && around->ParentNode != null)
+                zoom.DrawBar((AddonTeleportTown*)addon, NodeLab.FindNode(&addon->UldManager, Header), around->ParentNode->Y + around->Y + MapSkin.StripMiddle, NodeLab.FindNode(&addon->UldManager, Map), Strip - MapTop, town.NoEmptySpace, look.Inside);
         }
         catch (Exception ex)
         {
@@ -225,7 +292,7 @@ public sealed unsafe class TownSkin : IDisposable
             if (mouse != null)
                 frame.Replaced.Add((nint)mouse); // a soft shade behind the place of the mouse: our strip is dark enough
         }
-        MapSkin.DrawCross(frame, at, node->ParentNode, sign, ring, button, look);
+        MapSkin.DrawCross(frame, at, node->ParentNode, sign, ring, button, look, TownZoom.Side);
         frame.End();
     }
 
@@ -261,7 +328,8 @@ public sealed unsafe class TownSkin : IDisposable
         plugin.MapLimits.Remove(Name);
         zoom.Forget();
         zoom.RemoveBar();
-        moved = null;
+        moved.Clear();
+        shorter = false;
         PutBack(null);
     }
 

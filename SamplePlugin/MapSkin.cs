@@ -211,12 +211,12 @@ public sealed unsafe class MapSkin : IDisposable
         Plain(boxes, at, "right", new PixelBox(box.Right, box.Top, box.Right + border, box.Bottom), 0, look.BorderColor, look.BorderColor, tint);
     }
 
-    // Our X. container: what our pieces are in. cross: the game's picture of 28 x 28, ring: the one behind it, or null.
-    internal static void DrawCross(SkinBoxes boxes, PixelSpace at, AtkResNode* container, AtkResNode* cross, AtkResNode* ring, AtkResNode* button, WindowLook look)
+    // Our X, not larger than most. container: what our pieces are in. cross: the game's picture of 28 x 28, ring: the one behind it, or null.
+    internal static void DrawCross(SkinBoxes boxes, PixelSpace at, AtkResNode* container, AtkResNode* cross, AtkResNode* ring, AtkResNode* button, WindowLook look, float most = 28f)
     {
         if (!look.Close || cross == null || !SkinBoxes.IsShown(cross) || PixelSpace.Of(cross->ParentNode) is not { } there)
             return;
-        var wanted = Math.Clamp(look.CloseSize, 10, 28);
+        var wanted = Math.Min(Math.Clamp(look.CloseSize, 10, 28), most);
         var side = Math.Max(4, (int)MathF.Round(wanted * there.Scale.Y));
         var (left, top) = (there.X(cross->X + (28f - wanted) / 2f), there.Y(cross->Y + (28f - wanted) / 2f));
         var sign = SkinBoxes.IsOver(button) ? look.CloseHighlight : look.CloseColor;

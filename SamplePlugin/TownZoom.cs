@@ -9,6 +9,7 @@ using KamiToolKit.UI.Nodes;
 namespace SamplePlugin;
 
 // Zoom for the map of the Aethernet window, which the game does not have: the mouse wheel, and - bar + in the top strip.
+// And another height for that map (SetHeight), with the steps the game takes when the big map changes its size.
 //
 // What it writes to the game (the owner's OK, 2026-12-18), only when the zoom changes, and the same steps as the game's own when it
 // opens the window: the zoom of the window's map (three numbers and SetMapScale), its place (SetPosition), then the icons are
@@ -19,7 +20,8 @@ public sealed unsafe class TownZoom : IDisposable
     private const float WheelStep = 1.15f, ButtonStep = 1.3f;
 
     // In the window's units, in the top strip, left.
-    private const float Left = 517f, Middle = 12.5f, Side = 17f, Gap = 4f, RailLength = 60f;
+    private const float Left = 517f, Gap = 4f, RailLength = 60f;
+    public const float Side = 17f, Margin = 3f; // of the buttons, and from the edge of the map to them
 
     private readonly OwnTexts texts = new();
     private readonly SkinBoxes signs;
@@ -78,9 +80,10 @@ public sealed unsafe class TownZoom : IDisposable
             zoom = area.MapScale * (cursor.MouseWheel > 0 ? WheelStep : 1f / WheelStep);
             under = at.In(cursor.PositionX, cursor.PositionY);
         }
-        if (zoom is not { } value)
+        if (zoom == null && game == null)
             return;
-        value = Math.Clamp(value, Least(map, covered, noEmptySpace), Most);
+        var value = Math.Clamp(zoom ?? area.MapScale, // also when the map became higher: no empty space
+            Least(map, covered, noEmptySpace), Most);
         if (MathF.Abs(value - area.MapScale) < 0.0001f)
             return;
         game ??= area.MapScale;
@@ -107,10 +110,27 @@ public sealed unsafe class TownZoom : IDisposable
         placeIcons(map);
     }
 
+    // False: not now. The place on the map stays, as far as its edge allows.
+    public bool SetHeight(AddonTeleportTown* addon, AtkResNode* node, int height)
+    {
+        var map = &addon->AreaMap;
+        if (placeIcons == null || node == null || map->ComponentMap == null || (nint)NodeLab.ComponentOf(node) != (nint)map->ComponentMap || height < 100)
+            return false;
+        node->SetHeight((ushort)height);
+        var zone = NodeLab.FindNode(&map->ComponentMap->UldManager, 12); // where the mouse counts
+        if (zone != null)
+            zone->SetHeight((ushort)height);
+        map->Height = (ushort)(height / 2);
+        map->SetPosition(map->MapOffsetX, map->MapOffsetY);
+        map->ComponentMap->SetMapSize(node->Width, height);
+        placeIcons(map);
+        return true;
+    }
+
     // ---------- The bar ----------
 
-    // anchor: what moves the window lies over the top strip, so ours go in front of it.
-    public void DrawBar(AddonTeleportTown* addon, AtkResNode* anchor, AtkResNode* map, float covered, bool noEmptySpace, WindowButtonLook look)
+    // anchor: what moves the window lies over the top strip, so ours go in front of it. middle: of the strip's height.
+    public void DrawBar(AddonTeleportTown* addon, AtkResNode* anchor, float middle, AtkResNode* map, float covered, bool noEmptySpace, WindowButtonLook look)
     {
         if (placeIcons == null || anchor == null || map == null || PixelSpace.Of(anchor->ParentNode) is not { } at)
         {
@@ -124,7 +144,7 @@ public sealed unsafe class TownZoom : IDisposable
             var left = bigger ? Left + Side + Gap + RailLength + Gap : Left;
             if (zones[i] == null)
             {
-                var zone = zones[i] = new CollisionNode { Position = new Vector2(left, Middle - Side / 2f), Size = new Vector2(Side), IsVisible = true, ShowClickableCursor = true };
+                var zone = zones[i] = new CollisionNode { Size = new Vector2(Side), IsVisible = true, ShowClickableCursor = true };
                 zone.AddEvent(AtkEventType.MouseDown, (_, _, _, _, data) =>
                 {
                     var open = (AddonTeleportTown*)Plugin.GameGui.GetAddonByName(TownSkin.Name).Address;
@@ -133,8 +153,9 @@ public sealed unsafe class TownZoom : IDisposable
                 });
                 zone.AttachNode(anchor, NodePosition.AfterTarget);
             }
+            zones[i]!.Position = new Vector2(left, middle - Side / 2f);
             var side = Math.Max(6, (int)MathF.Round(Side * at.Scale.Y));
-            var (x, y) = (at.X(left), at.Y(Middle - Side / 2f));
+            var (x, y) = (at.X(left), at.Y(middle - Side / 2f));
             var border = Math.Clamp(look.Border, 0, 6);
             var sign = bigger ? MinimapButton.ZoomIn : MinimapButton.ZoomOut;
             signs.Picture(at, bigger ? "more" : "less", new PixelBox(x, y, x + side, y + side), (sign, side, border, look.SignColor, look.Color, look.BorderColor),
@@ -145,7 +166,7 @@ public sealed unsafe class TownZoom : IDisposable
         // Every step of the bar makes the map as much larger as the one before.
         var least = Least(map, covered, noEmptySpace);
         var range = MathF.Log(Most / least);
-        bar.Run(anchor, at, look, Left + Side + Gap, Middle, RailLength, MathF.Log(Math.Max(addon->AreaMap.MapScale, 0.01f) / least) / range, part =>
+        bar.Run(anchor, at, look, Left + Side + Gap, middle, RailLength, MathF.Log(Math.Max(addon->AreaMap.MapScale, 0.01f) / least) / range, part =>
         {
             wanted = least * MathF.Exp(part * range);
             return part;

@@ -62,10 +62,11 @@ public sealed unsafe class MapZoomBar : IDisposable
         boxes.Begin(node, false);
         if (zone == null)
         {
-            zone = new CollisionNode { Position = new Vector2(left, middle - KnobTall / 2f), Size = new Vector2(length, KnobTall), IsVisible = true, ShowClickableCursor = true };
+            zone = new CollisionNode { Size = new Vector2(length, KnobTall), IsVisible = true, ShowClickableCursor = true };
             zone.AddEvent(AtkEventType.MouseDown, (_, _, _, _, data) => dragging |= data != null && data->MouseData.ButtonId == 0);
             zone.AttachNode(node, NodePosition.AfterTarget);
         }
+        zone.Position = new Vector2(left, middle - KnobTall / 2f);
 
         ref var cursor = ref UIInputData.Instance()->CursorInputs;
         dragging &= (cursor.MouseButtonHeldFlags & MouseButtonFlags.LBUTTON) != 0 && SkinBoxes.IsShown(node->ParentNode);

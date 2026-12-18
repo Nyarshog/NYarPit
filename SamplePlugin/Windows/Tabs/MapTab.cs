@@ -120,6 +120,11 @@ public partial class MainWindow
             if (windows.Skip.Contains(TownSkin.Name))
                 ImGui.TextColored(Orange, "TelepotTown is ticked under Windows > Windows that keep the game's look, so nothing here works.");
             var c = Checkbox("Frame around its map, and both X", () => town.Frame, v => town.Frame = v);
+            using (ImRaii.Disabled(!town.Frame))
+            {
+                using var indent = ImRaii.PushIndent();
+                c |= Checkbox("Map as high as the list", () => town.SameHeight, v => town.SameHeight = v);
+            }
             c |= Checkbox("Texts and list", () => town.Texts, v => town.Texts = v);
             Tip("The names on the map itself stay the game's.");
             c |= Checkbox("Zoom", () => town.Zoom, v => town.Zoom = v);
