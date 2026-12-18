@@ -119,6 +119,7 @@ public sealed unsafe class WindowSkin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("WindowSkin.OnUpdate");
         var look = plugin.Configuration.ReskinWindows;
         if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
         {
@@ -403,6 +404,7 @@ public sealed unsafe class WindowSkin : IDisposable
     // After the game's update (which works out Alpha_2 again) and right before drawing.
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("WindowSkin.OnWindow");
         var addon = (AtkUnitBase*)args.Addon.Address;
         if (addon == null || !entries.TryGetValue((nint)addon, out var entry))
             return;

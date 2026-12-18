@@ -67,6 +67,7 @@ public sealed unsafe class TargetArrowHider : IDisposable
 
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("TargetArrowHider.OnWindow");
         try
         {
             // A soft target (controller) that is not the target: the arrow may be on that one, which has no corners.

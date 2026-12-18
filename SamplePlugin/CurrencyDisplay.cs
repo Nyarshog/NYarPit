@@ -253,6 +253,7 @@ public sealed unsafe class CurrencyDisplay : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("CurrencyDisplay.OnUpdate");
         var config = plugin.Configuration;
         if (!config.ReskinEnabled || !config.ReskinCurrency.Enabled || plugin.OverlayWindows.Failed || !Plugin.KamiReady || Plugin.ObjectTable.LocalPlayer == null)
         {

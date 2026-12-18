@@ -87,6 +87,7 @@ public sealed class QolBarSkin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("QolBarSkin.OnUpdate");
         try
         {
             if (stopping != null)

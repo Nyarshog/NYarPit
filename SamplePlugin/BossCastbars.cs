@@ -97,6 +97,7 @@ public sealed unsafe class BossCastbars : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("BossCastbars.OnUpdate");
         var config = plugin.Configuration;
         var look = config.MiscBossCasts;
         if (!config.MiscEnabled || !look.Enabled || plugin.OverlayWindows.Failed || !Plugin.KamiReady || Plugin.ObjectTable.LocalPlayer == null)

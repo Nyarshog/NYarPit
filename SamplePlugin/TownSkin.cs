@@ -105,6 +105,7 @@ public sealed unsafe class TownSkin : IDisposable
 
     private void OnBefore(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("TownSkin.OnBefore");
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
@@ -140,6 +141,7 @@ public sealed unsafe class TownSkin : IDisposable
 
     private void OnIcons(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("TownSkin.OnIcons");
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
@@ -272,6 +274,7 @@ public sealed unsafe class TownSkin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("TownSkin.OnUpdate");
         var addon = Addon();
         var look = plugin.Configuration.ReskinWindows;
         UpdateBar(addon, look);
@@ -367,6 +370,7 @@ public sealed unsafe class TownSkin : IDisposable
     // After the game's update and right before drawing.
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("TownSkin.OnWindow");
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;

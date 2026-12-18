@@ -40,6 +40,7 @@ public unsafe class NativeHighlight : IDisposable
     private byte Detour(ActionManager* manager, ActionType actionType, uint actionId)
     {
         var original = hook!.Original(manager, actionType, actionId);
+        using var measured = SpeedTest.Of("NativeHighlight.Detour");
 
         try
         {
@@ -84,9 +85,7 @@ public unsafe class NativeHighlight : IDisposable
             return ResolveIds(names).FindAll(RuleEngine.ReachesLevel);
 
         var result = new List<uint>();
-        var parts = names.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        foreach (var name in parts)
+        foreach (var name in RuleEngine.SplitNames(names))
         {
             var ids = plugin.RuleEngine.GetActionIds(name);
             seenThisFrame.Add(name);
@@ -109,6 +108,7 @@ public unsafe class NativeHighlight : IDisposable
     }
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("NativeHighlight.OnUpdate");
         seenThisFrame.Clear();
 
         var nextForced = new HashSet<uint>();

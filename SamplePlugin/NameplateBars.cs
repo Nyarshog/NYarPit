@@ -217,6 +217,7 @@ public unsafe class NameplateBars : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("NameplateBars.OnUpdate");
         TargetCornersShown = false;
         castbarsOf.Clear();
         try
@@ -840,6 +841,7 @@ public unsafe class NameplateBars : IDisposable
 
     private void OnPreDraw(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("NameplateBars.OnPreDraw");
         try
         {
             var addon = (AddonNamePlate*)args.Addon.Address;
@@ -870,6 +872,7 @@ public unsafe class NameplateBars : IDisposable
     // changed right after the NamePlate update instead.
     private void OnPostUpdate(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("NameplateBars.OnPostUpdate");
         try
         {
             var addon = (AddonNamePlate*)args.Addon.Address;

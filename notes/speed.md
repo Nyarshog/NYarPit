@@ -1,0 +1,29 @@
+# Speed, and what is left before a first release
+
+## Speed test (2026-12-18, works in game)
+- `SpeedTest.cs`, Inspector > "Speed test" or `/nyp speed`: 3 seconds wait, 10 seconds measuring. Per part of our code: ms per frame, slowest frame, memory used up, calls per frame. Also FPS, slow frames and memory cleanups of the whole game. Only measures. The result also goes to the log.
+- A part is measured by `using var measured = SpeedTest.Of("Class.Method");` as the first line of the method. Every new per-frame method gets one. Parts inside parts count for themselves only.
+- Not in it: the game drawing our pieces, and what Dalamud and KamiToolKit do around our code. For those, compare the FPS with the plugin on and off.
+- `BagSpeedTest.cs` (notes/bags.md) stays for the bags: it also switches parts off to compare.
+
+## Results
+- Before any change (owner, 2026-12-18): plugin off 144 to 146 FPS (6.9 ms). On, standing still: 110 FPS (9.12 ms), of which our code 2.09 ms: so drawing our pieces costs next to nothing, the code is what counts. City 2.75 ms, fight 3.22 ms. Memory 614 to 833 KB per frame, 4 to 6 cleanups per second (those include the game and other plugins).
+- Most expensive, standing still: GameFramesHider 0.55, HotbarReskin.OnUpdate 0.32, HotbarCooldowns 0.19 + 0.16, HotbarLayout 0.16, NativeHighlight 0.12.
+- Round 1 (2026-12-18, NOT yet verified in game), the same writes at the same moments, only less work for them:
+  - `GameFramesHider`: what ours replace is worked out once per frame (the player castbar always); windows off screen for a second are skipped. Their pieces stay hidden, and are handled again in PostUpdate or PreDraw when the window shows.
+  - `HotbarCooldowns` and `CostHider`: hidden hotbars are skipped; remembered pieces are kept per hotbar or no longer copied every time.
+  - `HotbarSlots.ButtonNodes`: all 12 buttons in one go through the list. `HotbarLayout` looks for texts and for pieces to put back only on hotbars where it changed some (`textsMoved`, `placed`).
+  - `RuleEngine`: job name, split names and gauge functions are remembered.
+- Looking up a window by name costs under 1 microsecond: not worth remembering (and a remembered address can be freed memory).
+- Lists and sets used every frame are fields that are cleared, not made again: memory cleanups make every plugin stop for a moment.
+
+## Seen in the owner's logs (2026-12-18)
+- Long frames at loading, once each: `NativeHighlight.OnUpdate` about 100 ms, `ChatSkin.OnUpdate` 66, `NameplateBars.OnUpdate` 55, and `ButtonSkin.OnUpdate` 51 to 561 at logging in. Causes not looked into yet.
+- "attaching to AddonNamePlate is not supported" is a warning of KamiToolKit, one per piece put on a nameplate (2351 in two logs, in bursts, not every frame). Harmless so far.
+- `BufferAllocationException` while making hooks (13:00 to 13:32, gone after a game restart at 13:34): no memory left near the game's program for new hooks. Every hook of ours can fail that way, and KamiToolKit too. Probably from the many reloads in one game session, not proven. Some classes try a second way of making the hook; what still works when one fails is not checked.
+
+## Before a release (nothing done yet)
+- Expressway.ttf may not be distributed. The build now only leaves it out through the csproj: check the release folder.
+- Version is 0.0.0.1, description and punchline are still from the first version (glows only), log line "A cool log message", `goat.png`, README "WIP".
+- `DefaultSettings.json`: look at what a new user gets.
+- The owner's other clients each have their own XIVLauncher folder, so also their own settings.

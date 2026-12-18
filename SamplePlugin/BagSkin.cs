@@ -143,6 +143,7 @@ public sealed unsafe class BagSkin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("BagSkin.OnUpdate");
         frameNumber++;
         if (BagSpeedTest.Paused)
             return;
@@ -566,6 +567,7 @@ public sealed unsafe class BagSkin : IDisposable
     // After the game's update (which works out Alpha_2 again) and right before drawing.
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("BagSkin.OnWindow");
         if (!windows.TryGetValue(args.AddonName, out var window) || (window.Replaced.Count == 0 && window.Hidden.Count == 0))
             return;
         try

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
+using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace SamplePlugin;
@@ -65,8 +66,27 @@ public sealed unsafe class GameFramesHider : IDisposable
     private const int AfterCastMs = 1500, WaitForCastMs = 300;
 
     private readonly Plugin plugin;
-    private readonly Dictionary<string, Dictionary<nint, (byte Alpha, byte Drawn)>> hidden = Windows.Keys.ToDictionary(w => w, _ => new Dictionary<nint, (byte, byte)>());
-    private readonly Dictionary<string, HashSet<nint>> deaf = Windows.Keys.ToDictionary(w => w, _ => new HashSet<nint>()); // the mouse no longer finds them
+    // Per window: what it shows, and what we did to it.
+    private sealed class State(Part main, Dictionary<uint, Part> others)
+    {
+        public readonly Part Main = main;
+        public readonly Dictionary<uint, Part> Others = others;
+        public readonly uint Parts = others.Values.Aggregate(Bit(main), (all, part) => all | Bit(part));
+        public readonly Dictionary<nint, (byte Alpha, byte Drawn)> Hidden = [];
+        public readonly HashSet<nint> Deaf = []; // the mouse no longer finds them
+        public long LastVisible = long.MinValue / 2;
+    }
+
+    // A window that has not been on screen for this long is skipped (it may still fade out just after it is closed). Its
+    // pieces stay hidden meanwhile, and are looked at again as soon as it shows: before drawing at the latest.
+    private const int FadeMs = 1000;
+
+    private readonly Dictionary<string, State> states = Windows.ToDictionary(w => w.Key, w => new State(w.Value.Main, w.Value.Others));
+    // Used again by every Update, so that no new ones are made all the time.
+    private readonly HashSet<nint> seen = [], heard = [];
+    // What ours replace, one bit per Part. Worked out once per frame, when first asked; the player's castbar always.
+    private uint unwantedNow;
+    private bool unwantedKnown;
     private readonly HashSet<nint> switchedOff = []; // parts of the inventory grid whose visible flag we took away
     private readonly HashSet<string> loggedErrors = [];
     private long castbarSince, castbarSeen;
@@ -74,6 +94,7 @@ public sealed unsafe class GameFramesHider : IDisposable
     public GameFramesHider(Plugin plugin)
     {
         this.plugin = plugin;
+        Plugin.Framework.Update += OnUpdate;
         foreach (var window in Windows.Keys)
         {
             Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, window, OnWindow);
@@ -84,36 +105,47 @@ public sealed unsafe class GameFramesHider : IDisposable
     // Must run on the game's main thread (Plugin.Dispose takes care of that).
     public void Dispose()
     {
+        Plugin.Framework.Update -= OnUpdate;
         Plugin.AddonLifecycle.UnregisterListener(OnWindow);
-        foreach (var (window, pieces) in hidden)
+        foreach (var (window, state) in states)
         {
             try
             {
                 var addon = (AtkUnitBase*)Plugin.GameGui.GetAddonByName(window).Address;
-                if (addon != null && pieces.Count > 0)
-                    Update(addon, window, []);
+                if (addon != null && state.Hidden.Count > 0)
+                    Update(addon, state, 0);
             }
             catch (Exception ex)
             {
                 Plugin.Log.Error(ex, $"GameFramesHider: putting {window} back failed.");
             }
-            pieces.Clear();
+            state.Hidden.Clear();
         }
     }
 
+    private static uint Bit(Part part) => 1u << (int)part;
+
+    // After those that decide it (Plugin.cs makes this class after them).
+    private void OnUpdate(IFramework framework) => unwantedKnown = false;
+
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("GameFramesHider.OnWindow");
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
-            if (addon == null || !Windows.ContainsKey(args.AddonName))
+            if (addon == null || !states.TryGetValue(args.AddonName, out var state))
                 return;
-            if (args.AddonName == "_CastBar")
+            if (state.Main == Part.PlayerCast)
                 NoteCastbar(addon);
+            var now = Environment.TickCount64;
+            if (addon->IsVisible)
+                state.LastVisible = now;
+            else if (now - state.LastVisible > FadeMs)
+                return;
             var unwanted = Unwanted();
-            var (main, others) = Windows[args.AddonName];
-            if (unwanted.Contains(main) || others.Values.Any(unwanted.Contains) || hidden[args.AddonName].Count > 0)
-                Update(addon, args.AddonName, unwanted);
+            if ((unwanted & state.Parts) != 0 || state.Hidden.Count > 0)
+                Update(addon, state, unwanted);
         }
         catch (Exception ex)
         {
@@ -132,10 +164,26 @@ public sealed unsafe class GameFramesHider : IDisposable
         castbarSeen = now;
     }
 
-    private HashSet<Part> Unwanted()
+    private uint Unwanted()
+    {
+        if (!unwantedKnown)
+        {
+            unwantedNow = 0;
+            foreach (var part in AlwaysTheSame())
+                unwantedNow |= Bit(part);
+            unwantedKnown = true;
+        }
+        var frames = plugin.UnitFrames;
+        var now = Environment.TickCount64;
+        return frames.ReplacesCastbar(UnitKind.Player) && (now - frames.PlayerCastSeen < AfterCastMs || now - castbarSince < WaitForCastMs)
+            ? unwantedNow | Bit(Part.PlayerCast) : unwantedNow;
+    }
+
+    // Does not change within a frame. All but the player's castbar.
+    private List<Part> AlwaysTheSame()
     {
         var frames = plugin.UnitFrames;
-        var result = new HashSet<Part>();
+        var result = new List<Part>(20);
         if (frames.Replaces(UnitKind.Player)) result.Add(Part.Player);
         if (frames.Replaces(UnitKind.Target)) result.Add(Part.Target);
         if (frames.Replaces(UnitKind.TargetOfTarget)) result.Add(Part.TargetOfTarget);
@@ -155,36 +203,35 @@ public sealed unsafe class GameFramesHider : IDisposable
         var config = plugin.Configuration;
         if (config is { MiscEnabled: true, MiscHideInventoryGrid: true }) result.Add(Part.InventoryGrid);
         if (config is { MiscEnabled: true, MiscHideJobGauges: true }) result.Add(Part.JobGauges);
-        var now = Environment.TickCount64;
-        if (frames.ReplacesCastbar(UnitKind.Player) && (now - frames.PlayerCastSeen < AfterCastMs || now - castbarSince < WaitForCastMs))
-            result.Add(Part.PlayerCast);
         return result;
     }
 
-    private void Update(AtkUnitBase* addon, string window, HashSet<Part> unwanted)
+    private void Update(AtkUnitBase* addon, State state, uint unwanted)
     {
-        var pieces = hidden[window];
-        var (main, others) = Windows[window];
-        var seen = new HashSet<nint>();
-        var heard = new HashSet<nint>();
+        var pieces = state.Hidden;
+        seen.Clear();
+        heard.Clear();
         for (var i = 0; i < addon->UldManager.NodeListCount; i++)
         {
             var node = addon->UldManager.NodeList[i];
             // Not the window's root: its alpha also counts for the pieces that stay.
             if (node == null || node->ParentNode == null)
                 continue;
-            var part = PartOf(node, main, others);
-            HideOrRestore(node, unwanted.Contains(part), pieces, seen, 0);
+            var part = state.Others.Count == 0 ? state.Main : PartOf(node, state.Main, state.Others);
+            var off = (unwanted & Bit(part)) != 0;
+            HideOrRestore(node, off, pieces, seen, 0);
             if (part is Part.PlayerAuras or Part.TargetAuras or Part.FocusAuras)
-                Deafen(node, unwanted.Contains(part), deaf[window], heard, 0);
+                Deafen(node, off, state.Deaf, heard, 0);
         }
-        deaf[window].IntersectWith(heard);
-        if (main == Part.InventoryGrid)
-            SwitchClicks(addon, !unwanted.Contains(main));
+        if (state.Deaf.Count > 0)
+            state.Deaf.IntersectWith(heard);
+        if (state.Main == Part.InventoryGrid)
+            SwitchClicks(addon, (unwanted & Bit(state.Main)) == 0);
 
-        // No longer there (interface rebuilt): forget them, never write to an old address.
-        foreach (var address in pieces.Keys.Where(a => !seen.Contains(a)).ToList())
-            pieces.Remove(address);
+        // No longer there (interface rebuilt): forget them, never write to an old address. (Removing while looping is allowed.)
+        foreach (var address in pieces.Keys)
+            if (!seen.Contains(address))
+                pieces.Remove(address);
     }
 
     // Only gives the flag back to what we took it from.
@@ -242,10 +289,13 @@ public sealed unsafe class GameFramesHider : IDisposable
         if (hide)
         {
             // Not 0: the first time, or the game wrote a new value. Remember it, then hide.
-            pieces[(nint)node] = (!known || node->Color.A != 0 ? node->Color.A : before.Alpha,
-                                  !known || node->Alpha_2 != 0 ? node->Alpha_2 : before.Drawn);
-            node->Color.A = 0;
-            node->Alpha_2 = 0;
+            if (!known || node->Color.A != 0 || node->Alpha_2 != 0)
+            {
+                pieces[(nint)node] = (!known || node->Color.A != 0 ? node->Color.A : before.Alpha,
+                                      !known || node->Alpha_2 != 0 ? node->Alpha_2 : before.Drawn);
+                node->Color.A = 0;
+                node->Alpha_2 = 0;
+            }
         }
         else if (known)
         {

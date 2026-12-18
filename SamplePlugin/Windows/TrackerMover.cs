@@ -17,6 +17,7 @@ public sealed class TrackerMover(Plugin plugin)
 
     public void Draw()
     {
+        using var measured = SpeedTest.Of("TrackerMover.Draw");
         DrawUnitFrames();
         DrawAuras();
         DrawTrackers();

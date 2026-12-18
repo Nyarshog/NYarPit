@@ -63,6 +63,7 @@ public sealed class GameNameplateSettings : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("GameNameplateSettings.OnUpdate");
         var now = Environment.TickCount64;
         if (now - checkedAt < CheckEveryMs)
             return;

@@ -260,6 +260,7 @@ public sealed unsafe class WindowJobIcons : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("JobIconWindows.OnUpdate");
         replaced.Clear();
         var addon = Plugin.KamiReady && (always || plugin.Configuration.ReskinEnabled) ? Addon() : null;
         if (addon == null || !addon->IsReady)
@@ -320,6 +321,7 @@ public sealed unsafe class WindowJobIcons : IDisposable
     // After the game's update (which works out Alpha_2 again) and right before drawing.
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("JobIconWindows.OnWindow");
         if (replaced.Count == 0 && hidden.Count == 0)
             return;
         try

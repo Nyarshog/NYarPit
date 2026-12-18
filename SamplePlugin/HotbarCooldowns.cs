@@ -7,6 +7,7 @@ using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.System.String;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using FFXIVClientStructs.FFXIV.Component.GUI;
@@ -68,8 +69,27 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         public int EdgeFrame = -1;
         public int FramePicture = -1;
         public (Vector2, Vector2) IconCut;
+        public readonly ReadText ShortcutRead = new(), CountdownRead = new();
 
         public bool AnyGone => Swipe is { Gone: true } || Edge is { Gone: true } || Frame is { Gone: true } || Icon is { Gone: true } || Range is { Gone: true } || Countdown is { AnyGone: true } || Charges is { AnyGone: true } || Shortcut is { AnyGone: true };
+    }
+
+    // A text of the game, only made into a new string when it changed.
+    private sealed class ReadText
+    {
+        private byte[] bytes = [];
+        private string text = "";
+
+        public string Of(ref Utf8String source)
+        {
+            var now = source.AsSpan();
+            if (!now.SequenceEqual(bytes))
+            {
+                bytes = now.ToArray();
+                text = source.ToString().Trim();
+            }
+            return text;
+        }
     }
 
     [Flags]
@@ -83,7 +103,10 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     private readonly Dictionary<(int Hotbar, uint Slot), Entry> entries = new();
     // What we replace on each button right now.
     private readonly Dictionary<(int Hotbar, uint Slot), Ours> replaced = new();
-    private readonly Dictionary<nint, (int Hotbar, byte Alpha, byte Drawn)> hidden = new();
+    private readonly Dictionary<nint, (byte Alpha, byte Drawn)>[] hidden = new Dictionary<nint, (byte, byte)>[HotbarSlots.All + 1]; // per hotbar
+    // Used again all the time, so that no new ones are made.
+    private readonly HashSet<nint> seenPieces = new();
+    private readonly HashSet<(int, uint)> seenButtons = new();
     private readonly IDalamudTextureWrap?[] swipeSheets = new IDalamudTextureWrap?[2]; // 0: grows clockwise, 1: the other way
     private readonly Dictionary<int, IDalamudTextureWrap> edgeSheets = new();          // per thickness
     private readonly HashSet<string> loggedErrors = new();
@@ -91,6 +114,8 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     public HotbarCooldowns(Plugin plugin)
     {
         this.plugin = plugin;
+        for (var i = 0; i < hidden.Length; i++)
+            hidden[i] = new();
         Plugin.Framework.Update += OnUpdate;
         for (var i = 1; i <= HotbarSlots.All; i++)
         {
@@ -110,9 +135,9 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         replaced.Clear();
         try
         {
-            for (var hotbar = 1; hotbar <= HotbarSlots.All && hidden.Count > 0; hotbar++)
+            for (var hotbar = 1; hotbar <= HotbarSlots.All; hotbar++)
             {
-                var addon = HotbarSlots.Window(hotbar);
+                var addon = hidden[hotbar].Count == 0 ? null : HotbarSlots.Window(hotbar);
                 if (addon != null)
                     HideGamePieces(hotbar, addon);
             }
@@ -121,7 +146,8 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         {
             Plugin.Log.Error(ex, "HotbarCooldowns: putting the game's pieces back failed.");
         }
-        hidden.Clear();
+        foreach (var pieces in hidden)
+            pieces.Clear();
 
         foreach (var key in new List<(int, uint)>(entries.Keys))
             Remove(key);
@@ -136,13 +162,15 @@ public sealed unsafe class HotbarCooldowns : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("HotbarCooldowns.OnUpdate");
         replaced.Clear();
         var config = plugin.Configuration;
         var on = Plugin.KamiReady && config.HotbarsEnabled && (config.CooldownSwipe.Enabled || config.CooldownText.Enabled || config.ChargesText.Enabled || config.OutOfRangeOverlay || config.HideShortcutText || config.ShortcutText.Enabled);
         if (!on && entries.Count == 0)
             return;
 
-        var seen = new HashSet<(int, uint)>();
+        var seen = seenButtons;
+        seen.Clear();
         try
         {
             if (on)
@@ -175,10 +203,14 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             LogOnce(ex, "HotbarCooldowns: update failed.");
         }
 
-        foreach (var key in new List<(int, uint)>(entries.Keys))
+        // Every button seen has an entry: as many of both = nothing to remove.
+        if (entries.Count != seen.Count)
         {
-            if (!seen.Contains(key))
-                Remove(key);
+            foreach (var key in new List<(int, uint)>(entries.Keys))
+            {
+                if (!seen.Contains(key))
+                    Remove(key);
+            }
         }
     }
 
@@ -215,7 +247,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             var fix = plugin.HotbarLayout.TextFix(key.Hotbar);
             if (config.CooldownText.Enabled)
             {
-                UpdateText(ref entry.Countdown, holder, CountdownOf(component), config.CooldownText, config.CooldownText.Color, fix);
+                UpdateText(ref entry.Countdown, holder, CountdownOf(component, entry), config.CooldownText, config.CooldownText.Color, fix);
                 ours |= Ours.Countdown;
             }
             else
@@ -225,7 +257,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
 
             if (config.ChargesText.Enabled)
             {
-                var charges = ChargesOf(component);
+                var charges = ChargesOf(component, hidden[key.Hotbar]);
                 UpdateText(ref entry.Charges, holder, charges, config.ChargesText, charges == "0" ? config.ChargesText.EmptyColor : config.ChargesText.Color, fix);
                 ours |= Ours.Charges;
             }
@@ -236,7 +268,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
 
             if (shortcut != null && (config.HideShortcutText || config.ShortcutText.Enabled))
             {
-                var keys = config.HideShortcutText || !shortcut->AtkResNode.IsVisible() ? "" : shortcut->NodeText.ToString().Trim();
+                var keys = config.HideShortcutText || !shortcut->AtkResNode.IsVisible() ? "" : entry.ShortcutRead.Of(ref shortcut->NodeText);
                 // Signs for Ctrl, Alt... that our fonts may not have: in the game's font.
                 var font = IsPlain(keys) ? config.ShortcutText.Font : NameplateFont.Axis;
                 UpdateText(ref entry.Shortcut, holder, keys, config.ShortcutText, config.ShortcutText.Color, fix, &shortcut->AtkResNode, font);
@@ -569,16 +601,18 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     }
 
     // The game's own countdown, with 90 as 1:30. "" = none. The same piece shows the resource cost in a smaller form.
-    private static string CountdownOf(AtkComponentBase* component)
+    private static string CountdownOf(AtkComponentBase* component, Entry entry)
     {
         var node = NodeLab.FindNode(&component->UldManager, CountdownId);
         if (node == null || node->Type != NodeType.Text || !node->IsVisible() || CostHider.IsCostLine(node))
             return "";
-        var shown = ((AtkTextNode*)node)->NodeText.ToString().Trim();
+        var shown = entry.CountdownRead.Of(ref ((AtkTextNode*)node)->NodeText);
         return int.TryParse(shown, out var seconds) && seconds >= 60 ? DebuffReader.TimeText(seconds) : shown;
     }
 
-    private string ChargesOf(AtkComponentBase* component)
+    private static readonly string[] Digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+    private static string ChargesOf(AtkComponentBase* component, Dictionary<nint, (byte Alpha, byte Drawn)> hidden)
     {
         var node = NodeLab.FindNode(&component->UldManager, ChargesId);
         if (node == null || node->Type != NodeType.Image || !node->IsVisible())
@@ -587,7 +621,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         if (node->Color.A == 0 && (!hidden.TryGetValue((nint)node, out var before) || before.Alpha == 0))
             return "";
         var picture = ((AtkImageNode*)node)->PartId;
-        return picture <= 9 ? $"{picture}" : "";
+        return picture <= 9 ? Digits[picture] : "";
     }
 
     // ---------- The game's pieces ----------
@@ -595,14 +629,15 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     // After the game's update and again right before drawing: the game may rewrite the alpha in between.
     private void OnHotbar(AddonEvent type, AddonArgs args)
     {
-        if (replaced.Count == 0 && hidden.Count == 0)
-            return;
+        using var measured = SpeedTest.Of("HotbarCooldowns.OnHotbar");
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;
             var hotbar = HotbarSlots.HotbarOf(args.AddonName);
-            if (addon != null && hotbar != 0)
-                HideGamePieces(hotbar, addon);
+            // Not drawn: put back or hidden again when it shows.
+            if (addon == null || hotbar == 0 || !addon->IsVisible || (replaced.Count == 0 && hidden[hotbar].Count == 0))
+                return;
+            HideGamePieces(hotbar, addon);
         }
         catch (Exception ex)
         {
@@ -613,31 +648,36 @@ public sealed unsafe class HotbarCooldowns : IDisposable
     // Hides or puts back, whichever each button needs now.
     private void HideGamePieces(int hotbar, AtkUnitBase* addon)
     {
-        var seen = new HashSet<nint>();
+        var pieces = hidden[hotbar];
+        var seen = seenPieces;
+        seen.Clear();
         foreach (var (id, part) in HotbarSlots.Of(hotbar, addon))
         {
             var component = HotbarSlots.Inside((AtkComponentBase*)part);
             if (component == null)
                 continue;
             var ours = replaced.GetValueOrDefault((hotbar, id));
-            HideOrRestore((AtkResNode*)ShortcutOf(hotbar, addon, id), NodeType.Text, hotbar, (ours & Ours.Shortcut) != 0, seen);
-            HideOrRestore(component, SweepId, hotbar, (ours & Ours.Swipe) != 0, seen);
-            HideOrRestore(component, RingId, hotbar, (ours & Ours.Swipe) != 0, seen);
-            HideOrRestore(component, ChargesId, hotbar, (ours & Ours.Charges) != 0, seen);
+            HideOrRestore((AtkResNode*)ShortcutOf(hotbar, addon, id), NodeType.Text, pieces, (ours & Ours.Shortcut) != 0, seen);
+            // One go through the button for all three.
+            for (var i = 0; i < component->UldManager.NodeListCount; i++)
+            {
+                var node = component->UldManager.NodeList[i];
+                if (node == null)
+                    continue;
+                if (node->NodeId is SweepId or RingId)
+                    HideOrRestore(node, NodeType.Image, pieces, (ours & Ours.Swipe) != 0, seen);
+                else if (node->NodeId == ChargesId)
+                    HideOrRestore(node, NodeType.Image, pieces, (ours & Ours.Charges) != 0, seen);
+            }
         }
 
-        // Pieces that no longer exist (hotbar rebuilt): forget them, never write to their old address.
-        foreach (var (address, before) in new List<KeyValuePair<nint, (int Hotbar, byte Alpha, byte Drawn)>>(hidden))
-        {
-            if (before.Hotbar == hotbar && !seen.Contains(address))
-                hidden.Remove(address);
-        }
+        // Pieces that no longer exist (hotbar rebuilt): forget them, never write to their old address. (Removing while looping is allowed.)
+        foreach (var address in pieces.Keys)
+            if (!seen.Contains(address))
+                pieces.Remove(address);
     }
 
-    private void HideOrRestore(AtkComponentBase* component, uint id, int hotbar, bool hide, HashSet<nint> seen)
-        => HideOrRestore(NodeLab.FindNode(&component->UldManager, id), NodeType.Image, hotbar, hide, seen);
-
-    private void HideOrRestore(AtkResNode* node, NodeType type, int hotbar, bool hide, HashSet<nint> seen)
+    private static void HideOrRestore(AtkResNode* node, NodeType type, Dictionary<nint, (byte Alpha, byte Drawn)> hidden, bool hide, HashSet<nint> seen)
     {
         if (node == null || node->Type != type)
             return;
@@ -650,7 +690,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
             // Not 0: the first time, or the game wrote a new value. Remember it, then hide.
             if (!known || node->Color.A != 0 || node->Alpha_2 != 0)
             {
-                hidden[address] = (hotbar,
+                hidden[address] = (
                     !known || node->Color.A != 0 ? node->Color.A : before.Alpha,
                     !known || node->Alpha_2 != 0 ? node->Alpha_2 : before.Drawn);
             }

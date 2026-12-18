@@ -85,6 +85,7 @@ public sealed unsafe class UnitAuraRows : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("UnitAuraRows.OnUpdate");
         var config = plugin.Configuration;
         if (!config.AurasEnabled || plugin.OverlayWindows.Failed || !Plugin.KamiReady || Plugin.ObjectTable.LocalPlayer is not { } me)
         {

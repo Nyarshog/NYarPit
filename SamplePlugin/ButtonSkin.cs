@@ -167,6 +167,7 @@ public sealed unsafe class ButtonSkin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("ButtonSkin.OnUpdate");
         texts.NewFrame(NewTextsPerFrame);
         var windowLook = plugin.Configuration.ReskinWindows;
         var on = Plugin.KamiReady && plugin.Configuration.ReskinEnabled && windowLook.Enabled;
@@ -1028,6 +1029,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     // After the game's update (which works out Alpha_2 again) and right before drawing.
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("ButtonSkin.OnWindow");
         if (!windows.TryGetValue(args.AddonName, out var state) || (state.Replaced.Count == 0 && state.Hidden.Count == 0))
             return;
         try

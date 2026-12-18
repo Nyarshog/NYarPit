@@ -135,6 +135,7 @@ public sealed unsafe class MeterBars : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("MeterBars.OnUpdate");
         var config = plugin.Configuration;
         if (!config.MeterEnabled || plugin.OverlayWindows.Failed || !Plugin.KamiReady || Plugin.ObjectTable.LocalPlayer == null)
         {

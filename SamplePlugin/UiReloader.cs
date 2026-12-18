@@ -136,6 +136,7 @@ public sealed unsafe class UiReloader : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("UiReloader.OnUpdate");
         if (step == Step.Idle)
             return;
         try

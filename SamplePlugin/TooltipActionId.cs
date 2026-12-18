@@ -39,6 +39,7 @@ public unsafe class TooltipActionId : IDisposable
 
     private void OnPreDraw(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("TooltipActionId.OnPreDraw");
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;

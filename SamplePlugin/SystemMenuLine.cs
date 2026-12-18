@@ -117,6 +117,7 @@ public sealed unsafe class SystemMenuLine : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("SystemMenuLine.OnUpdate");
         try
         {
             var wanted = !Failed && plugin.Configuration.MiscEnabled && plugin.Configuration.MiscSystemMenuLine;
@@ -160,6 +161,7 @@ public sealed unsafe class SystemMenuLine : IDisposable
 
     private void OnPreDraw(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("SystemMenuLine.OnPreDraw");
         if (eye is not { Gone: false })
             return;
         try

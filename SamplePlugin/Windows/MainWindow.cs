@@ -58,6 +58,7 @@ public partial class MainWindow : Window, IDisposable
 
     public override void Draw()
     {
+        using var measured = SpeedTest.Of("MainWindow.Draw");
         var currentJob = RuleEngine.CurrentJob();
         if (currentJob == "")
         {
@@ -150,6 +151,8 @@ public partial class MainWindow : Window, IDisposable
                 plugin.UiSceneRecorder.Draw();
             if (ImGui.CollapsingHeader("Window recorder"))
                 plugin.WindowRecorder.Draw();
+            if (ImGui.CollapsingHeader("Speed test"))
+                plugin.SpeedTest.Draw();
             if (ImGui.CollapsingHeader("Bags speed test"))
                 plugin.BagSpeedTest.Draw();
             ImGui.EndTabItem();

@@ -26,6 +26,7 @@ public unsafe class CostHider : IDisposable
 
     // Text piece address -> its hotbar and original text alpha and edge alpha.
     private readonly Dictionary<nint, (int Hotbar, byte Text, byte Edge)> hidden = new();
+    private readonly HashSet<nint> seen = new(); // used again by every Hide
     private bool loggedError;
 
     public CostHider(Plugin plugin)
@@ -37,12 +38,13 @@ public unsafe class CostHider : IDisposable
 
     private void OnPreDraw(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("CostHider.OnPreDraw");
         try
         {
             var hotbar = HotbarSlots.HotbarOf(args.AddonName);
             var addon = (AtkUnitBase*)args.Addon.Address;
-            if (hotbar == 0 || addon == null)
-                return;
+            if (hotbar == 0 || addon == null || !addon->IsVisible)
+                return; // not drawn: looked at again when it shows
 
             if (plugin.Configuration.HotbarsEnabled && (plugin.Configuration.HideResourceCost || plugin.Configuration.CooldownText.Enabled))
                 Hide(hotbar, addon);
@@ -61,7 +63,7 @@ public unsafe class CostHider : IDisposable
 
     private void Hide(int hotbar, AtkUnitBase* addon)
     {
-        var seen = new HashSet<nint>();
+        seen.Clear();
         foreach (var (slot, address) in CostTexts(hotbar, addon))
         {
             var text = (AtkTextNode*)address;
@@ -95,7 +97,8 @@ public unsafe class CostHider : IDisposable
         }
 
         // Pieces of this hotbar that no longer exist (hotbar rebuilt): forget them, never write to their old address.
-        foreach (var (address, info) in new List<KeyValuePair<nint, (int Hotbar, byte Text, byte Edge)>>(hidden))
+        // (Removing while looping is allowed.)
+        foreach (var (address, info) in hidden)
         {
             if (info.Hotbar == hotbar && !seen.Contains(address))
                 hidden.Remove(address);
@@ -119,7 +122,7 @@ public unsafe class CostHider : IDisposable
         }
 
         // Anything left for this hotbar no longer exists.
-        foreach (var (address, info) in new List<KeyValuePair<nint, (int Hotbar, byte Text, byte Edge)>>(hidden))
+        foreach (var (address, info) in hidden)
         {
             if (info.Hotbar == hotbar)
                 hidden.Remove(address);
@@ -129,7 +132,7 @@ public unsafe class CostHider : IDisposable
     // The cost text piece of every slot of one hotbar.
     private List<(uint Slot, nint Address)> CostTexts(int hotbar, AtkUnitBase* addon)
     {
-        var result = new List<(uint, nint)>();
+        var result = new List<(uint, nint)>(16);
         foreach (var (slot, part) in HotbarSlots.Of(hotbar, addon))
         {
             var inside = HotbarSlots.Inside((AtkComponentBase*)part);

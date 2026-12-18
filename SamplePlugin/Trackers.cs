@@ -106,6 +106,7 @@ public sealed unsafe class Trackers : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("Trackers.OnUpdate");
         var config = plugin.Configuration;
         var job = RuleEngine.CurrentJob();
         if (!config.TrackersEnabled || Failed || !Plugin.KamiReady || job == "" || Plugin.ObjectTable.LocalPlayer == null)

@@ -119,6 +119,7 @@ public sealed unsafe class MapWindow : IDisposable
     // Our own pieces, outside the game's own work on the window.
     private void OnFrame(IFramework framework)
     {
+        using var measured = SpeedTest.Of("MapWindow.OnFrame");
         var look = Look();
         if (look is not { NoEmptySpace: true })
             plugin.MapLimits.Remove(MapSkin.Name);
@@ -151,6 +152,7 @@ public sealed unsafe class MapWindow : IDisposable
     // Before the game works out where everything is on screen, also for the mouse.
     private void OnBeforeUpdate(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("MapWindow.OnBeforeUpdate");
         var addon = (AtkUnitBase*)args.Addon.Address;
         if (addon == null || !addon->IsReady || addon->RootNode == null)
             return;
@@ -395,6 +397,7 @@ public sealed unsafe class MapWindow : IDisposable
     // After the game's update and right before drawing.
     private void OnIcons(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("MapWindow.OnIcons");
         var addon = (AddonAreaMap*)args.Addon.Address;
         inFrontIcons.Clear();
         if (addon == null || !addon->AtkUnitBase.IsReady || Look() is not { } look)

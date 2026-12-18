@@ -137,6 +137,7 @@ public sealed unsafe class TooltipSkin : IDisposable
     // Pieces are only added here, between two frames. What they show is decided right before drawing.
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("TooltipSkin.OnUpdate");
         if (kept.Count > MostKept)
             foreach (var key in kept.Where(k => k.Value.IsCompleted).Select(k => k.Key).ToList())
                 kept.Remove(key);
@@ -248,12 +249,14 @@ public sealed unsafe class TooltipSkin : IDisposable
 
     private void OnPostUpdate(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("TooltipSkin.OnPostUpdate");
         if (StateOf(args.AddonName) is { } state)
             HideGamePieces((AtkUnitBase*)args.Addon.Address, state);
     }
 
     private void OnPreDraw(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("TooltipSkin.OnPreDraw");
         if (StateOf(args.AddonName) is not { } state || state.Anchor == 0)
             return;
         var addon = (AtkUnitBase*)args.Addon.Address;

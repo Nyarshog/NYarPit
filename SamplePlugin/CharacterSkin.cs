@@ -107,6 +107,7 @@ public sealed unsafe class CharacterSkin : IDisposable
     // Before the game works out where everything is on screen.
     private void OnPreUpdate(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("CharacterSkin.OnPreUpdate");
         var addon = (AtkUnitBase*)args.Addon.Address;
         if (addon == null || !addon->IsReady)
             return;
@@ -176,6 +177,7 @@ public sealed unsafe class CharacterSkin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("CharacterSkin.OnUpdate");
         texts.NewFrame(2);
         var addon = Window();
         UpdatePreview(addon);
@@ -293,6 +295,7 @@ public sealed unsafe class CharacterSkin : IDisposable
     // After the game's update and right before drawing.
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("CharacterSkin.OnWindow");
         try
         {
             boxes.HideGamePieces((AtkUnitBase*)args.Addon.Address);

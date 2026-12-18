@@ -36,14 +36,17 @@ public static unsafe class HotbarSlots
     // Each button's number and its drag and drop part, first button first.
     public static List<(uint Slot, nint Part)> Of(int hotbar, AtkUnitBase* addon)
     {
-        var result = new List<(uint, nint)>();
+        var result = new List<(uint, nint)>(16);
         if (hotbar <= Normal)
         {
-            foreach (var id in NodeIds(addon))
+            Span<nint> nodes = stackalloc nint[SlotsPerHotbar];
+            var count = ButtonNodes(addon, nodes);
+            for (var i = 0; i < count; i++)
             {
-                var part = Part(hotbar, addon, id);
+                var whole = NodeLab.ComponentOf((AtkResNode*)nodes[i]);
+                var part = whole == null ? null : NodeLab.ComponentOf(NodeLab.FindNode(&whole->UldManager, 3));
                 if (part != null)
-                    result.Add((id, (nint)part));
+                    result.Add((((AtkResNode*)nodes[i])->NodeId, (nint)part));
             }
             return result;
         }
@@ -58,17 +61,36 @@ public static unsafe class HotbarSlots
     // Hotbars only: the button nodes, sorted by ID (smallest = button 1).
     public static List<uint> NodeIds(AtkUnitBase* addon)
     {
-        var ids = new List<uint>();
+        Span<nint> nodes = stackalloc nint[SlotsPerHotbar];
+        var count = ButtonNodes(addon, nodes);
+        var ids = new List<uint>(SlotsPerHotbar);
+        for (var i = 0; i < count; i++)
+            ids.Add(((AtkResNode*)nodes[i])->NodeId);
+        return ids;
+    }
+
+    // Hotbars only: the same buttons, as pieces. In one go through the window's list. nodes: room for 12. Returns how many there are.
+    public static int ButtonNodes(AtkUnitBase* addon, Span<nint> nodes)
+    {
+        var count = 0;
         for (var i = 0; i < addon->UldManager.NodeListCount; i++)
         {
             var node = addon->UldManager.NodeList[i];
-            if (node != null && (ushort)node->Type >= 1000 && node->NodeId >= FirstSlotNodeId)
-                ids.Add(node->NodeId);
+            if (node == null || (ushort)node->Type < 1000 || node->NodeId < FirstSlotNodeId)
+                continue;
+            // Its place among the ones found so far; the 12 smallest IDs stay.
+            var at = count;
+            while (at > 0 && ((AtkResNode*)nodes[at - 1])->NodeId > node->NodeId)
+                at--;
+            if (at >= nodes.Length)
+                continue;
+            if (count < nodes.Length)
+                count++;
+            for (var j = count - 1; j > at; j--)
+                nodes[j] = nodes[j - 1];
+            nodes[at] = (nint)node;
         }
-        ids.Sort();
-        if (ids.Count > SlotsPerHotbar)
-            ids.RemoveRange(SlotsPerHotbar, ids.Count - SlotsPerHotbar);
-        return ids;
+        return count;
     }
 
     private static AtkComponentBase* Part(int hotbar, AtkUnitBase* addon, uint slot)

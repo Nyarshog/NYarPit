@@ -106,6 +106,7 @@ public sealed unsafe class MapSkin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("MapSkin.OnUpdate");
         var addon = Addon();
         var look = plugin.Configuration.ReskinWindows;
         var on = Plugin.KamiReady && plugin.Configuration.ReskinEnabled && look.Enabled && look.Map.Enabled && !look.Skip.Contains(Name);
@@ -332,6 +333,7 @@ public sealed unsafe class MapSkin : IDisposable
     // After the game's update and right before drawing.
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("MapSkin.OnWindow");
         try
         {
             var addon = (AtkUnitBase*)args.Addon.Address;

@@ -59,6 +59,7 @@ public sealed unsafe class HotbarBars : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("HotbarBars.OnUpdate");
         if (!Plugin.KamiReady)
             return;
 

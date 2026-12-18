@@ -108,6 +108,7 @@ public sealed unsafe class PitAction : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("PitAction.OnUpdate");
         try
         {
             var wanted = !Failed && plugin.Configuration.MiscEnabled;

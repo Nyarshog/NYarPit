@@ -71,6 +71,7 @@ public sealed unsafe class MeterReader : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("MeterReader.OnUpdate");
         try
         {
             var wanted = plugin.Configuration.MeterEnabled && Plugin.ObjectTable.LocalPlayer != null;
@@ -143,6 +144,7 @@ public sealed unsafe class MeterReader : IDisposable
 
     private void OnAction(uint casterEntityId, Character* casterPtr, Vector3* targetPos, ActionEffectHandler.Header* header, ActionEffectHandler.TargetEffects* effects, GameObjectId* targetEntityIds)
     {
+        using var measured = SpeedTest.Of("MeterReader.OnAction");
         try
         {
             ReadAction(casterEntityId, casterPtr, header, effects, targetEntityIds);
@@ -187,6 +189,7 @@ public sealed unsafe class MeterReader : IDisposable
 
     private void OnControl(uint entityId, uint category, uint arg1, uint arg2, uint arg3, uint arg4, uint arg5, uint arg6, uint arg7, uint arg8, GameObjectId targetId, bool isRecorded)
     {
+        using var measured = SpeedTest.Of("MeterReader.OnControl");
         try
         {
             if (category == DamageOverTime && PersonOf(entityId) == 0)

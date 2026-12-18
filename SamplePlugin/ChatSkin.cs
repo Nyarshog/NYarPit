@@ -182,6 +182,7 @@ public sealed unsafe class ChatSkin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("ChatSkin.OnUpdate");
         var look = plugin.Configuration.ReskinChat;
         if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
         {
@@ -654,6 +655,7 @@ public sealed unsafe class ChatSkin : IDisposable
     // Before the game works out where everything is on screen.
     private void OnBeforeUpdate(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("ChatSkin.OnBeforeUpdate");
         try
         {
             var addon = (AddonChatLog*)args.Addon.Address;
@@ -800,6 +802,7 @@ public sealed unsafe class ChatSkin : IDisposable
     // After the game's update (which works out Alpha_2 again) and right before drawing.
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("ChatSkin.OnWindow");
         if (!windows.TryGetValue(args.AddonName, out var state) || (state.Replaced.Count == 0 && state.Hidden.Count == 0))
             return;
         try

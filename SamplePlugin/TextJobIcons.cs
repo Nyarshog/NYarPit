@@ -86,6 +86,7 @@ public sealed unsafe class TextJobIcons : IDisposable
     // The pieces are made here, a moment before the window updates; what they show is decided right before drawing.
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("TextJobIcons.OnUpdate");
         foreach (var (window, menu) in Menus)
         {
             var lines = windows[window];
@@ -133,6 +134,7 @@ public sealed unsafe class TextJobIcons : IDisposable
     // After the game's update, so a line that scrolls into view never shows the game's icons first.
     private void OnPreDraw(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("TextJobIcons.OnPreDraw");
         try
         {
             if (!windows.TryGetValue(args.AddonName, out var lines) || lines.Count == 0 || Look is not { } look)

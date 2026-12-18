@@ -363,6 +363,7 @@ public sealed unsafe class MinimapSkin : IDisposable
 
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("MinimapSkin.OnWindow");
         var addon = (AddonNaviMap*)args.Addon.Address;
         if (addon == null)
             return;

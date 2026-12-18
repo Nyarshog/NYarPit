@@ -88,6 +88,7 @@ public sealed unsafe class PitButton : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("PitButton.OnUpdate");
         var config = plugin.Configuration;
         if (!config.MiscEnabled || !config.MiscMinimapButton.Enabled || plugin.OverlayWindows.Failed || !Plugin.KamiReady || Plugin.ObjectTable.LocalPlayer == null)
         {

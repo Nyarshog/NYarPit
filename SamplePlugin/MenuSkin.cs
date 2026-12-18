@@ -128,6 +128,7 @@ public sealed unsafe class MenuSkin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("MenuSkin.OnUpdate");
         var look = plugin.Configuration.ReskinMainMenu;
         if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
         {
@@ -372,6 +373,7 @@ public sealed unsafe class MenuSkin : IDisposable
     // Before the game works out where everything is on screen.
     private void OnBeforeUpdate(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("MenuSkin.OnBeforeUpdate");
         var look = plugin.Configuration.ReskinMainMenu;
         if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
             return; // OnUpdate puts it back
@@ -390,6 +392,7 @@ public sealed unsafe class MenuSkin : IDisposable
     // After the game's update (which works out Alpha_2 again) and right before drawing.
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("MenuSkin.OnWindow");
         if (replaced.Count == 0 && hidden.Count == 0)
             return;
         try

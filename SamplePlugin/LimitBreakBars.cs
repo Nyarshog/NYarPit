@@ -117,6 +117,7 @@ public sealed unsafe class LimitBreakBars : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("LimitBreakBars.OnUpdate");
         var config = plugin.Configuration;
         if (!config.ReskinEnabled || !config.ReskinLimitBreak.Enabled || plugin.OverlayWindows.Failed || !Plugin.KamiReady || Plugin.ObjectTable.LocalPlayer == null)
         {

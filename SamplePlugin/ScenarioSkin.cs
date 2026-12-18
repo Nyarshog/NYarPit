@@ -90,6 +90,7 @@ public sealed unsafe class ScenarioSkin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("ScenarioSkin.OnUpdate");
         var look = plugin.Configuration.ReskinScenario;
         var addon = Addon();
         if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
@@ -262,6 +263,7 @@ public sealed unsafe class ScenarioSkin : IDisposable
     // Before the game works out where everything is on screen.
     private void OnBeforeUpdate(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("ScenarioSkin.OnBeforeUpdate");
         var look = plugin.Configuration.ReskinScenario;
         if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
             return; // OnUpdate puts it back
@@ -284,6 +286,7 @@ public sealed unsafe class ScenarioSkin : IDisposable
 
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("ScenarioSkin.OnWindow");
         try
         {
             boxes.HideGamePieces((AtkUnitBase*)args.Addon.Address);

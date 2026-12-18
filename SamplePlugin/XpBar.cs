@@ -139,6 +139,7 @@ public sealed unsafe class XpBar : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("XpBar.OnUpdate");
         var config = plugin.Configuration;
         if (!config.ReskinEnabled || !config.ReskinXpBar.Enabled || plugin.OverlayWindows.Failed || !Plugin.KamiReady || Plugin.ObjectTable.LocalPlayer == null)
         {

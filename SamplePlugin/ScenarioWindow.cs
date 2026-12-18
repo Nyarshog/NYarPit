@@ -191,6 +191,7 @@ public sealed unsafe class ScenarioWindow : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("ScenarioWindow.OnUpdate");
         if (window is null or { Gone: true })
             return;
         try

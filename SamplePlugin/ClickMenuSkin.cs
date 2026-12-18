@@ -79,6 +79,7 @@ public sealed unsafe class ClickMenuSkin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("ClickMenuSkin.OnUpdate");
         var look = plugin.Configuration.ReskinClickMenus;
         var on = Plugin.KamiReady && plugin.Configuration.ReskinEnabled && look.Enabled;
         texts.NewFrame(NewTextsPerFrame);
@@ -256,6 +257,7 @@ public sealed unsafe class ClickMenuSkin : IDisposable
 
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("ClickMenuSkin.OnWindow");
         if (!windows.TryGetValue(args.AddonName, out var boxes))
             return;
         try

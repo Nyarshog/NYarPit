@@ -48,6 +48,7 @@ public unsafe class NativeTint : IDisposable
 
     private void OnPreDraw(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("NativeTint.OnPreDraw");
         try
         {
             var hotbar = HotbarSlots.HotbarOf(args.AddonName);

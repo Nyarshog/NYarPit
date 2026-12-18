@@ -138,6 +138,7 @@ public sealed unsafe class UnitFrames : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("UnitFrames.OnUpdate");
         var config = plugin.Configuration;
         if (!config.UnitFramesEnabled || plugin.OverlayWindows.Failed || !Plugin.KamiReady || Plugin.ObjectTable.LocalPlayer is not { } me)
         {

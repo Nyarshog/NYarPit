@@ -61,6 +61,7 @@ public sealed unsafe class CopiedLines : IDisposable
     private void Detour(AtkUldManager* manager)
     {
         hook!.Original(manager);
+        using var measured = SpeedTest.Of("CopiedLines.Repair");
         try
         {
             Repair(manager);

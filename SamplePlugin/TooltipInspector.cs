@@ -24,6 +24,7 @@ public unsafe class TooltipInspector : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("TooltipInspector.OnUpdate");
         try
         {
             var address = Plugin.GameGui.GetAddonByName(AddonName).Address;

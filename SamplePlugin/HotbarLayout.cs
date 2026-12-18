@@ -59,6 +59,9 @@ public sealed unsafe class HotbarLayout : IDisposable
 
     private readonly Plugin plugin;
     private readonly Dictionary<nint, Moved> moved = new();
+    private readonly HashSet<int> placed = new();      // hotbars we may have moved: only those need putting back
+    private readonly HashSet<nint> seenPieces = new(); // used again by every Apply
+    private readonly HashSet<int> textsMoved = new();  // hotbars whose texts were once unstretched: only those need a look when square
     private readonly HashSet<string> loggedErrors = new();
 
     public HotbarLayout(Plugin plugin)
@@ -203,6 +206,7 @@ public sealed unsafe class HotbarLayout : IDisposable
 
     private void OnHotbar(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("HotbarLayout.OnHotbar");
         try
         {
             var hotbar = HotbarSlots.HotbarOf(args.AddonName);
@@ -211,9 +215,15 @@ public sealed unsafe class HotbarLayout : IDisposable
                 return;
             FillWhenShown(hotbar);
             if (PlaceOf(hotbar) is { } place)
+            {
+                placed.Add(hotbar);
                 Apply(hotbar, addon, place, type == AddonEvent.PostUpdate);
-            else if (moved.Count > 0)
+            }
+            else if (placed.Contains(hotbar))
+            {
                 Restore(hotbar, addon);
+                placed.Remove(hotbar);
+            }
         }
         catch (Exception ex)
         {
@@ -233,22 +243,24 @@ public sealed unsafe class HotbarLayout : IDisposable
 
     private void Apply(int hotbar, AtkUnitBase* addon, HotbarPlace place, bool afterUpdate)
     {
-        var ids = HotbarSlots.NodeIds(addon);
-        if (ids.Count != 12)
+        Span<nint> buttons = stackalloc nint[12];
+        if (HotbarSlots.ButtonNodes(addon, buttons) != 12)
             return;
-        var buttons = new nint[12];
         for (var i = 0; i < 12; i++)
         {
-            buttons[i] = (nint)NodeLab.FindNode(&addon->UldManager, ids[i]);
             var node = (AtkResNode*)buttons[i];
             // Not worked out yet (a window just made): the next frame.
             if (node == null || node->ParentNode == null || !(node->ParentNode->Transform.M11 > 0.1f) || !(node->ParentNode->Transform.M22 > 0.1f))
                 return;
         }
 
-        var seen = new HashSet<nint>();
+        var seen = seenPieces;
+        seen.Clear();
         var middle = ScreenMiddle();
         var stretch = StretchOf(PixelsOf(place).Icon);
+        if (stretch != Vector2.One)
+            textsMoved.Add(hotbar);
+        var texts = textsMoved.Contains(hotbar);
         KeepClickable(hotbar, addon->RootNode, place, middle, afterUpdate, seen);
 
         // Where the game has its first and last button (their own places inside the window), and where ours are.
@@ -273,7 +285,8 @@ public sealed unsafe class HotbarLayout : IDisposable
             ourLast = Vector2.Max(ourLast, inside);
 
             Put(hotbar, node, inside, scale, afterUpdate, seen);
-            UnstretchTexts(hotbar, node, stretch, afterUpdate, seen);
+            if (texts)
+                UnstretchTexts(hotbar, node, stretch, afterUpdate, seen);
         }
 
         // The padlock and the number keep their distance to the nearest end of the hotbar.
@@ -283,7 +296,7 @@ public sealed unsafe class HotbarLayout : IDisposable
         var bar = (AddonActionBarX*)addon;
         // The buttons have a container of their own; these are placed in the window itself.
         var container = ((AtkResNode*)buttons[0])->ParentNode;
-        foreach (var address in new[] { (nint)bar->PadlockNode, (nint)bar->HotbarNumIconNode, (nint)bar->HotbarNumIconCollisionNode })
+        foreach (var address in (ReadOnlySpan<nint>)[(nint)bar->PadlockNode, (nint)bar->HotbarNumIconNode, (nint)bar->HotbarNumIconCollisionNode])
         {
             var node = (AtkResNode*)address;
             if (node == null || seen.Contains(address))
@@ -298,8 +311,9 @@ public sealed unsafe class HotbarLayout : IDisposable
             Put(hotbar, node, to, new Vector2(game.ScaleX, game.ScaleY) * ratio, afterUpdate, seen);
         }
 
-        // Pieces that no longer exist (window made again): forget them, never write to their old address.
-        Forget(hotbar, seen);
+        // Pieces that no longer exist (window made again): forget them, never write to their old address. Once per frame is enough.
+        if (!afterUpdate)
+            Forget(hotbar, seen);
     }
 
     // The window's top piece, around all our buttons. The buttons are placed on screen again after the update, so they do not
@@ -429,6 +443,7 @@ public sealed unsafe class HotbarLayout : IDisposable
             Write((AtkResNode*)node, NewGame(piece, Read((AtkResNode*)node)));
         }
         Forget(hotbar, []);
+        textsMoved.Remove(hotbar);
     }
 
     private void Forget(int hotbar, HashSet<nint> seen)

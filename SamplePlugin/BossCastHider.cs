@@ -48,6 +48,7 @@ public sealed unsafe class BossCastHider : IDisposable
 
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("BossCastHider.OnWindow");
         try
         {
             var addon = (EnemyCastbars*)args.Addon.Address;

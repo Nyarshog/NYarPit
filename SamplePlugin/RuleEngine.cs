@@ -24,7 +24,23 @@ public unsafe partial class RuleEngine(Configuration config)
         var playerState = Plugin.PlayerState;
         if (!playerState.IsLoaded || !playerState.ClassJob.IsValid)
             return "";
-        return playerState.ClassJob.Value.Abbreviation.ToString();
+        // Asked many times per frame: remembered per job.
+        var id = playerState.ClassJob.RowId;
+        if (!jobNames.TryGetValue(id, out var name))
+            jobNames[id] = name = playerState.ClassJob.Value.Abbreviation.ToString();
+        return name;
+    }
+
+    private static readonly Dictionary<uint, string> jobNames = new();
+
+    // One or several names, separated by commas or semicolons. Split once and remembered.
+    private static readonly Dictionary<string, string[]> splitNames = new();
+
+    public static string[] SplitNames(string names)
+    {
+        if (!splitNames.TryGetValue(names, out var parts))
+            splitNames[names] = parts = names.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts;
     }
 
     public HashSet<uint> GetStatusIds(string name)
@@ -87,11 +103,21 @@ public unsafe partial class RuleEngine(Configuration config)
         if (!config.BlockGlowAboveLevel)
             return false;
         // Duty actions of the same name have no level: they say nothing about the one on your hotbar.
-        var ids = rule.HighlightActionName.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .SelectMany(GetActionIds).Where(id => LevelOf(id) > 0).ToList();
-        if (ids.Count == 0 && rule.Mode == GlowMode.Overlay && OnSlot(rule.Hotbar, rule.SlotNodeId) is var held and not 0)
-            ids.Add(held);
-        return ids.Count > 0 && !ids.Exists(ReachesLevel);
+        var any = false;
+        foreach (var name in SplitNames(rule.HighlightActionName))
+        {
+            foreach (var id in GetActionIds(name))
+            {
+                if (LevelOf(id) <= 0)
+                    continue;
+                if (ReachesLevel(id))
+                    return false;
+                any = true;
+            }
+        }
+        if (!any && rule.Mode == GlowMode.Overlay && OnSlot(rule.Hotbar, rule.SlotNodeId) is var held and not 0)
+            return !ReachesLevel(held);
+        return any;
     }
 
     private static uint OnSlot(int hotbar, int node)
@@ -356,6 +382,8 @@ public unsafe partial class RuleEngine(Configuration config)
     public sealed record GaugeValue(string Field, string Label, bool IsMilliseconds, bool IsYesNo, Type ValueType);
 
     private static readonly Dictionary<string, (Type? GaugeType, List<GaugeValue> Values)> gaugeCache = new();
+    private static readonly Dictionary<Type, System.Reflection.MethodInfo> gaugeGetters = new();
+    private static readonly Dictionary<(Type, string), System.Reflection.PropertyInfo> gaugeProperties = new();
     private const string ManaField = "@MP";
     private const string ManaPercentField = "@MP%";
 
@@ -435,9 +463,13 @@ public unsafe partial class RuleEngine(Configuration config)
         if (gaugeType == null)
             return null;
 
-        var get = typeof(Dalamud.Plugin.Services.IJobGauges).GetMethod("Get")!.MakeGenericMethod(gaugeType);
+        // Finding these is slow: once per job, and once per value.
+        if (!gaugeGetters.TryGetValue(gaugeType, out var get))
+            gaugeGetters[gaugeType] = get = typeof(Dalamud.Plugin.Services.IJobGauges).GetMethod("Get")!.MakeGenericMethod(gaugeType);
+        if (!gaugeProperties.TryGetValue((gaugeType, field), out var property))
+            gaugeProperties[(gaugeType, field)] = property = gaugeType.GetProperty(field)!;
         var gauge = get.Invoke(Plugin.JobGauges, null);
-        var raw = gaugeType.GetProperty(field)!.GetValue(gauge);
+        var raw = property.GetValue(gauge);
         if (raw == null)
             return null;
 

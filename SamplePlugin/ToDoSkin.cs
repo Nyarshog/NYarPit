@@ -122,6 +122,7 @@ public sealed unsafe class ToDoSkin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("ToDoSkin.OnUpdate");
         var addon = Addon();
         if (!IsOn)
         {
@@ -417,6 +418,7 @@ public sealed unsafe class ToDoSkin : IDisposable
     // Right before the game makes its list.
     private void OnListChanging(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("ToDoSkin.OnListChanging");
         var addon = (AddonToDoList*)args.Addon.Address;
         if (!IsOn || addon == null)
             return;
@@ -430,6 +432,7 @@ public sealed unsafe class ToDoSkin : IDisposable
     // Before the game works out where everything is on screen.
     private void OnBeforeUpdate(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("ToDoSkin.OnBeforeUpdate");
         var addon = (AtkUnitBase*)args.Addon.Address;
         if (!IsOn || addon == null)
             return; // OnUpdate puts it back
@@ -470,6 +473,7 @@ public sealed unsafe class ToDoSkin : IDisposable
 
     private void OnWindow(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("ToDoSkin.OnWindow");
         try
         {
             boxes.HideGamePieces((AtkUnitBase*)args.Addon.Address);

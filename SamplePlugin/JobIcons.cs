@@ -221,6 +221,7 @@ public sealed class JobIcons : IDisposable
     // Dragging a color leaves many behind. Here, never while the settings window is drawing one.
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("JobIcons.OnUpdate");
         if (pictures.Count > MostPictures)
             Forget();
         if (drawing.Count > MostPictures)

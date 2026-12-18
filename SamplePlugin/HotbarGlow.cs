@@ -23,6 +23,7 @@ public unsafe class HotbarGlow
 
     public void Draw()
     {
+        using var measured = SpeedTest.Of("HotbarGlow.Draw");
         if (CalibrationHotbar > 0)
             DrawCalibration(AddonName(CalibrationHotbar));
 

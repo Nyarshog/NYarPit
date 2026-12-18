@@ -48,6 +48,7 @@ public sealed unsafe class MouseoverCast : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("MouseoverCast.OnUpdate");
         var wanted = plugin.Configuration.MiscEnabled && plugin.Configuration.MiscMouseoverCast;
         if (hook == null || hook.IsEnabled == wanted)
             return;

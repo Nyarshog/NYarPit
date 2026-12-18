@@ -154,6 +154,7 @@ public sealed unsafe class HotbarReskin : IDisposable
     private readonly Dictionary<int, HashSet<nint>> hidden = new(); // per hotbar: the game's pieces we have hidden
     private readonly Dictionary<int, (long Frame, List<nint> Pieces)> toHide = new(); // per hotbar: found in this frame, see OnHotbar
     private long frameNumber;
+    private readonly HashSet<(int, uint)> seenSlots = new(); // used again every frame
     private readonly Dictionary<(int W, int H, SlotLook Look), IDalamudTextureWrap> slotPictures = new();
     private readonly HashSet<string> loggedErrors = new();
     private IDalamudTextureWrap? skin, marks;
@@ -251,6 +252,7 @@ public sealed unsafe class HotbarReskin : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        using var measured = SpeedTest.Of("HotbarReskin.OnUpdate");
         frameNumber++;
         if (BagSpeedTest.Paused)
         {
@@ -267,7 +269,8 @@ public sealed unsafe class HotbarReskin : IDisposable
         if (!on && entries.Count == 0)
             return;
 
-        var seen = new HashSet<(int, uint)>();
+        var seen = seenSlots;
+        seen.Clear();
         if (on)
         {
             try
@@ -324,6 +327,9 @@ public sealed unsafe class HotbarReskin : IDisposable
             }
         }
 
+        // Every slot seen has an entry: as many of both = nothing to remove.
+        if (entries.Count == seen.Count)
+            return;
         foreach (var key in new List<(int, uint)>(entries.Keys))
         {
             if (!seen.Contains(key))
@@ -849,6 +855,7 @@ public sealed unsafe class HotbarReskin : IDisposable
     // After the game's update (which works out Alpha_2 again) and right before drawing.
     private void OnHotbar(AddonEvent type, AddonArgs args)
     {
+        using var measured = SpeedTest.Of("HotbarReskin.OnHotbar");
         var hotbar = PlaceOf(args.AddonName);
         if (HiddenOn(hotbar) is not { } hiddenHere)
             return;

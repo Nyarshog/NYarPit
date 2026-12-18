@@ -108,6 +108,7 @@ public sealed class Plugin : IDalamudPlugin
     public ToDoSkin ToDoSkin { get; init; }
     public CopiedLines CopiedLines { get; init; }
     public BagSpeedTest BagSpeedTest { get; init; }
+    public SpeedTest SpeedTest { get; init; }
     public WindowRecorder WindowRecorder { get; } = new();
     public HotbarLayout HotbarLayout { get; init; }
 
@@ -169,6 +170,7 @@ public sealed class Plugin : IDalamudPlugin
         StatusInfoInspector = new StatusInfoInspector();
         UiSceneRecorder = new UiSceneRecorder();
         BagSpeedTest = new BagSpeedTest();
+        SpeedTest = new SpeedTest();
         UiReloader = new UiReloader(this);
         QolBarSkin = new QolBarSkin(this); // after UiReloader, which it asks
         TooltipInspector = new TooltipInspector();
@@ -212,7 +214,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open the N'yar'pit window."
+            HelpMessage = "Open the N'yar'pit window. /nyp speed: measure how fast the plugin is."
         });
         CommandManager.AddHandler(ReloadCommandName, new CommandInfo((_, _) => UiReloader.Start())
         {
@@ -344,6 +346,7 @@ public sealed class Plugin : IDalamudPlugin
         TooltipInspector.Dispose();
         UiSceneRecorder.Dispose();
         BagSpeedTest.Dispose();
+        SpeedTest.Dispose();
         NameplateInspector.Dispose();
         NodeLab.Dispose();
         NativeTint.Dispose();
@@ -380,6 +383,11 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnCommand(string command, string args)
     {
+        if (args.Trim().Equals("speed", StringComparison.OrdinalIgnoreCase))
+        {
+            SpeedTest.Start();
+            return;
+        }
         // In response to the slash command, toggle the display status of our main ui
         MainWindow.Toggle();
     }
