@@ -13,6 +13,7 @@ public static class MenuSigns
     public const int Count = 7; // the game's pictures 1 to 7
     public const int Check = 8; // not on a button: the channel in use, in the chat's menu
     public const int Moon = 9, Swords = 10; // beside the XP bar
+    public const int House = 11, CompanyHouse = 12, Apartment = 13; // Teleport window
     private const float Grid = 24f;
 
     // sign: 1 character, 2 duty, 3 logs, 4 travel, 5 party, 6 social, 7 system. 4 bytes per pixel: red, green, blue, alpha.
@@ -112,6 +113,27 @@ public static class MenuSigns
                     g.DrawLine(pen, 18.4f, 7, 19.4f, 2);
                 }
                 break;
+            case House:
+                DrawHouse(g, fill, 12, 2, 11, 10, 9.5f, 4.4f);
+                break;
+            case CompanyHouse: // smaller, beside a flag
+                DrawHouse(g, fill, 8.8f, 8, 8.6f, 7.4f, 7, 3.4f);
+                g.FillRectangle(fill, 20.4f, 1, 2.2f, 21.8f);
+                g.FillPolygon(fill, [new PointF(20.4f, 1), new PointF(20.4f, 9), new PointF(11, 5)]);
+                break;
+            case Apartment: // a tall building: the windows and the door are holes
+                using (var building = new GraphicsPath(FillMode.Alternate))
+                {
+                    building.AddRectangle(new RectangleF(4.5f, 1, 15, 22));
+                    for (var row = 0; row < 3; row++)
+                    {
+                        building.AddRectangle(new RectangleF(7.4f, 4 + row * 4.8f, 3.2f, 2.8f));
+                        building.AddRectangle(new RectangleF(13.4f, 4 + row * 4.8f, 3.2f, 2.8f));
+                    }
+                    building.AddRectangle(new RectangleF(10, 18.4f, 4, 4.6f));
+                    g.FillPath(fill, building);
+                }
+                break;
             case 7: // XIV
                 using (var pen = new Pen(Color.White, 2.2f))
                 {
@@ -122,6 +144,17 @@ public static class MenuSigns
                 }
                 break;
         }
+    }
+
+    // middle, top: the point of the roof. The walls are a bit narrower, with a hole for the door.
+    private static void DrawHouse(Graphics g, Brush fill, float middle, float top, float half, float roof, float walls, float door)
+    {
+        g.FillPolygon(fill, [new PointF(middle, top), new PointF(middle + half, top + roof), new PointF(middle - half, top + roof)]);
+        var (from, wide, high) = (top + roof + 1.2f, half - 2.6f, walls);
+        using var body = new GraphicsPath(FillMode.Alternate);
+        body.AddRectangle(new RectangleF(middle - wide, from, 2 * wide, high));
+        body.AddRectangle(new RectangleF(middle - door / 2, from + high * 0.3f, door, high * 0.7f));
+        g.FillPath(fill, body);
     }
 
     private static void DrawCheck(Graphics g)

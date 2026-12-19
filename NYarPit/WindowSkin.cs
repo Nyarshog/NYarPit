@@ -36,6 +36,7 @@ public class WindowLook
     public Vector4 CloseBorderColor { get; set; } = new(0f, 0f, 0f, 1f);
 
     public bool DutyBarInside { get; set; } = true; // DutyFinderBar
+    public bool TeleportShortcuts { get; set; } = true; // TeleportShortcuts
 
     public WindowButtonLook Inside { get; set; } = new(); // ButtonSkin
     public TooltipLook Tooltips { get; set; } = new();    // TooltipSkin

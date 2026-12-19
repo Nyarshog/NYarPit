@@ -35,6 +35,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IAddonLifecycle AddonLifecycle { get; private set; } = null!;
     [PluginService] internal static INamePlateGui NamePlateGui { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
+    [PluginService] internal static IAetheryteList AetheryteList { get; private set; } = null!;
     [PluginService] internal static ISeStringEvaluator SeStringEvaluator { get; private set; } = null!;
 
     private const string CommandName = "/nyp";
@@ -110,6 +111,7 @@ public sealed class Plugin : IDalamudPlugin
     public TofuSkin TofuSkin { get; init; }
     public DutyReadySkin DutyReadySkin { get; init; }
     public DutyFinderBar DutyFinderBar { get; init; }
+    public TeleportShortcuts TeleportShortcuts { get; init; }
     public DutyDetailFit DutyDetailFit { get; init; }
     public TalkSkin TalkSkin { get; init; }
     public ButtonSkin ButtonSkin { get; init; }
@@ -170,6 +172,7 @@ public sealed class Plugin : IDalamudPlugin
             TofuSkin = new TofuSkin(this);
             DutyReadySkin = new DutyReadySkin(this); // before ButtonSkin, which asks it
             DutyFinderBar = new DutyFinderBar(this);
+            TeleportShortcuts = new TeleportShortcuts(this);
             DutyDetailFit = new DutyDetailFit(this);
             TalkSkin = new TalkSkin(this); // before ButtonSkin, which asks it
             ButtonSkin = new ButtonSkin(this);
@@ -402,6 +405,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(DutyReadySkin, "Duty Ready window");
         Clean(DutyDetailFit, "Duty Finder details page");
         Clean(DutyFinderBar, "Duty Finder settings");
+        Clean(TeleportShortcuts, "Teleport shortcuts");
         Clean(TalkSkin, "dialogue box");
         Clean(ButtonSkin, "buttons in windows");
         Clean(TooltipSkin, "tooltips");

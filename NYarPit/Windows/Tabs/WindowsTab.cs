@@ -33,6 +33,9 @@ public partial class MainWindow
         using (ImRaii.Disabled(!look.Frame))
             changed |= Checkbox("Duty Finder: settings inside the window", () => look.DutyBarInside, v => look.DutyBarInside = v);
         Tip("Our own buttons between your job and the tabs, instead of the game's bar above the window (its cog moves into the title). The window gets a little taller. Needs Frame and background.");
+        using (ImRaii.Disabled(!look.Frame))
+            changed |= Checkbox("Teleport: row of shortcuts", () => look.TeleportShortcuts, v => look.TeleportShortcuts = v);
+        Tip("Return with its cooldown, your Free Company's house, your own house and apartment, and the aetheryte tickets in your bags. Only what you have. The window gets a little taller. Needs Frame and background.");
         changed |= ElementFold("Tooltips", () => look.Tooltips.Enabled, v => look.Tooltips.Enabled = v, () =>
         {
             var tips = look.Tooltips;
