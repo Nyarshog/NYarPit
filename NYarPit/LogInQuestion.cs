@@ -23,7 +23,7 @@ public sealed unsafe class LogInQuestion : IDisposable
 
     private const string Name = "SelectYesno";
     private const uint LogOutQuestion = 115; // sheet Addon
-    private const float Space = 4f;
+    private const float Space = 8f; // on both sides of the name (owner)
 
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();
@@ -112,7 +112,7 @@ public sealed unsafe class LogInQuestion : IDisposable
         boxes.Begin(node, NodePosition.AfterTarget);
         var x = corner.X;
         x += Put("start", "Log in with", color) + Space;
-        x += Put("name", name, NameColor);
+        x += Put("name", name, NameColor) + Space;
         Put("end", "?", color);
         boxes.End();
 
