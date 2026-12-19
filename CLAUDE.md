@@ -41,6 +41,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/reskin-misc.md` | Main menu, main scenario, click menus, duty list, XP bar, chat |
 | `notes/speed.md` | Speed test, speed findings, safety checks |
 | `notes/release.md` | Making a release (`release.ps1`, `repo.json`), what was never tested |
+| `notes/languages.md` | Other game languages: the plan, what is known |
 
 ## Owner's standing wishes
 - Every feature has a page whose FIRST option switches it on or off, and a card with the same switch on Home; off = greyed out and the game left alone. A new feature = a line in `Features.cs` and a case in `Pages.cs` (`notes/settings-window.md`).
@@ -63,13 +64,15 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Anything a class uses every frame must be created before it in `Plugin.cs`: the game keeps running during loading.
 
 ## Conventions in the code
+- Our own window: `Theme.Check`, `Theme.Fold`, `Theme.Tab` and `Theme.Switch`, not ImGui's. Main color dark red, green only for single things (`notes/settings-window.md`).
 - A piece drawn for exact screen pixels uses `OwnPieces.Fit`, never `Size = pixels / scale`. For a simple new reskin, use `SkinBoxes` (example: `ClickMenuSkin.cs`, `CharacterSkin.cs`).
 - Reskinning one more normal window: its name in `ButtonSkin.Names` (pages in `PageOf`), new kinds of parts in `Kind`. Frames are `WindowSkin`'s. Look at its recording first.
 - Saved settings: never rename setting classes, never reorder enums; arrays instead of lists; one-time upgrade flags end in "Made". `DefaultSettings.json` wins over the defaults in the code on a fresh install.
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
 ## Next (2026-12-20)
-- Features are done for now (owner, 2026-12-19). Our own settings window is done too: structure, wording, looks (`notes/settings-window.md`, with the words to use). Next: other game languages. Controller: much later, the owner has none.
-- Version 0.69.0.5 is the newest (custom repository); installing and updating from the link work. The 69 stays forever. Other people may use it: saved settings must survive every update.
-- Reskin: every recorded window is done or left apart (owner: windows with artwork, also the gold frame of the details pages, are not touched). New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
-- To be tested: the arrows beside the title cards (only with more than 5 characters, `notes/misc.md`), a 1920x1080 screen (how: `notes/release.md`).
+- Next: other game languages, the whole block (`notes/languages.md`). Part 1, the check of the plugin, comes first.
+- Features and our own settings window are done. Controller: much later, the owner has none.
+- 0.69.0.5 is released (custom repository, download checked). The 69 stays forever. Other people may use it: saved settings must survive every update.
+- Reskin: every recorded window is done. Windows with artwork are not touched (owner). New recordings in `pluginConfigs\NYarPit\windows\` are user data, never commit.
+- To be tested: updating other clients to 0.69.0.5, the arrows beside the title cards (more than 5 characters, `notes/misc.md`), a 1920x1080 screen (`notes/release.md`).

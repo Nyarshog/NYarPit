@@ -36,7 +36,7 @@ Use these words for every new text. Only what the player reads changed: names in
 - A new text starts with what the player sees, not with how it works. Ranges: "0: square. 100: a circle."
 - Names that players gave things (and the names of the styles that came with the plugin, such as "Marching ants") are saved settings: not changed.
 
-## 3. Looks (2026-12-19, Home seen and liked by the owner; insides of pages too)
+## 3. Looks (2026-12-19, seen and liked by the owner)
 - `Windows\Theme.cs`: colors, thin black borders, no rounding, Overpass (Dalamud's font with a Japanese game client), the dark red of the pit as the main color (owner): `Accent` for areas and lines, `Bright` (lighter) for texts and small icons. Green is only for single things: the server and the eye beside your character in the character switcher (its progress bar is red). Pushed in PreDraw and popped in PostDraw of the main window and the setup.
 - No title bar: `DrawTop` (Pages.cs) draws the band with logo, search, cog (= System, which has no tab of its own) and X. While there is something in the search, Home shows what matches.
 - Categories and pages are our own buttons, not ImGui tabs: `category` and `lastPage` say what is open. The tabs inside a page are still ImGui's.
@@ -51,4 +51,4 @@ Use these words for every new text. Only what the player reads changed: names in
 - Icons: `Theme.IconOf` (Font Awesome, comes with Dalamud): a new feature needs a line there.
 
 ## Still to do
-- The job letters in `RoleOrder` are English: with the languages.
+- Languages: `notes/languages.md`.
