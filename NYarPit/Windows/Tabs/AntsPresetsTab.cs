@@ -187,7 +187,7 @@ public partial class MainWindow
             using var id = ImRaii.PushId(i);
 
             // Foldable, like the rules in the Reaper tab. "###" keeps it open while the name is edited.
-            if (!ImGui.CollapsingHeader($"{preset.Name}###presetHeader"))
+            if (!Theme.Fold($"{preset.Name}###presetHeader"))
                 continue;
 
             var changed = false;

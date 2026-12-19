@@ -14,7 +14,7 @@ public partial class MainWindow
 {
     private static readonly string[] OverlayLayerNames = ["Behind everything", "Behind the interface", "Above the interface", "In front of everything"];
     private static readonly string[] TrackerLayoutNames = ["Each where you put it", "Side by side (only those that show)"];
-    private static readonly Vector4 Orange = new(1f, 0.6f, 0.15f, 1f), Green = new(0.4f, 1f, 0.4f, 1f), Grey = new(0.7f, 0.7f, 0.7f, 1f);
+    private static readonly Vector4 Orange = new(1f, 0.6f, 0.15f, 1f), Green = PitButtonLook.Green, Grey = new(0.7f, 0.7f, 0.7f, 1f);
 
     private string pickedTracker = ""; // ID of a group or aura
     private string? trackerJob;         // which jobs the list shows: null = the one you are on, "" = all
@@ -188,7 +188,14 @@ public partial class MainWindow
             plugin.Configuration.Save();
         ImGui.SameLine();
         using var color = ImRaii.PushColor(ImGuiCol.Text, !get() || groupOff ? Grey : JobColors.TextOf(job) ?? (isGroup ? Cyan : Vector4.One));
-        var clicked = ImGui.Selectable($"{(name == "" ? "(no name)" : name)}###row", picked);
+        // A space before it: room for the line of the picked one. Too long: cut, the whole name in a tip.
+        var full = name == "" ? "(no name)" : name;
+        var (shown, room) = ($" {full}", ImGui.GetContentRegionAvail().X);
+        while (shown.Length > 5 && ImGui.CalcTextSize(shown).X > room)
+            shown = shown.TrimEnd('.')[..^1].TrimEnd() + "...";
+        var clicked = ImGui.Selectable($"{shown}###row", picked);
+        if (shown != $" {full}" && ImGui.IsItemHovered())
+            ImGui.SetTooltip(full);
         if (picked)
         {
             var from = ImGui.GetItemRectMin();

@@ -192,7 +192,7 @@ public partial class MainWindow
             if (AddButton("Copy"))
                 copy = skin;
             ImGui.SameLine();
-            if (!ImGui.CollapsingHeader($"{skin.Name}###lookHeader"))
+            if (!Theme.Fold($"{skin.Name}###lookHeader"))
                 continue;
 
             using var indent = ImRaii.PushIndent();

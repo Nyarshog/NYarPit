@@ -82,7 +82,7 @@ public partial class MainWindow
             DrawProfile(profile, false);
 
         ImGui.Spacing();
-        if (ImGui.CollapsingHeader("Backups"))
+        if (Theme.Fold("Backups"))
         {
             ImGui.TextDisabled("Before each Load, your settings are saved here. The last 5 are kept.");
             foreach (var backup in profiles.Backups.ToList())
@@ -98,7 +98,7 @@ public partial class MainWindow
         var right = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
         if (ImGui.GetItemRectMax().X + style.ItemSpacing.X + width <= right)
             ImGui.SameLine();
-        return ImGui.Checkbox(label, ref value);
+        return Theme.Check(label, ref value);
     }
 
     private void DrawProfile(Profile profile, bool isDefault)

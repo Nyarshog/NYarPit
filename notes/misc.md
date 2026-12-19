@@ -73,7 +73,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
   - Dalamud can copy and save: `ITextureReadbackProvider` (`GetRawImageAsync`, `SaveToFileAsync`), we do not use it yet.
   - Selection screen: `ITextureProvider.CreateFromImGuiViewportAsync` (part of the screen, `TakeBeforeImGuiRender`), but it needs the head's place on screen, and has the background and the game's windows in it.
 - `PlatePictures.cs` (test, 2026-12-19): button "Save my plate" in the Characters settings copies the portrait on the open plate from the screen (worked in game with the whole plate) (`CreateFromImGuiViewportAsync`, before Dalamud's windows) to `pluginConfigs\NYarPit\plates\<id>.png` and shows it there. User data, never commit. Own plate: `AgentCharaCard.Data->ContentId` is the logged in character. The portrait alone is `Data->PortraitTexture`, not used: the owner wants the whole plate.
-- Progress box: name red, server green, all the rest white, the "-" too (owner).
+- Progress box: name in the lighter red of the window (`Theme.Bright`, also in the "Log in with" question and the plate popup), bar dark red, server green, all the rest white, the "-" too (owner).
 - Owner's plan for the title screen, for LATER, when the test looks good:
   - CHANGED by the owner the same day: not the whole plate but only its portrait (256x420, piece #20), as tall cards with our black border, the name in white on a dark strip at the bottom. Edit Portrait (`BannerEditor` #130) shows the same at the same size, but also changes that are not saved.
   - First idea: the whole plate as picture, with our black border, the name written on top in white. Only saved characters. Without a saved plate: an empty rectangle of the same size with a big "?" in the middle.

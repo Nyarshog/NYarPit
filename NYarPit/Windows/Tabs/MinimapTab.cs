@@ -44,7 +44,7 @@ public partial class MainWindow
         changed |= ElementFold("Position and scale", () => look.OwnPlace, v => look.OwnPlace = v, () =>
         {
             ImGui.TextDisabled("While this is on, the game's HUD Layout no longer moves the minimap.");
-            ImGui.Checkbox("Unlock position", ref plugin.MinimapSkin.Unlocked);
+            Theme.Check("Unlock position", ref plugin.MinimapSkin.Unlocked);
             Tip("Drag the minimap with the mouse. It locks again when you close this window.");
             var c = SliderInt("X", () => look.X, v => look.X = v, -2000, 2000, scale);
             c |= SliderInt("Y", () => look.Y, v => look.Y = v, -1200, 1200, scale);
@@ -222,7 +222,7 @@ public partial class MainWindow
             ImGui.TableNextColumn();
             using var push = ImRaii.PushId((int)icon);
             var show = !hidden.Contains(icon);
-            var clicked = ImGui.Checkbox("##show", ref show);
+            var clicked = Theme.Check("##show", ref show);
             ImGui.SameLine();
             if (Plugin.TextureProvider.TryGetFromGameIcon(new GameIconLookup(icon), out var picture))
                 ImGui.Image(picture.GetWrapOrEmpty().Handle, side);

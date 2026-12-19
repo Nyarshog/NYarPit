@@ -75,7 +75,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         var bars = plugin.BossCastbars;
         ImGui.TextDisabled("Bosses here are the enemies that also get a big castbar from the game.");
-        ImGui.Checkbox("Unlock position", ref bars.Unlocked);
+        Theme.Check("Unlock position", ref bars.Unlocked);
         Tip("Shows test casts: drag the first one with the mouse. It locks again when you close this window.");
         var changed = Choice("Grow downward", false, () => look.Upward, v => look.Upward = v);
         ImGui.SameLine();
@@ -135,7 +135,7 @@ public partial class MainWindow
             ImGui.TextDisabled("none");
         else
             ImGui.TextColored(Green, string.Join(", ", names));
-        if (!ImGui.CollapsingHeader("Choose plugins that reload with it"))
+        if (!Theme.Fold("Choose plugins that reload with it"))
             return;
         ImGui.TextDisabled("For plugins that keep showing old pictures. They are switched off during the reload, and on again after it.");
         ImGui.SetNextItemWidth(250);

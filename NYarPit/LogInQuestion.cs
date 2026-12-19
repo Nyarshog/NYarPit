@@ -19,7 +19,7 @@ namespace NYarPit;
 // What it writes to the game: the words of that one text (empty, ours are in front). Put back when we stop; otherwise the window is closed.
 public sealed unsafe class LogInQuestion : IDisposable
 {
-    public static readonly Vector4 NameColor = new(1f, 0.35f, 0.35f, 1f);
+    public static readonly Vector4 NameColor = Windows.Theme.Bright; // the plugin's red, light enough to read
 
     private const string Name = "SelectYesno";
     private const uint LogOutQuestion = 115; // sheet Addon

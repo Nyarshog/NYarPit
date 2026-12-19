@@ -55,7 +55,7 @@ public partial class MainWindow
     private bool DrawUnitFrame(UnitKind kind, UnitFrame frame, string hideGame)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        var changed = Checkbox("Enable", () => frame.Enabled, v => frame.Enabled = v);
+        var changed = SwitchLine("Enable", () => frame.Enabled, v => frame.Enabled = v);
         using var off = ImRaii.Disabled(!frame.Enabled);
         changed |= Checkbox(hideGame, () => frame.HideGameFrame, v => frame.HideGameFrame = v);
         changed |= Checkbox("Clickable", () => frame.Clickable, v => frame.Clickable = v);
@@ -66,9 +66,11 @@ public partial class MainWindow
             // Not a setting: off again after a reload.
             var tests = plugin.UnitFrames.TestGroups;
             Checkbox(kind == UnitKind.Enemies ? "Show test enemies" : "Show test members", () => tests.Contains(kind), v => { if (v) tests.Add(kind); else tests.Remove(kind); });
+            ImGui.Spacing();
             changed |= ElementFold("Layout", null, null, () => DrawGroupLayout(kind, group, scale));
         }
-        ImGui.Spacing();
+        else
+            ImGui.Spacing();
 
         changed |= ElementFold("Frame", null, null, () =>
         {

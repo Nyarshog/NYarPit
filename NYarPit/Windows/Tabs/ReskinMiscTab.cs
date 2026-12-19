@@ -82,10 +82,10 @@ public partial class MainWindow
         var bar = plugin.XpBar;
         ImGui.TextDisabled("Replaces the game's bar. You move it here and not in the HUD Layout.");
         // Not settings: off again after a reload.
-        ImGui.Checkbox("Show test XP", ref bar.Test);
+        Theme.Check("Show test XP", ref bar.Test);
         Tip("So you can set it up at the highest level too.");
         ImGui.SameLine();
-        ImGui.Checkbox("Unlock position", ref bar.Unlocked);
+        Theme.Check("Unlock position", ref bar.Unlocked);
         Tip("Shows test XP, so you can drag the bar with the mouse. It locks again when you close this window.");
         ImGui.SameLine();
         var changed = false;
@@ -148,7 +148,7 @@ public partial class MainWindow
     private bool DrawPlace(SkinPlace place, ref bool unlocked, string corner = "The top left corner", bool withScale = true, string source = "the HUD Layout")
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.Checkbox("Unlock position", ref unlocked);
+        Theme.Check("Unlock position", ref unlocked);
         Tip("Drag it with the mouse. It locks again when you close this window.");
         ImGui.SameLine();
         var changed = false;
@@ -217,7 +217,7 @@ public partial class MainWindow
             if (ImGui.RadioButton("Right", !look.MenuLeft) && look.MenuLeft)
                 (look.MenuLeft, changed) = (false, true);
             var window = plugin.ScenarioWindow;
-            ImGui.Checkbox("Show test progress", ref window.ShowTest);
+            Theme.Check("Show test progress", ref window.ShowTest);
             Tip("Shows what the window looks like in the middle of the story.");
             if (window.ShowTest)
             {

@@ -43,6 +43,8 @@ Use these words for every new text. Only what the player reads changed: names in
 - White Corner Brackets: the open page, and the card under the mouse, as on the game's tabs. Red line and icon: the feature is on.
 - A card opens on letting go of the mouse, so that dragging one moves the window.
 - Inside pages: sections (`ElementFold`) have their switch at the right end and a line beside what is inside; tabs go through `Theme.Tab` (red line on the open one), never `ImGui.BeginTabItem`; the lists of Hotbar Rules and Trackers are lighter panels.
+- Our own versions instead of ImGui's: `Theme.Check` (smaller box, same line height), `Theme.Fold` (a section, not half a margin too far left), `Theme.SwitchLine` (switch with words: "Enable" of one tab of a page). Never `ImGui.Checkbox` or `ImGui.CollapsingHeader` on a page.
+- Green of "add" buttons and "Showing now": the soft green of the pit. Too long names in the lists of rules and trackers are cut with "...", the whole name is in a tip.
 - ImGui draws only up to half of the margin of a window: the top band needs its own `PushClipRect`.
 - The red pit is the default everywhere (icon of the plugin list too: `Data/icon-red.png`). Who already had the green button keeps it: it is a saved setting.
 - Icons: `Theme.IconOf` (Font Awesome, comes with Dalamud): a new feature needs a line there.

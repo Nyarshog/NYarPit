@@ -77,7 +77,7 @@ public partial class MainWindow
         // The ID keeps each sub-tab's sliders and folds separate.
         ImGui.PushID($"np{type}");
         var style = plugin.Configuration.NameplateStyleOf(type);
-        var changed = Checkbox($"Enable {label} nameplates", () => style.Enabled, v => style.Enabled = v);
+        var changed = SwitchLine($"Enable {label} nameplates", () => style.Enabled, v => style.Enabled = v);
         ImGui.SameLine();
         ImGui.TextDisabled("(off: these keep the game's nameplate)");
         ImGui.TextDisabled(description);
@@ -320,7 +320,7 @@ public partial class MainWindow
         }
 
         var changed = false;
-        if (ImGui.CollapsingHeader(label))
+        if (Theme.Fold(label))
             DrawInside(isOn, () => changed = draw());
         ImGui.PopID();
         return changed;
@@ -333,7 +333,7 @@ public partial class MainWindow
         var changed = false;
         bool open;
         using (ImRaii.PushColor(ImGuiCol.Text, Theme.Dim, get != null && !get()))
-            open = ImGui.CollapsingHeader(label, get != null ? ImGuiTreeNodeFlags.AllowItemOverlap : ImGuiTreeNodeFlags.None);
+            open = Theme.Fold(label, get != null ? ImGuiTreeNodeFlags.AllowItemOverlap : ImGuiTreeNodeFlags.None);
         if (get != null && set != null)
         {
             var (from, to, next) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax(), ImGui.GetCursorScreenPos());
@@ -628,9 +628,17 @@ public partial class MainWindow
     internal static bool Checkbox(string label, Func<bool> get, Action<bool> set)
     {
         var value = get();
-        if (!ImGui.Checkbox(label, ref value))
+        if (!Theme.Check(label, ref value))
             return false;
         set(value);
+        return true;
+    }
+
+    private static bool SwitchLine(string label, Func<bool> get, Action<bool> set)
+    {
+        if (!Theme.SwitchLine(label, get()))
+            return false;
+        set(!get());
         return true;
     }
 

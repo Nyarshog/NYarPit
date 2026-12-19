@@ -205,14 +205,77 @@ public sealed class Theme : IDisposable
         var from = Snap(ImGui.GetCursorScreenPos());
         ImGui.SetCursorScreenPos(from);
         var clicked = ImGui.InvisibleButton(id, size);
-        var hovered = ImGui.IsItemHovered();
+        DrawSwitch(from, on, ImGui.IsItemHovered());
+        return clicked;
+    }
+
+    private static void DrawSwitch(Vector2 from, bool on, bool hovered)
+    {
+        var size = SwitchSize;
         Box(from, from + size, on ? DarkAccent : Gray(0.07f), hovered ? Dim : Edge);
         var knob = size.Y - 4f;
         var at = from + new Vector2(on ? size.X - 2f - knob : 2f, 2f);
         ImGui.GetWindowDrawList().AddRectFilled(at, at + new Vector2(knob), ImGui.GetColorU32(on ? Bright : Off));
         if (hovered)
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+    }
+
+    // A switch with its words behind it, as high as any other line: for what switches a whole part on or off.
+    public static bool SwitchLine(string label, bool on)
+    {
+        var from = ImGui.GetCursorScreenPos();
+        var high = ImGui.GetFrameHeight();
+        var (words, width) = WordsOf(label);
+        var size = SwitchSize;
+        var gap = ImGui.GetStyle().ItemInnerSpacing.X;
+        ImGui.AlignTextToFramePadding(); // what follows on the same line stands as high as our words
+        var clicked = ImGui.InvisibleButton(label, new Vector2(size.X + (width > 0f ? gap + width : 0f), high));
+        DrawSwitch(Snap(from + new Vector2(0f, (high - size.Y) / 2f)), on, ImGui.IsItemHovered());
+        ImGui.GetWindowDrawList().AddText(new Vector2(from.X + size.X + gap, from.Y + ImGui.GetStyle().FramePadding.Y), ImGui.GetColorU32(ImGuiCol.Text), words);
         return clicked;
+    }
+
+    // ImGui's check box is as high as a text field. Ours is smaller, in the middle of the same height, so that nothing else moves.
+    public static bool Check(string label, ref bool value)
+    {
+        var from = ImGui.GetCursorScreenPos();
+        var high = ImGui.GetFrameHeight();
+        var (words, width) = WordsOf(label);
+        var side = MathF.Round(high * 0.68f);
+        var gap = ImGui.GetStyle().ItemInnerSpacing.X;
+        ImGui.AlignTextToFramePadding();
+        var clicked = ImGui.InvisibleButton(label, new Vector2(side + (width > 0f ? gap + width : 0f), high));
+        var hovered = ImGui.IsItemHovered();
+        if (clicked)
+            value = !value;
+        var box = Snap(from + new Vector2(0f, (high - side) / 2f));
+        Box(box, box + new Vector2(side), hovered ? FieldOver : Field, hovered ? Dim : Edge);
+        var list = ImGui.GetWindowDrawList();
+        if (value)
+        {
+            var (thick, paint) = (MathF.Max(2f, side * 0.14f), ImGui.GetColorU32(Bright));
+            var low = box + new Vector2(side * 0.42f, side * 0.74f);
+            list.AddLine(box + new Vector2(side * 0.2f, side * 0.5f), low, paint, thick);
+            list.AddLine(low, box + new Vector2(side * 0.8f, side * 0.27f), paint, thick);
+        }
+        list.AddText(new Vector2(from.X + side + gap, from.Y + ImGui.GetStyle().FramePadding.Y), ImGui.GetColorU32(ImGuiCol.Text), words);
+        return clicked;
+    }
+
+    // Like in ImGui: what follows ## is only a name for itself.
+    private static (string Words, float Width) WordsOf(string label)
+    {
+        var cut = label.IndexOf("##", StringComparison.Ordinal);
+        var words = cut < 0 ? label : label[..cut];
+        return (words, words == "" ? 0f : ImGui.CalcTextSize(words).X);
+    }
+
+    // A section that folds. ImGui draws it half a margin further to the left than everything else.
+    public static bool Fold(string label, ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags.None)
+    {
+        var margin = ImGui.GetWindowContentRegionMin().X + ImGui.GetScrollX();
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Floor(margin * 0.5f - 1f));
+        return ImGui.CollapsingHeader(label, flags);
     }
 
     // A tab inside a page: ImGui's, with our line on top of the open one.

@@ -44,7 +44,7 @@ public partial class MainWindow
 
     private bool DrawUnitAuras(UnitKind kind, UnitAuras auras, string hideGame)
     {
-        var changed = Checkbox("Enable", () => auras.Enabled, v => auras.Enabled = v);
+        var changed = SwitchLine("Enable", () => auras.Enabled, v => auras.Enabled = v);
         using var off = ImRaii.Disabled(!auras.Enabled);
         if (hideGame != "")
         {

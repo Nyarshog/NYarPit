@@ -74,34 +74,34 @@ public partial class MainWindow : Window, IDisposable
     {
         if (tool == "Inspector")
         {
-            if (ImGui.CollapsingHeader("Hotbar slots (read-only)"))
+            if (Theme.Fold("Hotbar slots (read-only)"))
                 plugin.HotbarInspector.Draw();
-            if (ImGui.CollapsingHeader("Slot map"))
+            if (Theme.Fold("Slot map"))
                 plugin.SlotLocator.DrawDebug();
-            if (ImGui.CollapsingHeader("Action tooltip (read-only)"))
+            if (Theme.Fold("Action tooltip (read-only)"))
                 plugin.TooltipInspector.Draw();
-            if (ImGui.CollapsingHeader("Nameplates (read-only)"))
+            if (Theme.Fold("Nameplates (read-only)"))
                 plugin.NameplateInspector.Draw();
-            if (ImGui.CollapsingHeader("Status info (read-only)"))
+            if (Theme.Fold("Status info (read-only)"))
                 plugin.StatusInfoInspector.Draw();
-            if (ImGui.CollapsingHeader("UI reload recorder"))
+            if (Theme.Fold("UI reload recorder"))
                 plugin.UiSceneRecorder.Draw();
-            if (ImGui.CollapsingHeader("Window recorder"))
+            if (Theme.Fold("Window recorder"))
                 plugin.WindowRecorder.Draw();
-            if (plugin.WindowCollector != null && ImGui.CollapsingHeader("Windows found while playing"))
+            if (plugin.WindowCollector != null && Theme.Fold("Windows found while playing"))
                 plugin.WindowCollector.Draw();
-            if (ImGui.CollapsingHeader("Speed test"))
+            if (Theme.Fold("Speed test"))
                 plugin.SpeedTest.Draw();
-            if (ImGui.CollapsingHeader("Bags speed test"))
+            if (Theme.Fold("Bags speed test"))
                 plugin.BagSpeedTest.Draw();
         }
         else
         {
-            if (ImGui.CollapsingHeader("Nameplate bar (nameplates step 2)", ImGuiTreeNodeFlags.DefaultOpen))
+            if (Theme.Fold("Nameplate bar (nameplates step 2)", ImGuiTreeNodeFlags.DefaultOpen))
                 plugin.NameplateLab.Draw();
-            if (ImGui.CollapsingHeader("Own glow piece (hotbars)"))
+            if (Theme.Fold("Own glow piece (hotbars)"))
                 plugin.GlowPieceLab.Draw();
-            if (ImGui.CollapsingHeader("Existing pieces (old lab)"))
+            if (Theme.Fold("Existing pieces (old lab)"))
                 plugin.NodeLab.Draw();
         }
     }

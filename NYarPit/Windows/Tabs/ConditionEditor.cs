@@ -12,7 +12,7 @@ namespace NYarPit.Windows;
 public partial class MainWindow
 {
     // Every button that adds something has green text, every button that removes something has red text.
-    internal static bool AddButton(string label) => ColoredButton(label, new Vector4(0.4f, 1f, 0.4f, 1f));
+    internal static bool AddButton(string label) => ColoredButton(label, PitButtonLook.Green);
     private static bool RemoveButton(string label) => ColoredButton(label, new Vector4(1f, 0.4f, 0.4f, 1f));
 
     private static bool ColoredButton(string label, Vector4 color)
@@ -142,7 +142,7 @@ public partial class MainWindow
             live = result.Value.ShouldGlow ? "  [yes]" : "  [no]";
         }
 
-        if (!ImGui.CollapsingHeader($"{RuleEngine.LabelOf(conditions, index)}. {ConditionSummary(condition, job)}{live}###header", ImGuiTreeNodeFlags.DefaultOpen))
+        if (!Theme.Fold($"{RuleEngine.LabelOf(conditions, index)}. {ConditionSummary(condition, job)}{live}###header", ImGuiTreeNodeFlags.DefaultOpen))
             return ConditionEdit.None;
 
         var indent = 20f * scale;
@@ -201,7 +201,7 @@ public partial class MainWindow
 
         if (result != null)
         {
-            var color = result.Value.ShouldGlow ? new Vector4(0.4f, 1f, 0.4f, 1f) : new Vector4(0.7f, 0.7f, 0.7f, 1f);
+            var color = result.Value.ShouldGlow ? PitButtonLook.Green : new Vector4(0.7f, 0.7f, 0.7f, 1f);
             ImGui.TextColored(color, result.Value.ShouldGlow ? "Right now, yes:" : "Right now, no:");
             ImGui.SameLine();
             ImGui.TextWrapped(result.Value.Explanation);
@@ -283,7 +283,7 @@ public partial class MainWindow
         DrawWho(c, ref changed);
 
         var mine = c.OnlyMine;
-        if (ImGui.Checkbox("Only if it is mine", ref mine))
+        if (Theme.Check("Only if it is mine", ref mine))
         {
             c.OnlyMine = mine;
             changed = true;
@@ -361,7 +361,7 @@ public partial class MainWindow
         }
 
         var fighting = c.OnlyFighting;
-        if (ImGui.Checkbox("Only enemies that are in combat", ref fighting))
+        if (Theme.Check("Only enemies that are in combat", ref fighting))
         {
             c.OnlyFighting = fighting;
             changed = true;
@@ -384,7 +384,7 @@ public partial class MainWindow
         if (c.AuraState == AuraState.Present)
         {
             var check = c.CheckAuraTime;
-            if (ImGui.Checkbox("Check time left", ref check))
+            if (Theme.Check("Check time left", ref check))
             {
                 c.CheckAuraTime = check;
                 changed = true;
@@ -403,7 +403,7 @@ public partial class MainWindow
                 }
 
                 var missing = c.MissingCountsAsTrue;
-                if (ImGui.Checkbox("Also when it is missing", ref missing))
+                if (Theme.Check("Also when it is missing", ref missing))
                 {
                     c.MissingCountsAsTrue = missing;
                     changed = true;
@@ -442,7 +442,7 @@ public partial class MainWindow
         }
 
         var follow = c.FollowActionChanges;
-        if (ImGui.Checkbox("Also when it turns into another action (Blood Stalk -> Unveiled Gibbet)", ref follow))
+        if (Theme.Check("Also when it turns into another action (Blood Stalk -> Unveiled Gibbet)", ref follow))
         {
             c.FollowActionChanges = follow;
             changed = true;
@@ -463,7 +463,7 @@ public partial class MainWindow
         }
 
         var checkTime = c.CheckRemaining;
-        if (ImGui.Checkbox("Check time left###checkRemaining", ref checkTime))
+        if (Theme.Check("Check time left###checkRemaining", ref checkTime))
         {
             c.CheckRemaining = checkTime;
             changed = true;
@@ -483,7 +483,7 @@ public partial class MainWindow
         }
 
         var checkCharges = c.CheckCharges;
-        if (ImGui.Checkbox("Check charges###checkCharges", ref checkCharges))
+        if (Theme.Check("Check charges###checkCharges", ref checkCharges))
         {
             c.CheckCharges = checkCharges;
             changed = true;

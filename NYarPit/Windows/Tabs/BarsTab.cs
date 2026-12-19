@@ -50,7 +50,7 @@ public partial class MainWindow
                     remove = look;
             Tip(config.BarPresets.Count == 1 ? "You need at least one style." : "Hold Ctrl and click to delete this style.");
             ImGui.SameLine();
-            if (!ImGui.CollapsingHeader($"{look.Name}###lookHeader"))
+            if (!Theme.Fold($"{look.Name}###lookHeader"))
                 continue;
 
             using var indent = ImRaii.PushIndent();
@@ -126,7 +126,7 @@ public partial class MainWindow
                     remove = look;
             Tip(config.TextPresets.Count == 1 ? "You need at least one style." : "Hold Ctrl and click to delete this style.");
             ImGui.SameLine();
-            if (!ImGui.CollapsingHeader($"{look.Name}###lookHeader"))
+            if (!Theme.Fold($"{look.Name}###lookHeader"))
                 continue;
 
             using var indent = ImRaii.PushIndent();
