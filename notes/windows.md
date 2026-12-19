@@ -237,12 +237,12 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 ## Strategy boards: `TofuList` (2026-12-19, NOT yet verified in game)
 - List on the left: a window part of 15 pieces, with a large faint picture; `WindowSkin.Find` has a case for this name only, the X is #6. Preview on the right (group #7): `TofuSkin.cs`, frame #20 and #19, X #16, title strip 40 high. Buttons, lines and texts: `ButtonSkin`, but not the board #18 (what people drew).
 - Its letters are gold and gray, for a light frame: `darkWindow`, and the title is written again (`Parts.DarkTitle`, like the glamour plates). Lines inside a folder have a fourth background, the branch (#3).
-- Square buttons and the signs of folders and pages: `TofuButtons_hr1.tex` (`ButtonSkin.BoardSigns`).
+- Square buttons (`Kind.Tool`, `PictureTabs.DrawTool`) and the signs of folders and pages: `TofuButtons_hr1.tex` (`ButtonSkin.BoardSigns`). `JobSigns` made the buttons' fine lines and the folder's plus ugly: the sign is lifted by its warm color instead (red 25 above blue, the button is gray).
 - The layout files have other names than the windows: `TofuBoardList.uld`, `TofuBoardEdit.uld`, `TofuBoardEditObjectLayer.uld`, `TofuBoardEditObjectEdit.uld`, `TofuObjectList.uld`, `TofuPresetList.uld`, `TofuBoardSaveConfirm.uld`, `TofuCodeImport.uld`, `TofuCodeExport.uld`, `TofuBoardPreview.uld`.
-- The editor is several windows (`TofuEdit`, `_TofuEditObjectLayer`, `_TofuEditObjectEdit`, `TofuObjectList`): the first recording had no pieces in it, to be recorded again.
+- The editor is several windows: `TofuEdit` (no pieces of its own), `_TofuEditObjectCanvas`, `_TofuEditObjectLayer`, `_TofuEditObjectEdit`, `_TofuObjectList`. Names with "_" were never recorded; since 2026-12-19 those with "_Tofu" are.
 
 ## Login messages (2026-12-19)
-- "Connecting to the ... data center" = `TitleConnect` (one background, `WindowSkin.Find`), the queue = `SelectOk` (normal frame, texts by `TooltipSkin`). NOT yet verified in game. `WindowCollector` also writes down windows before you are logged in (not those that start with "_", they name the characters).
+- "Connecting to the ... data center" = `TitleConnect` (one background, `WindowSkin.Find`), the queue = `SelectOk` (normal frame, texts by `TooltipSkin`). Both confirmed by the owner. `WindowCollector` also writes down windows before you are logged in (not those that start with "_", they name the characters).
 - Errors of `_CharaSelectListMenu` in the log are the plugin Waitingway's.
 
 ## What people say: `Talk` (2026-12-19, NOT yet verified in game)

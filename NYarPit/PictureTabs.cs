@@ -29,6 +29,40 @@ public static class PictureTabs
         return task.IsCompleted ? Draw(task.GetAwaiter().GetResult(), picture, w, h, border, line, back) : null;
     }
 
+    // A square button of the strategy boards: our slot, with its sign in our color. The sign is warm (red 25 above blue), the button
+    // behind it gray (measured 2026-12-19), so soft edges and fine lines stay as they are. Null: not ready yet.
+    public static byte[]? DrawTool(TabPicture from, int w, int h, int border, Vector4 line, Vector4 back, Vector4 color)
+    {
+        if (!sheets.TryGetValue(from.File, out var task))
+            sheets[from.File] = task = Task.Run(() => Read(from.File));
+        if (!task.IsCompleted)
+            return null;
+        var sheet = task.GetAwaiter().GetResult();
+        var pixels = new byte[w * h * 4];
+        for (var y = 0; y < h; y++)
+        {
+            for (var x = 0; x < w; x++)
+            {
+                var shown = line;
+                if (x >= border && y >= border && x < w - border && y < h - border)
+                {
+                    var sign = 0f;
+                    for (var i = 0; i < Fine * Fine; i++)
+                    {
+                        // Of the whole button, not of what is inside our border: at 100% two pixels of the file are then exactly one.
+                        var one = At(sheet, from.X + (x + (i % Fine + 0.5f) / Fine) * from.Side / w, from.Y + (y + (i / Fine + 0.5f) / Fine) * from.Side / h);
+                        sign += Math.Clamp(((one.X - one.Z) * 255f - 3f) / 18f, 0f, 1f) * one.W;
+                    }
+                    shown = Over(back, color with { W = color.W * sign / (Fine * Fine) });
+                }
+                var at = (y * w + x) * 4;
+                for (var c = 0; c < 4; c++)
+                    pixels[at + c] = (byte)MathF.Round(255f * Math.Clamp(shown[c], 0f, 1f));
+            }
+        }
+        return pixels;
+    }
+
     // A whole file, on nothing. Null: not ready yet.
     public static byte[]? DrawWhole(string path, int w, int h)
     {

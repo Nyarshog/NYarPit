@@ -155,7 +155,8 @@ public sealed unsafe class WindowRecorder
 
     // The HUD, nameplates, chat and plugins' overlays.
     public static bool AlwaysThere(string name)
-        => name.StartsWith('_') || name.StartsWith("KTK_", StringComparison.Ordinal) || name.StartsWith("ChatLog", StringComparison.Ordinal)
+        => (name.StartsWith('_') && !name.StartsWith("_Tofu", StringComparison.Ordinal)) || // those are the strategy board editor
+            name.StartsWith("KTK_", StringComparison.Ordinal) || name.StartsWith("ChatLog", StringComparison.Ordinal)
            || name is "NamePlate" or "ScreenText" or "ScenarioTree" or "CastBarEnemy" or "Hud" or "HudLayout";
 
     // The numbers and texts the game gave the window.

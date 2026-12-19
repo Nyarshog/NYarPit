@@ -131,9 +131,10 @@ public sealed unsafe class ButtonSkin : IDisposable
     // Page: a page number of a guide. Picked: the glow around the chosen icon of a grid, brackets instead.
     // Plate: the background behind a line or a group of texts. Rim: an icon that gets only our border, in front of it (Goal: what the
     // mouse is on then). Shape: the dark picture of an empty slot, ours is light.
+    // Tool: a square button with a sign (strategy boards), drawn from the game's picture in one piece.
     // Toggle: a square that stays on (a language): the game's letter stays in front of ours, brackets while it is on.
     // Cell: a small icon that gets a plate BEHIND it (the Market Board's categories). Dot: one of several choices.
-    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section, Icon, Page, Picked, Heading, Preview, Square, Key, Track, Knob, Turn, Plate, Rim, Shape, Toggle }
+    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section, Icon, Page, Picked, Heading, Preview, Square, Key, Track, Knob, Turn, Plate, Rim, Shape, Toggle, Tool }
 
     // Middle: the height a text is centered on, in the units of the group it is in.
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
@@ -997,7 +998,6 @@ public sealed unsafe class ButtonSkin : IDisposable
     {
         (26, 32, 24, 1) or (52 or 84, 34, 28, 10 or 12) => "ui/uld/MinionNoteBook_hr1.tex",
         (60 or 88 or 116, 0, 28, 6 or 8) => "ui/uld/FishingNoteBook_hr1.tex",
-        (_, _, 36, 26) => BoardSigns,
         _ => null,
     };
 
@@ -1173,9 +1173,9 @@ public sealed unsafe class ButtonSkin : IDisposable
             return;
         if (iconButtons && CollectIconButton(part))
             return;
-        if (boards && ImageIn(part, 2, 36) is var tool && tool != null && PartOf(tool) is { Width: 36, Count: 26 })
+        if (boards && ImageIn(part, 2, 36) is var tool && tool != null && PartOf(tool) is { Width: 36, Count: 26 } sign)
         {
-            found.Add(new Found(Kind.Round, (nint)tool, (nint)part));
+            found.Add(new Found(Kind.Tool, (nint)tool, (nint)part, Picture: new TabPicture(BoardSigns, sign.U * 2 + 10, sign.V * 2 + 10, 52, 0))); // the visible part
             return;
         }
         if (singleLights && back != null && back->Type == NodeType.NineGrid && back->Height == 20)
@@ -1364,7 +1364,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             Kind.Plate => (corner + new Vector2(2f), new Vector2(node->Width - 4f, node->Height - 4f)),
             Kind.Picture => (new Vector2(3f), new Vector2(30f)),
             Kind.Half => (corner + new Vector2(1f, 0f), new Vector2(node->Width - 2f, node->Height - 1f)),
-            Kind.Round when node->Width == 36 => (corner + new Vector2(5f), new Vector2(26f)),
+            Kind.Tool => (corner + new Vector2(5f), new Vector2(26f)),
             Kind.Round when node->Width == 32 => (corner + new Vector2(3f), new Vector2(26f)),
             Kind.Round => (corner + new Vector2((node->Width - 22f) / 2f), new Vector2(22f)),
             Kind.Section => (corner + new Vector2(0f, 2f), new Vector2(node->Width - 4f, node->Height - 4f)),
@@ -1470,10 +1470,10 @@ public sealed unsafe class ButtonSkin : IDisposable
             edge = plugin.Configuration.ReskinWindows.BorderColor;
             (position, box, w, h) = (position - new Vector2(border) / scale, box + new Vector2(2f * border) / scale, w + 2 * border, h + 2 * border);
         }
-        var wanted = (w, h, border, fill, edge, item.Picture);
+        var wanted = (w, h, border, fill, edge, item.Picture, look.SignColor);
         if (!wanted.Equals(entry.PlateShown))
         {
-            var drawn = item.Kind == Kind.Shape ? PictureTabs.DrawShape(item.Picture, w, h) : item.Kind == Kind.Picture ? DrawPicture(item.Picture, w, h, border, look) : HotbarReskin.DrawSlot(w, h, border, edge, fill);
+            var drawn = item.Kind == Kind.Tool ? PictureTabs.DrawTool(item.Picture, w, h, border, look.BorderColor, look.Color, look.SignColor) : item.Kind == Kind.Shape ? PictureTabs.DrawShape(item.Picture, w, h) : item.Kind == Kind.Picture ? DrawPicture(item.Picture, w, h, border, look) : HotbarReskin.DrawSlot(w, h, border, edge, fill);
             if (drawn == null)
             {
                 entry.Plate.IsVisible = false;
@@ -1484,7 +1484,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             entry.PlateShown = wanted;
         }
         Fit(entry.Plate, position, box, w, h);
-        if (item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Page or Kind.Square or Kind.Track or Kind.Knob or Kind.Turn or Kind.Plate or Kind.Shape or Kind.Toggle)
+        if (item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Page or Kind.Square or Kind.Track or Kind.Knob or Kind.Turn or Kind.Plate or Kind.Shape or Kind.Toggle or Kind.Tool)
             HotbarReskin.CopyColors(node, entry.Plate); // darker while it cannot be used
         entry.Plate.Alpha = 1f;
         entry.Plate.IsVisible = true;
@@ -1507,7 +1507,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             : item.Kind == Kind.Half ? IsLightHalf((AtkNineGridNode*)node)
             : item.Kind is Kind.Round or Kind.Toggle && item.Other != 0 && ((AtkComponentCheckBox*)item.Part)->IsChecked);
         var owner = IsInNoPart(item) ? null : item.Kind == Kind.Rim && item.Goal != 0 ? (AtkComponentNode*)item.Goal : ((AtkComponentBase*)item.Part)->OwnerNode;
-        var hovered = item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Head or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Page or Kind.Icon or Kind.Square or Kind.Key or Kind.Turn or Kind.Rim or Kind.Toggle && owner != null && SkinBoxes.IsOver((AtkResNode*)owner);
+        var hovered = item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Head or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Page or Kind.Icon or Kind.Square or Kind.Key or Kind.Turn or Kind.Rim or Kind.Toggle or Kind.Tool && owner != null && SkinBoxes.IsOver((AtkResNode*)owner);
         var corners = selected ? look.SelectedCorners : look.HoverCorners;
         if (corners.Show && (selected || hovered))
         {
