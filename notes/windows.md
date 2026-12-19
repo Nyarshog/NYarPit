@@ -224,6 +224,12 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 
 - The gold frame and parchment stay (owner, 2026-12-19: "no touch if artwork"), also for `CFMenuJournalDetail`. While closing, the last size is kept for a second (`KeepMs`): the Duty Finder closes first, and the page was seen jumping back.
 
+## Settings row inside the Duty Finder (2026-12-19, NOT yet verified in game)
+- `DutyFinderBar.cs`, `ContentsFinder` and `RaidFinder`, switch `WindowLook.DutyBarInside`. Our own 8 signs and 4 languages between job (#30) and tabs. Everything directly in the window from Y 124 on goes 34 down; root, window part and its large pieces get 34 taller. `DutyDetailFit` then follows by itself.
+- The golden bar #4 above the window and SimpleTweaks' signs in it are left alone (owner). An earlier try that moved that bar was dropped.
+- Reading: `ContentsFinder.Instance()` (ClientStructs) and the game options `ContentsFinderUseLangType..` and `ContentsFinderSupplyEnable` (join in progress). Changing: the game's own function, found by its first bytes, only on a click, never while registered. It takes 27 bytes: 12 new, 12 old (for the chat lines), changed. Not found after a patch: no row, the game's layout stays, an error in the log.
+- "Obtaining data..." is the game's own text (#54 in `ContentsFinder`): the wait is the same without the reskin (owner, 2026-12-19).
+
 ## What people say: `Talk` (2026-12-19, NOT yet verified in game)
 - `TalkSkin.cs`: our box instead of the ordinary bubble #13 and the name bar #12 (both in group #10, scaled 1.25). Follows the switches of the window frames; the texts are ButtonSkin's (`darkWindow`, `manyLines`), only while `TalkSkin.Shown`.
 - The other bubbles (#11, #14 to #20) are artwork and stay the game's, with its letters. The log names each one when it is first seen.

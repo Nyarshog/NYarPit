@@ -107,6 +107,7 @@ public sealed class Plugin : IDalamudPlugin
     public TownSkin TownSkin { get; init; }
     public FishingSkin FishingSkin { get; init; }
     public DutyReadySkin DutyReadySkin { get; init; }
+    public DutyFinderBar DutyFinderBar { get; init; }
     public DutyDetailFit DutyDetailFit { get; init; }
     public TalkSkin TalkSkin { get; init; }
     public ButtonSkin ButtonSkin { get; init; }
@@ -164,6 +165,7 @@ public sealed class Plugin : IDalamudPlugin
             TownSkin = new TownSkin(this);
             FishingSkin = new FishingSkin(this);
             DutyReadySkin = new DutyReadySkin(this); // before ButtonSkin, which asks it
+            DutyFinderBar = new DutyFinderBar(this);
             DutyDetailFit = new DutyDetailFit(this);
             TalkSkin = new TalkSkin(this); // before ButtonSkin, which asks it
             ButtonSkin = new ButtonSkin(this);
@@ -393,6 +395,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(MapSkin, "map");
         Clean(DutyReadySkin, "Duty Ready window");
         Clean(DutyDetailFit, "Duty Finder details page");
+        Clean(DutyFinderBar, "Duty Finder settings");
         Clean(TalkSkin, "dialogue box");
         Clean(ButtonSkin, "buttons in windows");
         Clean(TooltipSkin, "tooltips");

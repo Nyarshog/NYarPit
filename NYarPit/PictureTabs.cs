@@ -29,6 +29,23 @@ public static class PictureTabs
         return task.IsCompleted ? Draw(task.GetAwaiter().GetResult(), picture, w, h, border, line, back) : null;
     }
 
+    // A whole file, on nothing. Null: not ready yet.
+    public static byte[]? DrawWhole(string path, int w, int h)
+    {
+        if (w <= 0 || h <= 0)
+            return null;
+        if (!sheets.TryGetValue(path, out var task))
+            sheets[path] = task = Task.Run(() => Read(path));
+        if (!task.IsCompleted)
+            return null;
+        if (wholes.TryGetValue((path, w, h), out var known))
+            return known;
+        var sheet = task.GetAwaiter().GetResult();
+        return wholes[(path, w, h)] = Draw(sheet, new TabPicture(path, 0, 0, Math.Min(sheet.Width, sheet.Height), 0), w, h, 0, Vector4.Zero, Vector4.Zero);
+    }
+
+    private static readonly Dictionary<(string, int, int), byte[]> wholes = [];
+
     private const byte ShapeShade = 95; // gray of the pictures in empty slots: clear on our dark slots, but no item
     private static readonly Dictionary<(TabPicture, int, int), byte[]> shapes = [];
 
