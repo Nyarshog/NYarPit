@@ -216,15 +216,22 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - `HousingInteriorPattern` (Interior Design, a normal frame): in `ButtonSkin.Names` and `TooltipSkin.Windows`.
 - The collector skipped every window in `ButtonSkin.Names`, so the pages made from layout files alone were never written down: `WindowCollector.NeverSeen` now lets those through, once each.
 
-## Height of the details page (2026-12-19, NOT yet verified in game)
+## Height of the details page (2026-12-19, works in game)
 - `DutyDetailFit.cs`, window `JournalDetail` (beside the Duty Finder AND the Journal; `CFMenuJournalDetail` is the same layout with the same numbers, but from the Duty Menu inside a duty). Parchment #54 in a frame #11 of loose pieces, text area #40. Top and bottom are made those of the window beside it.
 - First code that writes `Y` and `Height` of game pieces (owner agreed): remembered, put back, all pieces or none. The scroll bar keeps its length.
 - Measured: the gold starts 6 below the parchment piece's top and ends 16 above its end (`PageTop`, `PageBottom`; our windows' border included). The dark picture over duties you cannot enter (#36 in #32) must grow too. The parchment and gold stay the game's: the text on it (JournalCanvas) is dark and must not be touched.
 - The recorder now writes in which piece each piece is ("in #40").
 
+- The gold frame and parchment stay (owner, 2026-12-19: "no touch if artwork"), also for `CFMenuJournalDetail`. While closing, the last size is kept for a second (`KeepMs`): the Duty Finder closes first, and the page was seen jumping back.
+
+## What people say: `Talk` (2026-12-19, NOT yet verified in game)
+- `TalkSkin.cs`: our box instead of the ordinary bubble #13 and the name bar #12 (both in group #10, scaled 1.25). Follows the switches of the window frames; the texts are ButtonSkin's (`darkWindow`, `manyLines`), only while `TalkSkin.Shown`.
+- The other bubbles (#11, #14 to #20) are artwork and stay the game's, with its letters. The log names each one when it is first seen.
+- Always in the list "Windows that keep the game's look": one cannot open the settings during a conversation.
+
 ## Still to do (2026-12-19)
 - Interior fixtures, Gold Saucer and PvP Profile pages: the owner says they look fine and were opened before, so skip them (2026-12-19). `WindowCollector.NeverSeen` lets them be written down again once; harmless.
-- Special designs, one at a time: `CFMenuJournalDetail` (the Duty Menu's details page), `Talk` (what NPCs say).
+
 - Left apart (owner, 2026-12-19): `Dawn` and `DawnStory` (Trust, Duty Support): artwork, and the game company said one of them is reworked in the next expansion. Look again after that.
 - `FateList` belongs to the plugin VanillaPlus: leave it alone (owner).
 - Small ones, recorded: `TofuList` (strategy board list, frame of 15 pieces), `Filter`, `BeginnersMansionProblem` (has artwork), `XBMMonsterNotebook` and `XBMMonsterBookDetail`. Not looked at closely.

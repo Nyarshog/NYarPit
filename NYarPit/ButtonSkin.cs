@@ -106,7 +106,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         // Housing, dyeing, the Gold Saucer, PvP. CharaCardEditMenu: the menu of the adventurer plate, not the plate.
         "HousingMenu", "HousingGoods", "HousingGoodsStain", Fixtures, "HousingEditInterior", Dyeing, "GoldSaucerInfo", PvpProfile, "CharaCardEditMenu",
         "HousingInteriorPattern", // the style of a room, opened from HousingEditInterior
-        DutyReadySkin.Name,
+        DutyReadySkin.Name, TalkSkin.Name,
         MapSkin.Name, TownSkin.Name,
     ];
 
@@ -250,6 +250,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             if (addon == null)
                 continue; // everything went in OnClosing
             if (!on || windowLook.Skip.Contains(name) || (PageOf.TryGetValue(name, out var whole) && windowLook.Skip.Contains(whole)) || CopiedLines.Unsafe(addon)
+                || (name == TalkSkin.Name && !plugin.TalkSkin.Shown) // a bubble of the game: its letters too
                 || (name == MapSkin.Name && !windowLook.Map.Enabled) || (name == TownSkin.Name && windowLook.Town is not { Enabled: true, Texts: true }))
             {
                 PutBack(name, state);
@@ -279,7 +280,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         manyGroups = addon->NameString is "Currency" or "ActionMenu" || addon->NameString.StartsWith(PvpProfile, StringComparison.Ordinal);
         iconButtons = addon->NameString is "BuddySkill" or "BuddyAppearance" or "FishGuide2" or "FishingNote" or "MiragePrismMiragePlate";
         var dutyReady = addon->NameString == DutyReadySkin.Name && plugin.DutyReadySkin.Shown;
-        darkWindow = dutyReady || (addon->NameString == WindowSkin.Plates && plugin.Configuration.ReskinWindows.Frame);
+        var talk = addon->NameString == TalkSkin.Name;
+        darkWindow = dutyReady || talk || (addon->NameString == WindowSkin.Plates && plugin.Configuration.ReskinWindows.Frame);
         brightBars = addon->NameString is "SupportDesk" or "HowToList" or "MountSpeed" or "HousingGoods" or "HousingGoodsStain"
             or "Journal" or "ContentsFinder" or "RaidFinder" or "GatheringNote" or "RecipeNote" or "Emote" or "Currency" or "Teleport";
         singleLights = addon->NameString == "SupportDesk";
@@ -293,7 +295,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         fixtures = name is Fixtures or "HousingEditInterior";
         plates = pvp || name is "ActionMenu" or "ContentsNote";
         framedIcons = pvp || dyeing || fixtures || name is "ActionMenu" or "McGuffin";
-        manyLines = pvp || dutyReady || name is "ActionMenu" or "ContentsNote" or "FateProgress" or "AetherCurrent";
+        manyLines = pvp || dutyReady || talk || name is "ActionMenu" or "ContentsNote" or "FateProgress" or "AetherCurrent";
         Collect(&addon->UldManager, (nint)addon, look, false, 0);
         if (addon->NameString is "ContentsFinder" or "RaidFinder") // two windows that look like one, with the same numbers
             AdjustDutyFinder(addon);

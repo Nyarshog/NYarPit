@@ -201,11 +201,14 @@ public sealed unsafe class MapSkin : IDisposable
     }
 
     // Title strip and border. strip: where the strip ends and the map starts.
-    internal static void DrawAround(SkinBoxes boxes, PixelSpace at, PixelBox box, int strip, WindowLook look, PixelTint tint)
+    internal static void DrawAround(SkinBoxes boxes, PixelSpace at, PixelBox box, int strip, WindowLook look, PixelTint tint, bool hasTitle = true)
     {
         var border = Math.Clamp(look.Border, 1, 10);
-        Plain(boxes, at, "title", box with { Bottom = strip - 1 }, 0, look.TitleColor, look.BorderColor, tint);
-        Plain(boxes, at, "line", box with { Top = strip - 1, Bottom = strip }, 1, look.BorderColor, look.BorderColor, tint);
+        if (hasTitle)
+        {
+            Plain(boxes, at, "title", box with { Bottom = strip - 1 }, 0, look.TitleColor, look.BorderColor, tint);
+            Plain(boxes, at, "line", box with { Top = strip - 1, Bottom = strip }, 1, look.BorderColor, look.BorderColor, tint);
+        }
         Plain(boxes, at, "above", new PixelBox(box.Left - border, box.Top - border, box.Right + border, box.Top), 0, look.BorderColor, look.BorderColor, tint);
         Plain(boxes, at, "below", new PixelBox(box.Left - border, box.Bottom, box.Right + border, box.Bottom + border), 0, look.BorderColor, look.BorderColor, tint);
         Plain(boxes, at, "left", new PixelBox(box.Left - border, box.Top, box.Left, box.Bottom), 0, look.BorderColor, look.BorderColor, tint);

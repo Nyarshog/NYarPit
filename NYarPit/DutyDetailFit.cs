@@ -52,7 +52,11 @@ public sealed unsafe class DutyDetailFit : IDisposable
     private readonly Dictionary<uint, Saved> pieces = [];
     private readonly HashSet<string> loggedErrors = [];
     private nint known;
-    private (int Shift, int Grow) logged;
+    // The last size, kept a moment when there is nothing to match any more: the window beside it closes first, and the page would
+    // be seen jumping back while it fades out.
+    private const int KeepMs = 1000;
+    private (int Shift, int Grow) fit;
+    private long fitAt;
 
     // For the list "Windows that keep the game's look".
     public bool Active { get; private set; }
@@ -106,7 +110,7 @@ public sealed unsafe class DutyDetailFit : IDisposable
     // False: nothing to match, or pieces we do not know.
     private bool Fit(AtkUnitBase* addon)
     {
-        if (addon == null || !addon->IsReady || !addon->IsVisible || !(addon->Scale > 0.1f))
+        if (addon == null || !addon->IsReady || !(addon->Scale > 0.1f))
             return false;
         var manager = &addon->UldManager;
         if (known != (nint)addon)
@@ -133,18 +137,16 @@ public sealed unsafe class DutyDetailFit : IDisposable
         }
 
         // The windows' own places, not the pieces' places on screen: those are one picture late while a window is dragged.
-        var paper = pieces[Paper];
-        if (Beside(addon) is not { } window)
-            return false;
-        var shift = (int)MathF.Round((window.Top - addon->Y) / addon->Scale - (paper.Y + PageTop));
-        var grow = (int)MathF.Round((window.Bottom - addon->Y) / addon->Scale - (paper.Y + paper.Height - PageBottom)) - shift;
-        if (Math.Abs(shift) > MostShift || Math.Abs(grow) > MostGrow)
-            return false;
-        if (logged != (shift, grow))
+        if (addon->IsVisible && Wanted(addon, pieces[Paper]) is { } wanted)
         {
-            logged = (shift, grow);
-            Plugin.Log.Information($"DutyDetailFit: beside {window.Name}, {shift} lower and {grow} taller. Dark picture: wrap {(NodeLab.FindNode(manager, Dark) is var dark && dark->Type == NodeType.Image ? ((AtkImageNode*)dark)->WrapMode.ToString() : "?")}.");
+            fit = wanted;
+            fitAt = Environment.TickCount64;
         }
+        else if (!Active || Environment.TickCount64 - fitAt > KeepMs)
+        {
+            return false;
+        }
+        var (shift, grow) = fit;
 
         foreach (var piece in Pieces)
         {
@@ -159,10 +161,20 @@ public sealed unsafe class DutyDetailFit : IDisposable
         return true;
     }
 
-    // The visible top and bottom of the window this page is beside, the closest one if several are open.
-    private static (string Name, float Top, float Bottom)? Beside(AtkUnitBase* addon)
+    // Null: nothing to match.
+    private static (int Shift, int Grow)? Wanted(AtkUnitBase* addon, Saved paper)
     {
-        (string, float, float)? found = null;
+        if (Beside(addon) is not { } window)
+            return null;
+        var shift = (int)MathF.Round((window.Top - addon->Y) / addon->Scale - (paper.Y + PageTop));
+        var grow = (int)MathF.Round((window.Bottom - addon->Y) / addon->Scale - (paper.Y + paper.Height - PageBottom)) - shift;
+        return Math.Abs(shift) > MostShift || Math.Abs(grow) > MostGrow ? null : (shift, grow);
+    }
+
+    // The visible top and bottom of the window this page is beside, the closest one if several are open.
+    private static (float Top, float Bottom)? Beside(AtkUnitBase* addon)
+    {
+        (float, float)? found = null;
         var closest = MostGap * addon->Scale;
         foreach (var name in Besides)
         {
@@ -176,7 +188,7 @@ public sealed unsafe class DutyDetailFit : IDisposable
             if (gap >= closest)
                 continue;
             closest = gap;
-            found = (name, other->Y + (part->Y + WindowTop) * other->Scale, other->Y + (part->Y + part->Height - WindowBottom) * other->Scale);
+            found = (other->Y + (part->Y + WindowTop) * other->Scale, other->Y + (part->Y + part->Height - WindowBottom) * other->Scale);
         }
         return found;
     }
@@ -193,7 +205,6 @@ public sealed unsafe class DutyDetailFit : IDisposable
     private void PutBack(AtkUnitBase* addon)
     {
         Active = false;
-        logged = default;
         try
         {
             if (addon == null || known != (nint)addon)
