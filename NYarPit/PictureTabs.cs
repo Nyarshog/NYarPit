@@ -29,6 +29,29 @@ public static class PictureTabs
         return task.IsCompleted ? Draw(task.GetAwaiter().GetResult(), picture, w, h, border, line, back) : null;
     }
 
+    private const byte ShapeShade = 95; // gray of the pictures in empty slots: clear on our dark slots, but no item
+    private static readonly Dictionary<(TabPicture, int, int), byte[]> shapes = [];
+
+    // A picture that is one dark shape (what belongs in an empty slot), in light gray on nothing. Null: not ready yet.
+    public static byte[]? DrawShape(TabPicture from, int w, int h)
+    {
+        if (w <= 0 || h <= 0)
+            return null;
+        if (shapes.TryGetValue((from, w, h), out var known))
+            return known;
+        if (Draw(from, w, h, 0, Vector4.Zero, Vector4.Zero) is not { } pixels)
+            return null;
+        var most = 1;
+        for (var i = 3; i < pixels.Length; i += 4)
+            most = Math.Max(most, pixels[i]);
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = ShapeShade;
+            pixels[i + 3] = (byte)(pixels[i + 3] * 255 / most);
+        }
+        return shapes[(from, w, h)] = pixels;
+    }
+
     private static Sheet Read(string path)
     {
         var file = Plugin.DataManager.GetFile<TexFile>(path) ?? throw new InvalidOperationException($"{path} not found");

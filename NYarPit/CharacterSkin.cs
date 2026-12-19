@@ -60,7 +60,6 @@ public sealed unsafe class CharacterSkin : IDisposable
 
     private const float RightColumn = 262f, Corner = -1f, FirstRow = 60f;
     private const float RowHeight = 54f; // six of them, bars included, are as high as the preview
-    private const byte EmptyShade = 95; // gray of the pictures in empty slots: clear on our dark slots, but no item
     private const float IconBottom = 44f, BarHeight = 11f;
 
     private readonly Plugin plugin;
@@ -294,7 +293,7 @@ public sealed unsafe class CharacterSkin : IDisposable
             empties.Begin(holder, false);
             foreach (var (id, picture, box, from) in found)
             {
-                if (DrawEmpty(from, box.W, box.H) is not { } drawn)
+                if (PictureTabs.DrawShape(from, box.W, box.H) is not { } drawn)
                     continue; // the file is still being read
                 empties.Replaced.Add(picture);
                 empties.Picture(at, "empty " + id, box, (box.W, box.H, from), () => drawn, PixelTint.None);
@@ -306,28 +305,6 @@ public sealed unsafe class CharacterSkin : IDisposable
             LogOnce(ex, "CharacterSkin: the pictures of the empty slots failed.");
             RemoveEmpties(addon);
         }
-    }
-
-    private readonly Dictionary<(TabPicture, int, int), byte[]> drawnEmpties = [];
-
-    // The shape of the game's picture in light gray. Null: not ready yet.
-    private byte[]? DrawEmpty(TabPicture from, int w, int h)
-    {
-        if (w <= 0 || h <= 0)
-            return null;
-        if (drawnEmpties.TryGetValue((from, w, h), out var known))
-            return known;
-        if (PictureTabs.Draw(from, w, h, 0, Vector4.Zero, Vector4.Zero) is not { } pixels)
-            return null;
-        var most = 1;
-        for (var i = 3; i < pixels.Length; i += 4)
-            most = Math.Max(most, pixels[i]);
-        for (var i = 0; i < pixels.Length; i += 4)
-        {
-            pixels[i] = pixels[i + 1] = pixels[i + 2] = EmptyShade;
-            pixels[i + 3] = (byte)(pixels[i + 3] * 255 / most);
-        }
-        return drawnEmpties[(from, w, h)] = pixels;
     }
 
     private void RemoveEmpties(AtkUnitBase* addon)

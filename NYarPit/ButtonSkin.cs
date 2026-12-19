@@ -64,6 +64,11 @@ public sealed unsafe class ButtonSkin : IDisposable
         ["ConfigCharaChatLogRing"] = "ConfigCharacter", ["ConfigCharaNamePlateGen"] = "ConfigCharacter", ["ConfigCharaNamePlateMyself"] = "ConfigCharacter",
         ["ConfigCharaNamePlateNpc"] = "ConfigCharacter", ["ConfigCharaNamePlateOthers"] = "ConfigCharacter", ["ConfigCharaNamePlatePvP"] = "ConfigCharacter",
         ["ConfigCharacterHudGeneral"] = "ConfigCharacter", ["ConfigCharacterHudHud"] = "ConfigCharacter", ["ConfigCharacterHudPartyList"] = "ConfigCharacter",
+        // Seen: GSInfoGeneral and PvpProfileQuickChat, the others are from the program file too.
+        ["GSInfoGeneral"] = "GoldSaucerInfo", ["GSInfoChocoboParam"] = "GoldSaucerInfo", ["GSInfoChocoboPedigree"] = "GoldSaucerInfo", ["GSInfoChocoboAppearance"] = "GoldSaucerInfo",
+        ["GSInfoCardList"] = "GoldSaucerInfo", ["GSInfoCardDeck"] = "GoldSaucerInfo", ["GSInfoMinionBattle"] = "GoldSaucerInfo", ["GSInfoEmj"] = "GoldSaucerInfo",
+        ["PvpProfileColosseum"] = "PvpProfile", ["PvpProfileFrontline"] = "PvpProfile", ["PvpProfileManeuvers"] = "PvpProfile",
+        ["PvpProfileAction"] = "PvpProfile", ["PvpProfileAdditional"] = "PvpProfile", ["PvpProfileQuickChat"] = "PvpProfile",
     };
 
     // The Duty Finder's tabs: the game's icon numbers of its eight pictures, in the order of its layout file (read there,
@@ -98,9 +103,12 @@ public sealed unsafe class ButtonSkin : IDisposable
         "SystemMenu", "ConfigSystem", "ConfigKeybind", "ConfigShareMain", "SupportDesk", "HowToList", "LicenseViewer", "PlayGuide",
         // Actions and challenges. ContentsNote: the challenge log. FateProgress: shared FATEs. McGuffin: the collection.
         "ActionMenu", "ContentsNote", "FateProgress", "AetherCurrent", "RecommendList", "MountSpeed", "McGuffin",
+        // Housing, dyeing, the Gold Saucer, PvP. CharaCardEditMenu: the menu of the adventurer plate, not the plate.
+        "HousingMenu", "HousingGoods", "HousingGoodsStain", Fixtures, "HousingEditInterior", Dyeing, "GoldSaucerInfo", PvpProfile, "CharaCardEditMenu",
         MapSkin.Name, TownSkin.Name,
     ];
 
+    private const string Fixtures = "HousingEditExterior", Dyeing = "ColorantColoring", PvpProfile = "PvpProfile";
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
     private const uint MostOuterNodeId = 100_000; // the same for what is in no part: the game's lists count on from 1000, inside them
     // A window that opens for the first time has up to a hundred new texts.
@@ -118,9 +126,9 @@ public sealed unsafe class ButtonSkin : IDisposable
     // Track: the bar of a slider, colored up to its knob (Goal). Knob: the knob. Turn: the large arrows between pages.
     // Page: a page number of a guide. Picked: the glow around the chosen icon of a grid, brackets instead.
     // Plate: the background behind a line or a group of texts. Rim: an icon that gets only our border, in front of it (Goal: what the
-    // mouse is on then).
+    // mouse is on then). Shape: the dark picture of an empty slot, ours is light.
     // Cell: a small icon that gets a plate BEHIND it (the Market Board's categories). Dot: one of several choices.
-    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section, Icon, Page, Picked, Heading, Preview, Square, Key, Track, Knob, Turn, Plate, Rim }
+    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section, Icon, Page, Picked, Heading, Preview, Square, Key, Track, Knob, Turn, Plate, Rim, Shape }
 
     // Middle: the height a text is centered on, in the units of the group it is in.
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
@@ -195,6 +203,9 @@ public sealed unsafe class ButtonSkin : IDisposable
     private bool plates;      // flat backgrounds of its own behind lines and groups
     private bool framedIcons; // actions in its lines, with a frame
     private bool manyLines;   // texts of two or three lines in its lists
+    private bool dyeing;      // the dye window
+    private bool furniture;   // pictures of furniture as tabs
+    private bool fixtures;    // slots with a picture of what belongs there behind them
     private readonly List<nint> actionIcons = []; // the game's, with ours in front
 
     public ButtonSkin(Plugin plugin)
@@ -261,17 +272,22 @@ public sealed unsafe class ButtonSkin : IDisposable
         writeSigns = Array.IndexOf(SignsWritten, addon->NameString) >= 0;
         slotTexts = addon->NameString == BagWindows.CompanyChest;
         deepLines = addon->NameString is "ContactList" or "CircleFinder";
-        manyGroups = addon->NameString is "Currency" or "ActionMenu";
+        manyGroups = addon->NameString is "Currency" or "ActionMenu" || addon->NameString.StartsWith(PvpProfile, StringComparison.Ordinal);
         iconButtons = addon->NameString is "BuddySkill" or "BuddyAppearance" or "FishGuide2" or "FishingNote" or "MiragePrismMiragePlate";
         darkWindow = addon->NameString == WindowSkin.Plates && plugin.Configuration.ReskinWindows.Frame;
-        brightBars = addon->NameString is "SupportDesk" or "HowToList" or "MountSpeed";
+        brightBars = addon->NameString is "SupportDesk" or "HowToList" or "MountSpeed" or "HousingGoods" or "HousingGoodsStain";
         singleLights = addon->NameString == "SupportDesk";
         keyBoxes = addon->NameString == "ConfigKeybind";
         iconPages = addon->NameString == "ConfigSystem";
         menuMarks = addon->NameString == "SystemMenu";
-        plates = addon->NameString is "ActionMenu" or "ContentsNote";
-        framedIcons = addon->NameString is "ActionMenu" or "McGuffin";
-        manyLines = addon->NameString is "ActionMenu" or "ContentsNote" or "FateProgress" or "AetherCurrent";
+        var name = addon->NameString;
+        var pvp = name.StartsWith(PvpProfile, StringComparison.Ordinal); // its pages of actions look like those in ActionMenu
+        dyeing = name == Dyeing;
+        furniture = name is "HousingGoods" or "HousingGoodsStain";
+        fixtures = name is Fixtures or "HousingEditInterior";
+        plates = pvp || name is "ActionMenu" or "ContentsNote";
+        framedIcons = pvp || dyeing || fixtures || name is "ActionMenu" or "McGuffin";
+        manyLines = pvp || name is "ActionMenu" or "ContentsNote" or "FateProgress" or "AetherCurrent";
         Collect(&addon->UldManager, (nint)addon, look, false, 0);
         if (addon->NameString is "ContentsFinder" or "RaidFinder") // two windows that look like one, with the same numbers
             AdjustDutyFinder(addon);
@@ -587,6 +603,11 @@ public sealed unsafe class ButtonSkin : IDisposable
                     found.Add(new Found(Kind.Plate, (nint)node, owner, true));
                 continue;
             }
+            if (fixtures && look.Buttons && node->Type == NodeType.Image && node->Width == 32 && node->Height == 32 && PartOf(node) is { Width: 32, Count: 2 or 9, V: 128 or 216 } fixture)
+            {
+                found.Add(new Found(Kind.Shape, (nint)node, owner, inList, Picture: new TabPicture("ui/uld/Housing_hr1.tex", fixture.U * 2, fixture.V * 2, 64, 0)));
+                continue;
+            }
             if (inList && depth > 0 && IsZoneFrame(node))
             {
                 if (look.Menus)
@@ -664,15 +685,17 @@ public sealed unsafe class ButtonSkin : IDisposable
                         CollectSlotTexts(part, look);
                     if (iconPages && look.Buttons)
                         CollectIconPage(part);
+                    if (fixtures && look.Buttons && ImageIn(part, 3, 44) is var empty && empty != null)
+                        found.Add(new Found(Kind.Rim, (nint)empty, (nint)part));
                     if (framedIcons && look.Buttons && HotbarSlots.Inside(part) is var action && action != null && action->OwnerNode != null && IsShownInPart((AtkResNode*)action->OwnerNode))
                         CollectIcon(action, (nint)part->OwnerNode);
                     break;
                 case ComponentType.Icon:
-                    if (framedIcons && look.Buttons && depth > 0)
-                        CollectIcon(part, (nint)((AtkComponentBase*)owner)->OwnerNode);
+                    if (framedIcons && look.Buttons)
+                        CollectIcon(part, depth > 0 ? (nint)((AtkComponentBase*)owner)->OwnerNode : 0);
                     break;
                 case ComponentType.Preview:
-                    if (darkWindow && NodeLab.FindNode(&part->UldManager, 3) is var around && around != null && around->Type == NodeType.NineGrid && around->Width == 300)
+                    if (look.Buttons && (darkWindow || dyeing) && NodeLab.FindNode(&part->UldManager, 3) is var around && around != null && around->Type == NodeType.NineGrid && around->Width == (dyeing ? 200 : 300))
                         found.Add(new Found(Kind.Preview, (nint)around, (nint)part));
                     break;
                 case ComponentType.Slider:
@@ -711,18 +734,24 @@ public sealed unsafe class ButtonSkin : IDisposable
     // The plate of a page number there, in a sheet of its own.
     private static bool IsRoundPage(AtkResNode* node) => PartOf(node) is (0, 0, 24, 1);
 
-    private static AtkResNode* IconIn(AtkComponentBase* part) => ImageIn(part, 8, 40) is var icon && icon != null ? icon : ImageIn(part, 5, 40);
+    private static AtkResNode* IconIn(AtkComponentBase* part)
+    {
+        foreach (var id in (ReadOnlySpan<uint>)[8, 5, 12, 9])
+            if (ImageIn(part, id, 40) is var icon && icon != null)
+                return icon;
+        return null;
+    }
 
     // An action or a trait: the icon (40x40 at 2, 3), the frame, and two lights. over: the piece the mouse is on then.
     private void CollectIcon(AtkComponentBase* part, nint over)
     {
-        foreach (var (iconId, frameId, frames) in (ReadOnlySpan<(uint, uint, int)>)[(8, 6, 21), (5, 4, 23)])
+        foreach (var (iconId, frameId, lightId, light2Id, frames) in (ReadOnlySpan<(uint, uint, uint, uint, int)>)[(8, 6, 4, 3, 21), (5, 4, 4, 3, 23), (12, 10, 8, 8, 27), (9, 8, 6, 6, 3)])
         {
             var icon = ImageIn(part, iconId, 40);
             var frame = ImageIn(part, frameId, 48);
             if (icon == null || frame == null || !IsShownInPart(icon) || PartOf(frame).Count != frames)
                 continue;
-            found.Add(new Found(Kind.Rim, (nint)frame, (nint)part, true, (nint)ImageIn(part, 4, 72), (nint)ImageIn(part, 3, 64), Goal: over));
+            found.Add(new Found(Kind.Rim, (nint)frame, (nint)part, true, (nint)ImageIn(part, lightId, 72), (nint)ImageIn(part, light2Id, 64), Goal: over));
             return;
         }
     }
@@ -1080,6 +1109,14 @@ public sealed unsafe class ButtonSkin : IDisposable
             return;
         }
 
+        // Furniture: one sheet of its own. Before the next one: the same numbers.
+        if (furniture && group != null && group->Type == NodeType.Res && ImageIn(part, 4, 36) is var kindOf && kindOf != null && PartOf(kindOf) is { Width: 36, Count: 8 } piece)
+        {
+            found.Add(new Found(Kind.Picture, (nint)group, (nint)part, false, (nint)kindOf, (nint)ImageIn(part, 2, 36), 0, 0,
+                new TabPicture("ui/uld/HousingGoods_hr1.tex", piece.U * 2, piece.V * 2, 72, 10)));
+            return;
+        }
+
         // The rights of a Free Company's rank.
         picture = ImageIn(part, 4, 36);
         if (picture != null && PartOf(picture) is { Width: 36, Count: 8 } company)
@@ -1141,7 +1178,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         // The golden globe in title bars: only the plate behind it.
         else if (second->Type == NodeType.Image && NodeLab.FindNode(&part->UldManager, 4) is var plate && plate != null && plate->Type == NodeType.Image && plate->Width == 64 && plate->Height == 28)
             found.Add(new Found(Kind.Button, (nint)plate, (nint)part));
-        else if (second->Type == NodeType.NineGrid && second->Height is >= 28 and <= 35 && Grids(part) is { Count: 3 or 4 } grids)
+        else if (second->Type == NodeType.NineGrid && second->Height is >= 28 and <= 35 && Grids(part) is var grids && (grids.Count is 3 or 4 || (dyeing && grids.Count == 2)))
             for (var i = 1; i < grids.Count; i++)
                 found.Add(new Found(Kind.Half, grids[i], (nint)part, false, (nint)second)); // #2 = the frame around both
         // The Fish Guide's: the same in a group, with a small mark (#5) on it.
@@ -1186,6 +1223,9 @@ public sealed unsafe class ButtonSkin : IDisposable
         // Round ones that stay on: a golden ring around them (Character window).
         else if (ImageIn(part, 3, 24) is var sign && sign != null && IsSmallSign(PartOf(sign)) && ImageIn(part, 2, 28) is var ring && ring != null)
             found.Add(new Found(Kind.Round, (nint)sign, (nint)part, false, (nint)ring));
+        // The same with a small number (#2) on it: the dye window's.
+        else if (dyeing && ImageIn(part, 4, 24) is var numbered && numbered != null && IsSmallSign(PartOf(numbered)) && ImageIn(part, 3, 28) is var ring2 && ring2 != null)
+            found.Add(new Found(Kind.Round, (nint)numbered, (nint)part, false, (nint)ring2));
         else if (RoundIn(part) is var round && round != null)
             found.Add(new Found(Kind.Round, (nint)round, (nint)part));
     }
@@ -1248,7 +1288,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     }
 
     // In the window itself: then Part is the window.
-    private static bool IsInNoPart(Found item) => item.Kind == Kind.Picked || item is { Kind: Kind.Section, Line: false };
+    private static bool IsInNoPart(Found item) => item.Kind == Kind.Picked || item is { Kind: Kind.Section or Kind.Shape, Line: false };
 
     // The place of each kind inside the game's piece (some of those have a shadow or overlap), in its own units.
     private static (Vector2 Corner, Vector2 Size) PlaceOf(Found item, AtkResNode* node)
@@ -1386,7 +1426,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         var wanted = (w, h, border, fill, edge, item.Picture);
         if (!wanted.Equals(entry.PlateShown))
         {
-            var drawn = item.Kind == Kind.Picture ? DrawPicture(item.Picture, w, h, border, look) : HotbarReskin.DrawSlot(w, h, border, edge, fill);
+            var drawn = item.Kind == Kind.Shape ? PictureTabs.DrawShape(item.Picture, w, h) : item.Kind == Kind.Picture ? DrawPicture(item.Picture, w, h, border, look) : HotbarReskin.DrawSlot(w, h, border, edge, fill);
             if (drawn == null)
             {
                 entry.Plate.IsVisible = false;
@@ -1397,7 +1437,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             entry.PlateShown = wanted;
         }
         Fit(entry.Plate, position, box, w, h);
-        if (item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Page or Kind.Square or Kind.Track or Kind.Knob or Kind.Turn or Kind.Plate)
+        if (item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Page or Kind.Square or Kind.Track or Kind.Knob or Kind.Turn or Kind.Plate or Kind.Shape)
             HotbarReskin.CopyColors(node, entry.Plate); // darker while it cannot be used
         entry.Plate.Alpha = 1f;
         entry.Plate.IsVisible = true;

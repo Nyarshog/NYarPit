@@ -297,6 +297,15 @@ public sealed unsafe class WindowSkin : IDisposable
             parts.TitleLine = highest == 13 ? nodes[8] : null;
             parts.TitleText = nodes[2]->IsVisible() ? nodes[3] : null;
         }
+        // The same without the gradation but with the line, seen in this window only (recorded 2026-12-18).
+        else if (highest == 12 && addon->NameString == "PvpProfile" && Is(nodes[2], NodeType.Res) && Is(nodes[3], NodeType.Text)
+            && Is(nodes[8], NodeType.NineGrid) && Is(nodes[9], NodeType.NineGrid) && Is(nodes[10], NodeType.NineGrid) && Is(nodes[11], NodeType.Collision))
+        {
+            parts.ActiveGrid = nodes[9];
+            parts.Grid = parts.Gradation = nodes[10];
+            parts.TitleLine = nodes[8];
+            parts.TitleText = nodes[2]->IsVisible() ? nodes[3] : null;
+        }
         return parts;
     }
 

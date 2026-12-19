@@ -69,7 +69,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Simple Tweaks' "Adjust Equipment Positions" (`UiAdjustments@GearPositions`, on at the owner's) moves the soul crystal to the top right, once and not every frame: no fight with ours.
 - Condition = `InventoryItem.Condition` / 300 in percent, can be over 100. The game's own bars (#2 to #4 in each slot's group) are hidden by `Alpha_2`.
 - The gray square behind the job icon = NineGrid #68, hidden with the icon (`JobIconRow.Square`).
-- Pictures of empty slots (2026-12-19, NOT yet verified in game): holder #33 is BEHIND the slots' holder #48, so our slot background covers them, and they are dark. `CharacterSkin.UpdateEmpties` draws them light (`EmptyShade`) in front, only where no icon is shown, and only while our slots are on.
+- Pictures of empty slots (2026-12-19, work in game, owner): holder #33 is BEHIND the slots' holder #48, so our slot background covers them, and they are dark. `CharacterSkin.UpdateEmpties` draws them light (`EmptyShade`) in front, only where no icon is shown, and only while our slots are on.
 - Looking at other players (`CharacterInspect`) is not changed.
 
 
@@ -187,7 +187,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Page arrows (36x26, kind `Turn`): one triangle to the left in three sheets, so the Crafting Log, Party Finder and fellowships change too.
 - `SystemMenu`: lines of plugins begin with a letter in a box (E071 to E08A) in a color; ours drops the letter and keeps the color.
 
-## Actions and challenges (2026-12-19, works in game (owner), except the action icons: second version NOT yet verified)
+## Actions and challenges (2026-12-19, works in game, committed by the owner)
 - New names in `ButtonSkin.Names`: `ActionMenu` (Actions & Traits), `ContentsNote` (Challenge Log), `FateProgress` (Shared FATE), `AetherCurrent`, `RecommendList`, `MountSpeed`, `McGuffin` (Collection). Layout files with another name: `ContentsNoteBook.uld`, `FlyingPermission.uld` (aether currents). The frames were ours already.
 - Left apart: `QuestRedo` (New Game+), full screen with artwork and no window frame.
 - Kind `Plate`: flat backgrounds, found by their picture (`IsPlate`): name of a challenge, headings and actions on the PvP pages. Kind `Rim`: only our border, in FRONT of the game's icon, instead of the frame (#6 of 21 pictures, traits #4 of 23). So no `BeforeTarget`.
@@ -197,3 +197,13 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Tabs: Mount Speed has Teleport's pictures (same places in the sheet), Actions its own (`MainCommandCategory_Icon`). Page numbers of the two area windows: image `RadioButtonC` (0,0) 24x24, text centered on its 26.
 - The PvP actions number their lines up to 600000 in no list (`manyGroups`). These pages, the class tabs there and the line of extra icons (#65) were hidden in the recording: made from the layout file only. The icon numbers of those class tabs are not known, they stay the game's. Your own class icon = #5, value 9.
 - Left the game's: progress bars and reward icons of the challenges, stars and diamonds of the areas, the pin (20x24) of the recommendations.
+
+## Housing, dyeing, Gold Saucer, PvP (2026-12-19, NOT yet verified in game)
+- New names in `ButtonSkin.Names`: `HousingMenu`, `HousingGoods`, `HousingGoodsStain` (the same window, for dyeing furniture), `HousingEditExterior`, `HousingEditInterior`, `ColorantColoring` (Item Dyeing), `GoldSaucerInfo`, `PvpProfile`, `CharaCardEditMenu`. Their pages are in `PageOf`.
+- Never recorded, names from the program file only: `HousingEditInterior`, all `GSInfo...` pages but `GSInfoGeneral`, all `PvpProfile...` pages but `PvpProfileQuickChat`.
+- Left apart, artwork of their own: `CharaCard` (adventurer plate), `HousingLayout` (the blue bar at the bottom while placing furniture).
+- `PvpProfile`: frame of 12 pieces, with a line (#8) but without the gradation: `WindowSkin.Find`, only for this name. Own class icon #5 = value 1. Its pages get the rules of `ActionMenu` (`plates`, `framedIcons`, `manyLines`).
+- Furniture tabs: `HousingGoods.tex`, eight pictures of 36x36. A Free Company's rights have the same numbers: which sheet goes by the window.
+- Fixtures: the dark pictures #16 to #19 and #33 to #36 lie behind the slots. Kind `Shape` draws them light (`PictureTabs.DrawShape`, shared with the empty slots of the Character window), and the slots get only a border (`Rim`).
+- Dye window: icon parts with 27 frames have the icon as #12 and the frame as #10. Left the game's: the dye colors, the eight pots, the buttons with 36x36 pictures, the backgrounds behind the groups.
+- Left the game's: the magnifier of the furniture search, bars of PvP ranks, cards.
