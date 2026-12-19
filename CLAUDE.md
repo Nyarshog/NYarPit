@@ -68,7 +68,8 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
 ## Next (2026-12-19)
-- Version 0.69.0.2 is released (custom repository); installing and updating from the link work. The 69 stays forever. Other people may use it: saved settings must survive every update.
+- Order the owner wants: first features, then the look and ergonomics of our own settings window, and other game languages with that. Controller: much later, the owner has none.
+- Version 0.69.0.3 is made, the owner uploads it (0.69.0.2 is out; custom repository); installing and updating from the link work. The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: every recorded window is done or left apart (owner: windows with artwork, also the gold frame of the details pages, are not touched). New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
-- To be tested: the arrows beside the title cards (only with more than 5 characters, `notes/misc.md`).
+- To be tested: the arrows beside the title cards (only with more than 5 characters, `notes/misc.md`), a 1920x1080 screen (how: `notes/release.md`).
 - Only when the owner asks: a separate way to share hotbar rules and trackers.

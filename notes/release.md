@@ -12,6 +12,13 @@ Own repository (owner, 2026-12-18), not Dalamud's official list: that one allows
 - Inspector, Lab, and the "loaded" line in chat only show in a development copy (`IsDev`).
 - `AcceptsFeedback` is off: the feedback button would go to the Dalamud team.
 
+## 0.69.0.3, made 2026-12-19
+Character switcher and title cards, Duty Loot, Teleport shortcuts, popups, pet hotbar, gold quest names. No saved setting was renamed or removed since 0.69.0.2 (checked).
+
+## Testing a 1920x1080 screen (worked out 2026-12-19, not done yet)
+- The game in a window of 1920x1080 on one of the owner's monitors: every pixel is one real pixel, and it is as large as a real monitor of 23.6 inch (31.5 inch at 2560x1440 has the same pixel size, Windows scaling is 100%). Never full screen at 1080p: that is stretched.
+- Then Profiles > Load the Default profile with everything ticked: only then, or after a fresh install, `ScreenFit` fits the places. Load makes a backup by itself. Log line: "ScreenFit: the default places are fitted to 1920x1080"; another size there = the window is not exactly right.
+
 ## 0.69.0.2, made 2026-12-19
 All windows reskinned, nameplates (aggro colors, dead enemies, minions and objects), AutoRetainer. The first update that others get: no saved setting was renamed or removed since 0.69.0.1 (checked).
 

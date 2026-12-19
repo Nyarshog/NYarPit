@@ -25,6 +25,7 @@ public class DutyListLook
     public bool Bold { get; set; } = false;
     public int TextSize { get; set; } = 100; // percent of the game's, which has several sizes
     public Vector4 OutlineColor { get; set; } = new(0f, 0f, 0f, 1f);
+    public Vector4 QuestColor { get; set; } = new(1f, 0.8f, 0.32f, 1f); // quest names: as the minimap's cog while it is on (owner, 2026-12-19)
 
     // The Level Sync button and the bars. Borders in screen pixels.
     public int Border { get; set; } = 1;
@@ -41,7 +42,7 @@ public class DutyListLook
     public int BarGap { get; set; } = 6; // between a short bar and the text beside it
 }
 
-// The duty list (window "_ToDoList", ToDoList.uld): its texts in our font, in the game's colors. No boxes, except for the Level
+// The duty list (window "_ToDoList", ToDoList.uld): its texts in our font, in the game's colors except for quest names. No boxes, except for the Level
 // Sync button (template #12) and the bars (#11 the long one of FATEs, #2 and #3 short ones with their number on them). Those are
 // behind the game's pieces, so a sign or text of the game stays in front. A bar's value is the ScaleX of its fill (read in the
 // game's program file).
@@ -65,6 +66,7 @@ public sealed unsafe class ToDoSkin : IDisposable
     private const int NewTextsPerFrame = 3;
     private const int MostTries = 3;
     private const uint ButtonKind = 12, LongBarKind = 11;
+    private const string QuestRow = "/7"; // copies of template #7: 70001 and on
 
     // Lines null: something our fonts cannot show (colors, icons), so the game's text stays.
     private sealed record Words(byte[] Raw, int Width, string[]? Lines);
@@ -369,12 +371,16 @@ public sealed unsafe class ToDoSkin : IDisposable
 
         var size = (int)MathF.Round(text->FontSize * Math.Clamp(look.TextSize, 50, 200) / 100f * zoom);
         var tint = PixelTint.Of(node, null); // with the whole window's: ours are not inside it
+        // The game only tells a quest's name from its objectives by the color of the glow around it, which ours does not have.
+        var color = SkinBoxes.ColorOf(text);
+        if (id.StartsWith(QuestRow) && id.IndexOf('/', 1) == 6)
+            color = look.QuestColor with { W = look.QuestColor.W * color.W };
         var all = true;
         for (var i = 0; i < lines.Length; i++)
         {
             var box = new PixelBox((int)MathF.Round(left), (int)MathF.Round(top + i * step), (int)MathF.Round(right), (int)MathF.Round(top + (i + 1) * step));
             var align = side switch { 0 => AlignmentType.Left, 1 => AlignmentType.Center, _ => AlignmentType.Right };
-            var wide = boxes.Label(at, $"{id} {i}", lines[i], box, size, look.Font, look.Bold, SkinBoxes.ColorOf(text), tint, 0f, align, look.OutlineColor);
+            var wide = boxes.Label(at, $"{id} {i}", lines[i], box, size, look.Font, look.Bold, color, tint, 0f, align, look.OutlineColor);
             all &= wide > 0f;
             if (wide > 0f)
                 widths[lines[i]] = wide * at.Scale.X;

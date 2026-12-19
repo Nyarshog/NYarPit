@@ -3,7 +3,7 @@
         "Author":  "N\u0027yar\u0027shog",
         "Name":  "N\u0027yar\u0027pit",
         "InternalName":  "NYarPit",
-        "AssemblyVersion":  "0.69.0.2",
+        "AssemblyVersion":  "0.69.0.3",
         "Description":  "A flat, dark look for the game\u0027s own interface, and a lot of extras on top. Everything is its own module: use one, use all of them, switch off the rest.\n\n- Reskin: hotbars, windows, bags, chat, map, minimap, tooltips and menus\n- Unit frames, buffs and debuffs, nameplates with castbars\n- Glows, bars and countdowns on your hotbar buttons, by your own rules\n- Trackers for cooldowns, buffs and job gauges, anywhere on the screen\n- A damage and healing meter\n\nA short setup helps you choose when you log in for the first time. Later, /nyp opens everything.\n\nThe pit must be fed \\o/\nPS : The 69 stays, forever.",
         "ApplicableVersion":  "any",
         "RepoUrl":  "https://github.com/Nyarshog/NYarPit",
@@ -28,11 +28,11 @@
                       ],
         "IconUrl":  "https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/icon.png",
         "Punchline":  "This is where I keep all my stuff ! :\u003e",
-        "Changelog":  "Reskin\n- Nearly every window now has the flat, dark look: social, company, collection, crafting and gathering logs, housing, Gold Saucer, PvP, settings, strategy boards, NPC dialogue and many more. Windows with their own artwork are left as they are.\n- Duty Finder: the setting buttons are now inside the window.\n- Enemy list: brackets on your target and on the enemy under the mouse.\n\nNameplates\n- Enemies that attack first are red, the others yellow (Hostile NPC, \"Color by aggro\").\n- Dead enemies lose their nameplate at once.\n- New: minions, and objects such as coffers, gathering points and furniture. Each has its own tab and switch.\n\nFixes\n- AutoRetainer finds its way in the retainer bags again while the reskin is on.",
+        "Changelog":  "Characters\n- New in the System menu: a list of your characters. Click one to log in with it, also on another data center or service account. A small window shows how far it is.\n- New on the title screen: your characters as cards. \"Update plate\" in the menu of your adventurer plate gives a card its portrait.\n\nDuties and teleport\n- New: Duty Loot, a window with what drops in a duty, per boss and coffer, and what you already have. It has a button in the Duty Finder.\n- Teleport: a row of shortcuts for Return, your houses, your apartment and your aetheryte tickets.\n\nReskin\n- The pet hotbar and the small popups with a countdown have the new look too.\n- Duty list: quest names are gold, so they stand out from their objectives.",
         "AcceptsFeedback":  false,
-        "DownloadLinkInstall":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.2/latest.zip",
-        "DownloadLinkUpdate":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.2/latest.zip",
-        "DownloadLinkTesting":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.2/latest.zip",
-        "LastUpdate":  "1797689774"
+        "DownloadLinkInstall":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.3/latest.zip",
+        "DownloadLinkUpdate":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.3/latest.zip",
+        "DownloadLinkTesting":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.3/latest.zip",
+        "LastUpdate":  "1797709480"
     }
 ]

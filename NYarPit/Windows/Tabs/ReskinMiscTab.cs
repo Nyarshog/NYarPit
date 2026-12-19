@@ -45,7 +45,7 @@ public partial class MainWindow
     private bool DrawDutyList(DutyListLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("Quests, duties and FATEs, in our font. The colors are the game's.");
+        ImGui.TextDisabled("Quests, duties and FATEs, in our font. Except for quest names, the colors are the game's.");
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("The text runs:");
         ImGui.SameLine();
@@ -70,6 +70,7 @@ public partial class MainWindow
         changed |= SliderInt("Text size (%)", () => look.TextSize, v => look.TextSize = Math.Clamp(v, 50, 200), 60, 150, scale);
         Tip("Only the text. The game uses several sizes in this list, 100 = the same as the game's. Scale above makes everything larger.");
         changed |= Color("Outline", () => look.OutlineColor, v => look.OutlineColor = v);
+        changed |= Color("Quest names", () => look.QuestColor, v => look.QuestColor = v);
 
         ImGui.Spacing();
         ImGui.TextUnformatted("Level Sync button and progress bars");
