@@ -46,7 +46,7 @@ public partial class MainWindow : Window, IDisposable
 
     public override void OnOpen()
     {
-        ruleJob = null; // Hotbar Rules: the job you are on
+        ruleJob = trackerJob = null; // Hotbar Rules and Trackers: the job you are on
     }
 
     public override void OnClose() => plugin.Trackers.Unlocked = plugin.BossCastbars.Unlocked = plugin.UnitFrames.Unlocked = plugin.UnitAuraRows.Unlocked = plugin.LimitBreakBars.Unlocked = plugin.XpBar.Unlocked = plugin.CurrencyDisplay.Unlocked = plugin.MeterBars.Unlocked = plugin.MinimapSkin.Unlocked = plugin.MenuSkin.Unlocked = plugin.ScenarioSkin.Unlocked = plugin.ToDoSkin.Unlocked = plugin.ChatSkin.Unlocked = false;

@@ -11,6 +11,7 @@ using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
@@ -19,7 +20,7 @@ namespace NYarPit;
 // The portrait of the player's own adventurer plate per character, for a list on the title screen (not built yet).
 // Saved by "Update plate" in the plate's menu (PlateMenu), by the popup for characters without one (PlatePopup) and in the settings.
 // The game has no picture of it, it draws it while the window is open: we copy that part of the screen, before Dalamud's windows are drawn
-// on it. Another game window in front of the plate would be in it.
+// on it. Messages and other things of the game in front of it would be in the picture: it waits until they are gone (InFront).
 //
 // What it writes to the game: Alpha_2 of the pieces in front of the portrait (the server, the X, decorations of the plate), for the few frames
 // the copy takes. Put back after it, after a second at the latest, and when we stop.
@@ -30,6 +31,7 @@ public sealed class PlatePictures : IDisposable
     private const int FramesHidden = 3;                 // before the copy: by then the screen shows it
     private const int MostMs = 1000;
     private const string PlateMenu = "CharaCardEditMenu";
+    private const int MostWaitMs = 10_000; // for what is in front to go away. After that it is copied anyway
     private const int SettleMs = 2000, OpenMs = 20_000; // after opening the plate: the portrait is there, but may still be drawn
 
     private readonly ConcurrentQueue<(string Text, bool Error)> toSay = new(); // chat only from the main thread
@@ -41,6 +43,8 @@ public sealed class PlatePictures : IDisposable
     private int frames;
     private long since;
     private volatile bool copied;
+    private long waitingSince;     // 0: not waiting for something in front of the portrait
+    private bool somethingInFront; // copied although it did not go away
     private bool logged;
 
     private readonly string folder = Path.Combine(Plugin.PluginInterface.GetPluginConfigDirectory(), "plates");
@@ -91,9 +95,9 @@ public sealed class PlatePictures : IDisposable
         }
     }
 
-    public bool CanCopy => !busy && OwnPlateOpen;
+    public bool CanCopy => !busy && waitingSince == 0 && OwnPlateOpen;
 
-    public bool IsWorking => busy || openedAt != 0;
+    public bool IsWorking => busy || openedAt != 0 || waitingSince != 0;
 
     // There is a picture of this character.
     public bool Has(ulong id) => saved.GetOrAdd(id, i => File.Exists(FileOf(i)));
@@ -139,10 +143,22 @@ public sealed class PlatePictures : IDisposable
         toSay.Enqueue((text, error));
     }
 
-    public unsafe void Copy()
+    public void Copy()
     {
+        if (CanCopy)
+            TryCopy();
+    }
+
+    // Also every frame while something is in front.
+    private unsafe void TryCopy()
+    {
+        var waited = waitingSince;
+        waitingSince = 0;
         if (!CanCopy)
+        {
+            Say("The plate was closed. Open it and try again.", true);
             return;
+        }
         try
         {
             var addon = Window();
@@ -170,6 +186,20 @@ public sealed class PlatePictures : IDisposable
                     return;
                 }
             }
+            somethingInFront = false;
+            if (InFront(addon, from, to) is { } front)
+            {
+                var now = Environment.TickCount64;
+                if (waited == 0)
+                    Plugin.Log.Information($"PlatePictures: {front} is in front of the portrait, waiting.");
+                waitingSince = waited == 0 ? now : waited;
+                Said = "Waiting for the message in front of your plate to go away...";
+                if (now - waitingSince < MostWaitMs)
+                    return;
+                Plugin.Log.Information($"PlatePictures: {front} is still in front, copying anyway.");
+                waitingSince = 0;
+                somethingInFront = true;
+            }
             covering.Clear();
             var manager = &addon->UldManager;
             for (var i = 0; i < manager->NodeListCount; i++)
@@ -196,6 +226,59 @@ public sealed class PlatePictures : IDisposable
             busy = false;
             Failed(ex);
         }
+    }
+
+    // The name of a window that shows something over this part of the screen, in front of the plate: a message, a tooltip, a question. Null: none.
+    // Only reads. Windows of the same layer do not count, except those of the screen itself ("_"), which all messages are.
+    private static unsafe string? InFront(AtkUnitBase* plate, Vector2 from, Vector2 to)
+    {
+        ref var units = ref RaptureAtkUnitManager.Instance()->AtkUnitManager.AllLoadedUnitsList;
+        for (var i = 0; i < units.Count; i++)
+        {
+            var addon = units.Entries[i].Value;
+            if (addon == null || addon == plate || !addon->IsVisible || !addon->IsReady || addon->RootNode == null || addon->DepthLayer < plate->DepthLayer)
+                continue;
+            var name = addon->NameString;
+            if (name == PlateMenu || (addon->DepthLayer == plate->DepthLayer && !name.StartsWith('_')))
+                continue;
+            if (Shows(&addon->UldManager, addon->Scale, from, to, 0))
+                return name;
+        }
+        return null;
+    }
+
+    private static unsafe bool Shows(AtkUldManager* manager, float scale, Vector2 from, Vector2 to, int depth)
+    {
+        for (var i = 0; i < manager->NodeListCount; i++)
+        {
+            var node = manager->NodeList[i];
+            if (node == null || !node->IsVisible())
+                continue;
+            if ((ushort)node->Type >= 1000)
+            {
+                var part = NodeLab.ComponentOf(node);
+                if (part != null && depth < 4 && Shows(&part->UldManager, scale, from, to, depth + 1))
+                    return true;
+                continue;
+            }
+            if (node->Type is not (NodeType.Image or NodeType.Text or NodeType.NineGrid or NodeType.Counter))
+                continue;
+            if (node->Type == NodeType.Text && ((AtkTextNode*)node)->NodeText.Length == 0)
+                continue;
+            var (start, end) = PlaceOf(node, scale);
+            if (start.X < to.X && end.X > from.X && start.Y < to.Y && end.Y > from.Y && CanBeSeen(node))
+                return true;
+        }
+        return false;
+    }
+
+    // It and all it is in are shown and not see-through (messages fade out).
+    private static unsafe bool CanBeSeen(AtkResNode* node)
+    {
+        for (var steps = 0; node != null && steps < 40; node = node->ParentNode, steps++)
+            if (!node->IsVisible() || node->Color.A == 0 || node->Alpha_2 == 0)
+                return false;
+        return true;
     }
 
     private static unsafe (Vector2 From, Vector2 To) PlaceOf(AtkResNode* node, float scale)
@@ -259,10 +342,19 @@ public sealed class PlatePictures : IDisposable
                 Plugin.ChatGui.Print(said.Text, "N'yar'pit");
         if (openedAt != 0)
             WaitForPortrait();
+        if (waitingSince != 0)
+            TryCopy();
         if (wanted is { } now && frames >= FramesHidden)
         {
             wanted = null;
-            _ = Save(now.Id, now.Part);
+            if (!somethingInFront && MessageCame())
+            {
+                covering.Clear();
+                busy = false;
+                waitingSince = Environment.TickCount64;
+            }
+            else
+                _ = Save(now.Id, now.Part);
         }
         if (copied || (covering.Count > 0 && Environment.TickCount64 - since > MostMs))
         {
@@ -277,6 +369,17 @@ public sealed class PlatePictures : IDisposable
         }
     }
 
+    // In the few frames since we looked.
+    private static unsafe bool MessageCame()
+    {
+        var addon = Window();
+        var portrait = addon == null ? null : addon->GetNodeById(Portrait);
+        if (portrait == null)
+            return false;
+        var (from, to) = PlaceOf(portrait, addon->Scale);
+        return InFront(addon, from, to) != null;
+    }
+
     private async Task Save(ulong id, ImGuiViewportTextureArgs part)
     {
         try
@@ -287,7 +390,7 @@ public sealed class PlatePictures : IDisposable
             Directory.CreateDirectory(folder);
             await Plugin.TextureReadback.SaveToFileAsync(picture, png.ContainerGuid, FileOf(id), leaveWrapOpen: true, cancellationToken: stopping.Token).ConfigureAwait(false);
             saved[id] = true;
-            Say("Your plate has been updated.");
+            Say(somethingInFront ? "Your plate has been updated, but something was in front of it. If you see it on the picture, choose Update plate again." : "Your plate has been updated.");
             Plugin.Log.Information($"PlatePictures: saved, {picture.Width}x{picture.Height}.");
             await Read(id).ConfigureAwait(false);
         }

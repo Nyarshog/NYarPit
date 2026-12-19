@@ -48,8 +48,8 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - The game has four layouts for hotbars. In `ActionBar` and `ActionBarCustom` the buttons are #8 to #19, in `ActionBarHorizontal` and `ActionBarVertical` #4 to #15. Which one the pet hotbar uses is not known: `ButtonNodes` takes #4 to #7 only if there is a slot in them.
 - Left out on purpose: our own place and size (`HotbarLayout` only does 1 to 10), and dropping our N'yar'pit button on it (the game fills it itself).
 
-## Hotbar Rules: one list with groups (2026-12-19, not yet verified in game)
-- The main tab "Hotbars" is now "Hotbar Rules" (owner), and Trackers comes right after it. Inside: Rules | Presets (Ants & Glows, Texts, Bars) | Misc. The tabs per role and job are gone: a job filter above the list (opens on the job you are on) does that.
+## Hotbar Rules: one list with groups (2026-12-19, works in game and committed by the owner)
+- The main tab "Hotbars" is now "Hotbar Rules" (owner), and Trackers comes right after it. Inside: Rules | Presets (Ants & Glows, Texts, Bars) | Misc. The tabs per role and job are gone: a job filter above the list (opens on the job you are on) does that (`JobFilter`, the Trackers list has the same one).
 - `HotbarRules.cs`: `IHotbarRule` (what glows, bars and texts share: `Id`, `GroupId`, `Order`), `HotbarRuleGroup` (`Configuration.HotbarGroups`) and the helpers. The three saved lists stay apart; `Order` is the place over all three. `HotbarRules.Runs` = switched on, group on, job fits: use it instead of `rule.Job == job`.
 - Job "" = every job (new for hotbar rules). A group with a job replaces the job of its rules; a rule that leaves such a group keeps that job.
 - Window: `HotbarRulesTab.cs` (list and settings), `ConditionEditor.cs` (was `AntsJobTab.cs`, shared with Trackers), `BarsTab.cs` and `AntsPresetsTab.cs` (only presets now).

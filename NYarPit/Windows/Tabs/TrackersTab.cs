@@ -18,6 +18,7 @@ public partial class MainWindow
     private static readonly Vector4 Orange = new(1f, 0.6f, 0.15f, 1f), Green = new(0.4f, 1f, 0.4f, 1f), Grey = new(0.7f, 0.7f, 0.7f, 1f);
 
     private string pickedTracker = ""; // ID of a group or aura
+    private string? trackerJob;         // which jobs the list shows: null = the one you are on, "" = all
 
     private void DrawTrackers(string currentJob)
     {
@@ -43,14 +44,14 @@ public partial class MainWindow
         var tracker = config.Trackers.Find(t => t.Id == pickedTracker);
 
         if (ImGui.BeginChild("trackerList", new Vector2(210 * scale, 0), true))
-            DrawTrackerList(group, tracker);
+            DrawTrackerList(group, tracker, currentJob);
         ImGui.EndChild();
         ImGui.SameLine();
         if (ImGui.BeginChild("trackerSettings", Vector2.Zero, true))
         {
             using var id = ImRaii.PushId(pickedTracker);
             if (group != null)
-                DrawTrackerGroup(group);
+                DrawTrackerGroup(group, currentJob);
             else if (tracker != null)
                 DrawTracker(tracker, currentJob);
             else
@@ -65,31 +66,50 @@ public partial class MainWindow
 
     // ---------- Left: the list ----------
 
-    private void DrawTrackerList(TrackerGroup? pickedGroup, Tracker? picked)
+    private bool InTrackerList(Tracker tracker, TrackerGroup? group, string currentJob) => trackerJob == "" || Trackers.JobFits(tracker, group, trackerJob ?? currentJob);
+
+    // A group without a job is there when it has something to show, or nothing at all yet.
+    private bool InTrackerList(TrackerGroup group, string currentJob)
+    {
+        if (trackerJob == "" || group.Job == (trackerJob ?? currentJob))
+            return true;
+        if (group.Job != "")
+            return false;
+        var members = plugin.Configuration.Trackers.FindAll(t => t.GroupId == group.Id);
+        return members.Count == 0 || members.Exists(t => InTrackerList(t, group, currentJob));
+    }
+
+    private void DrawTrackerList(TrackerGroup? pickedGroup, Tracker? picked, string currentJob)
     {
         var config = plugin.Configuration;
         if (AddButton("Add aura"))
         {
-            // Into the group that is open now, or the group of the aura that is.
-            var made = new Tracker { GroupId = pickedGroup?.Id ?? picked?.GroupId ?? "" };
+            // Into the group that is open now, or the group of the aura that is, if you can see it.
+            var into = pickedGroup ?? config.TrackerGroups.Find(g => g.Id == picked?.GroupId);
+            if (into != null && !InTrackerList(into, currentJob))
+                into = null;
+            var made = new Tracker { GroupId = into?.Id ?? "", Job = into is { Job: not "" } ? into.Job : trackerJob ?? currentJob };
             config.Trackers.Add(made);
             pickedTracker = made.Id;
-            if (config.TrackerGroups.Find(g => g.Id == made.GroupId) is { } into)
+            if (into != null)
                 into.Folded = false; // so you see it
             config.Save();
         }
         ImGui.SameLine();
         if (AddButton("Add group"))
         {
-            var made = new TrackerGroup();
+            var made = new TrackerGroup { Job = trackerJob ?? currentJob };
             config.TrackerGroups.Add(made);
             pickedTracker = made.Id;
             config.Save();
         }
+        JobFilter(ref trackerJob, currentJob);
         ImGui.Separator();
 
         foreach (var group in config.TrackerGroups)
         {
+            if (!InTrackerList(group, currentJob))
+                continue;
             if (ImGui.ArrowButton($"fold{group.Id}", group.Folded ? ImGuiDir.Right : ImGuiDir.Down))
             {
                 group.Folded = !group.Folded;
@@ -101,11 +121,11 @@ public partial class MainWindow
             if (group.Folded)
                 continue;
             using var indent = ImRaii.PushIndent();
-            foreach (var tracker in config.Trackers.Where(t => t.GroupId == group.Id))
+            foreach (var tracker in config.Trackers.Where(t => t.GroupId == group.Id && InTrackerList(t, group, currentJob)))
                 if (ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, !group.Enabled, Trackers.JobOf(tracker, group), pickedTracker == tracker.Id))
                     pickedTracker = tracker.Id;
         }
-        foreach (var tracker in config.Trackers.Where(t => !config.TrackerGroups.Exists(g => g.Id == t.GroupId)))
+        foreach (var tracker in config.Trackers.Where(t => !config.TrackerGroups.Exists(g => g.Id == t.GroupId) && InTrackerList(t, null, currentJob)))
             if (ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, false, tracker.Job, pickedTracker == tracker.Id))
                 pickedTracker = tracker.Id;
     }
@@ -122,13 +142,13 @@ public partial class MainWindow
 
     // ---------- Right: a group ----------
 
-    private void DrawTrackerGroup(TrackerGroup group)
+    private void DrawTrackerGroup(TrackerGroup group, string currentJob)
     {
         var config = plugin.Configuration;
         var scale = ImGuiHelpers.GlobalScale;
         var changed = NameField(() => group.Name, v => group.Name = v);
 
-        changed |= MoveButtons(config.TrackerGroups, group, _ => true);
+        changed |= MoveButtons(config.TrackerGroups, group, g => InTrackerList(g, currentJob));
         ImGui.SameLine();
         using (ImRaii.Disabled(!ImGui.GetIO().KeyCtrl))
             if (RemoveButton("Delete group"))
@@ -194,7 +214,7 @@ public partial class MainWindow
             }
         }
 
-        changed |= MoveButtons(config.Trackers, tracker, t => t.GroupId == tracker.GroupId);
+        changed |= MoveButtons(config.Trackers, tracker, t => t.GroupId == tracker.GroupId && InTrackerList(t, group, currentJob));
         ImGui.SameLine();
         if (AddButton("Duplicate"))
         {

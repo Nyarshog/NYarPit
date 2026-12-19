@@ -95,7 +95,7 @@ public partial class MainWindow
             pickedRule = made.Id;
             config.Save();
         }
-        DrawRuleJobs(currentJob);
+        JobFilter(ref ruleJob, currentJob);
         ImGui.Separator();
 
         var rules = HotbarRules.All(config).FindAll(r => InRuleList(r, currentJob));
@@ -132,25 +132,26 @@ public partial class MainWindow
             pickedRule = rule.Id;
     }
 
-    private void DrawRuleJobs(string currentJob)
+    // Which jobs a list shows (also Trackers): null = the one you are on, "" = all.
+    private void JobFilter(ref string? filter, string currentJob)
     {
         var jobs = Roles().SelectMany(r => r.Jobs).ToList();
         string NameOf(string job) => jobs.Find(j => j.Abbreviation == job).Name ?? job;
         var current = $"Your job ({NameOf(currentJob)})";
 
         ImGui.SetNextItemWidth(-1);
-        using var combo = ImRaii.Combo("##ruleJobs", ruleJob switch { null => current, "" => "All jobs", _ => NameOf(ruleJob) }, ImGuiComboFlags.HeightLarge);
+        using var combo = ImRaii.Combo("##jobFilter", filter switch { null => current, "" => "All jobs", _ => NameOf(filter) }, ImGuiComboFlags.HeightLarge);
         if (!combo.Success)
             return;
-        if (ImGui.Selectable(current, ruleJob == null))
-            ruleJob = null;
-        if (ImGui.Selectable("All jobs", ruleJob == ""))
-            ruleJob = "";
+        if (ImGui.Selectable(current, filter == null))
+            filter = null;
+        if (ImGui.Selectable("All jobs", filter == ""))
+            filter = "";
         foreach (var (_, abbreviation, name) in jobs)
         {
             using var color = ImRaii.PushColor(ImGuiCol.Text, JobColors.TextOf(abbreviation) ?? Vector4.One);
-            if (ImGui.Selectable($"{name}###{abbreviation}", ruleJob == abbreviation))
-                ruleJob = abbreviation;
+            if (ImGui.Selectable($"{name}###{abbreviation}", filter == abbreviation))
+                filter = abbreviation;
         }
     }
 
