@@ -60,6 +60,13 @@ public partial class MainWindow
         ImGui.TextDisabled("Someone missing? Characters are added when you are on the character selection screen of their data center, or play them.");
         ImGui.TextDisabled("More than one service account? Its number is learned on that screen too. Until then the game asks which one, and you pick it.");
         ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.TextUnformatted("Title screen");
+        changed |= Checkbox("Cards of these characters on the title screen", () => look.TitleCards, v => look.TitleCards = v);
+        Tip("With the portrait of their adventurer plate. Click one to log in with it. Five at once, arrows or the mouse wheel for more.");
+        using (ImRaii.Disabled(!look.TitleCards))
+            changed |= SliderInt("Card size in %", () => look.CardPercent, v => look.CardPercent = Math.Clamp(v, TitleCards.MinPercent, TitleCards.MaxPercent), TitleCards.MinPercent, TitleCards.MaxPercent, ImGuiHelpers.GlobalScale);
+        ImGui.Spacing();
         changed |= DrawPlate(look);
         return changed;
 
@@ -77,7 +84,7 @@ public partial class MainWindow
         var plates = plugin.PlatePictures;
         ImGui.Separator();
         ImGui.TextUnformatted("Portrait of your adventurer plate");
-        ImGui.TextDisabled("For a list on the title screen, which comes later. Open your own plate and choose Update plate in its menu, or click the button.");
+        ImGui.TextDisabled("For the cards on the title screen. Open your own plate and choose Update plate in its menu, or click the button.");
         var changed = Checkbox("Ask for it on characters that have none", () => look.AskForPlate, v => look.AskForPlate = v);
         Tip("In the upper middle of the screen, after logging in. Right click it: not now.");
         using (ImRaii.Disabled(!plates.CanCopy))

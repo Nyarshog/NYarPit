@@ -20,6 +20,8 @@ public class CharacterListLook
     public CharacterSort Sort { get; set; } = CharacterSort.Server;
     public int TextSize { get; set; } = 12; // the game's own lines: 14
     public bool AskForPlate { get; set; } = true; // PlatePopup
+    public bool TitleCards { get; set; } = true;
+    public int CardPercent { get; set; } = 100; // size of the title cards
 }
 
 // One character as we know it. In a file of our own, never in the settings: so it never ends up in a profile that is shared.

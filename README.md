@@ -12,7 +12,7 @@ A plugin for FINAL FANTASY XIV (with XIVLauncher and Dalamud). It gives the game
 - **Trackers:** icons and bars for cooldowns, buffs and job gauges, anywhere on the screen
 - **Meter:** damage and healing of your group
 - **Duty loot:** what drops in the duty you picked, and what of it you already have
-- **Characters:** a list of your characters in the System menu, click one to switch to it
+- **Characters:** a list of your characters in the System menu and as cards on the title screen, click one to log in with it
 
 ![Map and minimap](Data/images/maps.png)
 ![Enemy nameplates](Data/images/nameplates.png)

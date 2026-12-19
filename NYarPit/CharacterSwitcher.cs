@@ -13,7 +13,7 @@ using Lumina.Excel.Sheets;
 namespace NYarPit;
 
 // Logs in with another character: only after a click in the System menu (CharacterMenu), and only after the player's own "Yes" to the
-// game's question whether to log out. Then the way a player goes: title screen, data center, service account, world, character, "Log in with".
+// game's question whether to log out, or after a click on a card on the title screen (TitleCards). Then the way a player goes: title screen, data center, service account, world, character, "Log in with".
 //
 // What it does to the game: presses its buttons, one at a time, each only when its window is ready. No hooks, nothing sent by
 // ourselves: every check the game has stays. Escape stops it, and so does anything it does not expect (each step has a time limit).
@@ -92,12 +92,36 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             Plugin.ChatGui.PrintError("You cannot switch characters in a duty or in combat.", "N'yar'pit");
             return;
         }
+        Aim(character);
+        Go(Step.Leaving);
+        UIModule.Instance()->ExecuteMainCommand(LogOutCommand);
+    }
+
+    public void StartFromTitle(KnownCharacter character)
+    {
+        if (step != Step.None || !OnTitleScreen)
+            return;
+        Aim(character);
+        Go(Step.Title);
+    }
+
+    private void Aim(KnownCharacter character)
+    {
         target = character;
         failed = null;
         clicks = 0;
         noted = false;
-        Go(Step.Leaving);
-        UIModule.Instance()->ExecuteMainCommand(LogOutCommand);
+    }
+
+    // With its menu there and nothing going on.
+    public static bool OnTitleScreen => !Plugin.ClientState.IsLoggedIn && TitleMenu() != null && Window("TitleDCWorldMap") == null;
+
+    // Null: not there, still fading in, or connecting already.
+    private static AtkUnitBase* TitleMenu()
+    {
+        var title = Window("_TitleMenu");
+        var menu = title == null ? null : NodeLab.FindNode(&title->UldManager, 3);
+        return menu != null && menu->Color.A == 255 && Window("TitleConnect") == null ? title : null;
     }
 
     private void Go(Step next)
@@ -192,10 +216,8 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             Go(Step.Centers);
             return;
         }
-        var title = Window("_TitleMenu");
-        var menu = title == null ? null : NodeLab.FindNode(&title->UldManager, 3);
-        // Still fading in, or connecting already.
-        if (!Quiet(now, menu != null && menu->Color.A == 255 && Window("TitleConnect") == null))
+        var title = TitleMenu();
+        if (!Quiet(now, title != null))
             return;
         var button = title->GetComponentButtonById(CentersButton);
         if (button != null && button->IsEnabled)

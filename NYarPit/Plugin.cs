@@ -90,6 +90,7 @@ public sealed class Plugin : IDalamudPlugin
     public SwitchProgress SwitchProgress { get; init; }
     public PlatePictures PlatePictures { get; init; }
     public PlateMenu PlateMenu { get; init; }
+    public TitleCards TitleCards { get; init; }
     public PlatePopup PlatePopup { get; init; }
     public MinimapSkin MinimapSkin { get; init; }
     public GameFramesHider GameFramesHider { get; init; }
@@ -175,6 +176,7 @@ public sealed class Plugin : IDalamudPlugin
             SwitchProgress = new SwitchProgress(this);
             PlatePictures = new PlatePictures();
             PlateMenu = new PlateMenu(this); // asks PlatePictures
+            TitleCards = new TitleCards(this); // asks PlatePictures and CharacterSwitcher
             HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
             BagSkin = new BagSkin(this);
             WindowSkin = new WindowSkin(this);
@@ -409,6 +411,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(LogInQuestion, "log in question");
         Clean(SwitchProgress, "switch progress");
         Clean(PlateMenu, "plate menu");
+        Clean(TitleCards, "title cards");
         Clean(PlatePopup, "plate popup");
         Clean(PlatePictures, "plate pictures");
         Clean(CharacterSwitcher, "character switcher");
