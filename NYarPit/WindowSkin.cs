@@ -354,6 +354,13 @@ public sealed unsafe class WindowSkin : IDisposable
                 parts.TitleLine = nodes[8];
                 parts.TitleText = nodes[2]->IsVisible() ? nodes[3] : null;
                 break;
+            // DawnWindow: the share codes of the strategy boards, from their layout files.
+            case (TofuSkin.Import or TofuSkin.Export, 11) when Is(nodes[8], NodeType.NineGrid) && Is(nodes[3], NodeType.Text):
+                parts.Edge = (2f, 2f, 2f, 30f);
+                parts.Grid = parts.Gradation = nodes[9];
+                parts.TitleLine = nodes[8];
+                parts.TitleText = nodes[2]->IsVisible() ? nodes[3] : null;
+                break;
             // WebLauncherWindow, #8 = the same with a glow while in use, #4 = the title in group #3.
             case (Sharing, 11) when Is(nodes[8], NodeType.NineGrid) && Is(nodes[4], NodeType.Text) && Is(nodes[3], NodeType.Res):
                 parts.Edge = (3f, 3f, 3f, 30f);

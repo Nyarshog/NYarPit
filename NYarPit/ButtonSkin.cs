@@ -107,7 +107,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         // Housing, dyeing, the Gold Saucer, PvP. CharaCardEditMenu: the menu of the adventurer plate, not the plate.
         "HousingMenu", "HousingGoods", "HousingGoodsStain", Fixtures, "HousingEditInterior", Dyeing, "GoldSaucerInfo", PvpProfile, "CharaCardEditMenu",
         "HousingInteriorPattern", // the style of a room, opened from HousingEditInterior
-        DutyReadySkin.Name, TalkSkin.Name, .. TofuSkin.Windows,
+        DutyReadySkin.Name, TalkSkin.Name, .. TofuSkin.Windows, TofuSkin.Import, TofuSkin.Export,
         MapSkin.Name, TownSkin.Name,
     ];
 
@@ -142,9 +142,11 @@ public sealed unsafe class ButtonSkin : IDisposable
     // ToRight: the same to the right, where it begins stays the same.
     // Slot: a text on an item, with the font of the bags.
     // AnyFont: where our font has no such letter (arrows), the game's font in our color.
+    // Front: ours goes behind this one in the list instead, see CollectMenu and KeepCount. Covered: our plate lies over this text,
+    // so what our fonts cannot show needs a copy. Plain: only that copy, in the game's font (our letters are switched off here).
     // Node: the piece ours goes in front of. Part: the component it is in. Others: pieces that go with it, like the
     // check box's check.
-    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null, MapSign Map = MapSign.None, AlignmentType? Align = null, float? Middle = null, bool Slot = false, uint Glow = 0, int ToRight = 0, bool AnyFont = false, nint Goal = 0);
+    private readonly record struct Found(Kind Kind, nint Node, nint Part, bool Line = false, nint Other = 0, nint Other2 = 0, nint Other3 = 0, nint Other4 = 0, TabPicture Picture = default, int ToLeft = 0, LevelSign Sign = default, Vector4? Color = null, MapSign Map = MapSign.None, AlignmentType? Align = null, float? Middle = null, bool Slot = false, uint Glow = 0, int ToRight = 0, bool AnyFont = false, nint Goal = 0, nint Front = 0, bool Covered = false, bool Plain = false);
 
     // The buttons of the map: dark signs on gold, in a sheet of their own; + and - are drawn.
     private enum MapSign { None, Sheet, ZoomIn, ZoomOut }
@@ -349,6 +351,21 @@ public sealed unsafe class ButtonSkin : IDisposable
         {
             AddMoneyButton(addon, look);
         }
+        else if (addon->NameString == "GrandCompanyExchange")
+        {
+            KeepCount(addon);
+        }
+        else if (addon->NameString == TofuSkin.Export)
+        {
+            // The share code (#6): a button with a text that scrolls. Only its background (#6 in it), the text stays the game's.
+            var code = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, 6));
+            if (code != null)
+            {
+                found.RemoveAll(f => f.Kind == Kind.Text && f.Part == (nint)code);
+                if (look.Buttons && Grids(code) is [var behind] && IsShownInPart((AtkResNode*)behind))
+                    found.Add(new Found(Kind.Plate, behind, (nint)code));
+            }
+        }
         else if (addon->NameString == MapSkin.Name)
         {
             AdjustMap(addon, plugin.Configuration.ReskinWindows.Map);
@@ -384,7 +401,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             var node = (AtkResNode*)item.Node;
             var ours = item.Kind switch
             {
-                Kind.Text => UpdateCopy(entry, (AtkTextNode*)node, look, item, UpdateText(entry, (AtkTextNode*)node, look, item)),
+                Kind.Text => UpdateCopy(entry, (AtkTextNode*)node, look, item, !item.Plain && UpdateText(entry, (AtkTextNode*)node, look, item)),
                 Kind.Highlight => UpdateHighlight(entry, node, look),
                 _ => UpdatePlate(entry, item, look),
             };
@@ -401,6 +418,19 @@ public sealed unsafe class ButtonSkin : IDisposable
         foreach (var entry in state.Entries.Values)
             if (!entry.Used)
                 Hide(entry);
+    }
+
+    // AutoRetainer takes your seals (#8) as piece number 52 of this window. Our headings of the list (in #49) would come before it
+    // in the game's list, so they go to its end, next to #2.
+    private void KeepCount(AtkUnitBase* addon)
+    {
+        var group = NodeLab.FindNode(&addon->UldManager, 49);
+        var last = NodeLab.FindNode(&addon->UldManager, 2);
+        if (group == null || last == null || last->ParentNode != group->ParentNode)
+            return;
+        for (var i = 0; i < found.Count; i++)
+            if (found[i].Kind == Kind.Text && ((AtkResNode*)found[i].Node)->ParentNode == group)
+                found[i] = found[i] with { Front = (nint)last };
     }
 
     // A text whose glow we draw black. usual: the color of the glow in the window's layout file (row of the game's UIColor).
@@ -604,9 +634,11 @@ public sealed unsafe class ButtonSkin : IDisposable
                 continue;
             if (boards && depth == 0 && node->NodeId == board)
                 continue;
-            if (boards && inList && look.Lines && node->Type == NodeType.Image && node->Width == 20 && node->Height == 20 && PartOf(node) is { V: 88, Count: 26 } folder)
+            // Signs of folders and pages, in the lists and in the window where you save (there only these two pictures).
+            if (boards && (inList ? look.Lines : look.Labels) && node->Type == NodeType.Image && node->Width == 20 && node->Height == 20 && PartOf(node) is { V: 88, Count: var signsThere } folder
+                && signsThere == (inList ? 26 : 2))
             {
-                found.Add(new Found(Kind.Shape, (nint)node, owner, true, Picture: new TabPicture(BoardSigns, folder.U * 2, folder.V * 2, 40, 0)));
+                found.Add(new Found(Kind.Shape, (nint)node, owner, inList, Picture: new TabPicture(BoardSigns, folder.U * 2, folder.V * 2, 40, 0)));
                 continue;
             }
             if (node->Type == NodeType.Text)
@@ -1310,11 +1342,22 @@ public sealed unsafe class ButtonSkin : IDisposable
         var head = NodeLab.ComponentOf(NodeLab.FindNode(&part->UldManager, 2));
         if (head != null)
         {
+            // The game's list here: click area, background, text, arrow. AutoRetainer takes the third for the text (expert delivery), so
+            // our plate comes after the text and lies over it.
+            var words = look.Menus && Grids(head) is [var only] ? TextAfter(head, only) : null;
             if (look.Menus && Grids(head) is [var back])
-                found.Add(new Found(Kind.Head, back, (nint)head));
+                found.Add(new Found(Kind.Head, back, (nint)head, Front: (nint)words));
             else if (look.Menus && RoundIn(head) is var round && round != null) // the small sort menu of the titles
                 found.Add(new Found(Kind.Round, (nint)round, (nint)head));
             Collect(&head->UldManager, (nint)head, look, false, depth + 1);
+            if (words != null)
+            {
+                var at = found.FindLastIndex(f => f.Node == (nint)words);
+                if (at >= 0)
+                    found[at] = found[at] with { Covered = true };
+                else if (IsShownInPart(words))
+                    found.Add(new Found(Kind.Text, (nint)words, (nint)head, Covered: true, Plain: true));
+            }
         }
         var listNode = NodeLab.FindNode(&part->UldManager, 3);
         var list = NodeLab.ComponentOf(listNode);
@@ -1323,6 +1366,19 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (look.Menus && Grids(list) is [var behind])
             found.Add(new Found(Kind.MenuBack, behind, (nint)list));
         Collect(&list->UldManager, (nint)list, look, true, depth + 1);
+    }
+
+    // The text right after this piece in the list of a part. Null: something else is there.
+    private static AtkResNode* TextAfter(AtkComponentBase* part, nint piece)
+    {
+        for (var i = 0; i < part->UldManager.NodeListCount - 1; i++)
+        {
+            if ((nint)part->UldManager.NodeList[i] != piece)
+                continue;
+            var next = part->UldManager.NodeList[i + 1];
+            return next != null && next->Type == NodeType.Text && next->NodeId < MostNodeId && next->ParentNode == ((AtkResNode*)piece)->ParentNode ? next : null;
+        }
+        return null;
     }
 
     // A line has two highlights (picked, under the mouse); the lines of a shop also a background of their own behind those,
@@ -1484,7 +1540,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             }
             else
             {
-                Attach(entry.Plate, node);
+                Attach(entry.Plate, item.Front != 0 ? (AtkResNode*)item.Front : node);
             }
         }
         var border = Math.Clamp(look.Border, 0, 6);
@@ -1765,7 +1821,8 @@ public sealed unsafe class ButtonSkin : IDisposable
     {
         var node = &text->AtkResNode;
         var raw = text->NodeText.AsSpan();
-        if (done || !darkWindow || item.Color != null || raw.Length == 0 || !IsDark(SkinBoxes.ColorOf(text)))
+        var isDark = IsDark(SkinBoxes.ColorOf(text));
+        if (done || raw.Length == 0 || (!item.Covered && (!darkWindow || item.Color != null || !isDark)))
         {
             entry.Copy?.Hide();
             return done;
@@ -1776,7 +1833,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (entry.Copy == null)
         {
             entry.Copy = NewText(); // first, so it is cleaned up if attaching fails
-            entry.Copy.AttachNode(node, NodePosition.AfterTarget);
+            entry.Copy.AttachNode(node, item.Covered ? NodePosition.AfterAllSiblings : NodePosition.AfterTarget);
         }
         if (entry.CopyShown == null || !raw.SequenceEqual(entry.CopyShown))
         {
@@ -1788,7 +1845,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         entry.Copy.LineSpacing = text->LineSpacing;
         entry.Copy.AlignmentType = text->AlignmentType;
         entry.Copy.TextFlags = (text->TextFlags & (TextFlags.MultiLine | TextFlags.WordWrap)) | TextFlags.Edge;
-        entry.Copy.TextColor = look.SignColor;
+        entry.Copy.TextColor = isDark ? look.SignColor : SkinBoxes.ColorOf(text);
         entry.Copy.TextOutlineColor = new Vector4(0f, 0f, 0f, 1f);
         entry.Copy.Position = new Vector2(node->X, node->Y);
         entry.Copy.Size = new Vector2(node->Width, node->Height);
@@ -1822,12 +1879,15 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (entry.Text == null)
         {
             entry.Text = NewText(); // first, so it is cleaned up if attaching fails
-            entry.Text.AttachNode(node, NodePosition.AfterTarget);
+            // Behind all others in the list, like its picture: other plugins count the game's pieces (AutoRetainer).
+            entry.Text.AttachNode(item.Front != 0 ? (AtkResNode*)item.Front : node, NodePosition.AfterAllSiblings);
         }
         entry.Text.KeepsOld = entry.Counts;
         var size = BagSkin.SizeOf(text->FontSize, text->FontType is FontType.TrumpGothic or FontType.Jupiter or FontType.JupiterLarge, percent);
         var (position, box, alignment) = BagSkin.BoxOf(new Vector2(node->X, node->Y), new Vector2(node->Width, node->Height), (int)text->AlignmentType, text->FontSize);
         alignment = item.Align ?? alignment;
+        if (item.Front != 0 && node->ParentNode != null)
+            position += new Vector2(node->ParentNode->X, node->ParentNode->Y);
         position.X += entry.IconRoom;
         box.X -= entry.IconRoom;
         box.X += item.ToRight;
@@ -1911,7 +1971,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         {
             var more = NewText();
             entry.MoreTexts.Add(more); // first, so it is cleaned up if attaching fails
-            more.AttachNode(node, NodePosition.AfterTarget);
+            more.AttachNode(node, NodePosition.AfterAllSiblings);
         }
         for (var i = rows.Count; i <= entry.MoreTexts.Count; i++)
             TextOf(i).Hide();

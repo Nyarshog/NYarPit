@@ -515,7 +515,8 @@ public sealed unsafe class BagSkin : IDisposable
         if (entry.Text == null)
         {
             entry.Text = NewText(); // first, so it is cleaned up if attaching fails
-            entry.Text.AttachNode(&node->AtkResNode, NodePosition.AfterTarget);
+            // Behind all others in the list, like its picture: AutoRetainer finds "Entrust Duplicates" by its number in the window.
+            entry.Text.AttachNode(&node->AtkResNode, NodePosition.AfterAllSiblings);
         }
         var size = SizeOf(node->FontSize, node->FontType is FontType.TrumpGothic or FontType.Jupiter or FontType.JupiterLarge, look.SizePercent);
         var (position, box, alignment) = BoxOf(new Vector2(node->AtkResNode.X, node->AtkResNode.Y), new Vector2(node->AtkResNode.Width, node->AtkResNode.Height), (int)node->AlignmentType, node->FontSize);

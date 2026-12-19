@@ -47,7 +47,7 @@ public sealed unsafe class TooltipSkin : IDisposable
         ("ItemDetailCompare", Frame.None), ("SelectYesno", Frame.None), ("SelectOk", Frame.None), ("ItemFinder", Frame.None), ("SelectString", Frame.None),
         ("SelectIconString", Frame.None), ("LookingForGroupDetail", Frame.None),
         ("ContactList", Frame.None), ("BlackList", Frame.None), ("MuteList", Frame.None), ("NgWordFilterList", Frame.None), ("CrossWorldLinkshell", Frame.None), ("CircleFinder", Frame.None),
-        ("LinkShell", Frame.None), ("InputString", Frame.None), ("WebGuidance", Frame.None),
+        ("LinkShell", Frame.None), ("InputString", Frame.None), ("TofuInputString", Frame.None), ("WebGuidance", Frame.None),
         ("ContentsFinderMenu", Frame.None), (DutySettings, Frame.None),
         ("ConfigShareMain", Frame.None), ("PlayGuide", Frame.None), ("SupportDesk", Frame.None),
         ("MountNoteBook", Frame.None), ("MinionNoteBook", Frame.None), ("OrnamentNoteBook", Frame.None), ("FishGuide2", Frame.None), ("MiragePrismMiragePlateConfirm", Frame.None),
@@ -188,10 +188,11 @@ public sealed unsafe class TooltipSkin : IDisposable
                     for (var i = 0; i < 500 && front->PrevSiblingNode != null && front->PrevSiblingNode->ParentNode == anchor->ParentNode; i++)
                         front = front->PrevSiblingNode;
                     var small = state.Frame == Frame.Small;
+                    var last = small || state.Frame == Frame.None; // nothing in Back there. AutoRetainer takes piece 3 of SelectString for its text
                     state.Back = new OwnHolder { IsVisible = true };
-                    state.Back.AttachNode(small ? front : anchor, NodePosition.AfterTarget);
+                    state.Back.AttachNode(last ? front : anchor, NodePosition.AfterTarget);
                     state.Front = new OwnHolder { IsVisible = true };
-                    state.Front.AttachNode(small || front == anchor ? (AtkResNode*)state.Back.Node : front, NodePosition.AfterTarget);
+                    state.Front.AttachNode(last || front == anchor ? (AtkResNode*)state.Back.Node : front, NodePosition.AfterTarget);
                     if (small)
                     {
                         state.Plain = OwnPieces.NewText();
