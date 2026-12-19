@@ -39,6 +39,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IUnlockState UnlockState { get; private set; } = null!;
     [PluginService] internal static ISeStringEvaluator SeStringEvaluator { get; private set; } = null!;
     [PluginService] internal static IKeyState KeyState { get; private set; } = null!;
+    [PluginService] internal static ITextureReadbackProvider TextureReadback { get; private set; } = null!;
 
 
     private const string CommandName = "/nyp";
@@ -87,6 +88,7 @@ public sealed class Plugin : IDalamudPlugin
     public CharacterMenu CharacterMenu { get; init; }
     public LogInQuestion LogInQuestion { get; init; }
     public SwitchProgress SwitchProgress { get; init; }
+    public PlatePictures PlatePictures { get; init; }
     public MinimapSkin MinimapSkin { get; init; }
     public GameFramesHider GameFramesHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
@@ -169,6 +171,7 @@ public sealed class Plugin : IDalamudPlugin
             CharacterMenu = new CharacterMenu(this);
             LogInQuestion = new LogInQuestion(this); // these two ask CharacterSwitcher
             SwitchProgress = new SwitchProgress(this);
+            PlatePictures = new PlatePictures();
             HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
             BagSkin = new BagSkin(this);
             WindowSkin = new WindowSkin(this);
@@ -401,6 +404,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(CharacterMenu, "characters in the System menu");
         Clean(LogInQuestion, "log in question");
         Clean(SwitchProgress, "switch progress");
+        Clean(PlatePictures, "plate pictures");
         Clean(CharacterSwitcher, "character switcher");
         Clean(CharacterList, "list of characters");
 

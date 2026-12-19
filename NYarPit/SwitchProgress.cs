@@ -72,13 +72,15 @@ public sealed class SwitchProgress : IDisposable
         var view = ImGui.GetMainViewport();
         var k = Math.Max(0.6f, view.Size.Y / ScreenHigh);
         var list = ImGui.GetForegroundDrawList(view);
-        var light = look.Inside.SignColor;
 
-        var first = Of(progress.Failed ? "Not logged in with" : "Logging in", TitleSize, light);
-        var who = Of(progress.Who, TitleSize, LogInQuestion.NameColor);
-        var below = Of(progress.Words, SmallSize, light with { W = 0.8f });
-        var between = 8f;
-        var title = first.Picture.TextWidth + between + who.Picture.TextWidth;
+        // Owner's colors: the name red, the server green, all the rest white.
+        const float between = 8f;
+        List<(IDalamudTextureWrap Texture, FontPictures.Picture Picture)> parts =
+            [Of(progress.Failed ? "Not logged in with" : "Logging in", TitleSize, Vector4.One), Of(progress.Who, TitleSize, LogInQuestion.NameColor)];
+        if (progress.Server != "")
+            parts.AddRange([Of("-", TitleSize, Vector4.One), Of(progress.Server, TitleSize, PitButtonLook.Green)]);
+        var below = Of(progress.Words, SmallSize, Vector4.One);
+        var title = parts.Sum(p => p.Picture.TextWidth) + between * (parts.Count - 1);
 
         var wide = MathF.Round(Math.Max(Wide, Math.Max(title, below.Picture.TextWidth) + 2f * Side) * k);
         var high = MathF.Round((progress.Failed ? 96f : 128f) * k);
@@ -87,8 +89,11 @@ public sealed class SwitchProgress : IDisposable
 
         var center = corner.X + wide / 2f;
         var x = center - title * k / 2f;
-        Put(first, x, corner.Y + 34f * k);
-        Put(who, x + (first.Picture.TextWidth + between) * k, corner.Y + 34f * k);
+        foreach (var part in parts)
+        {
+            Put(part, x, corner.Y + 34f * k);
+            x += (part.Picture.TextWidth + between) * k;
+        }
         if (progress.Failed)
         {
             Put(below, center - below.Picture.TextWidth * k / 2f, corner.Y + 66f * k);
@@ -99,8 +104,8 @@ public sealed class SwitchProgress : IDisposable
         var size = new Vector2(wide - 2f * MathF.Round(Side * k), MathF.Round(BarHigh * k));
         Box(bar, size, look.Inside.Color, look.Inside.BorderColor);
         var inside = size - new Vector2(2f);
-        var part = Math.Clamp(progress.Step / (float)progress.Steps, 0f, 1f);
-        list.AddRectFilled(bar + Vector2.One, bar + Vector2.One + new Vector2(MathF.Round(inside.X * part), inside.Y), ImGui.ColorConvertFloat4ToU32(PitButtonLook.Green with { W = 0.55f }));
+        var done = Math.Clamp(progress.Step / (float)progress.Steps, 0f, 1f);
+        list.AddRectFilled(bar + Vector2.One, bar + Vector2.One + new Vector2(MathF.Round(inside.X * done), inside.Y), ImGui.ColorConvertFloat4ToU32(PitButtonLook.Green with { W = 0.55f }));
         var number = Of($"{progress.Step}/{progress.Steps}", SmallSize, Vector4.One);
         Put(number, center - number.Picture.TextWidth * k / 2f, bar.Y + size.Y / 2f);
         Put(below, center - below.Picture.TextWidth * k / 2f, corner.Y + 102f * k);

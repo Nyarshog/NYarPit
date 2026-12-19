@@ -72,3 +72,10 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
   - Plate: window `CharaCard`, component #20 (256x420, images #2 to #4), which of the three is the portrait is not known. The picture is drawn by `CharaViewPortrait`, its texture is `RenderTargetManager.GetCharaViewTexture(ClientObjectIndex)`. Must be sure it is the player's own plate, and that the portrait has finished drawing.
   - Dalamud can copy and save: `ITextureReadbackProvider` (`GetRawImageAsync`, `SaveToFileAsync`), we do not use it yet.
   - Selection screen: `ITextureProvider.CreateFromImGuiViewportAsync` (part of the screen, `TakeBeforeImGuiRender`), but it needs the head's place on screen, and has the background and the game's windows in it.
+- `PlatePictures.cs` (test, 2026-12-19): button "Save my plate" in the Characters settings copies the open plate from the screen (`CreateFromImGuiViewportAsync`, before Dalamud's windows) to `pluginConfigs\NYarPit\plates\<id>.png` and shows it there. User data, never commit. Own plate: `AgentCharaCard.Data->ContentId` is the logged in character. The portrait alone is `Data->PortraitTexture`, not used: the owner wants the whole plate.
+- Progress box: name red, server green, all the rest white, the "-" too (owner).
+- Owner's plan for the title screen, for LATER, when the test looks good:
+  - The whole plate as picture, with our black border, the name written on top in white. Only saved characters. Without a saved plate: an empty rectangle of the same size with a big "?" in the middle.
+  - A new line at the end of the plate's own menu (Edit Portrait, ..., Help): "(red eye) Update plate".
+  - A character that logs in without a saved plate: a popup in the upper middle of the screen. Left our red logo, right in red "Click the pit to update plate", below it smaller in white "It will serve for title screen log in window". A click opens the plate, and chat says when it is saved.
+  - The pit button at the hotbar that has no use yet is something else and stays as it is.

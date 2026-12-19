@@ -23,7 +23,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
     private enum Step { None, Leaving, Title, Centers, Account, Characters, Login, Entering }
 
     // For SwitchProgress. Step: 1 to Steps.
-    public readonly record struct State(string Who, int Step, int Steps, string Words, bool Failed);
+    public readonly record struct State(string Who, string Server, int Step, int Steps, string Words, bool Failed);
 
     private const uint LogOutCommand = 23; // sheet MainCommand, "Log Out"
     private const uint AccountQuestion = 11; // sheet Lobby, "Select a service account."
@@ -64,7 +64,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
         {
             const int steps = (int)Step.Entering;
             if (failed is { } last)
-                return Environment.TickCount64 < last.Until ? new State(last.Who, 0, steps, last.Why, true) : null;
+                return Environment.TickCount64 < last.Until ? new State(last.Who, "", 0, steps, last.Why, true) : null;
             if (target is not { } who || !Busy)
                 return null;
             var words = step switch
@@ -77,7 +77,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
                 Step.Login => "Confirming",
                 _ => "Entering the game",
             };
-            return new State($"{who.Name} - {CharacterList.WorldOf(who.Home).Name}", (int)step, steps, step is > Step.Leaving and < Step.Entering ? words + (words.EndsWith('.') ? " " : ".  ") + "Escape stops it." : words, false);
+            return new State(who.Name, CharacterList.WorldOf(who.Home).Name, (int)step, steps, step is > Step.Leaving and < Step.Entering ? words + (words.EndsWith('.') ? " " : ".  ") + "Escape stops it." : words, false);
         }
     }
 

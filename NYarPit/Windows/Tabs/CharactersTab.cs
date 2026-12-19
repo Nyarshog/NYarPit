@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
@@ -58,6 +59,8 @@ public partial class MainWindow
         ImGui.Spacing();
         ImGui.TextDisabled("Someone missing? Characters are added when you are on the character selection screen of their data center, or play them.");
         ImGui.TextDisabled("More than one service account? Its number is learned on that screen too. Until then the game asks which one, and you pick it.");
+        ImGui.Spacing();
+        DrawPlateTest();
         return changed;
 
         // A new array each time, never changed while it is being drawn.
@@ -67,5 +70,24 @@ public partial class MainWindow
             (moved[at], moved[at + 1]) = (moved[at + 1], moved[at]);
             return moved;
         }
+    }
+
+    // The test of PlatePictures: later the plates are for a list on the title screen.
+    private void DrawPlateTest()
+    {
+        var plates = plugin.PlatePictures;
+        ImGui.Separator();
+        ImGui.TextUnformatted("Adventurer plate (test)");
+        ImGui.TextDisabled("Open your own adventurer plate, with no other game window in front of it, then click the button. Our window may be in front.");
+        using (ImRaii.Disabled(!plates.CanCopy))
+            if (ImGui.Button("Save my plate"))
+                plates.Copy();
+        ImGui.SameLine();
+        ImGui.TextDisabled(plates.Said != "" ? plates.Said : PlatePictures.OwnPlateOpen ? "Your plate is open." : "Your plate is not open.");
+        if (CharacterList.Current == 0 || plates.Of(CharacterList.Current) is not { } picture)
+            return;
+        var wide = Math.Min(picture.Width, ImGui.GetContentRegionAvail().X);
+        if (wide > 0f)
+            ImGui.Image(picture.Handle, new Vector2(wide, wide * picture.Height / picture.Width));
     }
 }
