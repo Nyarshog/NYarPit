@@ -236,10 +236,13 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 
 ## Strategy boards: `TofuList` (2026-12-19, NOT yet verified in game)
 - List on the left: a window part of 15 pieces, with a large faint picture; `WindowSkin.Find` has a case for this name only, the X is #6. Preview on the right (group #7): `TofuSkin.cs`, frame #20 and #19, X #16, title strip 40 high. Buttons, lines and texts: `ButtonSkin`, but not the board #18 (what people drew).
-- Still the game's: the square buttons (36x36: #5, #12, #13, #14) and the folder and board signs in the lines. The window in which a board is edited was never recorded.
+- Its letters are gold and gray, for a light frame: `darkWindow`, and the title is written again (`Parts.DarkTitle`, like the glamour plates). Lines inside a folder have a fourth background, the branch (#3).
+- Square buttons and the signs of folders and pages: `TofuButtons_hr1.tex` (`ButtonSkin.BoardSigns`).
+- The layout files have other names than the windows: `TofuBoardList.uld`, `TofuBoardEdit.uld`, `TofuBoardEditObjectLayer.uld`, `TofuBoardEditObjectEdit.uld`, `TofuObjectList.uld`, `TofuPresetList.uld`, `TofuBoardSaveConfirm.uld`, `TofuCodeImport.uld`, `TofuCodeExport.uld`, `TofuBoardPreview.uld`.
+- The editor is several windows (`TofuEdit`, `_TofuEditObjectLayer`, `_TofuEditObjectEdit`, `TofuObjectList`): the first recording had no pieces in it, to be recorded again.
 
 ## Login messages (2026-12-19)
-- "Connecting to the ... data center" and "The server is currently congested": names not known yet. `WindowCollector` now also writes down windows before you are logged in (not those that start with "_", they name the characters). The queue's frame is already ours, its button is not.
+- "Connecting to the ... data center" = `TitleConnect` (one background, `WindowSkin.Find`), the queue = `SelectOk` (normal frame, texts by `TooltipSkin`). NOT yet verified in game. `WindowCollector` also writes down windows before you are logged in (not those that start with "_", they name the characters).
 - Errors of `_CharaSelectListMenu` in the log are the plugin Waitingway's.
 
 ## What people say: `Talk` (2026-12-19, NOT yet verified in game)

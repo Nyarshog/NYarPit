@@ -58,6 +58,7 @@ public sealed unsafe class WindowSkin : IDisposable
 {
     // The glamour plates: a frame with colored art of its own.
     public const string Plates = "MiragePrismMiragePlate";
+    public const string Connecting = "TitleConnect"; // "Connecting to the ... data center."
     private const string Sharing = "ConfigShareMain";
     private const float PlatesSide = 8f, PlatesTitle = 28f;
 
@@ -76,7 +77,7 @@ public sealed unsafe class WindowSkin : IDisposable
         public AtkResNode* Cross; // the X's picture
         public AtkResNode* Ring;  // the round plate behind it, in some windows
         public AtkResNode* Art, MoreArt, Glass, Rim; // what else lies on the background of the strategy boards
-        public bool IsPlates;     // the glamour plates' frame
+        public bool DarkTitle;    // made for a light frame: we write it again in light letters
         public (float Side, float Top, float Bottom, float Title) Edge; // the invisible part around the frame, and the height of the title strip
         public bool HasCross; // the game shows its X
     }
@@ -283,6 +284,14 @@ public sealed unsafe class WindowSkin : IDisposable
         if (highest is 10 or 11)
             FindSmall(addon, (int)highest, nodes, ref parts);
 
+        // A message at the title screen: one background (#2), no title, no X. Its visible part is 2 smaller all around (measured).
+        if (highest == 3 && addon->NameString == Connecting && Is(nodes[2], NodeType.NineGrid))
+        {
+            parts.Edge = (2f, 2f, 2f, 0f);
+            parts.Grid = parts.Gradation = nodes[2];
+            return parts;
+        }
+
         // The strategy boards (recorded 2026-12-18): back to front #13 the background, #12 a color, #11 a large faint picture, #9 a shine
         // at the top, #8 the edge, #7 the line, #3 the title.
         if (highest == 15 && addon->NameString == TofuSkin.Name && Is(nodes[13], NodeType.NineGrid) && Is(nodes[12], NodeType.Image) && Is(nodes[11], NodeType.Image)
@@ -294,6 +303,7 @@ public sealed unsafe class WindowSkin : IDisposable
             parts.MoreArt = nodes[11];
             parts.Glass = nodes[9];
             parts.Rim = nodes[8];
+            parts.DarkTitle = true;
             parts.TitleLine = nodes[7];
             parts.TitleText = nodes[2]->IsVisible() ? nodes[3] : null;
             return parts;
@@ -367,7 +377,7 @@ public sealed unsafe class WindowSkin : IDisposable
         if (!Is(nodes[2], NodeType.Res) || !Is(nodes[3], NodeType.Text) || !Is(nodes[4], NodeType.Text) || button == null
             || !Is(nodes[6], NodeType.NineGrid) || !Is(nodes[7], NodeType.NineGrid) || !Is(nodes[8], NodeType.Collision) || !Is(nodes[9], NodeType.Collision))
             return;
-        parts.IsPlates = true;
+        parts.DarkTitle = true;
         parts.Edge = (PlatesSide, PlatesSide, PlatesSide, PlatesTitle);
         parts.Grid = parts.Gradation = nodes[7];
         parts.TitleLine = nodes[6];
@@ -429,7 +439,7 @@ public sealed unsafe class WindowSkin : IDisposable
         var titleHeight = hasTitle ? Math.Min((int)MathF.Round(titleSize * scale.Y), h) : 0;
         var tint = TintAround(parent);
         var now = new Seen(position, scale, w, h, titleHeight, Math.Clamp(look.Border, 0, 10), look.BackColor, look.TitleColor, active ? look.ActiveBorderColor : look.BorderColor, tint);
-        if (parts.IsPlates && hasTitle)
+        if (parts.DarkTitle && hasTitle)
             UpdateTitle(entry, (AtkTextNode*)parts.TitleText);
         else if (entry.Title is { Gone: false })
             entry.Title.IsVisible = false;
@@ -631,7 +641,7 @@ public sealed unsafe class WindowSkin : IDisposable
             HideOrRestore(parts.MoreArt, frame, entry.FrameHidden);
             HideOrRestore(parts.Glass, frame, entry.FrameHidden);
             HideOrRestore(parts.Rim, frame, entry.FrameHidden);
-            if (parts.IsPlates)
+            if (parts.DarkTitle)
                 HideOrRestore(parts.TitleText, frame && entry.Title is { IsVisible: true }, entry.FrameHidden);
         }
         HideOrRestore(parts.Cross, cross, entry.CrossHidden);

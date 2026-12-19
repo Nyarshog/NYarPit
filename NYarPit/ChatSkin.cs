@@ -561,11 +561,11 @@ public sealed unsafe class ChatSkin : IDisposable
     public static JobSigns ReadSign((int U, int V) place, int side = 28, string sheet = SignSheet)
     {
         var file = Plugin.DataManager.GetFile<TexFile>(sheet) ?? throw new InvalidOperationException($"{sheet} not found");
-        return LiftSign(file.ImageData, file.Header.Width, place.U * 2, place.V * 2, side * 2);
+        return LiftSign(file.ImageData, file.Header.Width, place.U * 2, place.V * 2, side * 2, sheet == ButtonSkin.BoardSigns);
     }
 
-    // pixels: 4 bytes each (blue, green, red, alpha).
-    public static JobSigns LiftSign(byte[] pixels, int width, int left, int top, int size)
+    // pixels: 4 bytes each (blue, green, red, alpha). square: the button is one, its sign goes into the corners.
+    public static JobSigns LiftSign(byte[] pixels, int width, int left, int top, int size, bool square = false)
     {
         var one = new byte[size * size * 4];
         var radius = size * 0.3125f;
@@ -577,7 +577,8 @@ public sealed unsafe class ChatSkin : IDisposable
                 var to = (y * size + x) * 4;
                 float dx = x - (size - 1) / 2f, dy = y - (size - 1) / 2f;
                 var light = (pixels[from] * 0.114f + pixels[from + 1] * 0.587f + pixels[from + 2] * 0.299f) * pixels[from + 3] / (255f * 255f);
-                var value = dx * dx + dy * dy > radius * radius ? 0f : Math.Clamp((light - 0.36f) * 0.8f + 0.1f, 0f, 1f);
+                var outside = square ? Math.Max(Math.Abs(dx), Math.Abs(dy)) > size * 0.35f : dx * dx + dy * dy > radius * radius;
+                var value = outside ? 0f : Math.Clamp((light - 0.36f) * 0.8f + 0.1f, 0f, 1f);
                 one[to] = one[to + 1] = one[to + 2] = (byte)(255f * value);
                 one[to + 3] = 255;
             }

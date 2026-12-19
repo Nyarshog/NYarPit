@@ -88,6 +88,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         "RetainerSell", "MiragePrism", "HousingSignBoard", "FreeCompanyProfile", "ConfigCharacter",
         "_HudLayoutWindow",
         "ItemDetailCompare", "ItemFinder", "InputNumeric", "SelectYesno",
+        "SelectOk", WindowSkin.Connecting, // messages while logging in: the queue, and connecting to a data center
         "FreeCompanyChest", "Bank", "FreeCompanyExchange", "FreeCompanyCreditShop", "GrandCompanyExchange", "GrandCompanySupplyList", "SelectString", "SelectIconString",
         "LookingForGroupDetail",
         // The social window, with its pages in PageOf, and what opens from there.
@@ -111,6 +112,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     ];
 
     private const string Fixtures = "HousingEditExterior", Dyeing = "ColorantColoring", PvpProfile = "PvpProfile";
+    public const string BoardSigns = "ui/uld/TofuButtons_hr1.tex"; // strategy boards: square buttons, folders and pages
     private const uint MostNodeId = 1_000_000; // higher ones are other plugins' pieces, and ours
     private const uint MostOuterNodeId = 100_000; // the same for what is in no part: the game's lists count on from 1000, inside them
     // A window that opens for the first time has up to a hundred new texts.
@@ -194,7 +196,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     // Here the game's signs for gil, high quality and the numbers in a box are written out, like in the tooltips. Only where there is room for it.
     private static readonly string[] SignsWritten = ["FreeCompanyChest", "Bank", "GrandCompanySupplyList"];
     private bool writeSigns; // the window being updated is one of those
-    private bool boards;
+    private bool boards;     // the list of strategy boards
     private bool slotTexts;  // it has items with a number on them
     private bool deepLines;  // its lines have more backgrounds behind the two highlights than elsewhere
     private bool manyGroups; // the game numbers its lines up to 600000, in no list
@@ -293,6 +295,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         var name = addon->NameString;
         var pvp = name.StartsWith(PvpProfile, StringComparison.Ordinal); // its pages of actions look like those in ActionMenu
         boards = name == TofuSkin.Name;
+        darkWindow |= boards && plugin.Configuration.ReskinWindows.Frame; // gold and gray letters, made for a light frame
         dyeing = name == Dyeing;
         furniture = name is "HousingGoods" or "HousingGoodsStain";
         fixtures = name is Fixtures or "HousingEditInterior";
@@ -597,6 +600,11 @@ public sealed unsafe class ButtonSkin : IDisposable
                 continue;
             if (boards && depth == 0 && node->NodeId == TofuSkin.Board)
                 continue;
+            if (boards && inList && look.Lines && node->Type == NodeType.Image && node->Width == 20 && node->Height == 20 && PartOf(node) is { V: 88, Count: 26 } folder)
+            {
+                found.Add(new Found(Kind.Shape, (nint)node, owner, true, Picture: new TabPicture(BoardSigns, folder.U * 2, folder.V * 2, 40, 0)));
+                continue;
+            }
             if (node->Type == NodeType.Text)
             {
                 if (inList ? look.Lines : look.Labels)
@@ -989,6 +997,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     {
         (26, 32, 24, 1) or (52 or 84, 34, 28, 10 or 12) => "ui/uld/MinionNoteBook_hr1.tex",
         (60 or 88 or 116, 0, 28, 6 or 8) => "ui/uld/FishingNoteBook_hr1.tex",
+        (_, _, 36, 26) => BoardSigns,
         _ => null,
     };
 
@@ -1164,6 +1173,11 @@ public sealed unsafe class ButtonSkin : IDisposable
             return;
         if (iconButtons && CollectIconButton(part))
             return;
+        if (boards && ImageIn(part, 2, 36) is var tool && tool != null && PartOf(tool) is { Width: 36, Count: 26 })
+        {
+            found.Add(new Found(Kind.Round, (nint)tool, (nint)part));
+            return;
+        }
         if (singleLights && back != null && back->Type == NodeType.NineGrid && back->Height == 20)
         {
             if (look.Menus && back->IsVisible())
@@ -1290,6 +1304,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         grids.RemoveAll(g => ((AtkResNode*)g)->Height > part->OwnerNode->AtkResNode.Height && ((AtkResNode*)g)->Width < part->OwnerNode->AtkResNode.Width / 2);
         if (plates)
             grids.RemoveAll(g => IsPlate((AtkResNode*)g));
+        if (boards) // the branches between a folder and what is in it
+            grids.RemoveAll(g => ((AtkResNode*)g)->Width < 100);
         if (deepLines) // not the plate around an activity, which is in front of them
             grids.RemoveAll(g => ((AtkResNode*)g)->Width < part->OwnerNode->AtkResNode.Width);
         for (var i = 0; i < Math.Min(2, grids.Count); i++)
@@ -1348,6 +1364,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             Kind.Plate => (corner + new Vector2(2f), new Vector2(node->Width - 4f, node->Height - 4f)),
             Kind.Picture => (new Vector2(3f), new Vector2(30f)),
             Kind.Half => (corner + new Vector2(1f, 0f), new Vector2(node->Width - 2f, node->Height - 1f)),
+            Kind.Round when node->Width == 36 => (corner + new Vector2(5f), new Vector2(26f)),
             Kind.Round when node->Width == 32 => (corner + new Vector2(3f), new Vector2(26f)),
             Kind.Round => (corner + new Vector2((node->Width - 22f) / 2f), new Vector2(22f)),
             Kind.Section => (corner + new Vector2(0f, 2f), new Vector2(node->Width - 4f, node->Height - 4f)),

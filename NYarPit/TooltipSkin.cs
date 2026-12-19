@@ -44,7 +44,7 @@ public sealed unsafe class TooltipSkin : IDisposable
     private static readonly (string Name, Frame Frame)[] Windows =
     [
         ("ItemDetail", Frame.Tooltip), ("ActionDetail", Frame.Tooltip), ("Tooltip", Frame.Small),
-        ("ItemDetailCompare", Frame.None), ("SelectYesno", Frame.None), ("ItemFinder", Frame.None), ("SelectString", Frame.None),
+        ("ItemDetailCompare", Frame.None), ("SelectYesno", Frame.None), ("SelectOk", Frame.None), ("ItemFinder", Frame.None), ("SelectString", Frame.None),
         ("SelectIconString", Frame.None), ("LookingForGroupDetail", Frame.None),
         ("ContactList", Frame.None), ("BlackList", Frame.None), ("MuteList", Frame.None), ("NgWordFilterList", Frame.None), ("CrossWorldLinkshell", Frame.None), ("CircleFinder", Frame.None),
         ("LinkShell", Frame.None), ("InputString", Frame.None), ("WebGuidance", Frame.None),
