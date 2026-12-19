@@ -34,6 +34,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
     private const int WorldMs = 2500;   // how long a world gets to show its characters
     private const int StepMs = 90_000, FailedMs = 12_000;
     private const int MapMs = 10_000; // how long the data center map gets to open
+    private const int BackMs = 5000;  // the title screen's menu is there again this long: the game did not connect
     private const int ClickMs = 4000, MostClicks = 5; // how long a click on a character gets to bring up the question
 
     private readonly HashSet<int> triedWorlds = [];
@@ -44,7 +45,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
     private bool stopWanted;         // Escape while the game connects: we stop once it is done
     private long pressedAt, writeAt; // "Data Center" was pressed; write down the title screen then
     private Step step;
-    private long stepAt, aliveAt, readyAt, worldAt;
+    private long stepAt, aliveAt, readyAt, worldAt, titleAt;
 
     public CharacterSwitcher() => Plugin.Framework.Update += OnUpdate;
 
@@ -178,6 +179,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
         step = next;
         stepAt = aliveAt = Environment.TickCount64;
         readyAt = worldAt = 0;
+        titleAt = stepAt;
         triedWorlds.Clear();
     }
 
@@ -321,7 +323,10 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             return;
         }
         // Back on the title screen: the game did not connect, or the player went back.
-        if (now - stepAt > MapMs / 2 && OnTitleScreen)
+        // Only after a while: between connecting and the question for the account it looks the same for a moment (seen in game, 2026-12-19).
+        if (!OnTitleScreen)
+            titleAt = now;
+        if (now - titleAt > BackMs)
         {
             Stop(stopWanted ? "you pressed Escape." : "the game went back to the title screen.");
             return;
