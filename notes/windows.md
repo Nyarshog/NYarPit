@@ -198,7 +198,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - The PvP actions number their lines up to 600000 in no list (`manyGroups`). These pages, the class tabs there and the line of extra icons (#65) were hidden in the recording: made from the layout file only. The icon numbers of those class tabs are not known, they stay the game's. Your own class icon = #5, value 9.
 - Left the game's: progress bars and reward icons of the challenges, stars and diamonds of the areas, the pin (20x24) of the recommendations.
 
-## Housing, dyeing, Gold Saucer, PvP (2026-12-19, NOT yet verified in game)
+## Housing, dyeing, Gold Saucer, PvP (2026-12-19, committed by the owner, who has not said yet how it looks)
 - New names in `ButtonSkin.Names`: `HousingMenu`, `HousingGoods`, `HousingGoodsStain` (the same window, for dyeing furniture), `HousingEditExterior`, `HousingEditInterior`, `ColorantColoring` (Item Dyeing), `GoldSaucerInfo`, `PvpProfile`, `CharaCardEditMenu`. Their pages are in `PageOf`.
 - Never recorded, names from the program file only: `HousingEditInterior`, all `GSInfo...` pages but `GSInfoGeneral`, all `PvpProfile...` pages but `PvpProfileQuickChat`.
 - Left apart, artwork of their own: `CharaCard` (adventurer plate), `HousingLayout` (the blue bar at the bottom while placing furniture).
@@ -207,3 +207,9 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Fixtures: the dark pictures #16 to #19 and #33 to #36 lie behind the slots. Kind `Shape` draws them light (`PictureTabs.DrawShape`, shared with the empty slots of the Character window), and the slots get only a border (`Rim`).
 - Dye window: icon parts with 27 frames have the icon as #12 and the frame as #10. Left the game's: the dye colors, the eight pots, the buttons with 36x36 pictures, the backgrounds behind the groups.
 - Left the game's: the magnifier of the furniture search, bars of PvP ranks, cards.
+
+## Still to do (2026-12-19)
+- Special designs, one at a time: `Dawn` and `DawnStory` (Trust, Duty Support), `ContentsFinderConfirm` (duty ready), `CFMenuJournalDetail` (the Duty Menu's details page), `Talk` (what NPCs say).
+- Small ones, recorded: `TofuList` (strategy board list, frame of 15 pieces), `FateList`, `Filter`, `BeginnersMansionProblem` (has artwork), `XBMMonsterNotebook` and `XBMMonsterBookDetail`. Not looked at closely.
+- Offered to the owner, no answer: the bright headings (`Journal_Separator`) in the Journal, Duty Finder, logs, Emotes and Currency, dark like those in `brightBars`.
+- Left apart, artwork of their own (owner's rule): `Achievement`, `Orchestrion`, `AOZNotebook`, `BannerParty`, `WebLauncher`, `QuestRedo`, `CharaCard`, `HousingLayout`.

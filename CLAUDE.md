@@ -36,7 +36,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/ui-reload.md` | `/nyprl`, other plugins that keep old pictures |
 | `notes/reskin.md` | Hotbars (look, position, clicks, Edit HUD), QoL Bar, limit break, minimap, currency, job icons |
 | `notes/bags.md` | Bags, Armoury Chest, saddlebags, retainers, speed |
-| `notes/windows.md` | Window frames, buttons and lists inside windows, tooltips, Character window, map, Aethernet window, sharp edges, window recorder, windows collected while playing |
+| `notes/windows.md` | Window frames, what is inside windows, tooltips, Character window, map, Aethernet window, window recorder, which windows are done, left apart or still to do |
 | `notes/reskin-misc.md` | Main menu, main scenario, click menus, duty list, XP bar, chat |
 | `notes/speed.md` | Speed test, speed findings, safety checks |
 | `notes/release.md` | Making a release (`release.ps1`, `repo.json`), what was never tested |
@@ -62,11 +62,13 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 
 ## Conventions in the code
 - A piece drawn for exact screen pixels uses `OwnPieces.Fit`, never `Size = pixels / scale`. For a simple new reskin, use `SkinBoxes` (example: `ClickMenuSkin.cs`, `CharacterSkin.cs`).
+- Reskinning one more normal window: its name in `ButtonSkin.Names` (pages in `PageOf`), new kinds of parts in `Kind`. Frames are `WindowSkin`'s. Look at its recording first.
 - Saved settings: never rename setting classes, never reorder enums; arrays instead of lists; one-time upgrade flags end in "Made". `DefaultSettings.json` wins over the defaults in the code on a fresh install.
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
-## Next (2026-12-18)
-- Version 0.69.0.1 is released (custom repository). The 69 stays forever. Other people may use it now: saved settings must survive every update.
-- Next to reskin: the windows the owner collects while playing, in `pluginConfigs\NYarPit\windows\` (one file each, see `notes/windows.md`). It is user data, never commit it.
-- Later, when the owner asks: nameplates that are still the game's (`notes/nameplates.md`), a separate way to share hotbar rules and trackers.
-- Add brackets to actual target in the enemy list and the hover brackets too.
+## Next (2026-12-19)
+- Version 0.69.0.1 is released (custom repository). The 69 stays forever. Other people may use it: saved settings must survive every update.
+- Reskin: the special designs, one at a time, and a few small windows (list at the end of `notes/windows.md`). Windows with artwork of their own are left apart (owner). New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
+- The last group (housing, dyeing, Gold Saucer, PvP) is committed, but the owner has not said how it looks. Ask first: several pages were never recorded.
+- Brackets on the actual target in the enemy list, and hover brackets there.
+- Only when the owner asks: nameplates that are still the game's (`notes/nameplates.md`), a separate way to share hotbar rules and trackers, the character switcher (`notes/misc.md`).
