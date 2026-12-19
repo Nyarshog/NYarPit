@@ -33,6 +33,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
     private const int NotAskedMs = 4000; // no question and no logging out: the player said no, or the game refused
     private const int WorldMs = 2500;   // how long a world gets to show its characters
     private const int StepMs = 90_000, FailedMs = 12_000;
+    private const int MapMs = 10_000; // how long the data center map gets to open
     private const int ClickMs = 4000, MostClicks = 5; // how long a click on a character gets to bring up the question
 
     private readonly HashSet<int> triedWorlds = [];
@@ -40,6 +41,8 @@ public sealed unsafe class CharacterSwitcher : IDisposable
     private KnownCharacter? target;
     private int clicks;
     private bool noted;
+    private bool stopWanted;         // Escape while the game connects: we stop once it is done
+    private long pressedAt, writeAt; // "Data Center" was pressed; write down the title screen then
     private Step step;
     private long stepAt, aliveAt, readyAt, worldAt;
 
@@ -72,12 +75,13 @@ public sealed unsafe class CharacterSwitcher : IDisposable
                 Step.Leaving => "Logging out",
                 Step.Title => "Title screen",
                 Step.Centers => "Choosing the data center",
+                Step.Account when stopWanted => "Stopping as soon as the game is connected",
                 Step.Account => who.Account < 0 ? "Connecting. If the game asks, pick the service account." : "Connecting to the data center",
                 Step.Characters => "Looking for the character",
                 Step.Login => "Confirming",
                 _ => "Entering the game",
             };
-            return new State(who.Name, CharacterList.WorldOf(who.Home).Name, (int)step, steps, step is > Step.Leaving and < Step.Entering ? words + (words.EndsWith('.') ? " " : ".  ") + "Escape stops it." : words, false);
+            return new State(who.Name, CharacterList.WorldOf(who.Home).Name, (int)step, steps, step is Step.Title or Step.Characters or Step.Login ? words + (words.EndsWith('.') ? " " : ".  ") + "Escape stops it." : words, false);
         }
     }
 
@@ -110,11 +114,55 @@ public sealed unsafe class CharacterSwitcher : IDisposable
         target = character;
         failed = null;
         clicks = 0;
-        noted = false;
+        noted = stopWanted = false;
+        pressedAt = 0;
     }
 
     // With its menu there and nothing going on.
-    public static bool OnTitleScreen => !Plugin.ClientState.IsLoggedIn && TitleMenu() != null && Window("TitleDCWorldMap") == null;
+    public static bool OnTitleScreen => !Plugin.ClientState.IsLoggedIn && TitleMenu() != null && Window("TitleDCWorldMap") == null && !OtherWindow();
+
+    // Options, movies, the version: with one of them open the title screen must not be told to do something else.
+    private static bool OtherWindow()
+    {
+        ref var units = ref RaptureAtkUnitManager.Instance()->AtkUnitManager.AllLoadedUnitsList;
+        for (var i = 0; i < units.Count; i++)
+        {
+            var addon = units.Entries[i].Value;
+            if (addon != null && addon->IsVisible && addon->WindowNode != null && addon->NameString != "TalkSubtitle") // the subtitles: always there, empty
+                return true;
+        }
+        return false;
+    }
+
+    // For the log when the title screen does not do what we expect. Only reads.
+    private static void WriteDown(string when)
+    {
+        try
+        {
+            var windows = new List<string>();
+            ref var units = ref RaptureAtkUnitManager.Instance()->AtkUnitManager.AllLoadedUnitsList;
+            for (var i = 0; i < units.Count; i++)
+            {
+                var addon = units.Entries[i].Value;
+                if (addon != null && (addon->IsVisible || addon->NameString.Contains("Title", StringComparison.Ordinal)))
+                    windows.Add($"{addon->NameString}(shown {addon->IsVisible}, ready {addon->IsReady}, alpha {(addon->RootNode == null ? -1 : addon->RootNode->Color.A)})");
+            }
+            var state = new List<string>();
+            var agent = AgentLobby.Instance();
+            if (agent != null)
+            {
+                object lobby = *agent;
+                foreach (var field in typeof(AgentLobby).GetFields())
+                    if (!field.IsStatic && (field.FieldType.IsPrimitive || field.FieldType.IsEnum))
+                        state.Add($"{field.Name} {field.GetValue(lobby)}");
+            }
+            Plugin.Log.Information($"CharacterSwitcher, {when}: windows: {string.Join(", ", windows)}. Lobby: {string.Join(", ", state)}.");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "CharacterSwitcher: could not write down the title screen.");
+        }
+    }
 
     // Null: not there, still fading in, or connecting already.
     private static AtkUnitBase* TitleMenu()
@@ -148,6 +196,11 @@ public sealed unsafe class CharacterSwitcher : IDisposable
 
     private void OnUpdate(IFramework framework)
     {
+        if (writeAt != 0 && Environment.TickCount64 >= writeAt)
+        {
+            writeAt = 0;
+            WriteDown("a moment after Escape");
+        }
         if (step == Step.None || target == null)
             return;
         using var measured = SpeedTest.Of("CharacterSwitcher.OnUpdate");
@@ -168,7 +221,18 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             }
             if (Plugin.ClientState.IsLoggedIn)
                 Finish(); // the player was faster
-            else if (Plugin.KeyState[VirtualKey.ESCAPE])
+            else if (Plugin.KeyState[VirtualKey.ESCAPE] && step == Step.Account)
+            {
+                // Not in the middle of connecting: after that the title screen no longer opened its data center map (seen in game, 2026-12-19).
+                if (!stopWanted)
+                {
+                    WriteDown("Escape while connecting");
+                    writeAt = now + 3000;
+                }
+                stopWanted = true;
+                PickAccount(now);
+            }
+            else if (Plugin.KeyState[VirtualKey.ESCAPE] || (stopWanted && step == Step.Characters))
                 Stop("you pressed Escape.");
             else if (now - stepAt > StepMs)
                 Stop("the game took too long, or asked something else. Go on from here yourself.");
@@ -216,12 +280,20 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             Go(Step.Centers);
             return;
         }
+        if (pressedAt != 0 && now - pressedAt > MapMs)
+        {
+            WriteDown("the data center map does not open");
+            Stop("the title screen does not react. If its menu does not come back, restart the game.");
+            return;
+        }
         var title = TitleMenu();
-        if (!Quiet(now, title != null))
+        if (!Quiet(now, title != null && !OtherWindow()) || pressedAt != 0)
             return;
         var button = title->GetComponentButtonById(CentersButton);
-        if (button != null && button->IsEnabled)
-            Press(title, button);
+        if (button == null || !button->IsEnabled)
+            return;
+        pressedAt = now; // once: not again while it opens
+        Press(title, button);
     }
 
     private void PickCenter(long now)
@@ -248,9 +320,20 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             Go(Step.Characters);
             return;
         }
+        // Back on the title screen: the game did not connect, or the player went back.
+        if (now - stepAt > MapMs / 2 && OnTitleScreen)
+        {
+            Stop(stopWanted ? "you pressed Escape." : "the game went back to the title screen.");
+            return;
+        }
         var question = Window("SelectString");
         if (!Quiet(now, question != null))
             return;
+        if (stopWanted)
+        {
+            Stop("you pressed Escape.");
+            return;
+        }
         var words = NodeLab.FindNode(&question->UldManager, 2);
         var list = ((AddonSelectString*)question)->PopupMenu.PopupMenu.List;
         var account = target!.Account;

@@ -46,6 +46,8 @@ public sealed class TitleCards : IDisposable
                 ? plugin.CharacterList.InOrder(look.Sort).Where(c => c.Show).ToArray() : [];
             if (characters.Length > 0 && Draw(characters, look))
             {
+                if (!shown)
+                    Plugin.Log.Information($"TitleCards: {characters.Length} characters.");
                 shown = true;
                 return;
             }
