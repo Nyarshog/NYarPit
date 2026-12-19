@@ -26,6 +26,10 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Duty Finder (2026-12-17, NOT yet verified in game): `AdjustDutyFinder` in `ButtonSkin`: "Role:" (#24) may stick out to the left, the little person (#2, the sign of the item level) is our copy right in front of our item level text.
 - Checked 2026-12-16 (the game's `Hud` sheet lists everything Edit HUD can move): of what Reskin touches, only the three cross hotbars have no position and size of their own. The owner wants them left alone.
 
+## Popups with a countdown (2026-12-19, NOT yet verified in game)
+- `PopupSkin.cs`, settings `ReskinPopups` (Reskin > Misc. > Popups). Each kind is a window of its own: `_Notification` + its kind (`_NotificationAchieveZoneIn`, `_NotificationAchieveLogIn`, `_NotificationIcMvp`...), all with `NotificationItem.uld`. `_Notification` itself only holds their place. Found by the start of the name, so new kinds work too; the log says the pieces of each kind once.
+- The background picture is plain grey (about 130, 80% visible), the game tints it per kind. Ours is the same grey with the same tint (`PixelTint.Add`, new, only used by `SkinBoxes.Picture`), so the colors are the game's. Owner: same color, our fonts, black border.
+
 ## Main Menu (2026-12-16, works in game and committed by the owner)
 - Reskin > Misc. > Main Menu, `MenuSkin.cs`, settings `ReskinMainMenu` (`MenuLook`), UI `Windows\Tabs\ReskinMiscTab.cs`. Window `_MainCommand` (`MainCommand.uld`): buttons #2 to #8 (picture #5, green "something new" dot #3), shadows #9 to #15. Boxes share a line like the chat's, or have a gap.
 - `MenuSigns.cs`: seven flat signs of our own, drawn after the game's shapes (its golden pictures are too shiny to lift a sign from).

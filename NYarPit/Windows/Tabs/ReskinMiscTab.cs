@@ -15,6 +15,7 @@ public partial class MainWindow
         var changed = ElementFold("Main Menu", () => config.ReskinMainMenu.Enabled, v => config.ReskinMainMenu.Enabled = v, () => DrawMainMenu(config.ReskinMainMenu));
         changed |= ElementFold("Main Scenario", () => config.ReskinScenario.Enabled, v => config.ReskinScenario.Enabled = v, () => DrawScenario(config.ReskinScenario));
         changed |= ElementFold("Click Menus", () => config.ReskinClickMenus.Enabled, v => config.ReskinClickMenus.Enabled = v, () => DrawClickMenus(config.ReskinClickMenus));
+        changed |= ElementFold("Popups", () => config.ReskinPopups.Enabled, v => config.ReskinPopups.Enabled = v, () => DrawPopups(config.ReskinPopups));
         changed |= ElementFold("XP Bar", () => config.ReskinXpBar.Enabled, v => config.ReskinXpBar.Enabled = v, () => DrawXpBar(config.ReskinXpBar));
         changed |= ElementFold("Duty List", () => config.ReskinDutyList.Enabled, v => config.ReskinDutyList.Enabled = v, () => DrawDutyList(config.ReskinDutyList));
         return changed;
@@ -253,6 +254,18 @@ public partial class MainWindow
     }
 
     // ClickMenuSkin.cs
+    private bool DrawPopups(PopupLook look)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        ImGui.TextDisabled("The small messages with a countdown, such as achievements and portraits. Each kind keeps the game's own color.");
+        var changed = SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 4), 0, 4, scale);
+        changed |= Color("Border color", () => look.LineColor, v => look.LineColor = v);
+        changed |= DrawFont(() => look.Font, v => look.Font = v, () => look.Bold, v => look.Bold = v);
+        changed |= SliderInt("Text size", () => look.TextSize, v => look.TextSize = Math.Clamp(v, 8, 20), 8, 18, scale);
+        changed |= SliderInt("Number size", () => look.NumberSize, v => look.NumberSize = Math.Clamp(v, 8, 32), 10, 30, scale);
+        return changed;
+    }
+
     private bool DrawClickMenus(ClickMenuLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;

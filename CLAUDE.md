@@ -68,7 +68,8 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
 ## Next (2026-12-19)
-- Version 0.69.0.2 is made (0.69.0.1 was the first; custom repository): check `repo.json` on GitHub to see whether it is out. The 69 stays forever. Other people may use it: saved settings must survive every update.
+- Version 0.69.0.2 is released (custom repository); installing and updating from the link work. The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: every recorded window is done or left apart (owner: windows with artwork, also the gold frame of the details pages, are not touched). New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
-- To be tested: an update from the link (`notes/release.md`).
+- To be tested: the popups with a countdown (`notes/reskin-misc.md`).
+- Ideas of the owner, being discussed (`notes/windows.md`, "Ideas"): shortcuts in the Teleport window, loot of a duty.
 - Only when the owner asks: a separate way to share hotbar rules and trackers, the character switcher (`notes/misc.md`).

@@ -181,6 +181,7 @@ public sealed class SetupWindow : Window
         Part("Main scenario", () => Config.ReskinScenario.Enabled, v => Config.ReskinScenario.Enabled = v);
         Part("Duty list", () => Config.ReskinDutyList.Enabled, v => Config.ReskinDutyList.Enabled = v);
         Part("Click menus", () => Config.ReskinClickMenus.Enabled, v => Config.ReskinClickMenus.Enabled = v);
+        Part("Popups", () => Config.ReskinPopups.Enabled, v => Config.ReskinPopups.Enabled = v);
         Part("XP bar", () => Config.ReskinXpBar.Enabled, v => Config.ReskinXpBar.Enabled = v);
         Part("Limit break", () => Config.ReskinLimitBreak.Enabled, v => Config.ReskinLimitBreak.Enabled = v);
         Part("Currency", () => Config.ReskinCurrency.Enabled, v => Config.ReskinCurrency.Enabled = v);

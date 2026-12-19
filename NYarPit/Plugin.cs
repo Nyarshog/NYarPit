@@ -100,6 +100,7 @@ public sealed class Plugin : IDalamudPlugin
     public ScenarioSkin ScenarioSkin { get; init; }
     public ScenarioWindow ScenarioWindow { get; init; }
     public ClickMenuSkin ClickMenuSkin { get; init; }
+    public PopupSkin PopupSkin { get; init; }
     public CharacterSkin CharacterSkin { get; init; }
     public MapLimits MapLimits { get; init; }
     public MapSkin MapSkin { get; init; }
@@ -159,6 +160,7 @@ public sealed class Plugin : IDalamudPlugin
             ScenarioSkin = new ScenarioSkin(this);
             MenuSkin = new MenuSkin(this); // after ScenarioSkin, which has the meteor
             ClickMenuSkin = new ClickMenuSkin(this);
+            PopupSkin = new PopupSkin(this);
             CharacterSkin = new CharacterSkin(this);
             MapLimits = new MapLimits(); // before MapWindow and TownSkin, which use it every frame
             MapSkin = new MapSkin(this);
@@ -389,6 +391,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(MenuSkin, "main menu");
         Clean(ScenarioSkin, "main scenario");
         Clean(ClickMenuSkin, "click menus");
+        Clean(PopupSkin, "popups");
         Clean(CharacterSkin, "Character window");
         Clean(MapLimits, "map edges"); // a hook: before the windows
         Clean(TownSkin, "Aethernet window");

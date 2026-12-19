@@ -246,7 +246,7 @@ public sealed unsafe class ClickMenuSkin : IDisposable
     }
 
     // Nothing for a text with colors, icons or the game's own symbols in it.
-    private static string PlainWords(byte[] raw)
+    internal static string PlainWords(byte[] raw)
     {
         if (raw.Length == 0)
             return "";

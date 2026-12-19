@@ -211,6 +211,7 @@ public class Configuration : IPluginConfiguration
     public MenuLook ReskinMainMenu { get; set; } = new();
     public ScenarioLook ReskinScenario { get; set; } = new();
     public ClickMenuLook ReskinClickMenus { get; set; } = new();
+    public PopupLook ReskinPopups { get; set; } = new();
     public DutyListLook ReskinDutyList { get; set; } = new();
     public IconSkins ReskinIcons { get; set; } = new();
     // Position and size of hotbars 1 to 10 (HotbarLayout).

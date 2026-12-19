@@ -18,5 +18,6 @@ All windows reskinned, nameplates (aggro colors, dead enemies, minions and objec
 ## The first one: 0.69.0.1, released 2026-12-18. Still to do
 - Email: done 2026-12-18. All commits have GitHub's private address and `HotbarSkin.png` is out of the history (every commit number changed). Backup with the OLD address, never upload: `D:\GitHub\NYarPit-backup-2026-12-18`. GitHub still shows old commits to who knows their number; only GitHub Support can remove those.
 - Pictures for the installer: `Data\images`, at most 5 of at most 730x380 (Dalamud refuses larger ones), listed in `ImageUrls` in the csproj.
-- Test: a fresh install from the link, an update, a 1920x1080 screen, a controller, another game language. The places for a smaller screen were only calculated.
+- Install and update from the link: work (owner's other clients, 2026-12-19, 0.69.0.2).
+- Test: a 1920x1080 screen, a controller, another game language. The places for a smaller screen were only calculated.
 - License: AGPL-3.0, the same as KamiToolKit. Fonts: Overpass (OFL), Roboto Condensed (Apache 2.0), both texts are in the download. Expressway never.

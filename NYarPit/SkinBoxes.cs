@@ -38,6 +38,9 @@ public readonly record struct PixelTint(Vector3 Multiply, float Alpha)
 {
     public static readonly PixelTint None = new(Vector3.One, 1f);
 
+    // Light added to a picture (SkinBoxes.Picture only): how the game colors plain grey ones.
+    public Vector3 Add { get; init; }
+
     // Of the piece and everything around it, up to (not including) the container of our pieces: ours get that one's by themselves.
     public static unsafe PixelTint Of(AtkResNode* node, AtkResNode* container)
     {
@@ -147,6 +150,8 @@ public sealed unsafe class SkinBoxes(OwnTexts texts)
         }
         Fit(plate.Piece, at.In(box.Left, box.Top), new Vector2(box.W, box.H) / at.Scale, box.W, box.H);
         Darken(plate.Piece, tint);
+        if (plate.Piece.AddColor != tint.Add)
+            plate.Piece.AddColor = tint.Add;
         plate.Piece.IsVisible = true;
         used.Add("plate " + id);
     }

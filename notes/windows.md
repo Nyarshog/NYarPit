@@ -268,3 +268,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Small ones, recorded: `BeginnersMansionProblem` (has artwork). Not looked at closely. `Filter` has nothing in it.
 - Left apart (owner, 2026-12-19): `AOZNotebook` (blue mage's spellbook), `XBMMonsterNotebook` and `XBMMonsterBookDetail` (beastmaster's bestiary): their own thing, the artwork rule.
 - Left apart, artwork of their own (owner's rule): `Achievement`, `Orchestrion`, `AOZNotebook`, `BannerParty`, `WebLauncher`, `QuestRedo`, `CharaCard`, `HousingLayout`.
+
+## Ideas (owner, 2026-12-19; not built, being discussed)
+- Teleport window: a row of shortcuts under the pictures of the expansions: Return (with its cooldown), Free Company house, private house, apartment, and the aetheryte tickets in the bags. Only what the player has.
+- Loot of a duty, like the plugin Duty Loot Preview (its code has no license: never copy it). The game does not hold this: it comes from the package `LuminaSupplemental.Excel` (GPL-3.0, fits our AGPL; about 6 MB; chests from players' records, boss drops kept by hand). New duties are only in it after an update of the package, so after a release of ours.
