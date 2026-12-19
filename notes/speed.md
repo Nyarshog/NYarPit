@@ -46,3 +46,5 @@
 - The crash log can leave out plugin code. The .dmp has it: `Microsoft.Diagnostics.Runtime.dll` (in the plugin Henchman's folder) and `mscordaccore.dll` (runtime folder) read it; take the byte array inside `_stackTrace` of the thread's exception. Never walk the whole stack with it: endless loop, 50 GB of memory.
 - A new user gets everything off and the setup window (`notes/profiles.md`).
 
+- Memory of the owner's three clients (2026-12-19, 19:44; the first two played since 08:55, the dev client since 19:39). Task Manager: 2.4, 2.5 and 5.8 GB. What they really asked for (private bytes): 10.0, 9.8 and 9.1 GB. So the dev version is not the bigger one: Windows moved most of the older clients' memory out of RAM (their highest was 7.6 and 6.9 GB). Compare private bytes, never Task Manager's "Memory". Our own share is NOT measured yet: compare a fresh start with our plugin off and on.
+- The same two clients' logs stopped at 100 MB after about 4 hours: ReAction and WrathCombo write about 60 lines a second (not us), later errors of ours are then not in the log.

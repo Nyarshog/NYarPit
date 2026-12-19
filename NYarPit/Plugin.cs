@@ -33,6 +33,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static ISigScanner SigScanner { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IAddonLifecycle AddonLifecycle { get; private set; } = null!;
+    [PluginService] internal static IAddonEventManager AddonEventManager { get; private set; } = null!; // only for the hand on the title cards
     [PluginService] internal static INamePlateGui NamePlateGui { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] internal static IAetheryteList AetheryteList { get; private set; } = null!;
@@ -91,6 +92,7 @@ public sealed class Plugin : IDalamudPlugin
     public SwitchProgress SwitchProgress { get; init; }
     public PlatePictures PlatePictures { get; init; }
     public PlateMenu PlateMenu { get; init; }
+    public NativeCards NativeCards { get; init; }
     public TitleCards TitleCards { get; init; }
     public PlatePopup PlatePopup { get; init; }
     public MinimapSkin MinimapSkin { get; init; }
@@ -178,7 +180,8 @@ public sealed class Plugin : IDalamudPlugin
             SwitchProgress = new SwitchProgress(this);
             PlatePictures = new PlatePictures();
             PlateMenu = new PlateMenu(this); // asks PlatePictures
-            TitleCards = new TitleCards(this); // asks PlatePictures and CharacterSwitcher
+            NativeCards = new NativeCards(this); // asks PlatePictures and CharacterSwitcher
+            TitleCards = new TitleCards(this); // the same, and NativeCards
             HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
             BagSkin = new BagSkin(this);
             WindowSkin = new WindowSkin(this);
@@ -415,6 +418,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(NativeProgress, "native progress");
         Clean(PlateMenu, "plate menu");
         Clean(TitleCards, "title cards");
+        Clean(NativeCards, "native cards");
         Clean(PlatePopup, "plate popup");
         Clean(PlatePictures, "plate pictures");
         Clean(CharacterSwitcher, "character switcher");

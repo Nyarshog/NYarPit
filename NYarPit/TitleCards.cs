@@ -7,20 +7,25 @@ namespace NYarPit;
 
 // On the title screen: the player's characters as cards, with the portrait of their adventurer plate (PlatePictures), in a row at the top. A click
 // logs in with that one (CharacterSwitcher). At most 5 at once, arrows on both sides for more. Same characters and order as in the System menu.
-// Drawn by Dalamud, like SwitchProgress: the game has no interface there to put pieces in.
+// NativeCards shows them with native pieces; this is the same row drawn by Dalamud, for when that one cannot (KamiToolKit did not start, or the
+// game's window is not there).
 public sealed class TitleCards : IDisposable
 {
-    private const int Most = 5;
+    // Shared with NativeCards.
+    public const int Most = 5;
     private const float Top = 0.02f, High = 0.235f; // of the screen (the owner's sketch, 2026-12-19)
     private const float PortraitWide = 256f, PortraitHigh = 420f;
     private const float ScreenHigh = 1440f;         // the sizes below are for a screen this high
-    private const float Gap = 8f, StripHigh = 46f, ArrowWide = 30f, ArrowHigh = 64f;
-    private const int NameSize = 12, ServerSize = 9, QuestionSize = 60; // points
+    private const float Gap = 8f;
+    public const float StripHigh = 46f, ArrowWide = 30f, ArrowHigh = 64f;
+    public const int NameSize = 12, ServerSize = 9, QuestionSize = 60; // points
     public const int MinPercent = 50, MaxPercent = 150;
+    private const int WaitMs = 1500; // how long the native ones get to appear
 
     private readonly Plugin plugin;
     private readonly ScreenTexts texts;
     private int first;
+    private long since;
     private bool shown, logged;
 
     public TitleCards(Plugin plugin)
@@ -36,18 +41,56 @@ public sealed class TitleCards : IDisposable
         texts.Dispose();
     }
 
+    // Empty: no cards now.
+    public static KnownCharacter[] ToShow(Plugin plugin)
+    {
+        var config = plugin.Configuration;
+        var look = config.MiscCharacters;
+        return config.MiscEnabled && look.Enabled && look.TitleCards && plugin.CharacterSwitcher.Progress == null && CharacterSwitcher.OnTitleScreen
+            ? plugin.CharacterList.InOrder(look.Sort).Where(c => c.Show).ToArray() : [];
+    }
+
+    // Where the cards are, in whole screen pixels. K: how large everything else is. Arrow: the room for one, with its gap.
+    public readonly record struct Row(Vector2 Place, Vector2 Size, Vector2 Card, int Count, float Gap, float Arrow, float K)
+    {
+        public static Row Of(Vector2 screen, int characters, int percent)
+        {
+            var part = Math.Clamp(percent, MinPercent, MaxPercent) / 100f;
+            var k = Math.Max(0.5f, screen.Y / ScreenHigh) * part;
+            var count = Math.Min(Most, characters);
+            var high = MathF.Round(screen.Y * High * part);
+            var wide = MathF.Round(high * PortraitWide / PortraitHigh);
+            var gap = MathF.Round(TitleCards.Gap * k);
+            var arrow = characters > Most ? MathF.Round(ArrowWide * k) + gap : 0f;
+            var size = new Vector2(count * wide + (count - 1) * gap + 2f * arrow, high);
+            return new Row(new Vector2(MathF.Round((screen.X - size.X) / 2f), MathF.Round(screen.Y * Top)), size, new Vector2(wide, high), count, gap, arrow, k);
+        }
+
+        // By a window of the game.
+        public bool IsCovered
+        {
+            get
+            {
+                for (var x = 0f; x < Size.X; x += Size.Y)
+                    if (PitButton.IsCovered(Place + new Vector2(x, 0f), Math.Min(Size.Y, Size.X - x)))
+                        return true;
+                return false;
+            }
+        }
+    }
+
     private void Draw()
     {
         try
         {
-            var config = plugin.Configuration;
-            var look = config.MiscCharacters;
-            var characters = config.MiscEnabled && look.Enabled && look.TitleCards && plugin.CharacterSwitcher.Progress == null && CharacterSwitcher.OnTitleScreen
-                ? plugin.CharacterList.InOrder(look.Sort).Where(c => c.Show).ToArray() : [];
-            if (characters.Length > 0 && Draw(characters, look))
+            var characters = ToShow(plugin);
+            var now = Environment.TickCount64;
+            if (characters.Length == 0 || plugin.NativeCards.Shows)
+                since = now;
+            if (characters.Length > 0 && now - since > WaitMs && Draw(characters, plugin.Configuration.MiscCharacters))
             {
                 if (!shown)
-                    Plugin.Log.Information($"TitleCards: {characters.Length} characters.");
+                    Plugin.Log.Information($"TitleCards: {characters.Length} characters, the native cards are not there, drawn by Dalamud.");
                 shown = true;
                 return;
             }
@@ -68,23 +111,14 @@ public sealed class TitleCards : IDisposable
     private bool Draw(KnownCharacter[] characters, CharacterListLook look)
     {
         var view = ImGui.GetMainViewport();
-        var k = Math.Max(0.5f, view.Size.Y / ScreenHigh) * Math.Clamp(look.CardPercent, MinPercent, MaxPercent) / 100f;
-        var count = Math.Min(Most, characters.Length);
-        var high = MathF.Round(view.Size.Y * High * Math.Clamp(look.CardPercent, MinPercent, MaxPercent) / 100f);
-        var wide = MathF.Round(high * PortraitWide / PortraitHigh);
-        var gap = MathF.Round(Gap * k);
-        var scrolls = characters.Length > Most;
-        var arrow = scrolls ? MathF.Round(ArrowWide * k) + gap : 0f;
-        var size = new Vector2(count * wide + (count - 1) * gap + 2f * arrow, high);
-        var place = new Vector2(MathF.Round((view.Size.X - size.X) / 2f), MathF.Round(view.Size.Y * Top));
-        for (var x = 0f; x < size.X; x += high)
-            if (PitButton.IsCovered(place + new Vector2(x, 0f), Math.Min(high, size.X - x)))
-                return false;
-        var corner = view.Pos + place;
+        var row = Row.Of(view.Size, characters.Length, look.CardPercent);
+        if (row.IsCovered)
+            return false;
+        var corner = view.Pos + row.Place;
 
         ImGui.SetNextWindowViewport(view.ID);
         ImGui.SetNextWindowPos(corner);
-        ImGui.SetNextWindowSize(size);
+        ImGui.SetNextWindowSize(row.Size);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowMinSize, Vector2.One);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
@@ -94,7 +128,7 @@ public sealed class TitleCards : IDisposable
         try
         {
             if (open)
-                DrawRow(characters, count, corner, new Vector2(wide, high), gap, arrow, k);
+                DrawRow(characters, row.Count, corner, row.Card, row.Gap, row.Arrow, row.K);
         }
         finally
         {

@@ -73,7 +73,7 @@ public sealed class PlatePictures : IDisposable
         pictures.Clear();
     }
 
-    private string FileOf(ulong id) => Path.Combine(folder, $"{id:X16}.png");
+    public string FileOf(ulong id) => Path.Combine(folder, $"{id:X16}.png");
 
     private static unsafe AtkUnitBase* Window()
     {
