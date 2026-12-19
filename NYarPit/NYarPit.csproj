@@ -2,7 +2,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
     <PropertyGroup>
         <!-- The 69 stays forever (owner), only the rest changes. -->
-        <Version>0.69.0.4</Version>
+        <Version>0.69.0.5</Version>
         <!-- Manifest fields (see https://github.com/goatcorp/DalamudPackager/blob/827d88dc/DalamudPackager/DalamudPackager.cs#L420) -->
         <Author>N'yar'shog</Author>
         <Name>N'yar'pit</Name>
@@ -26,16 +26,15 @@ PS : The 69 stays, forever.</Description>
         <AcceptsFeedback>false</AcceptsFeedback>
         <Changelog>Please restart the game once after this update: updating while it runs can fail to load the plugin.
 
-Hotbar Rules and Trackers
-- Hotbars is now called Hotbar Rules: glows, bars and texts are in one list, in groups, with a menu to show one job. Your own rules are kept.
-- Share them: right click a rule, a tracker or a whole group to copy a code, and Paste to add somebody else's. You see what is in it first. It also works between game languages.
-- New conditions: health of you or your target, the number of enemies nearby, and in or out of combat.
-- Delete unused presets with one button.
+A new window (/nyp)
+- Home shows a card for every feature, with its own switch. Click a card to open its page.
+- Everything is sorted into Combat, Frames, HUD and Windows. Profiles, setup and the character switcher are behind the cog.
+- Search finds a feature from any page.
+- Clearer names and explanations everywhere. Some things have new names: auras are now trackers, presets and looks are now styles.
+- Our own look, in dark red.
+- Hotbar Rules and Trackers: drag the gap between the list and the settings to resize them.
 
-Fixes
-- Character cards: the picture waits until messages on the screen are gone.
-- Teleport: the number of tickets no longer hides behind its icon.
-- Duty list: "Duty Information" and "Duty Finder" are gold too.
+Your settings are kept, and what was off stays off.
 </Changelog>
         <Tags>ui;hotbar;nameplates;unit frames;trackers;meter</Tags>
         <!-- Dispose does not run on the game's main thread: our own window needs a few frames to close (Plugin.Dispose). -->

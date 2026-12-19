@@ -39,11 +39,11 @@ public partial class MainWindow
 
         using (ImRaii.PushColor(ImGuiCol.ChildBg, Theme.Card))
         {
-            if (ImGui.BeginChild("trackerList", new Vector2(230 * scale, 0), true))
+            if (ImGui.BeginChild("trackerList", new Vector2(ListWidth() * scale, 0), true))
                 DrawTrackerList(group, tracker, currentJob);
             ImGui.EndChild();
         }
-        ImGui.SameLine();
+        DrawGrip();
         if (ImGui.BeginChild("trackerSettings", Vector2.Zero, true))
         {
             using var id = ImRaii.PushId(pickedTracker);
@@ -93,7 +93,7 @@ public partial class MainWindow
                 into.Folded = false; // so you see it
             config.Save();
         }
-        ImGui.SameLine();
+        NextButton("Add group");
         if (AddButton("Add group"))
         {
             var made = new TrackerGroup { Job = trackerJob ?? currentJob };
@@ -101,7 +101,7 @@ public partial class MainWindow
             pickedTracker = made.Id;
             config.Save();
         }
-        ImGui.SameLine();
+        NextButton("Paste");
         PasteButton();
         DrawSaid();
         JobFilter(ref trackerJob, currentJob);

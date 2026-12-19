@@ -156,7 +156,7 @@ public sealed class Profiles
         nameof(Configuration.ReskinBags) or nameof(Configuration.ReskinClickMenus) or nameof(Configuration.ReskinPopups) or nameof(Configuration.ReskinIcons)
             or nameof(Configuration.ShowActionIdInTooltip) or nameof(Configuration.MiscLoot) => ProfileParts.Windows,
         _ when setting.StartsWith("ReskinWindow", StringComparison.Ordinal) => ProfileParts.Windows,
-        nameof(Configuration.MiscMinimapButton) or nameof(Configuration.MiscSystemMenuLine) or nameof(Configuration.MiscCharacters) or nameof(Configuration.MiscReloadPlugins) => ProfileParts.System,
+        nameof(Configuration.MiscMinimapButton) or nameof(Configuration.MiscSystemMenuLine) or nameof(Configuration.MiscCharacters) or nameof(Configuration.MiscReloadPlugins) or nameof(Configuration.WindowListWidth) => ProfileParts.System,
         nameof(Configuration.MiscHideInventoryGrid) or nameof(Configuration.MiscHideJobGauges) => ProfileParts.Hud,
         nameof(Configuration.HotbarLooksEnabled) or nameof(Configuration.CooldownSwipe) or nameof(Configuration.CooldownText) or nameof(Configuration.ChargesText)
             or nameof(Configuration.HideResourceCost) or nameof(Configuration.HideShortcutText) or nameof(Configuration.ShortcutText)

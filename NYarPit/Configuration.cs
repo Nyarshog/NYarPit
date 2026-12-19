@@ -218,6 +218,7 @@ public class Configuration : IPluginConfiguration
     // Every feature has a switch of its own since 2026-12-19 (Features.cs): see SplitSwitches. ReskinEnabled and MiscEnabled were the
     // switches of two whole tabs, and are always on now.
     public bool SwitchesMade { get; set; } = false;
+    public float WindowListWidth { get; set; } = 230f; // of the list in Hotbar Rules and Trackers
     // HUD > Hotbars: the look and places of hotbars, and their cooldowns and texts.
     public bool HotbarLooksEnabled { get; set; } = true;
     [Newtonsoft.Json.JsonIgnore] public bool PitButtons => MiscMinimapButton.Enabled || MiscSystemMenuLine;

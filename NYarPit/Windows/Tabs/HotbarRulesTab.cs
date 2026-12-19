@@ -43,11 +43,11 @@ public partial class MainWindow
 
         using (ImRaii.PushColor(ImGuiCol.ChildBg, Theme.Card))
         {
-            if (ImGui.BeginChild("ruleList", new Vector2(230 * scale, 0), true))
+            if (ImGui.BeginChild("ruleList", new Vector2(ListWidth() * scale, 0), true))
                 DrawRuleList(currentJob);
             ImGui.EndChild();
         }
-        ImGui.SameLine();
+        DrawGrip();
         if (ImGui.BeginChild("ruleSettings", Vector2.Zero, true))
         {
             using var id = ImRaii.PushId(pickedRule);
@@ -95,7 +95,7 @@ public partial class MainWindow
                     AddRule(HotbarRuleKind.Text, currentJob);
             }
         }
-        ImGui.SameLine();
+        NextButton("Add group");
         if (AddButton("Add group"))
         {
             var made = new HotbarRuleGroup { Job = ruleJob ?? currentJob };
@@ -103,7 +103,7 @@ public partial class MainWindow
             pickedRule = made.Id;
             config.Save();
         }
-        ImGui.SameLine();
+        NextButton("Paste");
         PasteButton();
         DrawSaid();
         JobFilter(ref ruleJob, currentJob);
@@ -149,6 +149,45 @@ public partial class MainWindow
         if (ListRow(rule.Id, name, () => rule.Enabled, v => rule.Enabled = v, false, group is { Enabled: false }, HotbarRules.JobOf(rule, group), pickedRule == rule.Id))
             pickedRule = rule.Id;
         RowMenu(rule.Id, () => Share.Of(rule), () => pickedRule = HotbarRules.Duplicate(rule, plugin.Configuration).Id, "Delete", () => HotbarRules.Remove(rule, plugin.Configuration));
+    }
+
+    // The list at the left of Hotbar Rules and Trackers: as wide as it was dragged, but both halves stay usable in a small window.
+    private float ListWidth() => Math.Clamp(plugin.Configuration.WindowListWidth, 160f, Math.Max(160f, ImGui.GetContentRegionAvail().X / ImGuiHelpers.GlobalScale - 280f));
+
+    // Beside the button before it, or below when the list is too narrow.
+    private static void NextButton(string label)
+    {
+        var style = ImGui.GetStyle();
+        var right = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
+        if (ImGui.GetItemRectMax().X + style.ItemSpacing.X + ImGui.CalcTextSize(label).X + style.FramePadding.X * 2 <= right)
+            ImGui.SameLine();
+    }
+
+    private float gripFrom;
+
+    // The gap between the two halves: drag it to make the list wider or narrower.
+    private void DrawGrip()
+    {
+        var config = plugin.Configuration;
+        var scale = ImGuiHelpers.GlobalScale;
+        var width = ImGui.GetItemRectSize().X / scale; // of the list, which was just drawn
+        ImGui.SameLine(0f, 0f);
+        var from = Theme.Snap(ImGui.GetCursorScreenPos());
+        var size = new Vector2(MathF.Round(8 * scale), Math.Max(1f, ImGui.GetContentRegionAvail().Y));
+        ImGui.InvisibleButton("grip", size);
+        if (ImGui.IsItemActivated())
+            gripFrom = width;
+        if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left))
+            config.WindowListWidth = Math.Clamp(gripFrom + ImGui.GetMouseDragDelta(ImGuiMouseButton.Left).X / scale, 160f, 1200f);
+        if (ImGui.IsItemDeactivated())
+            config.Save();
+        if (ImGui.IsItemHovered() || ImGui.IsItemActive())
+        {
+            ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeEw);
+            var middle = from.X + MathF.Floor(size.X / 2f) - 1f;
+            ImGui.GetWindowDrawList().AddRectFilled(new Vector2(middle, from.Y), new Vector2(middle + 2f, from.Y + size.Y), ImGui.GetColorU32(Theme.Accent));
+        }
+        ImGui.SameLine(0f, 0f);
     }
 
     // Which jobs a list shows (also Trackers): null = the one you are on, "" = all.

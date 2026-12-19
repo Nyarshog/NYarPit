@@ -68,8 +68,8 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Saved settings: never rename setting classes, never reorder enums; arrays instead of lists; one-time upgrade flags end in "Made". `DefaultSettings.json` wins over the defaults in the code on a fresh install.
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
-## Next (2026-12-19)
-- Features are done for now (owner, 2026-12-19). Now our own settings window: structure and wording (both built, words to use: `notes/settings-window.md`), then the looks, and other game languages with that. Controller: much later, the owner has none.
-- Version 0.69.0.4 is the newest (custom repository); installing and updating from the link work. The 69 stays forever. Other people may use it: saved settings must survive every update.
+## Next (2026-12-20)
+- Features are done for now (owner, 2026-12-19). Our own settings window is done too: structure, wording, looks (`notes/settings-window.md`, with the words to use). Next: other game languages. Controller: much later, the owner has none.
+- Version 0.69.0.5 is the newest (custom repository); installing and updating from the link work. The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: every recorded window is done or left apart (owner: windows with artwork, also the gold frame of the details pages, are not touched). New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
 - To be tested: the arrows beside the title cards (only with more than 5 characters, `notes/misc.md`), a 1920x1080 screen (how: `notes/release.md`).
