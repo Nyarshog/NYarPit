@@ -20,8 +20,8 @@ public class PopupLook
     public Vector4 LineColor { get; set; } = new(0f, 0f, 0f, 1f);
     public NameplateFont Font { get; set; } = NameplateFont.Overpass;
     public bool Bold { get; set; } = false;
-    public int TextSize { get; set; } = 13;
-    public int NumberSize { get; set; } = 20;
+    public int TextSize { get; set; } = 10; // both sizes: the owner's, 2026-12-19
+    public int NumberSize { get; set; } = 16;
 }
 
 // The small messages with a countdown (achievements, portraits after a duty...): a flat box in the game's own color, our border and font.

@@ -255,7 +255,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - "Connecting to the ... data center" = `TitleConnect` (one background, `WindowSkin.Find`), the queue = `SelectOk` (normal frame, texts by `TooltipSkin`). Both confirmed by the owner. `WindowCollector` also writes down windows before you are logged in (not those that start with "_", they name the characters).
 - Errors of `_CharaSelectListMenu` in the log are the plugin Waitingway's.
 
-## What people say: `Talk` (2026-12-19, NOT yet verified in game)
+## What people say: `Talk` (2026-12-19, works in game)
 - `TalkSkin.cs`: our box instead of the ordinary bubble #13 and the name bar #12 (both in group #10, scaled 1.25). Follows the switches of the window frames; the texts are ButtonSkin's (`darkWindow`, `manyLines`), only while `TalkSkin.Shown`.
 - The other bubbles (#11, #14 to #20) are artwork and stay the game's, with its letters. The log names each one when it is first seen.
 - Always in the list "Windows that keep the game's look": one cannot open the settings during a conversation.

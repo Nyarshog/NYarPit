@@ -19,6 +19,8 @@ public sealed class TitleCards : IDisposable
     private const float Gap = 8f;
     public const float StripHigh = 46f, ArrowWide = 30f, ArrowHigh = 64f;
     public const int NameSize = 12, ServerSize = 9, QuestionSize = 60; // points
+    public const float AccountSide = 24f, AccountAway = 7f; // the box with the account number, from the card's top left corner
+    public const int AccountSize = 12;
     public const int MinPercent = 50, MaxPercent = 150;
     private const int WaitMs = 1500; // how long the native ones get to appear
 
@@ -40,6 +42,8 @@ public sealed class TitleCards : IDisposable
         Plugin.PluginInterface.UiBuilder.Draw -= Draw;
         texts.Dispose();
     }
+
+    public static string AccountOf(KnownCharacter character) => character.Account < 0 ? "?" : $"{character.Account + 1}";
 
     // Empty: no cards now.
     public static KnownCharacter[] ToShow(Plugin plugin)
@@ -173,6 +177,16 @@ public sealed class TitleCards : IDisposable
             {
                 var question = texts.Of("?", QuestionSize, look.Inside.SignColor);
                 ScreenTexts.Put(list, question, at.X + (card.X - question.Width * k) / 2f, at.Y + (card.Y - StripHigh * k) / 2f, k);
+            }
+
+            if (plugin.CharacterList.ManyAccounts)
+            {
+                var side = new Vector2(MathF.Round(AccountSide * k));
+                var badge = at + new Vector2(MathF.Round(AccountAway * k));
+                list.AddRectFilled(badge, badge + side, Color(look.Inside.BorderColor));
+                list.AddRectFilled(badge + Vector2.One, badge + side - Vector2.One, Color(look.Inside.Color with { W = 1f }));
+                var number = texts.Of(AccountOf(character), AccountSize, Vector4.One);
+                ScreenTexts.Put(list, number, badge.X + (side.X - number.Width * k) / 2f, badge.Y + side.Y / 2f, k);
             }
 
             // The name in white on a dark strip, the server below it. Smaller if it would not fit.

@@ -42,7 +42,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - `IsActionHighlighted` is called with the BASE action id for hotbar slots; actions that change form (Blood Stalk -> Unveiled Gibbet/Gallows) need all forms listed (comma separated) for the highlight hook.
 - Name lookups must NOT filter on `IsPlayerAction` (Unveiled Gibbet/Gallows fail that filter). PvP rows are excluded.
 
-## Pet hotbar (2026-12-19, built, NOT yet verified in game)
+## Pet hotbar (2026-12-19, works in game)
 - Its window is `_ActionBarEx` (name read in the game's program file). It shows pet and beast orders, and mounts or transformations with actions of their own. In `HotbarSlots` it is number 14 (`HotbarSlots.Pet`), and `HotbarSlots.IsBar` = built like hotbars 1 to 10. Use `IsBar`, not `<= Normal`, wherever only the build of the buttons matters.
 - It has the look chosen for the normal hotbars (Reskin > Hotbar > "Hotbars and pet hotbar"), and also the cooldown options, the hidden cost and the glow rules. What is on it: `RaptureHotbarModule.PetHotbar`.
 - The game has four layouts for hotbars. In `ActionBar` and `ActionBarCustom` the buttons are #8 to #19, in `ActionBarHorizontal` and `ActionBarVertical` #4 to #15. Which one the pet hotbar uses is not known: `ButtonNodes` takes #4 to #7 only if there is a slot in them.

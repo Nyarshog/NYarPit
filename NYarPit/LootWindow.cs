@@ -28,10 +28,10 @@ public class LootLook
     public bool Update { get; set; } = true; // LootData.LookForNewer
     public bool MyJob { get; set; } = false; // the two buttons in the window
     public bool HideOwned { get; set; } = false;
-    public int ButtonTextSize { get; set; } = 13; // those two
-    public int HeadTextSize { get; set; } = 14;   // bosses and coffers
-    public int ItemTextSize { get; set; } = 13;
-    public int NumberTextSize { get; set; } = 12; // item level, percentage, how many
+    public int ButtonTextSize { get; set; } = 10; // those two (all sizes: the owner's, 2026-12-19)
+    public int HeadTextSize { get; set; } = 12;   // bosses and coffers
+    public int ItemTextSize { get; set; } = 10;
+    public int NumberTextSize { get; set; } = 10; // item level, percentage, how many
 }
 
 public sealed unsafe class LootAddon : NativeAddon

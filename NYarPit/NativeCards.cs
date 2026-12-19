@@ -214,6 +214,16 @@ public sealed unsafe class NativeCards : IDisposable
         boxes.Picture(at, "card" + index, box, (character.Id, portrait != null, new Vector4(w, h, border, strip), line, back),
             () => DrawCard(portrait, w, h, border, strip, line, back), PixelTint.None, false);
 
+        // The number of the service account, only with more than one, like in the System menu. "?": not known yet, then the game asks.
+        if (plugin.CharacterList.ManyAccounts)
+        {
+            var (side, away) = ((int)MathF.Round(TitleCards.AccountSide * k), (int)MathF.Round(TitleCards.AccountAway * k));
+            var badge = new PixelBox(box.Left + away, box.Top + away, box.Left + away + side, box.Top + away + side);
+            boxes.Box(at, "account box" + index, badge, 1, look.Inside.Color with { W = 1f }, look.Inside.BorderColor);
+            boxes.Label(at, "account" + index, TitleCards.AccountOf(character), badge, (int)MathF.Round(TitleCards.AccountSize * k), look.Inside.Font, true, Vector4.One,
+                PixelTint.None, 0f, AlignmentType.Center);
+        }
+
         var middle = box.Left + w / 2;
         if (!plugin.PlatePictures.Has(character.Id))
             Text("question", "?", TitleCards.QuestionSize, look.Inside.SignColor, box.Top + (h - strip) / 2);
