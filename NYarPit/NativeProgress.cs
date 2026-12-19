@@ -157,7 +157,7 @@ public sealed unsafe class NativeProgress : IDisposable
             var bar = new PixelBox(left + (int)MathF.Round(side), top + (int)MathF.Round(58f * k), left + wide - (int)MathF.Round(side), top + (int)MathF.Round((58f + SwitchProgress.BarHigh) * k));
             boxes.Box(at, "rail", bar, 1, look.Color with { W = 1f }, look.BorderColor);
             var done = (int)MathF.Round((bar.W - 2) * Math.Clamp(progress.Step / (float)progress.Steps, 0f, 1f));
-            boxes.Fill(at, "done", new PixelBox(bar.Left + 1, bar.Top + 1, bar.Left + 1 + done, bar.Bottom - 1), PitButtonLook.Green with { W = 0.55f });
+            boxes.Fill(at, "done", new PixelBox(bar.Left + 1, bar.Top + 1, bar.Left + 1 + done, bar.Bottom - 1), PitButtonLook.Red with { W = 0.85f });
             Text("number", $"{progress.Step}/{progress.Steps}", bar.Left, bar.Top, bar.Right, bar.Bottom, small, Vector4.One, AlignmentType.Center);
         }
         boxes.End();

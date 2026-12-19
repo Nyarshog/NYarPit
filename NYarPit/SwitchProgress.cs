@@ -106,7 +106,7 @@ public sealed class SwitchProgress : IDisposable
         Box(bar, size, look.Inside.Color, look.Inside.BorderColor);
         var inside = size - new Vector2(2f);
         var done = Math.Clamp(progress.Step / (float)progress.Steps, 0f, 1f);
-        list.AddRectFilled(bar + Vector2.One, bar + Vector2.One + new Vector2(MathF.Round(inside.X * done), inside.Y), ImGui.ColorConvertFloat4ToU32(PitButtonLook.Green with { W = 0.55f }));
+        list.AddRectFilled(bar + Vector2.One, bar + Vector2.One + new Vector2(MathF.Round(inside.X * done), inside.Y), ImGui.ColorConvertFloat4ToU32(PitButtonLook.Red with { W = 0.85f }));
         var number = texts.Of($"{progress.Step}/{progress.Steps}", SmallSize, Vector4.One);
         Put(number, center - number.Width * k / 2f, bar.Y + size.Y / 2f);
         Put(below, center - below.Width * k / 2f, corner.Y + 102f * k);

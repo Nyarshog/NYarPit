@@ -36,8 +36,8 @@ Use these words for every new text. Only what the player reads changed: names in
 - A new text starts with what the player sees, not with how it works. Ranges: "0: square. 100: a circle."
 - Names that players gave things (and the names of the styles that came with the plugin, such as "Marching ants") are saved settings: not changed.
 
-## 3. Looks (2026-12-19, Home seen and liked by the owner; insides of pages not yet)
-- `Windows\Theme.cs`: colors, thin black borders, no rounding, Overpass (Dalamud's font with a Japanese game client), the dark red of the pit as the main color (owner): `Accent` for areas and lines, `Bright` (lighter) for texts and small icons. Green is only for single things, such as the server in the character switcher. Pushed in PreDraw and popped in PostDraw of the main window and the setup.
+## 3. Looks (2026-12-19, Home seen and liked by the owner; insides of pages too)
+- `Windows\Theme.cs`: colors, thin black borders, no rounding, Overpass (Dalamud's font with a Japanese game client), the dark red of the pit as the main color (owner): `Accent` for areas and lines, `Bright` (lighter) for texts and small icons. Green is only for single things: the server and the eye beside your character in the character switcher (its progress bar is red). Pushed in PreDraw and popped in PostDraw of the main window and the setup.
 - No title bar: `DrawTop` (Pages.cs) draws the band with logo, search, cog (= System, which has no tab of its own) and X. While there is something in the search, Home shows what matches.
 - Categories and pages are our own buttons, not ImGui tabs: `category` and `lastPage` say what is open. The tabs inside a page are still ImGui's.
 - White Corner Brackets: the open page, and the card under the mouse, as on the game's tabs. Red line and icon: the feature is on.
