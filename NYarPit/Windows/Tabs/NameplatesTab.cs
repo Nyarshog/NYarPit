@@ -19,7 +19,7 @@ public partial class MainWindow
         var config = plugin.Configuration;
         var changed = false;
 
-        ImGui.TextDisabled("While this is on, the game's \"Display Name\" settings stand on Always. Yours come back when you switch it off.");
+        ImGui.TextDisabled("While this is on, the game's \"Display Name\" settings are set to Always. Your own choices come back when you switch it off.");
         ImGui.Separator();
 
         using (ImRaii.Disabled(!config.NameplateSimple))
@@ -51,10 +51,10 @@ public partial class MainWindow
     {
         var config = plugin.Configuration;
         ImGui.Spacing();
-        ImGui.TextDisabled("Marks in the corners of a nameplate, so you see at once which one is your target. Only on nameplates that are switched on here.");
-        ImGui.TextDisabled("While the marks on your target show, the game's arrow above it is hidden.");
-        var changed = ElementFold("Corner marks on your target", () => config.NameplateTargeted.Show, v => config.NameplateTargeted.Show = v, () => DrawCorners(config.NameplateTargeted));
-        changed |= ElementFold("Corner marks under the mouse", () => config.NameplateHovered.Show, v => config.NameplateHovered.Show = v, () => DrawCorners(config.NameplateHovered));
+        ImGui.TextDisabled("Brackets around the corners of a nameplate, so you see at once which one is your target. Only on nameplates that are switched on here.");
+        ImGui.TextDisabled("While your target has Corner Brackets, the game's arrow above it is hidden.");
+        var changed = ElementFold("Corner Brackets on your target", () => config.NameplateTargeted.Show, v => config.NameplateTargeted.Show = v, () => DrawCorners(config.NameplateTargeted));
+        changed |= ElementFold("Corner Brackets under the mouse", () => config.NameplateHovered.Show, v => config.NameplateHovered.Show = v, () => DrawCorners(config.NameplateHovered));
         return changed;
     }
 
@@ -267,11 +267,12 @@ public partial class MainWindow
 
     private static bool SwipeLook(NameplateDebuffs look)
     {
-        var changed = Checkbox("Clock (a shade that turns around the icon with the time left)", () => look.Swipe, v => look.Swipe = v);
+        var changed = Checkbox("Cooldown Swipe", () => look.Swipe, v => look.Swipe = v);
+        Tip("A shade that turns around the icon and shows the time left.");
         using (ImRaii.Disabled(!look.Swipe))
         using (ImRaii.PushIndent())
         {
-            changed |= Color("Clock color", () => look.SwipeColor, v => look.SwipeColor = v);
+            changed |= Color("Swipe color", () => look.SwipeColor, v => look.SwipeColor = v);
             changed |= Choice("Clockwise", false, () => look.SwipeCounterClockwise, v => look.SwipeCounterClockwise = v);
             ImGui.SameLine();
             changed |= Choice("Counter-clockwise", true, () => look.SwipeCounterClockwise, v => look.SwipeCounterClockwise = v);

@@ -45,7 +45,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         return ElementFold("New look for tooltips", () => tips.Enabled, v => tips.Enabled = v, () =>
         {
-            ImGui.TextDisabled("For items and actions. Their font is set under Window Style > Buttons > Font of texts and lists. Where they are is still set in the game's HUD Layout.");
+            ImGui.TextDisabled("For items and actions. Their font is set under Window Style > Buttons > Font of texts and lists, and their position in the game's HUD Layout.");
             var c = Checkbox("Also the small ones, such as names of buttons", () => tips.Small, v => tips.Small = v);
             c |= SliderInt("Border (pixels)", () => tips.Border, v => tips.Border = Math.Clamp(v, 0, 10), 0, 5, scale);
             c |= Color("Background", () => tips.BackColor, v => tips.BackColor = v);
@@ -124,8 +124,8 @@ public partial class MainWindow
             c |= Color("Check mark", () => inside.CheckColor, v => inside.CheckColor = v);
             ImGui.SameLine();
             c |= Color("Selected line in a list", () => inside.LineColor, v => inside.LineColor = v);
-            c |= ElementFold("Corner marks on the open tab", () => inside.SelectedCorners.Show, v => inside.SelectedCorners.Show = v, () => DrawCorners(inside.SelectedCorners));
-            return c | ElementFold("Corner marks under the mouse", () => inside.HoverCorners.Show, v => inside.HoverCorners.Show = v, () => DrawCorners(inside.HoverCorners));
+            c |= ElementFold("Corner Brackets on the open tab", () => inside.SelectedCorners.Show, v => inside.SelectedCorners.Show = v, () => DrawCorners(inside.SelectedCorners));
+            return c | ElementFold("Corner Brackets under the mouse", () => inside.HoverCorners.Show, v => inside.HoverCorners.Show = v, () => DrawCorners(inside.HoverCorners));
         });
         changed |= ElementFold("Font of texts and lists", null, null, () =>
         {

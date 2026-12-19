@@ -15,7 +15,7 @@ public partial class MainWindow
 
     private bool DrawCharacters(CharacterListLook look)
     {
-        ImGui.TextDisabled("A list of your characters in the game's System menu. Click one to log out and log in with it.");
+        ImGui.TextDisabled("These characters are in the game's System menu. Click one there to log out and log in with it.");
         ImGui.TextDisabled("The game first asks if you want to log out. After that, you can stop it with Escape.");
         var list = plugin.CharacterList;
         var changed = Dropdown("Sort by", CharacterSortNames, () => look.Sort, v =>

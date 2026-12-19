@@ -180,7 +180,11 @@ public partial class MainWindow
 
     private static void Tip(string text)
     {
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip(text);
+        if (!ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            return;
+        ImGui.BeginTooltip();
+        using (ImRaii.TextWrapPos(380 * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale))
+            ImGui.TextUnformatted(text);
+        ImGui.EndTooltip();
     }
 }

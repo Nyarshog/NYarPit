@@ -19,7 +19,7 @@ public partial class MainWindow
         if (plugin.MeterReader.Failed)
             ImGui.TextColored(Orange, "The meter cannot count right now. If reloading the plugin does not help, restart the game. Details are in /xllog.");
         ImGui.TextDisabled("Starts from 0 when you enter combat. The last fight stays until then.");
-        ImGui.TextDisabled("If several players have damage over time on one enemy, who did how much is an estimate. Healing also counts what was not needed.");
+        ImGui.TextDisabled("Damage over time is an estimate if several players have it on the same enemy. Healing includes overhealing.");
         ImGui.Spacing();
 
         // Not settings: off again after a reload.
@@ -59,7 +59,7 @@ public partial class MainWindow
         changed |= ElementFold("Name", () => look.Name.Show, v => look.Name.Show = v, () => DrawTextLook(look.Name));
         changed |= ElementFold("Numbers", () => look.Numbers.Show, v => look.Numbers.Show = v, () =>
         {
-            ImGui.TextDisabled("The total, then per second. If the meter costs you frames, pick the font Axis: it is the lightest.");
+            ImGui.TextDisabled("Shows the total, then the amount per second. The font Axis costs the least FPS here.");
             return DrawTextLook(look.Numbers);
         });
         changed |= ElementFold("Combat timer", () => look.ShowTimer, v => look.ShowTimer = v, () =>

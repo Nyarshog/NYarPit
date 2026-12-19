@@ -21,8 +21,8 @@ Use these words for every new text. Only what the player reads changed: names in
 | Aura | buff or debuff; what you make on the Trackers page is a tracker |
 | Preset, look of a glow, bar, number or button | style, on a tab Styles |
 | Text rule | number |
-| Swipe | clock; its edge is a line |
-| Brackets | corner marks |
+| Swipe | Cooldown Swipe (owner: people know that name); its edge is a line |
+| Brackets | Corner Brackets (owner) |
 | Sign | symbol |
 | Tick (on a bar) | mark |
 | Gauge, resource | job gauge or MP |
@@ -31,6 +31,7 @@ Use these words for every new text. Only what the player reads changed: names in
 | made-up, example | test ("Show a test ...") |
 | Our font, our border | custom font, custom border |
 
+- Long grey texts wrap by themselves (`TextWrapPos` in `DrawFeature` and in the right half of Hotbar Rules and Trackers; `Tip` wraps too). A grey text does not repeat the description at the top of its page.
 - A page or an empty list first says what the thing is for, with an example. A tip says what happens, then what "off" does.
 - A new text starts with what the player sees, not with how it works. Ranges: "0: square. 100: a circle."
 - Names that players gave things (and the names of the styles that came with the plugin, such as "Marching ants") are saved settings: not changed.

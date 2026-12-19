@@ -38,7 +38,7 @@ public partial class MainWindow
     // LootWindow.cs
     private bool DrawLoot(LootLook look)
     {
-        ImGui.TextDisabled("A window that lists what drops in the duty you are in, or the one you picked in the Duty Finder.");
+        ImGui.TextDisabled("Lists what drops in the duty you are in, or the one you picked in the Duty Finder.");
         ImGui.TextDisabled("Open it with the coffer button next to the level in the Duty Finder, or next to Duty Information inside a duty. Or type /nyp loot.");
         ImGui.TextDisabled("Click an item in it to link it in the chat, right click it for more.");
         if (ImGui.Button("Open or close the window"))
@@ -74,7 +74,7 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         var bars = plugin.BossCastbars;
-        ImGui.TextDisabled("One castbar for each boss that is casting. Bosses here are the enemies that also get a big castbar from the game.");
+        ImGui.TextDisabled("Bosses here are the enemies that also get a big castbar from the game.");
         ImGui.Checkbox("Unlock position", ref bars.Unlocked);
         Tip("Shows test casts: drag the first one with the mouse. It locks again when you close this window.");
         var changed = Choice("Grow downward", false, () => look.Upward, v => look.Upward = v);
@@ -89,7 +89,7 @@ public partial class MainWindow
     private void DrawMouseoverNotes()
     {
         var config = plugin.Configuration;
-        ImGui.TextDisabled("Point at someone and use an action: it goes to them, and your target stays the same. You can point at the character, its nameplate or its line in the party list.");
+        ImGui.TextDisabled("You can point at the character itself, its nameplate or its line in the party list. Your target stays the same.");
         ImGui.TextDisabled("If the action does not work on them, such as an attack on an ally, it goes to your target as always.");
         ImGui.TextDisabled("Macros and actions that you place on the ground are not changed.");
 
@@ -113,7 +113,7 @@ public partial class MainWindow
         ImGui.SameLine();
         ImGui.TextDisabled("or type /nyprl");
         using var indent = ImRaii.PushIndent();
-        ImGui.TextDisabled("Loads the whole interface again, so changed Penumbra mods show without logging out. Only works while your character is free, so not in combat or while talking to someone.");
+        ImGui.TextDisabled("Only works while your character is free: not in combat, and not talking to someone.");
         if (reloader.Busy)
             ImGui.TextColored(Orange, "Reloading...");
         else if (blocked != null)
@@ -129,7 +129,12 @@ public partial class MainWindow
         var picked = config.MiscReloadPlugins;
         var names = picked.Select(id => installed.FirstOrDefault(p => p.Id == id).Name ?? id);
         ImGui.Spacing();
-        ImGui.TextWrapped($"Plugins that reload with it: {(picked.Length == 0 ? "none" : string.Join(", ", names))}");
+        ImGui.Text("Plugins currently selected:");
+        ImGui.SameLine();
+        if (picked.Length == 0)
+            ImGui.TextDisabled("none");
+        else
+            ImGui.TextColored(Green, string.Join(", ", names));
         if (!ImGui.CollapsingHeader("Choose plugins that reload with it"))
             return;
         ImGui.TextDisabled("For plugins that keep showing old pictures. They are switched off during the reload, and on again after it.");

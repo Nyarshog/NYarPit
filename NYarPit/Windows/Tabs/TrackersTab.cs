@@ -44,6 +44,7 @@ public partial class MainWindow
         if (ImGui.BeginChild("trackerSettings", Vector2.Zero, true))
         {
             using var id = ImRaii.PushId(pickedTracker);
+            using var wrap = ImRaii.TextWrapPos(0f); // long grey texts go on on the next line
             if (group != null)
                 DrawTrackerGroup(group, currentJob);
             else if (tracker != null)
@@ -281,7 +282,7 @@ public partial class MainWindow
             changed |= TrackerPage("Look", () => DrawTrackerDisplay(tracker, group));
             changed |= TrackerPage("When", () => DrawTrackerRules(tracker, group, currentJob));
             changed |= TrackerPage("Text", () => DrawTrackerText(tracker));
-            changed |= TrackerPage("Clock", () => DrawTrackerSwipe(tracker));
+            changed |= TrackerPage("Cooldown Swipe", () => DrawTrackerSwipe(tracker));
             if (tracker.Kind == TrackerKind.Bar)
                 changed |= TrackerPage("Marks", () => DrawTrackerTicks(tracker));
             changed |= TrackerPage("Glow", () => DrawTrackerGlow(tracker, group, currentJob));
@@ -537,7 +538,7 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         if (tracker.Kind == TrackerKind.Bar)
-            ImGui.TextDisabled(tracker.Bar.ShowIcon ? "The clock is on the bar's icon." : "The clock is on the bar's icon, which is switched off under \"Look\".");
+            ImGui.TextDisabled(tracker.Bar.ShowIcon ? "The swipe is on the bar's icon." : "The swipe is on the bar's icon, which is switched off under \"Look\".");
         var changed = SwipeLook(tracker.Look);
         var look = tracker.Look;
         changed |= Checkbox("Line on the moving edge", () => look.Edge, v => look.Edge = v);

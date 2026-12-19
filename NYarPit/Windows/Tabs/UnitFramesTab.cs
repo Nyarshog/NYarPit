@@ -148,12 +148,12 @@ public partial class MainWindow
             });
         if (group != null && kind == UnitKind.Enemies)
         {
-            changed |= ElementFold("Corner marks on your target", () => group.TargetedCorners.Show, v => group.TargetedCorners.Show = v, () =>
+            changed |= ElementFold("Corner Brackets on your target", () => group.TargetedCorners.Show, v => group.TargetedCorners.Show = v, () =>
             {
                 ImGui.TextDisabled("\"Show test enemies\" above shows them on the first one.");
                 return DrawCorners(group.TargetedCorners);
             });
-            changed |= ElementFold("Corner marks under the mouse", () => group.HoveredCorners.Show, v => group.HoveredCorners.Show = v, () =>
+            changed |= ElementFold("Corner Brackets under the mouse", () => group.HoveredCorners.Show, v => group.HoveredCorners.Show = v, () =>
             {
                 ImGui.TextDisabled("They also show while the mouse is on the enemy itself or its nameplate. \"Show test enemies\" above shows them on the second one.");
                 return DrawCorners(group.HoveredCorners);

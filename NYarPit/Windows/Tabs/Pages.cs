@@ -170,6 +170,7 @@ public partial class MainWindow
         ImGui.Separator();
         // Parts have a switch of their own: each can be ticked while the others are off.
         using var off = ImRaii.Disabled(!on && !feature.Parts);
+        using var wrap = ImRaii.TextWrapPos(0f); // long grey texts go on on the next line
         if (DrawBody(feature.Id, config, currentJob))
             config.Save();
     }

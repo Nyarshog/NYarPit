@@ -236,7 +236,7 @@ public partial class MainWindow
             edited |= Color("Background color", () => skin.BackColor, v => skin.BackColor = v);
             return edited;
         });
-        changed |= ElementFold("Corner marks", () => skin.Brackets, v => skin.Brackets = v, () =>
+        changed |= ElementFold("Corner Brackets", () => skin.Brackets, v => skin.Brackets = v, () =>
         {
             ImGui.TextDisabled("Around a button when you point at it or press its key.");
             return Color("Color", () => skin.BracketsColor, v => skin.BracketsColor = v);

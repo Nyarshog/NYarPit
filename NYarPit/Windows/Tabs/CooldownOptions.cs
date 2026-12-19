@@ -19,10 +19,10 @@ public partial class MainWindow
         using (ImRaii.PushId("swipe"))
         {
             var look = config.CooldownSwipe;
-            changed |= ElementFold("Cooldown clock", () => look.Enabled, v => look.Enabled = v, () =>
+            changed |= ElementFold("Cooldown Swipe", () => look.Enabled, v => look.Enabled = v, () =>
             {
                 ImGui.TextDisabled("The shade that turns around a button until the action is ready. Also replaces the game's ring for charges.");
-                var c = Color("Clock color", () => look.Color, v => look.Color = v);
+                var c = Color("Swipe color", () => look.Color, v => look.Color = v);
                 c |= Checkbox("Gets darker over time (off: clears up)", () => look.FillUp, v => look.FillUp = v);
                 c |= Checkbox("Counter-clockwise", () => look.CounterClockwise, v => look.CounterClockwise = v);
                 c |= Checkbox("Line on the moving edge", () => look.Edge, v => look.Edge = v);

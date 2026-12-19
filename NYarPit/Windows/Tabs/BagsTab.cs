@@ -22,17 +22,17 @@ public partial class MainWindow
             c |= Color("Background", () => look.TabColor, v => look.TabColor = v);
             ImGui.SameLine();
             c |= Color("Border color", () => look.TabBorderColor, v => look.TabBorderColor = v);
-            c |= ElementFold("Corner marks on the selected one", () => look.TabSelectedCorners.Show, v => look.TabSelectedCorners.Show = v, () => DrawCorners(look.TabSelectedCorners));
-            return c | ElementFold("Corner marks under the mouse", () => look.TabHoverCorners.Show, v => look.TabHoverCorners.Show = v, () => DrawCorners(look.TabHoverCorners));
+            c |= ElementFold("Corner Brackets on the selected one", () => look.TabSelectedCorners.Show, v => look.TabSelectedCorners.Show = v, () => DrawCorners(look.TabSelectedCorners));
+            return c | ElementFold("Corner Brackets under the mouse", () => look.TabHoverCorners.Show, v => look.TabHoverCorners.Show = v, () => DrawCorners(look.TabHoverCorners));
         });
         changed |= ElementFold("Armoury Chest icons", () => look.Board, v => look.Board = v, () =>
         {
-            ImGui.TextDisabled("Background, border and corner marks are those of the buttons.");
+            ImGui.TextDisabled("Background, border and Corner Brackets are those of the buttons.");
             return Color("Icon", () => look.BoardColor, v => look.BoardColor = v);
         });
         changed |= ElementFold("Armoury Chest panel", () => look.Panel, v => look.Panel = v, () =>
         {
-            ImGui.TextDisabled("The panel around the slots. Its border is that of the buttons.");
+            ImGui.TextDisabled("The panel around the item slots. It has the same border as the buttons.");
             return Color("Background", () => look.PanelColor, v => look.PanelColor = v);
         });
         changed |= ElementFold("Custom font", () => look.Texts, v => look.Texts = v, () =>

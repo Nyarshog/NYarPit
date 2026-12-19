@@ -48,6 +48,7 @@ public partial class MainWindow
         if (ImGui.BeginChild("ruleSettings", Vector2.Zero, true))
         {
             using var id = ImRaii.PushId(pickedRule);
+            using var wrap = ImRaii.TextWrapPos(0f); // long grey texts go on on the next line
             if (config.HotbarGroups.Find(g => g.Id == pickedRule) is { } group)
                 DrawRuleGroup(group, currentJob);
             else if (HotbarRules.All(config).Find(r => r.Id == pickedRule) is { } rule)

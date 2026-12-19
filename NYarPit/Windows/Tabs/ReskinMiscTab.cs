@@ -13,7 +13,7 @@ public partial class MainWindow
     private static bool DrawTeleport(WindowLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("Only shows what you have: Return, your houses, and the aetheryte tickets in your bags.");
+        ImGui.TextDisabled("You only see shortcuts for what you have, such as your own houses and the tickets in your bags.");
         ImGui.TextUnformatted("Number of tickets on the button");
         var changed = SliderInt("Text size", () => look.TicketTextSize, v => look.TicketTextSize = Math.Clamp(v, 6, 24), 6, 24, scale);
         changed |= Dropdown("Position", DebuffTextAnchorNames, () => look.TicketTextAnchor, v => look.TicketTextAnchor = v, scale);
@@ -25,7 +25,7 @@ public partial class MainWindow
     private bool DrawDutyList(DutyListLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("Your quests, duties and FATEs. Colors you cannot set here are the game's.");
+        ImGui.TextDisabled("Colors that are not listed here stay the game's.");
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted("Write the text:");
         ImGui.SameLine();
@@ -80,7 +80,7 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         var bar = plugin.XpBar;
-        ImGui.TextDisabled("Replaces the game's bar. The game's HUD Layout does not move it.");
+        ImGui.TextDisabled("Replaces the game's bar. You move it here and not in the HUD Layout.");
         // Not settings: off again after a reload.
         ImGui.Checkbox("Show test XP", ref bar.Test);
         Tip("So you can set it up at the highest level too.");
@@ -170,7 +170,7 @@ public partial class MainWindow
     private bool DrawMainMenu(MenuLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("The seven round buttons: Character, Duty, Logs, Travel, Party, Social and System.");
+        ImGui.TextDisabled("For the buttons Character, Duty, Logs, Travel, Party, Social and System.");
         var changed = DrawPlace(look.Place, ref plugin.MenuSkin.Unlocked, "The menu's anchor");
         changed |= Dropdown("Anchor", UnitTextPlaceNames, () => look.Anchor, v => look.SetAnchor(v, plugin.MenuSkin.Boxes().Size), scale);
         Tip("This corner or side stays in place when the menu gets larger or smaller. Choosing another one does not move the menu.");
@@ -258,7 +258,7 @@ public partial class MainWindow
     private bool DrawPopups(PopupLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("Small messages such as invites, achievements and portraits. Each kind keeps the game's own color.");
+        ImGui.TextDisabled("Also for achievements and portraits. Each kind keeps the game's own color.");
         var changed = SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 4), 0, 4, scale);
         changed |= Color("Border color", () => look.LineColor, v => look.LineColor = v);
         changed |= DrawFont(() => look.Font, v => look.Font = v, () => look.Bold, v => look.Bold = v);
