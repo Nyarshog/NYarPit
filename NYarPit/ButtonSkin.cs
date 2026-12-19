@@ -144,6 +144,10 @@ public sealed unsafe class ButtonSkin : IDisposable
         public Kind Kind;
         public bool Used;
         public OwnPiece? Plate, Sign;
+        public OwnPiece? Icon;      // of an action: the game's, without its round corners
+        public (uint, IconSubFolder) IconShown;
+        public (Vector2, Vector2) IconCut;
+        public nint IconShared;
         public object? PlateShown, SignShown;
         public CornerPieces? Corners;
         public OwnText? Text;
@@ -158,7 +162,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         public float IconRoom;
         public (string Words, float Most, string Shown)? Cut;
 
-        public bool AnyGone => Plate is { Gone: true } || Sign is { Gone: true } || Corners is { AnyGone: true } || Text is { AnyGone: true } || MoreTexts.Exists(t => t.AnyGone);
+        public bool AnyGone => Icon is { Gone: true } || Plate is { Gone: true } || Sign is { Gone: true } || Corners is { AnyGone: true } || Text is { AnyGone: true } || MoreTexts.Exists(t => t.AnyGone);
     }
 
     private sealed class State
@@ -191,6 +195,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     private bool plates;      // flat backgrounds of its own behind lines and groups
     private bool framedIcons; // actions in its lines, with a frame
     private bool manyLines;   // texts of two or three lines in its lists
+    private readonly List<nint> actionIcons = []; // the game's, with ours in front
 
     public ButtonSkin(Plugin plugin)
     {
@@ -326,6 +331,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             ColorBarTexts(look);
         if (TooltipSkin.HasRichTexts(addon->NameString))
             found.RemoveAll(f => f.Kind == Kind.Text && !f.Line && f.Color == null && (f.Part == (nint)addon || ((AtkComponentBase*)f.Part)->GetComponentType() == ComponentType.Base));
+        actionIcons.Clear();
         state.Replaced.Clear();
         foreach (var entry in state.Entries.Values)
             entry.Used = false;
@@ -357,6 +363,7 @@ public sealed unsafe class ButtonSkin : IDisposable
                 if (other != 0)
                     state.Replaced.Add(other);
         }
+        state.Replaced.UnionWith(actionIcons);
         foreach (var entry in state.Entries.Values)
             if (!entry.Used)
                 Hide(entry);
@@ -703,6 +710,8 @@ public sealed unsafe class ButtonSkin : IDisposable
 
     // The plate of a page number there, in a sheet of its own.
     private static bool IsRoundPage(AtkResNode* node) => PartOf(node) is (0, 0, 24, 1);
+
+    private static AtkResNode* IconIn(AtkComponentBase* part) => ImageIn(part, 8, 40) is var icon && icon != null ? icon : ImageIn(part, 5, 40);
 
     // An action or a trait: the icon (40x40 at 2, 3), the frame, and two lights. over: the piece the mouse is on then.
     private void CollectIcon(AtkComponentBase* part, nint over)
@@ -1307,6 +1316,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         {
             var width = Math.Clamp(look.Border, 0, 6);
             var slot = item.Kind == Kind.Picked ? screen + new Vector2(node->X + 14f, node->Y + 12f) * scale : screen;
+            if (item.Kind == Kind.Rim && IconIn((AtkComponentBase*)item.Part) is var picture && picture != null) // the frame is in a group 2 further left
+                slot = new Vector2(picture->ParentNode->ScreenX, picture->ParentNode->ScreenY);
             var (left, top, pixels) = HotbarReskin.PixelsAround(slot.X, slot.Y, scale, width);
             (position, box, w, h) = (new Vector2(left - screen.X, top - screen.Y) / scale, new Vector2(pixels.W, pixels.H) / scale, pixels.W, pixels.H);
         }
@@ -1391,6 +1402,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         entry.Plate.Alpha = 1f;
         entry.Plate.IsVisible = true;
 
+        if (item.Kind == Kind.Rim)
+            UpdateActionIcon(entry, (AtkComponentBase*)item.Part);
         if (item.Kind == Kind.Icon)
             UpdateShade(entry, (AtkResNode*)item.Other);
         if (item.Kind == Kind.Heading)
@@ -1437,6 +1450,18 @@ public sealed unsafe class ButtonSkin : IDisposable
             }
         }
         return node->NextSiblingNode == null && node->ParentNode != null && node->ParentNode->ChildNode == node;
+    }
+
+    // The picture of an action, square like in the bags and with their zoom. Until it is loaded the game's is seen.
+    private void UpdateActionIcon(Entry entry, AtkComponentBase* part)
+    {
+        var icon = IconIn(part);
+        var cut = plugin.HotbarReskin.CutOf(BagWindows.NumberOf(BagWindows.Signs));
+        if (icon != null && cut.Size != new Vector2(40f)
+            && HotbarReskin.PutIcon(ref entry.Icon, ref entry.IconShown, ref entry.IconCut, ref entry.IconShared, (AtkImageNode*)icon, part, cut))
+            actionIcons.Add((nint)icon);
+        else if (entry.Icon is { Gone: false })
+            entry.Icon.IsVisible = false;
     }
 
     // The frame of a skill that is not learned yet also makes it darker (picture at 360, 0): so do we.
@@ -1860,6 +1885,8 @@ public sealed unsafe class ButtonSkin : IDisposable
     {
         if (entry.Plate is { Gone: false })
             entry.Plate.IsVisible = false;
+        if (entry.Icon is { Gone: false })
+            entry.Icon.IsVisible = false;
         if (entry.Sign is { Gone: false })
             entry.Sign.IsVisible = false;
         entry.Corners?.Hide();
@@ -1883,6 +1910,8 @@ public sealed unsafe class ButtonSkin : IDisposable
             entry.Text?.DisposeAll();
             foreach (var more in entry.MoreTexts)
                 more.DisposeAll();
+            if (entry.Icon is { Gone: false })
+                entry.Icon.Dispose();
             if (entry.Sign is { Gone: false })
                 entry.Sign.Dispose();
             if (entry.Plate is { Gone: false })

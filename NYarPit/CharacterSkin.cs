@@ -28,7 +28,7 @@ public class CharacterLook
 // beside the preview, and a bar for the condition below each. And our border around the preview.
 //
 // What it writes to game pieces: the place (X, Y) of the slots with their two companions (the picture of an empty slot and a small
-// mark), put back when off and in Dispose; and Alpha_2 of the game's own bars and the preview's frame, like SkinBoxes everywhere.
+// mark), put back when off and in Dispose; and Alpha_2 of the game's own bars, the pictures of empty slots and the preview's frame, like SkinBoxes everywhere.
 // Simple Tweaks ("Adjust Equipment Positions") moves the soul crystal too. Whatever was there before ours is what is put back.
 public sealed unsafe class CharacterSkin : IDisposable
 {
@@ -60,11 +60,12 @@ public sealed unsafe class CharacterSkin : IDisposable
 
     private const float RightColumn = 262f, Corner = -1f, FirstRow = 60f;
     private const float RowHeight = 54f; // six of them, bars included, are as high as the preview
+    private const byte EmptyShade = 95; // gray of the pictures in empty slots: clear on our dark slots, but no item
     private const float IconBottom = 44f, BarHeight = 11f;
 
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();
-    private readonly SkinBoxes boxes, preview;
+    private readonly SkinBoxes boxes, preview, empties;
     private readonly Dictionary<uint, (Vector2 Before, Vector2 Ours)> moved = [];
     private readonly HashSet<string> loggedErrors = [];
 
@@ -73,6 +74,7 @@ public sealed unsafe class CharacterSkin : IDisposable
         this.plugin = plugin;
         boxes = new SkinBoxes(texts);
         preview = new SkinBoxes(texts);
+        empties = new SkinBoxes(texts);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreUpdate, Name, OnPreUpdate);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PostUpdate, Name, OnWindow);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, Name, OnWindow);
@@ -91,6 +93,7 @@ public sealed unsafe class CharacterSkin : IDisposable
         MoveBack(addon);
         RemoveBars(addon);
         RemovePreview(addon);
+        RemoveEmpties(addon);
         texts.Dispose();
     }
 
@@ -181,6 +184,7 @@ public sealed unsafe class CharacterSkin : IDisposable
         texts.NewFrame(2, 5);
         var addon = Window();
         UpdatePreview(addon);
+        UpdateEmpties(addon);
         if (!Plugin.KamiReady || !IsOn(l => l.Bars))
         {
             RemoveBars(addon);
@@ -235,6 +239,106 @@ public sealed unsafe class CharacterSkin : IDisposable
         {
             LogOnce(ex, "CharacterSkin: the preview's border failed.");
             RemovePreview(addon);
+        }
+    }
+
+    // The pictures of empty slots (glasses, a ring): the game draws them dark and BEHIND the slots, so our slot background covers
+    // them. Ours are light, in front of the slots, and only where nothing is worn.
+    private void UpdateEmpties(AtkUnitBase* addon)
+    {
+        if (!Plugin.KamiReady || !IsOn(_ => true) || plugin.HotbarReskin.BorderOf(BagWindows.NumberOf(Name)) == 0)
+        {
+            RemoveEmpties(addon);
+            return;
+        }
+        if (addon == null || !addon->IsReady)
+            return;
+        if (!addon->IsVisible)
+        {
+            if (!FadingWindows.MayBeDrawn(addon))
+                empties.HideOurs();
+            return;
+        }
+        try
+        {
+            var holder = NodeLab.FindNode(&addon->UldManager, Slots);
+            if (holder == null || PixelSpace.Of(holder->ParentNode) is not { } at)
+                return;
+            // Everything is looked up before anything of ours is added.
+            var found = new List<(uint Id, nint Picture, PixelBox Box, TabPicture From)>();
+            foreach (var slot in All)
+            {
+                var node = NodeLab.FindNode(&addon->UldManager, slot.Node);
+                var picture = NodeLab.FindNode(&addon->UldManager, slot.Empty);
+                var part = NodeLab.ComponentOf(node);
+                if (part != null && part->GetComponentType() == ComponentType.Base)
+                {
+                    node = NodeLab.FindNode(&part->UldManager, 5);
+                    part = NodeLab.ComponentOf(node);
+                }
+                var inside = part == null ? null : HotbarSlots.Inside(part);
+                if (inside == null || inside->OwnerNode == null || picture == null || picture->Type != NodeType.Image || !SkinBoxes.IsShown(node) || PixelSpace.Of(node) is not { } there)
+                    continue;
+                if (inside->OwnerNode->AtkResNode.IsVisible() && ((AtkComponentIcon*)inside)->IconId is not (0 or uint.MaxValue))
+                    continue; // something is worn
+                var image = (AtkImageNode*)picture;
+                if (image->PartsList == null || image->PartsList->Parts == null || image->PartId >= image->PartsList->PartCount)
+                    continue;
+                var shown = image->PartsList->Parts[image->PartId];
+                if (shown.Width != 32 || shown.Height != 32)
+                    continue;
+                // 32x32 in the middle of the icon's place (40x40 at 2, 3).
+                found.Add((slot.Node, (nint)picture, new PixelBox(there.X(6f), there.Y(7f), there.X(38f), there.Y(39f)), new TabPicture("ui/uld/Character_hr1.tex", shown.U * 2, shown.V * 2, 64, 0)));
+            }
+
+            empties.Begin(holder, false);
+            foreach (var (id, picture, box, from) in found)
+            {
+                if (DrawEmpty(from, box.W, box.H) is not { } drawn)
+                    continue; // the file is still being read
+                empties.Replaced.Add(picture);
+                empties.Picture(at, "empty " + id, box, (box.W, box.H, from), () => drawn, PixelTint.None);
+            }
+            empties.End();
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "CharacterSkin: the pictures of the empty slots failed.");
+            RemoveEmpties(addon);
+        }
+    }
+
+    private readonly Dictionary<(TabPicture, int, int), byte[]> drawnEmpties = [];
+
+    // The shape of the game's picture in light gray. Null: not ready yet.
+    private byte[]? DrawEmpty(TabPicture from, int w, int h)
+    {
+        if (w <= 0 || h <= 0)
+            return null;
+        if (drawnEmpties.TryGetValue((from, w, h), out var known))
+            return known;
+        if (PictureTabs.Draw(from, w, h, 0, Vector4.Zero, Vector4.Zero) is not { } pixels)
+            return null;
+        var most = 1;
+        for (var i = 3; i < pixels.Length; i += 4)
+            most = Math.Max(most, pixels[i]);
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = EmptyShade;
+            pixels[i + 3] = (byte)(pixels[i + 3] * 255 / most);
+        }
+        return drawnEmpties[(from, w, h)] = pixels;
+    }
+
+    private void RemoveEmpties(AtkUnitBase* addon)
+    {
+        try
+        {
+            empties.PutBack(addon);
+        }
+        catch (Exception ex)
+        {
+            LogOnce(ex, "CharacterSkin: removing the pictures of the empty slots failed.");
         }
     }
 
@@ -301,6 +405,7 @@ public sealed unsafe class CharacterSkin : IDisposable
         {
             boxes.HideGamePieces((AtkUnitBase*)args.Addon.Address);
             preview.HideGamePieces((AtkUnitBase*)args.Addon.Address);
+            empties.HideGamePieces((AtkUnitBase*)args.Addon.Address);
         }
         catch (Exception ex)
         {
@@ -314,6 +419,7 @@ public sealed unsafe class CharacterSkin : IDisposable
         moved.Clear();
         RemoveBars(null);
         RemovePreview(null);
+        RemoveEmpties(null);
     }
 
     private void RemovePreview(AtkUnitBase* addon)

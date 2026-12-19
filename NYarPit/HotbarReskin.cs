@@ -555,6 +555,11 @@ public sealed unsafe class HotbarReskin : IDisposable
 
     // Our copy of the icon, in front of the game's and behind everything else. False: no such picture, the game's stays.
     private static bool UpdateIcon(Entry entry, AtkImageNode* icon, AtkComponentBase* inner, (Vector2 Corner, Vector2 Size) cut)
+        => PutIcon(ref entry.Icon, ref entry.IconShown, ref entry.IconCut, ref entry.IconShared, icon, inner, cut);
+
+    // The same for icons elsewhere (ButtonSkin). piece and the three after it: what the caller keeps per icon.
+    public static bool PutIcon(ref OwnPiece? piece, ref (uint, IconSubFolder) known, ref (Vector2, Vector2) knownCut, ref nint knownShared,
+        AtkImageNode* icon, AtkComponentBase* inner, (Vector2 Corner, Vector2 Size) cut)
     {
         var component = (AtkComponentIcon*)inner;
         (uint IconId, IconSubFolder IconSubFolder) shown = (component->IconId, component->IconSubFolder);
@@ -562,49 +567,49 @@ public sealed unsafe class HotbarReskin : IDisposable
             return false;
         // Some plugins (Wrath Combo) put their own picture into the game's icon: its number then says nothing.
         var shared = PictureOfPlugin(icon);
-        if (entry.Icon != null && entry.IconShared != shared)
+        if (piece != null && knownShared != shared)
         {
-            entry.Icon.Dispose();
-            entry.Icon = null;
+            piece.Dispose();
+            piece = null;
         }
-        if (entry.Icon == null)
+        if (piece == null)
         {
-            entry.IconShown = default;
-            entry.IconCut = default;
-            entry.IconShared = shared;
-            entry.Icon = new OwnPiece { IsVisible = false, WrapMode = WrapMode.Stretch, Size = new Vector2(IconSide), Position = new Vector2(IconX, IconY) };
-            entry.Icon.AttachNode(&icon->AtkResNode, NodePosition.AfterTarget);
+            known = default;
+            knownCut = default;
+            knownShared = shared;
+            piece = new OwnPiece { IsVisible = false, WrapMode = WrapMode.Stretch, Size = new Vector2(IconSide), Position = new Vector2(IconX, IconY) };
+            piece.AttachNode(&icon->AtkResNode, NodePosition.AfterTarget);
         }
         if (shared != 0)
         {
-            if (!Share(entry.Icon, (Texture*)shared))
+            if (!Share(piece, (Texture*)shared))
                 return false;
             // The game stretches the whole picture over the button, whatever its size (Wrath Combo: 197 to 500 pixels).
             var unit = new Vector2(((Texture*)shared)->ActualWidth, ((Texture*)shared)->ActualHeight) / IconSide;
             cut = (cut.Corner * unit, cut.Size * unit);
         }
-        else if (entry.IconShown != shown)
+        else if (known != shown)
         {
             // High quality items: their own folder, or 1 million added to the number.
             var lookup = new GameIconLookup(shown.IconId % 1_000_000, shown.IconSubFolder == IconSubFolder.HighQuality || shown.IconId >= 1_000_000, false);
             if (!Plugin.TextureProvider.TryGetIconPath(lookup, out var path))
                 return false;
-            entry.Icon.TexturePath = path;
-            entry.IconShown = shown;
-            entry.IconCut = default;
+            piece.TexturePath = path;
+            known = shown;
+            knownCut = default;
         }
-        if (entry.IconCut != cut)
+        if (knownCut != cut)
         {
-            entry.Icon.TextureCoordinates = cut.Corner;
-            entry.Icon.TextureSize = cut.Size;
-            entry.IconCut = cut;
+            piece.TextureCoordinates = cut.Corner;
+            piece.TextureSize = cut.Size;
+            knownCut = cut;
         }
         // Still loading: the game's own icon stays until ours is there.
-        var parts = ((AtkImageNode*)entry.Icon.Node)->PartsList;
+        var parts = ((AtkImageNode*)piece.Node)->PartsList;
         if (parts == null || parts->Parts == null || parts->Parts[0].UldAsset == null || !parts->Parts[0].UldAsset->AtkTexture.IsTextureReady())
             return false;
-        CopyColors(&icon->AtkResNode, entry.Icon);
-        entry.Icon.IsVisible = true;
+        CopyColors(&icon->AtkResNode, piece);
+        piece.IsVisible = true;
         return true;
     }
 

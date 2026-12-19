@@ -69,6 +69,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Simple Tweaks' "Adjust Equipment Positions" (`UiAdjustments@GearPositions`, on at the owner's) moves the soul crystal to the top right, once and not every frame: no fight with ours.
 - Condition = `InventoryItem.Condition` / 300 in percent, can be over 100. The game's own bars (#2 to #4 in each slot's group) are hidden by `Alpha_2`.
 - The gray square behind the job icon = NineGrid #68, hidden with the icon (`JobIconRow.Square`).
+- Pictures of empty slots (2026-12-19, NOT yet verified in game): holder #33 is BEHIND the slots' holder #48, so our slot background covers them, and they are dark. `CharacterSkin.UpdateEmpties` draws them light (`EmptyShade`) in front, only where no icon is shown, and only while our slots are on.
 - Looking at other players (`CharacterInspect`) is not changed.
 
 
@@ -186,10 +187,11 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Page arrows (36x26, kind `Turn`): one triangle to the left in three sheets, so the Crafting Log, Party Finder and fellowships change too.
 - `SystemMenu`: lines of plugins begin with a letter in a box (E071 to E08A) in a color; ours drops the letter and keeps the color.
 
-## Actions and challenges (2026-12-19, NOT yet verified in game)
+## Actions and challenges (2026-12-19, works in game (owner), except the action icons: second version NOT yet verified)
 - New names in `ButtonSkin.Names`: `ActionMenu` (Actions & Traits), `ContentsNote` (Challenge Log), `FateProgress` (Shared FATE), `AetherCurrent`, `RecommendList`, `MountSpeed`, `McGuffin` (Collection). Layout files with another name: `ContentsNoteBook.uld`, `FlyingPermission.uld` (aether currents). The frames were ours already.
 - Left apart: `QuestRedo` (New Game+), full screen with artwork and no window frame.
-- Kind `Plate`: flat backgrounds, found by their picture (`IsPlate`): name of a challenge, headings and actions on the PvP pages. Kind `Rim`: only our border, in FRONT of the game's icon, instead of the frame (#6 of 21 pictures, traits #4 of 23). So no `BeforeTarget`, and the game's icon stays.
+- Kind `Plate`: flat backgrounds, found by their picture (`IsPlate`): name of a challenge, headings and actions on the PvP pages. Kind `Rim`: only our border, in FRONT of the game's icon, instead of the frame (#6 of 21 pictures, traits #4 of 23). So no `BeforeTarget`.
+- Action icons, second version: the frame is in a group 2 further left than the icon, so the border goes by the icon's own place (`IconIn`). In front of the game's icon is our copy without round corners (`HotbarReskin.PutIcon`, zoom of the bags).
 - Pictures of areas (336x112) stay; the glass in front of them (344x120, `IsZoneFrame`) is replaced by our border (kind `Preview`, at most 3 wide in a list: 8 between two).
 - Texts of several lines inside lists ("Soul Gauge" / "Lv. 50"): `UpdateLines`, only in windows with `manyLines`. Each line is a text of its own; what is too long goes on in the next one, and if it does not fit the game's text stays.
 - Tabs: Mount Speed has Teleport's pictures (same places in the sheet), Actions its own (`MainCommandCategory_Icon`). Page numbers of the two area windows: image `RadioButtonC` (0,0) 24x24, text centered on its 26.
