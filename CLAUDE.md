@@ -69,6 +69,6 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 
 ## Next (2026-12-19)
 - Version 0.69.0.1 is released (custom repository). The 69 stays forever. Other people may use it: saved settings must survive every update.
-- Reskin: the special designs, one at a time, and a few small windows (list at the end of `notes/windows.md`). Windows with artwork of their own are left apart (owner). New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
-- Rule (owner): windows with artwork are not touched, also the gold frame of the details pages. Done: the Duty Finder with our settings row (`DutyFinderBar.cs`), Duty Ready, enemy list brackets. `TalkSkin.cs` (what NPCs say) is committed, the owner has not said how it looks. Then the small recorded ones (list at the end of `notes/windows.md`). `Dawn` / `DawnStory` are left apart.
+- Reskin: every recorded window is done or left apart (owner: windows with artwork, also the gold frame of the details pages, are not touched). `TalkSkin.cs` (what NPCs say): the owner has not said how it looks. New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
+- Suggested next: a new release (`notes/release.md`), 32 commits since the last one. That one has no reskinned Grand Company windows yet, but its retainer bags can keep AutoRetainer from finding Entrust Duplicates.
 - Only when the owner asks: nameplates that are still the game's (`notes/nameplates.md`), a separate way to share hotbar rules and trackers, the character switcher (`notes/misc.md`).
