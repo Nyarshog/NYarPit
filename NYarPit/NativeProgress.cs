@@ -12,20 +12,20 @@ namespace NYarPit;
 // The box of SwitchProgress with native pieces, in the one window of the game that stays from the title screen to the click on a character:
 // _ScreenText (recorded 2026-12-19, see notes/misc.md). Between game and title screen the game throws all windows away: ours are removed as soon
 // as the game changes its scene, and in the window's PreFinalize, and made again in the new one. Writes nothing to the game's own pieces.
-// Where this cannot be shown, SwitchProgress draws the box with Dalamud.
+// While this cannot be shown, SwitchProgress draws the same box with Dalamud: so also in between (0.34 seconds in the owner's log).
 public sealed unsafe class NativeProgress : IDisposable
 {
     private const string Name = "_ScreenText";
     private const float Between = 8f;
     private const int AfterSceneMs = 100; // the new scene's windows have to be there first
-    private const int GapMs = 1500;       // gone this long: the other version takes over
+    private const int SettleMs = 60;      // back again: the other version stays in front a few frames more, so there is no blink
 
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();
     private readonly SkinBoxes boxes;
     private nint window; // the one ours are in
     private int scene = -1;
-    private long sceneAt, shownAt;
+    private long sceneAt, shownAt, settledAt;
     private bool failed;
 
     public NativeProgress(Plugin plugin)
@@ -45,8 +45,10 @@ public sealed unsafe class NativeProgress : IDisposable
         texts.Dispose();
     }
 
-    // It is there, or only away for the moment in which the game has no windows.
-    public bool Shows => !failed && shownAt != 0 && Environment.TickCount64 - shownAt < GapMs;
+    public bool Shows => window != 0 && shownAt != 0 && Environment.TickCount64 >= settledAt;
+
+    // During this login: if it is gone now, then only for a moment.
+    public bool WasThere => shownAt != 0;
 
     private void OnClosing(AddonEvent type, AddonArgs args)
     {
@@ -86,6 +88,8 @@ public sealed unsafe class NativeProgress : IDisposable
             }
             if (PixelSpace.Of(addon->RootNode) is not { } at)
                 return;
+            if (window == 0)
+                settledAt = shownAt == 0 ? 0 : now + SettleMs;
             if (window == 0)
                 Plugin.Log.Information($"NativeProgress: in {Name}, step {progress.Step}{(shownAt == 0 ? "" : $", {now - shownAt} ms after the last one")}.");
             window = (nint)addon;
