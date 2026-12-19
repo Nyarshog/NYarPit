@@ -101,6 +101,7 @@ public partial class MainWindow
             config.BarPresets.Add(new BarPreset());
             config.Save();
         }
+        DeleteUnused("looks", config.BarPresets, Share.UnusedBarPresets(), p => p.Name);
     }
 
     private void DrawTextPresetsTab()
@@ -167,5 +168,6 @@ public partial class MainWindow
             config.TextPresets.Add(new TextPreset());
             config.Save();
         }
+        DeleteUnused("looks", config.TextPresets, Share.UnusedTextPresets(), p => p.Name);
     }
 }

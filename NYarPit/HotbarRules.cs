@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json;
 
 namespace NYarPit;
 
@@ -71,13 +70,29 @@ public static class HotbarRules
     // Right below the original.
     public static IHotbarRule Duplicate(IHotbarRule rule, Configuration config)
     {
-        var json = JsonConvert.SerializeObject(rule);
-        IHotbarRule copy = rule is GlowRule ? JsonConvert.DeserializeObject<GlowRule>(json)! : JsonConvert.DeserializeObject<BarRule>(json)!;
+        IHotbarRule copy = rule is GlowRule glow ? RuleShare.Clone(glow) : RuleShare.Clone((BarRule)rule);
         copy.Id = Guid.NewGuid().ToString();
         copy.Name += " (copy)";
         Renumber(config, 2);
         copy.Order = rule.Order + 1;
         Store(copy, KindOf(rule, config), config);
+        return copy;
+    }
+
+    // With copies of all its rules.
+    public static HotbarRuleGroup DuplicateGroup(HotbarRuleGroup group, Configuration config)
+    {
+        var copy = RuleShare.Clone(group);
+        copy.Id = Guid.NewGuid().ToString();
+        copy.Name += " (copy)";
+        config.HotbarGroups.Insert(config.HotbarGroups.IndexOf(group) + 1, copy);
+        foreach (var rule in All(config).Where(r => r.GroupId == group.Id))
+        {
+            IHotbarRule member = rule is GlowRule glow ? RuleShare.Clone(glow) : RuleShare.Clone((BarRule)rule);
+            member.Id = Guid.NewGuid().ToString();
+            member.GroupId = copy.Id;
+            Add(member, KindOf(rule, config), config);
+        }
         return copy;
     }
 

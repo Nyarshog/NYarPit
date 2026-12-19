@@ -95,6 +95,9 @@ public partial class MainWindow
             pickedRule = made.Id;
             config.Save();
         }
+        ImGui.SameLine();
+        PasteButton();
+        DrawSaid();
         JobFilter(ref ruleJob, currentJob);
         ImGui.Separator();
 
@@ -113,6 +116,12 @@ public partial class MainWindow
             ImGui.SameLine();
             if (ListRow(group.Id, group.Name, () => group.Enabled, v => group.Enabled = v, true, false, group.Job, pickedRule == group.Id))
                 pickedRule = group.Id;
+            RowMenu(group.Id, () => Share.Of(group), () => pickedRule = HotbarRules.DuplicateGroup(group, config).Id, "Delete group (its rules stay)", () => DeleteGroup(group), () =>
+            {
+                foreach (var rule in HotbarRules.All(config).Where(r => r.GroupId == group.Id))
+                    HotbarRules.Remove(rule, config);
+                config.HotbarGroups.Remove(group);
+            });
             if (group.Folded)
                 continue;
             using var indent = ImRaii.PushIndent();
@@ -123,6 +132,7 @@ public partial class MainWindow
             DrawRuleRow(rule, null);
         if (!any)
             ImGui.TextDisabled("(nothing yet)");
+        DoAfterList();
     }
 
     private void DrawRuleRow(IHotbarRule rule, HotbarRuleGroup? group)
@@ -130,6 +140,7 @@ public partial class MainWindow
         var name = $"{HotbarRules.KindOf(rule, plugin.Configuration)}: {(rule.Name == "" ? "(no name)" : rule.Name)}";
         if (ListRow(rule.Id, name, () => rule.Enabled, v => rule.Enabled = v, false, group is { Enabled: false }, HotbarRules.JobOf(rule, group), pickedRule == rule.Id))
             pickedRule = rule.Id;
+        RowMenu(rule.Id, () => Share.Of(rule), () => pickedRule = HotbarRules.Duplicate(rule, plugin.Configuration).Id, "Delete", () => HotbarRules.Remove(rule, plugin.Configuration));
     }
 
     // Which jobs a list shows (also Trackers): null = the one you are on, "" = all.
@@ -189,10 +200,7 @@ public partial class MainWindow
         using (ImRaii.Disabled(!ImGui.GetIO().KeyCtrl))
             if (RemoveButton("Delete group"))
             {
-                // Its rules stay, out of any group.
-                foreach (var member in HotbarRules.All(config).Where(r => r.GroupId == group.Id))
-                    PutInGroup(member, group, "");
-                config.HotbarGroups.Remove(group);
+                DeleteGroup(group);
                 changed = true;
             }
         Tip("Hold Ctrl and click to delete this group. Its rules stay.");
@@ -203,6 +211,15 @@ public partial class MainWindow
 
         if (changed)
             config.Save();
+    }
+
+    // Its rules stay, out of any group.
+    private void DeleteGroup(HotbarRuleGroup group)
+    {
+        var config = plugin.Configuration;
+        foreach (var member in HotbarRules.All(config).Where(r => r.GroupId == group.Id))
+            PutInGroup(member, group, "");
+        config.HotbarGroups.Remove(group);
     }
 
     // Out of a group with a job: it keeps that job.

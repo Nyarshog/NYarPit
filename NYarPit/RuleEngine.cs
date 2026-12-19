@@ -97,6 +97,9 @@ public unsafe partial class RuleEngine(Configuration config)
     // 0: not an action that is learned.
     private static int LevelOf(uint actionId) => Plugin.DataManager.GetExcelSheet<LuminaAction>().GetRowOrDefault(actionId)?.ClassJobLevel ?? 0;
 
+    // An action of a job, not one of the many others with the same name.
+    public static bool IsLearned(uint actionId) => LevelOf(actionId) > 0;
+
     // Hotbar Rules > Ants & Glows: the rule is for actions you cannot use at your level now.
     public bool IsAboveLevel(GlowRule rule)
     {

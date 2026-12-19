@@ -154,6 +154,8 @@ public sealed class Profiles
         return SharePrefix + Convert.ToBase64String(packed.ToArray());
     }
 
+    public static bool IsShared(string text) => text.StartsWith(SharePrefix, StringComparison.Ordinal);
+
     // Null: not a shared profile.
     public static Profile? FromShare(string? text)
     {

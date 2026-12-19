@@ -5,7 +5,6 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
-using Newtonsoft.Json;
 
 namespace NYarPit.Windows;
 
@@ -43,7 +42,7 @@ public partial class MainWindow
         var group = config.TrackerGroups.Find(g => g.Id == pickedTracker);
         var tracker = config.Trackers.Find(t => t.Id == pickedTracker);
 
-        if (ImGui.BeginChild("trackerList", new Vector2(210 * scale, 0), true))
+        if (ImGui.BeginChild("trackerList", new Vector2(230 * scale, 0), true))
             DrawTrackerList(group, tracker, currentJob);
         ImGui.EndChild();
         ImGui.SameLine();
@@ -103,6 +102,9 @@ public partial class MainWindow
             pickedTracker = made.Id;
             config.Save();
         }
+        ImGui.SameLine();
+        PasteButton();
+        DrawSaid();
         JobFilter(ref trackerJob, currentJob);
         ImGui.Separator();
 
@@ -118,16 +120,66 @@ public partial class MainWindow
             ImGui.SameLine();
             if (ListRow(group.Id, group.Name, () => group.Enabled, v => group.Enabled = v, true, false, group.Job, pickedTracker == group.Id))
                 pickedTracker = group.Id;
+            RowMenu(group.Id, () => Share.Of(group), () => DuplicateGroup(group), "Delete group (its auras stay)", () => DeleteGroup(group), () =>
+            {
+                config.Trackers.RemoveAll(t => t.GroupId == group.Id);
+                config.TrackerGroups.Remove(group);
+            });
             if (group.Folded)
                 continue;
             using var indent = ImRaii.PushIndent();
             foreach (var tracker in config.Trackers.Where(t => t.GroupId == group.Id && InTrackerList(t, group, currentJob)))
+            {
                 if (ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, !group.Enabled, Trackers.JobOf(tracker, group), pickedTracker == tracker.Id))
                     pickedTracker = tracker.Id;
+                TrackerMenu(tracker);
+            }
         }
         foreach (var tracker in config.Trackers.Where(t => !config.TrackerGroups.Exists(g => g.Id == t.GroupId) && InTrackerList(t, null, currentJob)))
+        {
             if (ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, false, tracker.Job, pickedTracker == tracker.Id))
                 pickedTracker = tracker.Id;
+            TrackerMenu(tracker);
+        }
+        DoAfterList();
+    }
+
+    private void TrackerMenu(Tracker tracker)
+        => RowMenu(tracker.Id, () => Share.Of(tracker), () => Duplicate(tracker), "Delete", () => plugin.Configuration.Trackers.Remove(tracker));
+
+    private void Duplicate(Tracker tracker)
+    {
+        var copy = RuleShare.Clone(tracker);
+        copy.Id = Guid.NewGuid().ToString();
+        copy.Name += " (copy)";
+        var list = plugin.Configuration.Trackers;
+        list.Insert(list.IndexOf(tracker) + 1, copy);
+        pickedTracker = copy.Id;
+    }
+
+    private void DuplicateGroup(TrackerGroup group)
+    {
+        var config = plugin.Configuration;
+        var copy = RuleShare.Clone(group);
+        copy.Id = Guid.NewGuid().ToString();
+        copy.Name += " (copy)";
+        config.TrackerGroups.Insert(config.TrackerGroups.IndexOf(group) + 1, copy);
+        foreach (var tracker in config.Trackers.Where(t => t.GroupId == group.Id).ToList())
+        {
+            var member = RuleShare.Clone(tracker);
+            member.Id = Guid.NewGuid().ToString();
+            member.GroupId = copy.Id;
+            config.Trackers.Add(member);
+        }
+        pickedTracker = copy.Id;
+    }
+
+    // Its auras stay, out of any group.
+    private void DeleteGroup(TrackerGroup group)
+    {
+        foreach (var member in plugin.Configuration.Trackers.Where(t => t.GroupId == group.Id))
+            PutInGroup(member, group, "");
+        plugin.Configuration.TrackerGroups.Remove(group);
     }
 
     private bool ListRow(string id, string name, Func<bool> get, Action<bool> set, bool isGroup, bool groupOff, string job, bool picked)
@@ -153,10 +205,7 @@ public partial class MainWindow
         using (ImRaii.Disabled(!ImGui.GetIO().KeyCtrl))
             if (RemoveButton("Delete group"))
             {
-                // Its auras stay, out of any group.
-                foreach (var member in config.Trackers.Where(t => t.GroupId == group.Id))
-                    PutInGroup(member, group, "");
-                config.TrackerGroups.Remove(group);
+                DeleteGroup(group);
                 changed = true;
             }
         Tip("Hold Ctrl and click to delete this group. Its auras stay.");
@@ -218,11 +267,7 @@ public partial class MainWindow
         ImGui.SameLine();
         if (AddButton("Duplicate"))
         {
-            var copy = JsonConvert.DeserializeObject<Tracker>(JsonConvert.SerializeObject(tracker))!;
-            copy.Id = Guid.NewGuid().ToString();
-            copy.Name += " (copy)";
-            config.Trackers.Insert(config.Trackers.IndexOf(tracker) + 1, copy);
-            pickedTracker = copy.Id;
+            Duplicate(tracker);
             changed = true;
         }
         ImGui.SameLine();

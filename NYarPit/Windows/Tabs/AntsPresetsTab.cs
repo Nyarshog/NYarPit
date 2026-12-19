@@ -244,5 +244,6 @@ public partial class MainWindow
             config.Presets.Add(new AppearancePreset());
             config.Save();
         }
+        DeleteUnused("presets", config.Presets, Share.UnusedPresets(), p => p.Name);
     }
 }
