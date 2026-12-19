@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace NYarPit;
 
-// Hotbars > Misc. "Cooldown swipe": our swipe instead of the game's, with a line on its moving side.
+// Hotbar Rules > Misc. "Cooldown swipe": our swipe instead of the game's, with a line on its moving side.
 [Serializable]
 public class CooldownSwipeLook
 {
@@ -17,7 +17,7 @@ public class CooldownSwipeLook
     public int EdgeWidth { get; set; } = 2;
 }
 
-// Hotbars > Misc. "Cooldown text" and "Charges text": our text instead of the game's.
+// Hotbar Rules > Misc. "Cooldown text" and "Charges text": our text instead of the game's.
 [Serializable]
 public class SlotTextLook
 {

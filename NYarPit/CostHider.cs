@@ -6,7 +6,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace NYarPit;
 
-// Hotbars > Misc. "Hide resource cost": hides the cost number in the bottom-left of hotbar slots
+// Hotbar Rules > Misc. "Hide resource cost": hides the cost number in the bottom-left of hotbar slots
 // (slot -> #3 -> #2 -> Text #8, e.g. "50" Soul on Blood Stalk).
 //
 // What it writes (verified safe in Inspector dumps, 2026-12-14): ONLY the alpha byte of the text color and of the

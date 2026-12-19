@@ -73,7 +73,7 @@ public partial class MainWindow
         ImGui.Spacing();
         ImGui.Text("Load brings back:");
         WrappedCheckbox("Nameplates", ref loadNameplates);
-        WrappedCheckbox("Hotbars (with all glow rules and presets)", ref loadHotbars);
+        WrappedCheckbox("Hotbar Rules (with all rules and presets)", ref loadHotbars);
         WrappedCheckbox("Trackers", ref loadTrackers);
         WrappedCheckbox("Misc.", ref loadMisc);
         WrappedCheckbox("Unit Frames", ref loadUnitFrames);

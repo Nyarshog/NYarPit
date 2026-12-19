@@ -6,7 +6,7 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace NYarPit.Windows;
 
-// Hotbars > Ants & Glows > Presets tab.
+// Hotbar Rules > Presets > Ants & Glows.
 public partial class MainWindow
 {
     // The "Glow image" part of a preset. Returns true if something changed.

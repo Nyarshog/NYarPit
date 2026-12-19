@@ -87,8 +87,11 @@ public class RuleCondition
 }
 
 [Serializable]
-public class GlowRule
+public class GlowRule : IHotbarRule
 {
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public string GroupId { get; set; } = "";
+    public int Order { get; set; } = 0;
     public string Name { get; set; } = "New rule";
     public bool Enabled { get; set; } = true;
     public string Job { get; set; } = "RPR";
@@ -120,39 +123,41 @@ public class Configuration : IPluginConfiguration
     public List<AppearancePreset> Presets { get; set; } = new();
     public bool BuiltInAntPresetsAdded { get; set; } = false;
 
-    // Hotbars > Bars: progress bars on hotbar buttons (HotbarBars), and their looks.
+    // Hotbar Rules > Bars: progress bars on hotbar buttons (HotbarBars), and their looks.
     public List<BarRule> Bars { get; set; } = new();
     public List<BarPreset> BarPresets { get; set; } = new();
-    // Hotbars > Texts: the same rules, shown as a number only.
+    // Hotbar Rules > Texts: the same rules, shown as a number only.
     public List<BarRule> Texts { get; set; } = new();
+    // The groups of the list in Hotbar Rules > Rules: glows, bars and texts together (HotbarRules).
+    public List<HotbarRuleGroup> HotbarGroups { get; set; } = new();
     public List<TextPreset> TextPresets { get; set; } = new();
 
-    // Hotbars tab on/off as a whole module (off = no rules, no ants changes, no cost hiding, no tooltip IDs).
+    // Hotbar Rules tab on/off as a whole module (off = no rules, no ants changes, no cost hiding, no tooltip IDs).
     public bool HotbarsEnabled { get; set; } = true;
 
     // Inspector: write down every window that opens and is not ours yet (WindowCollector, development copy only).
     public bool CollectWindows { get; set; } = true;
 
-    // Hotbars > Misc.: hide the game's own marching ants everywhere (rules that force ants still show them).
+    // Hotbar Rules > Misc.: hide the game's own marching ants everywhere (rules that force ants still show them).
     public bool DisableGameAnts { get; set; } = false;
 
-    // Hotbars > Misc.: hide the cost number in the bottom-left of hotbar slots (CostHider).
+    // Hotbar Rules > Misc.: hide the cost number in the bottom-left of hotbar slots (CostHider).
     public bool HideResourceCost { get; set; } = false;
 
-    // Hotbars > Misc.: our own cooldown swipe, cooldown text and charges text instead of the game's (HotbarCooldowns).
+    // Hotbar Rules > Misc.: our own cooldown swipe, cooldown text and charges text instead of the game's (HotbarCooldowns).
     public CooldownSwipeLook CooldownSwipe { get; set; } = new();
     public SlotTextLook CooldownText { get; set; } = new() { Enabled = true, Size = 12, Y = 1 };
     public SlotTextLook ChargesText { get; set; } = new() { Enabled = true, Anchor = BarAnchor.Bottom, Place = BarTextPlace.Right, X = -3, Y = -1, Size = 12 };
 
-    // Hotbars > Misc.: the key written on hotbar buttons, hidden or in our font (HotbarCooldowns).
+    // Hotbar Rules > Misc.: the key written on hotbar buttons, hidden or in our font (HotbarCooldowns).
     public bool HideShortcutText { get; set; } = false;
     public SlotTextLook ShortcutText { get; set; } = new() { Enabled = true, Anchor = BarAnchor.Top, Place = BarTextPlace.Left, X = 2, Y = 1, Size = 12 };
 
-    // Hotbars > Misc.: a see-through color over icons whose target is out of range (HotbarCooldowns).
+    // Hotbar Rules > Misc.: a see-through color over icons whose target is out of range (HotbarCooldowns).
     public bool OutOfRangeOverlay { get; set; } = true;
     public Vector4 OutOfRangeColor { get; set; } = new(0.9f, 0.05f, 0.05f, 0.45f);
 
-    // Hotbars > Ants & Glows: no glow on actions above your current level (level sync).
+    // Hotbar Rules > Ants & Glows: no glow on actions above your current level (level sync).
     public bool BlockGlowAboveLevel { get; set; } = true;
 
     // Auras tab: the module switch, and the buffs and debuffs of each character (UnitAuraRows).
@@ -248,7 +253,7 @@ public class Configuration : IPluginConfiguration
     public List<Tracker> Trackers { get; set; } = new();
     public KamiToolKit.Core.Enums.OverlayLayer TrackerLayer { get; set; } = KamiToolKit.Core.Enums.OverlayLayer.BehindUserInterface;
 
-    // Hotbars > Misc.: show the action ID after the name in action tooltips (TooltipActionId).
+    // Hotbar Rules > Misc.: show the action ID after the name in action tooltips (TooltipActionId).
     public bool ShowActionIdInTooltip { get; set; } = false;
 
     // Nameplates: one full set of settings per kind (one sub-tab each).

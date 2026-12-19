@@ -17,7 +17,7 @@ using LuminaAction = Lumina.Excel.Sheets.Action;
 
 namespace NYarPit;
 
-// Hotbars > Misc.: our own cooldown swipe, cooldown text and charges text instead of the game's.
+// Hotbar Rules > Misc.: our own cooldown swipe, cooldown text and charges text instead of the game's.
 //
 // Our pieces go in the same holder as glows and bars. The swipe is its FIRST child (under ants, glows and bars),
 // the texts are last (in front of them).

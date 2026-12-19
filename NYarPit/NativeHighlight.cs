@@ -61,7 +61,7 @@ public unsafe class NativeHighlight : IDisposable
                 }
             }
 
-            // Hotbars > Misc. "Disable the game's ants": anything our rules did not force stays off.
+            // Hotbar Rules > Misc. "Disable the game's ants": anything our rules did not force stays off.
             if (plugin.Configuration.DisableGameAnts && plugin.Configuration.HotbarsEnabled)
                 return 0;
         }
@@ -121,7 +121,7 @@ public unsafe class NativeHighlight : IDisposable
         {
             foreach (var rule in plugin.Configuration.Rules)
             {
-                if (!rule.Enabled || rule.Mode != GlowMode.GameHighlight || rule.Job != job)
+                if (rule.Mode != GlowMode.GameHighlight || !HotbarRules.Runs(rule, plugin.Configuration, job))
                     continue;
 
                 if (rule.HighlightActionName == "")

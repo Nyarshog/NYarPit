@@ -16,18 +16,18 @@ public readonly record struct BarValue(bool Show, float Value, float Full, bool 
     public static BarValue NotThere(string why, int stacks = 0, float full = 0f, bool isTime = true) => new(false, 0f, full, isTime, why, Stacks: stacks, Known: true, Absent: true);
 }
 
-// Hotbars > Bars: reads the value a bar follows. Only reads.
+// Hotbar Rules > Bars: reads the value a bar follows. Only reads.
 public unsafe partial class RuleEngine
 {
     public BarValue Measure(BarRule rule)
     {
         if (Plugin.ObjectTable.LocalPlayer == null)
             return BarValue.No("Not logged in.");
-        if (CurrentJob() != rule.Job)
-            return BarValue.No($"Not on {rule.Job}.");
+        if (!HotbarRules.JobFits(rule, HotbarRules.GroupOf(rule, config), CurrentJob()))
+            return BarValue.No("Not for the job you are on.");
 
         // Measured first, so a new aura is also noticed while the conditions are false.
-        var value = Measure(rule.Source, rule.Full, rule.ShowEmpty, rule.Job);
+        var value = Measure(rule.Source, rule.Full, rule.ShowEmpty, CurrentJob());
 
         if (value.Show && rule.Conditions.Count > 0 && EvaluateList(rule.Conditions, "") is { ShouldGlow: false } not)
             return BarValue.No(not.Explanation);

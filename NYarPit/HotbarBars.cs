@@ -7,7 +7,7 @@ using static NYarPit.OwnPieces;
 
 namespace NYarPit;
 
-// Hotbars > Bars and > Texts: progress bars (background, fill, text) and texts inside hotbar slots, made of our own pieces.
+// Hotbar Rules > Bars and > Texts: progress bars (background, fill, text) and texts inside hotbar slots, made of our own pieces.
 // They sit where our own glow sits (GlowPieces): in the slot's ants holder, slot -> #3 -> #2 -> Res #12.
 // Only ever adds, changes and removes OUR pieces, on the game's main thread (Framework.Update).
 public sealed unsafe class HotbarBars : IDisposable
@@ -102,7 +102,7 @@ public sealed unsafe class HotbarBars : IDisposable
     // On every button of one bar or text (one of the two looks is given).
     private void ShowRule(BarRule rule, string job, bool test, HashSet<(BarRule Rule, int Hotbar, uint Slot)> wanted, BarPreset? barLook, TextPreset? textLook)
     {
-        if (!rule.Enabled || rule.Job != job || rule.Actions == "")
+        if (rule.Actions == "" || !HotbarRules.Runs(rule, plugin.Configuration, job))
             return;
 
         var value = test ? TestValue() : plugin.RuleEngine.Measure(rule);

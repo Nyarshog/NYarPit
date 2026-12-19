@@ -96,26 +96,28 @@ public partial class MainWindow
                 config.Save();
             }
             ImGui.SameLine();
-            ListRow(group.Id, group.Name, () => group.Enabled, v => group.Enabled = v, true, false, group.Job);
+            if (ListRow(group.Id, group.Name, () => group.Enabled, v => group.Enabled = v, true, false, group.Job, pickedTracker == group.Id))
+                pickedTracker = group.Id;
             if (group.Folded)
                 continue;
             using var indent = ImRaii.PushIndent();
             foreach (var tracker in config.Trackers.Where(t => t.GroupId == group.Id))
-                ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, !group.Enabled, Trackers.JobOf(tracker, group));
+                if (ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, !group.Enabled, Trackers.JobOf(tracker, group), pickedTracker == tracker.Id))
+                    pickedTracker = tracker.Id;
         }
         foreach (var tracker in config.Trackers.Where(t => !config.TrackerGroups.Exists(g => g.Id == t.GroupId)))
-            ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, false, tracker.Job);
+            if (ListRow(tracker.Id, tracker.Name, () => tracker.Enabled, v => tracker.Enabled = v, false, false, tracker.Job, pickedTracker == tracker.Id))
+                pickedTracker = tracker.Id;
     }
 
-    private void ListRow(string id, string name, Func<bool> get, Action<bool> set, bool isGroup, bool groupOff, string job)
+    private bool ListRow(string id, string name, Func<bool> get, Action<bool> set, bool isGroup, bool groupOff, string job, bool picked)
     {
         using var pushed = ImRaii.PushId(id);
         if (Checkbox("##on", get, set))
             plugin.Configuration.Save();
         ImGui.SameLine();
         using var color = ImRaii.PushColor(ImGuiCol.Text, !get() || groupOff ? Grey : JobColors.TextOf(job) ?? (isGroup ? Cyan : Vector4.One));
-        if (ImGui.Selectable($"{(name == "" ? "(no name)" : name)}###row", pickedTracker == id))
-            pickedTracker = id;
+        return ImGui.Selectable($"{(name == "" ? "(no name)" : name)}###row", picked);
     }
 
     // ---------- Right: a group ----------
@@ -569,7 +571,7 @@ public partial class MainWindow
                     changed = true;
                 }
         }
-        ImGui.TextDisabled("The presets of Hotbars > Ants & Glows (not the \"Game ants\" ones).");
+        ImGui.TextDisabled("The presets of Hotbar Rules > Presets > Ants & Glows (not the \"Game ants\" ones).");
         if (preset == null)
             ImGui.TextColored(Orange, "No usable preset: make one there with \"My image\" or \"Built-in ants\".");
 
@@ -630,15 +632,15 @@ public partial class MainWindow
     private static bool Percent(string label, Func<float> get, Action<float> set, float scale)
         => SliderInt(label, () => (int)MathF.Round(get() * 100f), v => set(Math.Clamp(v, 0, 100) / 100f), 0, 100, scale);
 
-    private bool JobPick(Func<string> get, Action<string> set)
+    private bool JobPick(Func<string> get, Action<string> set, string none = "Every job")
     {
         var changed = false;
         ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
         var jobs = Roles().SelectMany(r => r.Jobs).ToList();
-        using var combo = ImRaii.Combo("Job", get() == "" ? "Every job" : jobs.Find(j => j.Abbreviation == get()).Name ?? get());
+        using var combo = ImRaii.Combo("Job", get() == "" ? none : jobs.Find(j => j.Abbreviation == get()).Name ?? get());
         if (!combo.Success)
             return false;
-        if (ImGui.Selectable("Every job", get() == ""))
+        if (ImGui.Selectable(none, get() == ""))
         {
             set("");
             changed = true;

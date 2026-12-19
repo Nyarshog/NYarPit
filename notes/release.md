@@ -12,7 +12,7 @@ Own repository (owner, 2026-12-18), not Dalamud's official list: that one allows
 - Inspector, Lab, and the "loaded" line in chat only show in a development copy (`IsDev`).
 - `AcceptsFeedback` is off: the feedback button would go to the Dalamud team.
 
-## 0.69.0.3, made 2026-12-19
+## 0.69.0.3, released 2026-12-19 (download checked: the same file)
 Character switcher and title cards, Duty Loot, Teleport shortcuts, popups, pet hotbar, gold quest names. No saved setting was renamed or removed since 0.69.0.2 (checked).
 
 ## Testing a 1920x1080 screen (worked out 2026-12-19, not done yet)

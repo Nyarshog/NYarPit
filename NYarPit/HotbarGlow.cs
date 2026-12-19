@@ -33,7 +33,7 @@ public unsafe class HotbarGlow
 
         foreach (var rule in plugin.Configuration.Rules)
         {
-            if (!rule.Enabled || rule.Mode != GlowMode.Overlay || rule.SlotNodeId <= 0 || rule.Job != job)
+            if (rule.Mode != GlowMode.Overlay || rule.SlotNodeId <= 0 || !HotbarRules.Runs(rule, plugin.Configuration, job))
                 continue;
 
             if (!ForceGlowTest && !plugin.RuleEngine.Evaluate(rule).ShouldGlow)

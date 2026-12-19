@@ -5,7 +5,7 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace NYarPit.Windows;
 
-// Hotbars > Misc.: our own cooldown swipe, cooldown text and charges text.
+// Hotbar Rules > Misc.: our own cooldown swipe, cooldown text and charges text.
 public partial class MainWindow
 {
     private void DrawCooldownOptions()

@@ -150,7 +150,7 @@ public class Tracker
     public float Full { get; set; } = 0f; // the value at which the swipe is full; 0 = automatic
     public List<RuleCondition> Conditions { get; set; } = new();
 
-    // Glow: a preset of Hotbars > Ants & Glows. No conditions = the whole time it shows.
+    // Glow: a preset of Hotbar Rules > Presets > Ants & Glows. No conditions = the whole time it shows.
     public bool Glow { get; set; } = false;
     public string GlowPresetId { get; set; } = "";
     public List<RuleCondition> GlowConditions { get; set; } = new();

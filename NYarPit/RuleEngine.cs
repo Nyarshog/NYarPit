@@ -97,7 +97,7 @@ public unsafe partial class RuleEngine(Configuration config)
     // 0: not an action that is learned.
     private static int LevelOf(uint actionId) => Plugin.DataManager.GetExcelSheet<LuminaAction>().GetRowOrDefault(actionId)?.ClassJobLevel ?? 0;
 
-    // Hotbars > Ants & Glows: the rule is for actions you cannot use at your level now.
+    // Hotbar Rules > Ants & Glows: the rule is for actions you cannot use at your level now.
     public bool IsAboveLevel(GlowRule rule)
     {
         if (!config.BlockGlowAboveLevel)
@@ -134,8 +134,8 @@ public unsafe partial class RuleEngine(Configuration config)
         if (Plugin.ObjectTable.LocalPlayer == null)
             return new GlowResult(false, "Not logged in.");
 
-        if (CurrentJob() != rule.Job)
-            return new GlowResult(false, $"Not on {rule.Job}.");
+        if (!HotbarRules.JobFits(rule, HotbarRules.GroupOf(rule, config), CurrentJob()))
+            return new GlowResult(false, "Not for the job you are on.");
 
         if (rule.Conditions.Count == 0)
             return new GlowResult(false, "No conditions: add one.");

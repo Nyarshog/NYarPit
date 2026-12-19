@@ -5,7 +5,7 @@
 A plugin for FINAL FANTASY XIV (with XIVLauncher and Dalamud). It gives the game's own interface a flat, dark look and adds a lot to it. Everything is its own module: use one, use all of them, switch off the rest.
 
 - **Reskin:** hotbars, windows, bags, chat, map, minimap, tooltips and menus
-- **Hotbars:** glows, bars and countdowns on your buttons, by your own rules per job
+- **Hotbar rules:** glows, bars and countdowns on your buttons, by your own rules per job
 - **Unit frames:** you, your target, its target, focus, party, alliance and the enemy list
 - **Auras:** buffs and debuffs as tidy rows of icons
 - **Nameplates:** with level, castbar and debuffs

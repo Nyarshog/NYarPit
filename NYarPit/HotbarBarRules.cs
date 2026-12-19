@@ -8,10 +8,13 @@ namespace NYarPit;
 public enum BarAnchor { Top = 0, Middle = 1, Bottom = 2 }
 public enum BarTextPlace { Left = 0, Center = 1, Right = 2 }
 
-// Hotbars > Bars and Hotbars > Texts: a progress bar, or only its number, on the hotbar buttons of some actions.
+// Hotbar Rules > Bars and Hotbar Rules > Texts: a progress bar, or only its number, on the hotbar buttons of some actions.
 [Serializable]
-public class BarRule
+public class BarRule : IHotbarRule
 {
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public string GroupId { get; set; } = "";
+    public int Order { get; set; } = 0;
     public string Name { get; set; } = "New bar";
     public bool Enabled { get; set; } = true;
     public string Job { get; set; } = "";
@@ -55,7 +58,7 @@ public class BarPreset
     public bool Tenths { get; set; } = true;
 }
 
-// The look of texts (Hotbars > Texts).
+// The look of texts (Hotbar Rules > Texts).
 [Serializable]
 public class TextPreset
 {

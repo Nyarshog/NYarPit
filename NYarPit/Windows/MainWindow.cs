@@ -11,15 +11,13 @@ using ClassJob = Lumina.Excel.Sheets.ClassJob;
 namespace NYarPit.Windows;
 
 // The main window: the tab structure. Each tab's content lives in Windows\Tabs\.
-//   Hotbars | Unit Frames | Auras | Nameplates | Trackers | Reskin | Meter | Misc. | Profiles  ............  Inspector | Lab   (tools on the right edge)
-//     Hotbars: Ants & Glows | Texts | Bars | Misc.
-//       Ants & Glows, Texts, Bars: Tank | Healer | Melee | Ranged | Caster | Limited Job | Presets
-//         each role: one tab per job.
+//   Hotbar Rules | Trackers | Unit Frames | Auras | Nameplates | Reskin | Meter | Misc. | Profiles  ............  Inspector | Lab   (tools on the right edge)
+//     Hotbar Rules: Rules (the list, in groups) | Presets (Ants & Glows | Texts | Bars) | Misc.
 public partial class MainWindow : Window, IDisposable
 {
     private readonly Plugin plugin;
 
-    // Role tabs and their jobs, in the owner's order (job abbreviations; names come from the game's data).
+    // Roles and their jobs, in the owner's order (job abbreviations; names come from the game's data).
     // "Limited Job" gets every other combat job the game has (Blue Mage, and any future one).
     private static readonly (string Role, string[] Jobs)[] RoleOrder =
     {
@@ -31,9 +29,6 @@ public partial class MainWindow : Window, IDisposable
     };
 
     private List<(string Role, List<(uint Id, string Abbreviation, string Name)> Jobs)>? roles;
-
-    // When the window opens, jump to the role and job you are playing (once per job-tab group).
-    private readonly HashSet<string> jumpedToCurrentJob = new();
 
     public MainWindow(Plugin plugin)
         : base("N'yar'pit##MainWindow", ImGuiWindowFlags.None)
@@ -51,7 +46,7 @@ public partial class MainWindow : Window, IDisposable
 
     public override void OnOpen()
     {
-        jumpedToCurrentJob.Clear();
+        ruleJob = null; // Hotbar Rules: the job you are on
     }
 
     public override void OnClose() => plugin.Trackers.Unlocked = plugin.BossCastbars.Unlocked = plugin.UnitFrames.Unlocked = plugin.UnitAuraRows.Unlocked = plugin.LimitBreakBars.Unlocked = plugin.XpBar.Unlocked = plugin.CurrencyDisplay.Unlocked = plugin.MeterBars.Unlocked = plugin.MinimapSkin.Unlocked = plugin.MenuSkin.Unlocked = plugin.ScenarioSkin.Unlocked = plugin.ToDoSkin.Unlocked = plugin.ChatSkin.Unlocked = false;
@@ -66,7 +61,7 @@ public partial class MainWindow : Window, IDisposable
             return;
         }
 
-        string[] mainTabs = { "Hotbars", "Unit Frames", "Auras", "Nameplates", "Trackers", "Reskin", "Meter", "Misc.", "Profiles" };
+        string[] mainTabs = { "Hotbar Rules", "Trackers", "Unit Frames", "Auras", "Nameplates", "Reskin", "Meter", "Misc.", "Profiles" };
         // Tools for making the plugin: only in a development copy, not for those who install it.
         var tools = Plugin.PluginInterface.IsDev;
         string[] toolTabs = { "Inspector", "Lab" };
@@ -75,12 +70,17 @@ public partial class MainWindow : Window, IDisposable
         if (!ImGui.BeginTabBar("TopTabs"))
             return;
 
-        if (ImGui.BeginTabItem("Hotbars"))
+        if (ImGui.BeginTabItem("Hotbar Rules"))
         {
             DrawHotbars(currentJob);
             ImGui.EndTabItem();
         }
 
+        if (ImGui.BeginTabItem("Trackers"))
+        {
+            DrawTrackers(currentJob);
+            ImGui.EndTabItem();
+        }
         if (ImGui.BeginTabItem("Unit Frames"))
         {
             DrawUnitFrames();
@@ -94,11 +94,6 @@ public partial class MainWindow : Window, IDisposable
         if (ImGui.BeginTabItem("Nameplates"))
         {
             DrawNameplates();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Trackers"))
-        {
-            DrawTrackers(currentJob);
             ImGui.EndTabItem();
         }
         if (ImGui.BeginTabItem("Reskin"))
@@ -202,7 +197,7 @@ public partial class MainWindow : Window, IDisposable
         // Each main tab is a module: its first option switches the whole module on or off.
         var config = plugin.Configuration;
         var enabled = config.HotbarsEnabled;
-        if (ImGui.Checkbox("Enable the Hotbars module", ref enabled))
+        if (ImGui.Checkbox("Enable the Hotbar Rules module", ref enabled))
         {
             config.HotbarsEnabled = enabled;
             config.Save();
@@ -215,24 +210,15 @@ public partial class MainWindow : Window, IDisposable
         if (!ImGui.BeginTabBar("HotbarTabs"))
             return;
 
-        if (ImGui.BeginTabItem("Ants & Glows"))
+        if (ImGui.BeginTabItem("Rules"))
         {
-            if (Checkbox("Block rules for actions above your level", () => config.BlockGlowAboveLevel, v => config.BlockGlowAboveLevel = v))
-                config.Save();
-            Tip("No glow on actions you cannot use because a duty lowered your level (level sync).");
-            DrawRolesAndPresets("Ants", currentJob, DrawJobTab, DrawPresetsTab);
+            DrawHotbarRules(currentJob);
             ImGui.EndTabItem();
         }
 
-        if (ImGui.BeginTabItem("Texts"))
+        if (BeginPresetsTab("Hotbars"))
         {
-            DrawRolesAndPresets("Texts", currentJob, DrawTextsJobTab, DrawTextPresetsTab);
-            ImGui.EndTabItem();
-        }
-
-        if (ImGui.BeginTabItem("Bars"))
-        {
-            DrawRolesAndPresets("Bars", currentJob, DrawBarsJobTab, DrawBarPresetsTab);
+            DrawHotbarPresets();
             ImGui.EndTabItem();
         }
 
@@ -245,7 +231,7 @@ public partial class MainWindow : Window, IDisposable
         ImGui.EndTabBar();
     }
 
-    // Hotbars > Misc.: tweaks that don't belong to a job.
+    // Hotbar Rules > Misc.: tweaks that don't belong to a job.
     private void DrawHotbarMisc()
     {
         var config = plugin.Configuration;
@@ -294,88 +280,11 @@ public partial class MainWindow : Window, IDisposable
         DrawCooldownOptions();
     }
 
-    // Role tabs (each with one tab per job), then Presets at the end.
-    private void DrawRolesAndPresets(string id, string currentJob, Action<string, string> drawJob, Action drawPresets)
-    {
-        if (!ImGui.BeginTabBar($"{id}RoleTabs"))
-            return;
-
-        var jump = !jumpedToCurrentJob.Contains(id);
-
-        foreach (var (role, jobs) in Roles())
-        {
-            var isCurrentRole = jobs.Exists(j => j.Abbreviation == currentJob);
-            var roleFlags = jump && isCurrentRole ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
-
-            // The same colors as nameplates colored by role, a little lighter to read well. Only the tab's own text.
-            var color = jobs.Count > 0 ? JobColors.Of(jobs[0].Id, JobColorMode.Role) : null;
-            if (color is { } roleColor)
-                ImGui.PushStyleColor(ImGuiCol.Text, Vector4.Lerp(roleColor, Vector4.One, 0.25f));
-            var roleOpen = ImGui.BeginTabItem($"{role}###{id}{role}", roleFlags);
-            if (color != null)
-                ImGui.PopStyleColor();
-            if (!roleOpen)
-                continue;
-
-            if (ImGui.BeginTabBar($"{id}{role}Jobs"))
-            {
-                foreach (var (jobId, abbreviation, name) in jobs)
-                {
-                    var jobFlags = jump && abbreviation == currentJob ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
-                    var label = abbreviation == currentJob ? $"{name} (current)###{id}{abbreviation}" : $"{name}###{id}{abbreviation}";
-                    if (BeginJobTab(label, jobId, jobFlags))
-                    {
-                        drawJob(abbreviation, currentJob);
-                        ImGui.EndTabItem();
-                    }
-                }
-                ImGui.EndTabBar();
-            }
-
-            ImGui.EndTabItem();
-        }
-
-        if (BeginPresetsTab(id))
-        {
-            drawPresets();
-            ImGui.EndTabItem();
-        }
-
-        ImGui.EndTabBar();
-        jumpedToCurrentJob.Add(id);
-    }
-
     // Every Presets tab has a cyan name. Only the tab's own text, not what is inside.
     private static bool BeginPresetsTab(string id)
     {
         using var color = Dalamud.Interface.Utility.Raii.ImRaii.PushColor(ImGuiCol.Text, Cyan);
         return ImGui.BeginTabItem($"Presets###{id}Presets");
-    }
-
-    private readonly JobIconLook tabJobIcon = new() { Style = JobIconStyle.Sign, ColorMode = JobIconColor.Job };
-
-    // A tab with the job's icon left of its name. A tab can only hold text: spaces make room, the icon is drawn over them.
-    private bool BeginJobTab(string label, uint jobId, ImGuiTabItemFlags flags)
-    {
-        var size = MathF.Round(ImGui.GetFontSize() * 1.15f);
-        var spaces = (int)MathF.Ceiling((size + ImGui.GetStyle().ItemInnerSpacing.X) / MathF.Max(1f, ImGui.CalcTextSize(" ").X));
-        var open = ImGui.BeginTabItem(new string(' ', spaces) + label, flags);
-
-        // Our sign in the job's color, as on our nameplates. Until it is drawn: the game's icon, 62100 + the job's row.
-        var sign = !ImGui.IsItemVisible() ? null : plugin.JobIcons.Get(tabJobIcon.PictureOf(jobId, (int)size, (int)size))
-            ?? (Plugin.TextureProvider.TryGetFromGameIcon(new GameIconLookup(62100 + jobId), out var icon) ? icon.GetWrapOrEmpty() : null);
-        if (sign != null)
-        {
-            var min = ImGui.GetItemRectMin();
-            var max = ImGui.GetItemRectMax();
-            var corner = new Vector2(min.X + ImGui.GetStyle().FramePadding.X, MathF.Round((min.Y + max.Y - size) / 2f));
-            var list = ImGui.GetWindowDrawList();
-            list.PushClipRect(min, max, true);
-            // GetColorU32 greys it out together with the rest when the module is off.
-            list.AddImage(sign.Handle, corner, corner + new Vector2(size, size), Vector2.Zero, Vector2.One, ImGui.GetColorU32(Vector4.One));
-            list.PopClipRect();
-        }
-        return open;
     }
 
     private static void DrawComingLater(string name)

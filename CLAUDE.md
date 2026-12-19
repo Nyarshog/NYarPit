@@ -25,7 +25,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | File | About |
 |---|---|
 | `notes/files.md` | What the older code files do |
-| `notes/hotbars.md` | Hotbar slots, bars, texts, cooldown options |
+| `notes/hotbars.md` | Hotbar Rules tab and groups, hotbar slots, bars, texts, cooldown options |
 | `notes/glow-and-lab.md` | Glow images, own ants, first use of KamiToolKit, pieces inside a slot, the Lab |
 | `notes/nameplates.md` | Nameplates, debuffs, castbars, corners, fonts, positions on screen |
 | `notes/unit-frames.md` | Player, target, party, alliance, enemy list |
@@ -69,7 +69,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 
 ## Next (2026-12-19)
 - Order the owner wants: first features, then the look and ergonomics of our own settings window, and other game languages with that. Controller: much later, the owner has none.
-- Version 0.69.0.3 is made, the owner uploads it (0.69.0.2 is out; custom repository); installing and updating from the link work. The 69 stays forever. Other people may use it: saved settings must survive every update.
+- Version 0.69.0.3 is released (custom repository); installing and updating from the link work. The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: every recorded window is done or left apart (owner: windows with artwork, also the gold frame of the details pages, are not touched). New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
 - To be tested: the arrows beside the title cards (only with more than 5 characters, `notes/misc.md`), a 1920x1080 screen (how: `notes/release.md`).
-- Only when the owner asks: a separate way to share hotbar rules and trackers.
+- Busy with: sharing hotbar rules and trackers. Step 1 (one list with groups, `notes/hotbars.md`) is built, to be tested; step 2 is right click > copy code, and Paste (`notes/auras-trackers.md`).
