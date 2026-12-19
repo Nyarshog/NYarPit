@@ -77,10 +77,10 @@ public partial class MainWindow
     {
         var plates = plugin.PlatePictures;
         ImGui.Separator();
-        ImGui.TextUnformatted("Adventurer plate (test)");
-        ImGui.TextDisabled("Open your own adventurer plate, with no other game window in front of it, then click the button. Our window may be in front.");
+        ImGui.TextUnformatted("Portrait of your adventurer plate (test)");
+        ImGui.TextDisabled("Open your own adventurer plate, with no other game window in front of it, then click the button. The server name and the X are gone for a blink.");
         using (ImRaii.Disabled(!plates.CanCopy))
-            if (ImGui.Button("Save my plate"))
+            if (ImGui.Button("Save my portrait"))
                 plates.Copy();
         ImGui.SameLine();
         ImGui.TextDisabled(plates.Said != "" ? plates.Said : PlatePictures.OwnPlateOpen ? "Your plate is open." : "Your plate is not open.");
