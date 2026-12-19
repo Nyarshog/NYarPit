@@ -19,6 +19,7 @@ public sealed unsafe class WindowCollector : IDisposable
 {
     private const int LookEveryMs = 500;
     private const int OpenForMs = 1000; // so that its texts and pictures are there
+    private const int LoginMs = 200;    // both, before you are logged in: those messages are gone quickly
     private const string Extension = ".txt";
 
     // Those without a frame are mostly pages of another window, or menus and messages.
@@ -73,15 +74,16 @@ public sealed unsafe class WindowCollector : IDisposable
         var now = Environment.TickCount64;
         if (!configuration.CollectWindows || now < nextLook)
             return;
-        nextLook = now + LookEveryMs;
+        var login = !Plugin.ClientState.IsLoggedIn;
+        nextLook = now + (login ? LoginMs : LookEveryMs);
         try
         {
-            if (!Plugin.ClientState.IsLoggedIn || Plugin.Condition[ConditionFlag.BetweenAreas] || Plugin.Condition[ConditionFlag.BetweenAreas51])
+            if (Plugin.Condition[ConditionFlag.BetweenAreas] || Plugin.Condition[ConditionFlag.BetweenAreas51])
             {
                 openSince.Clear();
                 return;
             }
-            Look(now);
+            Look(now, login);
         }
         catch (Exception ex)
         {
@@ -91,7 +93,8 @@ public sealed unsafe class WindowCollector : IDisposable
         }
     }
 
-    private void Look(long now)
+    // login: at the title screen or choosing a character. Only windows and messages: the screen itself ("_...") names your characters.
+    private void Look(long now, bool login)
     {
         var manager = RaptureAtkUnitManager.Instance();
         if (manager == null)
@@ -107,8 +110,10 @@ public sealed unsafe class WindowCollector : IDisposable
             var name = addon->NameString;
             if (name == "" || known.ContainsKey(name) || failed.Contains(name) || (Ours.Contains(name) && !NeverSeen.Contains(name)) || name.StartsWith("JobHud", StringComparison.Ordinal) || WindowRecorder.AlwaysThere(name))
                 continue;
+            if (login && name.StartsWith('_'))
+                continue;
             openNow.Add(name);
-            if (openSince.TryAdd(name, now) || written || now - openSince[name] < OpenForMs)
+            if (openSince.TryAdd(name, now) || written || now - openSince[name] < (login ? LoginMs : OpenForMs))
                 continue;
             Write(addon, name);
             written = true; // one at a time: a big window takes a moment

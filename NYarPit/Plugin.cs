@@ -106,6 +106,7 @@ public sealed class Plugin : IDalamudPlugin
     public MapWindow MapWindow { get; init; }
     public TownSkin TownSkin { get; init; }
     public FishingSkin FishingSkin { get; init; }
+    public TofuSkin TofuSkin { get; init; }
     public DutyReadySkin DutyReadySkin { get; init; }
     public DutyFinderBar DutyFinderBar { get; init; }
     public DutyDetailFit DutyDetailFit { get; init; }
@@ -164,6 +165,7 @@ public sealed class Plugin : IDalamudPlugin
             MapWindow = new MapWindow(this);
             TownSkin = new TownSkin(this);
             FishingSkin = new FishingSkin(this);
+            TofuSkin = new TofuSkin(this);
             DutyReadySkin = new DutyReadySkin(this); // before ButtonSkin, which asks it
             DutyFinderBar = new DutyFinderBar(this);
             DutyDetailFit = new DutyDetailFit(this);
@@ -391,6 +393,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(MapLimits, "map edges"); // a hook: before the windows
         Clean(TownSkin, "Aethernet window");
         Clean(FishingSkin, "fishing log");
+        Clean(TofuSkin, "strategy boards");
         Clean(MapWindow, "map window");
         Clean(MapSkin, "map");
         Clean(DutyReadySkin, "Duty Ready window");

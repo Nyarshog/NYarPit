@@ -208,7 +208,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Dye window: icon parts with 27 frames have the icon as #12 and the frame as #10. Left the game's: the dye colors, the eight pots, the buttons with 36x36 pictures, the backgrounds behind the groups.
 - Left the game's: the magnifier of the furniture search, bars of PvP ranks, cards.
 
-## Duty Ready, bright headings, interior style (2026-12-19, NOT yet verified in game)
+## Duty Ready, bright headings, interior style (2026-12-19, verified in game by the owner)
 - `DutyReadySkin.cs`, window `ContentsFinderConfirm`: no window part, but paper #66 in a golden frame of ornaments (#20 to #35). Follows the switches of the window frames. Title strip = down to the line #50, with the duty's name. The sign of the duty (#13, icon number = value 2) is drawn again without its round frame, in our border; ring #14 hidden. The X (#19) stays in its place. Own class icon #57 = value 24 (one recording only). Writes only `Alpha_2`.
 - Its letters are dark, made for paper: `ButtonSkin.darkWindow` makes them light. So with the game's font, or labels off, the whole window stays the game's. New in `ButtonSkin`: `UpdateCopy`, a dark text our fonts cannot show is copied in the game's font, light (also for the glamour plates).
 - Left the game's: the small row of party settings below the window (#2), the class pictures of "Your class has changed" (#40, #43). Never seen: the window while waiting for the others, and its warnings.
@@ -224,11 +224,23 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 
 - The gold frame and parchment stay (owner, 2026-12-19: "no touch if artwork"), also for `CFMenuJournalDetail`. While closing, the last size is kept for a second (`KeepMs`): the Duty Finder closes first, and the page was seen jumping back.
 
-## Settings row inside the Duty Finder (2026-12-19, the row works; hiding the bar NOT yet verified in game)
+## Settings row inside the Duty Finder (2026-12-19, verified in game by the owner)
 - `DutyFinderBar.cs`, `ContentsFinder` and `RaidFinder`, switch `WindowLook.DutyBarInside`. Our own 8 signs and 4 languages between job (#30) and tabs. Everything directly in the window from Y 124 on goes 34 down; root, window part and its large pieces get 34 taller. `DutyDetailFit` then follows by itself.
 - The game's golden bar #4 above the window (owner, 2026-12-19): gold #21, signs #6 and languages #15 go far off the screen by their Y, the cog #5 moves into the title, left of the cross. If #6 is hidden, SimpleTweaks ("Improved Duty Finder Settings") uses the bar and it stays as it is. #75 (Collision, #64 in `RaidFinder`) around the bar shrinks to the 6 that lie over the window.
 - Reading: `ContentsFinder.Instance()` (ClientStructs) and the game options `ContentsFinderUseLangType..` and `ContentsFinderSupplyEnable` (join in progress). Changing: the game's own function, found by its first bytes, only on a click, never while registered. It takes 27 bytes: 12 new, 12 old (for the chat lines), changed. Not found after a patch: no row, the game's layout stays, an error in the log.
 - "Obtaining data..." is the game's own text (#54 in `ContentsFinder`): the wait is the same without the reskin (owner, 2026-12-19).
+
+## Duty Finder Settings: `ContentsFinderSetting` (2026-12-19, works in game, owner)
+- In `ButtonSkin.Names` and `TooltipSkin.Windows`. The seven rows are buttons with three backgrounds (#8 to #10, 32 high) in a group: `Kind.Button`; icon, name and on/off sign stay in front. Languages: new `Kind.Toggle` (also in `PcSearchDetail`, the same boxes there), the game's letter stays.
+- The description (#4 in #26) can scroll: then the game's text stays (`TooltipSkin.IsScrolling`), ours would not be cut off. The soft frame #11 around Unrestricted Party and Level Sync stays the game's.
+
+## Strategy boards: `TofuList` (2026-12-19, NOT yet verified in game)
+- List on the left: a window part of 15 pieces, with a large faint picture; `WindowSkin.Find` has a case for this name only, the X is #6. Preview on the right (group #7): `TofuSkin.cs`, frame #20 and #19, X #16, title strip 40 high. Buttons, lines and texts: `ButtonSkin`, but not the board #18 (what people drew).
+- Still the game's: the square buttons (36x36: #5, #12, #13, #14) and the folder and board signs in the lines. The window in which a board is edited was never recorded.
+
+## Login messages (2026-12-19)
+- "Connecting to the ... data center" and "The server is currently congested": names not known yet. `WindowCollector` now also writes down windows before you are logged in (not those that start with "_", they name the characters). The queue's frame is already ours, its button is not.
+- Errors of `_CharaSelectListMenu` in the log are the plugin Waitingway's.
 
 ## What people say: `Talk` (2026-12-19, NOT yet verified in game)
 - `TalkSkin.cs`: our box instead of the ordinary bubble #13 and the name bar #12 (both in group #10, scaled 1.25). Follows the switches of the window frames; the texts are ButtonSkin's (`darkWindow`, `manyLines`), only while `TalkSkin.Shown`.
@@ -240,5 +252,6 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 
 - Left apart (owner, 2026-12-19): `Dawn` and `DawnStory` (Trust, Duty Support): artwork, and the game company said one of them is reworked in the next expansion. Look again after that.
 - `FateList` belongs to the plugin VanillaPlus: leave it alone (owner).
-- Small ones, recorded: `TofuList` (strategy board list, frame of 15 pieces), `Filter`, `BeginnersMansionProblem` (has artwork), `XBMMonsterNotebook` and `XBMMonsterBookDetail`. Not looked at closely.
+- Small ones, recorded: `BeginnersMansionProblem` (has artwork). Not looked at closely. `Filter` has nothing in it.
+- Left apart (owner, 2026-12-19): `AOZNotebook` (blue mage's spellbook), `XBMMonsterNotebook` and `XBMMonsterBookDetail` (beastmaster's bestiary): their own thing, the artwork rule.
 - Left apart, artwork of their own (owner's rule): `Achievement`, `Orchestrion`, `AOZNotebook`, `BannerParty`, `WebLauncher`, `QuestRedo`, `CharaCard`, `HousingLayout`.

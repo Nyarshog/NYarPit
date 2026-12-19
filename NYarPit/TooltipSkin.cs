@@ -48,11 +48,26 @@ public sealed unsafe class TooltipSkin : IDisposable
         ("SelectIconString", Frame.None), ("LookingForGroupDetail", Frame.None),
         ("ContactList", Frame.None), ("BlackList", Frame.None), ("MuteList", Frame.None), ("NgWordFilterList", Frame.None), ("CrossWorldLinkshell", Frame.None), ("CircleFinder", Frame.None),
         ("LinkShell", Frame.None), ("InputString", Frame.None), ("WebGuidance", Frame.None),
-        ("ContentsFinderMenu", Frame.None),
+        ("ContentsFinderMenu", Frame.None), (DutySettings, Frame.None),
         ("ConfigShareMain", Frame.None), ("PlayGuide", Frame.None), ("SupportDesk", Frame.None),
         ("MountNoteBook", Frame.None), ("MinionNoteBook", Frame.None), ("OrnamentNoteBook", Frame.None), ("FishGuide2", Frame.None), ("MiragePrismMiragePlateConfirm", Frame.None),
         ("HousingInteriorPattern", Frame.None),
     ];
+
+    private const string DutySettings = "ContentsFinderSetting";
+
+    // Ours are in the window itself, so they would not be cut off like a text that scrolls.
+    private static bool IsScrolling(AtkComponentBase* part)
+    {
+        for (var i = 0; i < part->UldManager.NodeListCount; i++)
+        {
+            var node = part->UldManager.NodeList[i];
+            var inside = NodeLab.ComponentOf(node);
+            if (inside != null && inside->GetComponentType() == ComponentType.ScrollBar && node->IsVisible())
+                return true;
+        }
+        return false;
+    }
 
     public static bool HasRichTexts(string window) => Array.Exists(Windows, w => w.Name == window && w.Frame == Frame.None);
 
@@ -344,7 +359,10 @@ public sealed unsafe class TooltipSkin : IDisposable
                 else if (part == null && state.Frame == Frame.Tooltip && node->Type is NodeType.NineGrid or NodeType.Image)
                     Line(node, depth);
                 else if (part != null && depth < 3 && part->GetComponentType() == ComponentType.Base)
-                    Walk(&part->UldManager, depth + 1);
+                {
+                    if (addon->NameString != DutySettings || !IsScrolling(part))
+                        Walk(&part->UldManager, depth + 1);
+                }
                 else if (part != null && state.Frame == Frame.Tooltip && part->GetComponentType() == ComponentType.Icon)
                     Icon(&part->UldManager);
             }

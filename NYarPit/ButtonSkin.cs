@@ -83,7 +83,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     [
         "ShopExchangeCurrency", "ShopExchangeItem", "ShopExchangeCoin", "InclusionShop", "Shop", "SkyIslandExchange2",
         "Repair", "MateriaAttach", "SalvageItemSelector", "CharacterTitle", "FreeCompany", .. PageOf.Keys,
-        "Journal", "ContentsFinder", "GatheringNote", "RecipeNote", "CollectablesShop",
+        "Journal", "ContentsFinder", "ContentsFinderSetting", "GatheringNote", "RecipeNote", "CollectablesShop",
         "Character", "JournalDetail", "LookingForGroup", "MonsterNote", "ItemSearch", "ItemSearchResult", "RetainerList", "RetainerSellList",
         "RetainerSell", "MiragePrism", "HousingSignBoard", "FreeCompanyProfile", "ConfigCharacter",
         "_HudLayoutWindow",
@@ -106,7 +106,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         // Housing, dyeing, the Gold Saucer, PvP. CharaCardEditMenu: the menu of the adventurer plate, not the plate.
         "HousingMenu", "HousingGoods", "HousingGoodsStain", Fixtures, "HousingEditInterior", Dyeing, "GoldSaucerInfo", PvpProfile, "CharaCardEditMenu",
         "HousingInteriorPattern", // the style of a room, opened from HousingEditInterior
-        DutyReadySkin.Name, TalkSkin.Name,
+        DutyReadySkin.Name, TalkSkin.Name, TofuSkin.Name,
         MapSkin.Name, TownSkin.Name,
     ];
 
@@ -129,8 +129,9 @@ public sealed unsafe class ButtonSkin : IDisposable
     // Page: a page number of a guide. Picked: the glow around the chosen icon of a grid, brackets instead.
     // Plate: the background behind a line or a group of texts. Rim: an icon that gets only our border, in front of it (Goal: what the
     // mouse is on then). Shape: the dark picture of an empty slot, ours is light.
+    // Toggle: a square that stays on (a language): the game's letter stays in front of ours, brackets while it is on.
     // Cell: a small icon that gets a plate BEHIND it (the Market Board's categories). Dot: one of several choices.
-    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section, Icon, Page, Picked, Heading, Preview, Square, Key, Track, Knob, Turn, Plate, Rim, Shape }
+    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section, Icon, Page, Picked, Heading, Preview, Square, Key, Track, Knob, Turn, Plate, Rim, Shape, Toggle }
 
     // Middle: the height a text is centered on, in the units of the group it is in.
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
@@ -193,6 +194,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     // Here the game's signs for gil, high quality and the numbers in a box are written out, like in the tooltips. Only where there is room for it.
     private static readonly string[] SignsWritten = ["FreeCompanyChest", "Bank", "GrandCompanySupplyList"];
     private bool writeSigns; // the window being updated is one of those
+    private bool boards;
     private bool slotTexts;  // it has items with a number on them
     private bool deepLines;  // its lines have more backgrounds behind the two highlights than elsewhere
     private bool manyGroups; // the game numbers its lines up to 600000, in no list
@@ -290,6 +292,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         menuMarks = addon->NameString == "SystemMenu";
         var name = addon->NameString;
         var pvp = name.StartsWith(PvpProfile, StringComparison.Ordinal); // its pages of actions look like those in ActionMenu
+        boards = name == TofuSkin.Name;
         dyeing = name == Dyeing;
         furniture = name is "HousingGoods" or "HousingGoodsStain";
         fixtures = name is Fixtures or "HousingEditInterior";
@@ -591,6 +594,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         {
             var node = manager->NodeList[i];
             if (node == null || node->NodeId >= (depth == 0 && !(manyGroups && (ushort)node->Type >= 1000) ? MostOuterNodeId : MostNodeId) || !IsShownInPart(node))
+                continue;
+            if (boards && depth == 0 && node->NodeId == TofuSkin.Board)
                 continue;
             if (node->Type == NodeType.Text)
             {
@@ -1182,6 +1187,13 @@ public sealed unsafe class ButtonSkin : IDisposable
             found.Add(new Found(Kind.Button, (nint)wide, (nint)part));
             return;
         }
+        // Duty Finder Settings: a row with an icon (#4), its name (#5) and on or off (#3), in front of three backgrounds. Those stay.
+        if (second->Type == NodeType.Res && back != null && back->Type == NodeType.Image && back->Width == 28 && back->Height == 24
+            && Grids(part) is [var shine, var nearer, var furthest] && ((AtkResNode*)furthest)->Height == 32 && ((AtkResNode*)furthest)->ParentNode == second)
+        {
+            found.Add(new Found(Kind.Button, furthest, (nint)part, false, shine, nearer));
+            return;
+        }
         // A long one: a background and a text or picture. A round one: one picture out of the sheet of 24 and more.
         if (second->Type is NodeType.Text or NodeType.Image && back != null && back->Type == NodeType.NineGrid && back->Height is 28 or 36)
             found.Add(new Found(Kind.Button, (nint)back, (nint)part));
@@ -1235,6 +1247,10 @@ public sealed unsafe class ButtonSkin : IDisposable
         // Round ones that stay on: a golden ring around them (Character window).
         else if (ImageIn(part, 3, 24) is var sign && sign != null && IsSmallSign(PartOf(sign)) && ImageIn(part, 2, 28) is var ring && ring != null)
             found.Add(new Found(Kind.Round, (nint)sign, (nint)part, false, (nint)ring));
+        // Languages: a letter (#3) on a square (#4), with a golden ring (#2) while it is on.
+        else if (ImageIn(part, 4, 32) is var square && square != null && ImageIn(part, 2, 36) is var golden && golden != null
+            && check != null && check->Type == NodeType.Image && check->Width == 16 && check->Height == 20)
+            found.Add(new Found(Kind.Toggle, (nint)square, (nint)part, false, (nint)golden));
         // The same with a small number (#2) on it: the dye window's.
         else if (dyeing && ImageIn(part, 4, 24) is var numbered && numbered != null && IsSmallSign(PartOf(numbered)) && ImageIn(part, 3, 28) is var ring2 && ring2 != null)
             found.Add(new Found(Kind.Round, (nint)numbered, (nint)part, false, (nint)ring2));
@@ -1315,6 +1331,8 @@ public sealed unsafe class ButtonSkin : IDisposable
             Kind.Field => (corner + new Vector2(1f), new Vector2(node->Width - 2f, node->Height - 2f)),
             Kind.Step => (corner + new Vector2(4f, 2f), new Vector2(20f, 22f)),
             Kind.Button when node->Height == 36 => (new Vector2(3f, 4f), new Vector2(whole.X - 6f, 28f)),
+            Kind.Button when node->Height == 32 => (new Vector2(3f), whole - new Vector2(6f)),
+            Kind.Toggle => (corner + new Vector2(2f), new Vector2(28f)), // they are 34 apart
             Kind.Button when node->Height == 56 => (new Vector2(4f, 4f), whole - new Vector2(8f, 8f)),
             Kind.Key => (new Vector2(8f, 5f), new Vector2(196f, 22f)), // the visible part of the game's box, cut in two
             Kind.Track => (corner, new Vector2(((AtkResNode*)item.Other)->Width, 8f)), // the bar's length, not that of its colored part
@@ -1449,7 +1467,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             entry.PlateShown = wanted;
         }
         Fit(entry.Plate, position, box, w, h);
-        if (item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Page or Kind.Square or Kind.Track or Kind.Knob or Kind.Turn or Kind.Plate or Kind.Shape)
+        if (item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Page or Kind.Square or Kind.Track or Kind.Knob or Kind.Turn or Kind.Plate or Kind.Shape or Kind.Toggle)
             HotbarReskin.CopyColors(node, entry.Plate); // darker while it cannot be used
         entry.Plate.Alpha = 1f;
         entry.Plate.IsVisible = true;
@@ -1470,9 +1488,9 @@ public sealed unsafe class ButtonSkin : IDisposable
         var lit = item.Kind == Kind.Key && IsLit(item) && !SkinBoxes.IsOver((AtkResNode*)((AtkComponentBase*)item.Part)->OwnerNode);
         var selected = item.Kind == Kind.Picked || lit || (item.Kind is Kind.Tab or Kind.Page or Kind.Frame or Kind.Picture or Kind.Cell ? ((AtkComponentRadioButton*)item.Part)->IsSelected
             : item.Kind == Kind.Half ? IsLightHalf((AtkNineGridNode*)node)
-            : item.Kind == Kind.Round && item.Other != 0 && ((AtkComponentCheckBox*)item.Part)->IsChecked);
+            : item.Kind is Kind.Round or Kind.Toggle && item.Other != 0 && ((AtkComponentCheckBox*)item.Part)->IsChecked);
         var owner = IsInNoPart(item) ? null : item.Kind == Kind.Rim && item.Goal != 0 ? (AtkComponentNode*)item.Goal : ((AtkComponentBase*)item.Part)->OwnerNode;
-        var hovered = item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Head or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Page or Kind.Icon or Kind.Square or Kind.Key or Kind.Turn or Kind.Rim && owner != null && SkinBoxes.IsOver((AtkResNode*)owner);
+        var hovered = item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Head or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Page or Kind.Icon or Kind.Square or Kind.Key or Kind.Turn or Kind.Rim or Kind.Toggle && owner != null && SkinBoxes.IsOver((AtkResNode*)owner);
         var corners = selected ? look.SelectedCorners : look.HoverCorners;
         if (corners.Show && (selected || hovered))
         {
@@ -1781,6 +1799,9 @@ public sealed unsafe class ButtonSkin : IDisposable
         }
         // The amount in a box to type in: white around white letters, the game only draws that as a faint shade.
         if (outlined && Vector3.Distance(new Vector3(outline.X, outline.Y, outline.Z), new Vector3(color.X, color.Y, color.Z)) < 0.1f)
+            outline = new Vector4(0f, 0f, 0f, outline.W);
+        // The same in another pale shade (the menu of loot rules): letters and outline would run into each other.
+        if (outlined && !IsDark(outline) && !IsDark(color) && Math.Max(outline.X, Math.Max(outline.Y, outline.Z)) - Math.Min(outline.X, Math.Min(outline.Y, outline.Z)) < 0.35f)
             outline = new Vector4(0f, 0f, 0f, outline.W);
         if (manyLines && entry.EmptyIcons == 0 && (entry.Words.Contains('\n') || (text->TextFlags & (TextFlags.MultiLine | TextFlags.WordWrap)) != 0))
             return UpdateLines(entry, text, size, font, bold, color, outline);

@@ -75,6 +75,7 @@ public sealed unsafe class WindowSkin : IDisposable
         public AtkResNode* Grid, ActiveGrid, Gradation, TitleLine, TitleText; // the normal frame, or all null
         public AtkResNode* Cross; // the X's picture
         public AtkResNode* Ring;  // the round plate behind it, in some windows
+        public AtkResNode* Art, MoreArt, Glass, Rim; // what else lies on the background of the strategy boards
         public bool IsPlates;     // the glamour plates' frame
         public (float Side, float Top, float Bottom, float Title) Edge; // the invisible part around the frame, and the height of the title strip
         public bool HasCross; // the game shows its X
@@ -243,7 +244,7 @@ public sealed unsafe class WindowSkin : IDisposable
         if (component == null || component->GetComponentType() != ComponentType.Window)
             return parts;
 
-        const int most = 13;
+        const int most = 15;
         var nodes = stackalloc AtkResNode*[most + 1];
         for (var i = 0; i <= most; i++)
             nodes[i] = null;
@@ -265,7 +266,7 @@ public sealed unsafe class WindowSkin : IDisposable
         }
 
         // #7 = the X, a button with one picture of 28x28. Also in many windows with another frame.
-        var crossId = highest == 11 && addon->NameString == Sharing ? 6 : 7;
+        var crossId = (highest == 11 && addon->NameString == Sharing) || (highest == 15 && addon->NameString == TofuSkin.Name) ? 6 : 7;
         var button = NodeLab.ComponentOf(nodes[crossId]);
         if (button != null && button->GetComponentType() == ComponentType.Button)
         {
@@ -281,6 +282,22 @@ public sealed unsafe class WindowSkin : IDisposable
 
         if (highest is 10 or 11)
             FindSmall(addon, (int)highest, nodes, ref parts);
+
+        // The strategy boards (recorded 2026-12-18): back to front #13 the background, #12 a color, #11 a large faint picture, #9 a shine
+        // at the top, #8 the edge, #7 the line, #3 the title.
+        if (highest == 15 && addon->NameString == TofuSkin.Name && Is(nodes[13], NodeType.NineGrid) && Is(nodes[12], NodeType.Image) && Is(nodes[11], NodeType.Image)
+            && Is(nodes[9], NodeType.NineGrid) && Is(nodes[8], NodeType.NineGrid) && Is(nodes[7], NodeType.NineGrid) && Is(nodes[2], NodeType.Res) && Is(nodes[3], NodeType.Text))
+        {
+            parts.Edge = (1f, 1f, 1f, 30f);
+            parts.Grid = parts.Gradation = nodes[13];
+            parts.Art = nodes[12];
+            parts.MoreArt = nodes[11];
+            parts.Glass = nodes[9];
+            parts.Rim = nodes[8];
+            parts.TitleLine = nodes[7];
+            parts.TitleText = nodes[2]->IsVisible() ? nodes[3] : null;
+            return parts;
+        }
 
         // The normal frame. 13 pieces: with a line (#8) under the title; 12: without.
         if (highest is not (12 or 13))
@@ -610,6 +627,10 @@ public sealed unsafe class WindowSkin : IDisposable
             HideOrRestore(parts.ActiveGrid, frame, entry.FrameHidden);
             HideOrRestore(parts.Gradation, frame, entry.FrameHidden);
             HideOrRestore(parts.TitleLine, frame, entry.FrameHidden);
+            HideOrRestore(parts.Art, frame, entry.FrameHidden);
+            HideOrRestore(parts.MoreArt, frame, entry.FrameHidden);
+            HideOrRestore(parts.Glass, frame, entry.FrameHidden);
+            HideOrRestore(parts.Rim, frame, entry.FrameHidden);
             if (parts.IsPlates)
                 HideOrRestore(parts.TitleText, frame && entry.Title is { IsVisible: true }, entry.FrameHidden);
         }
