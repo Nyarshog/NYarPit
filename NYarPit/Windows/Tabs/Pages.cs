@@ -1,50 +1,178 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
 namespace NYarPit.Windows;
 
 // The structure of the window (owner, 2026-12-19): Home with a card for every feature, then the categories with a page for each.
+// System has no tab: the cog at the top right opens it. The look: Theme.cs.
 // Which features there are: Features.cs. What is on a page: DrawBody.
 public partial class MainWindow
 {
-    private Feature? goTo; // a page to open: both its tabs must be picked, which takes the window a few frames
+    private FeatureCategory? category; // null: Home
+    private readonly Dictionary<FeatureCategory, FeatureId> lastPage = []; // the page that was open in each category
+    private string tool = ""; // "Inspector" or "Lab", on System in the development copy
     private string search = "";
+
+    private void Open(Feature feature)
+    {
+        (category, lastPage[feature.Category], tool, search) = (feature.Category, feature.Id, "", "");
+    }
+
+    // The band at the top: name, search, cog and X, with the categories below it. Always there, also when not logged in.
+    private void DrawTop(bool ready)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var style = ImGui.GetStyle();
+        var from = ImGui.GetWindowPos();
+        var wide = ImGui.GetWindowSize().X;
+        var line = ImGui.GetFrameHeight();
+        var pad = style.WindowPadding;
+        var rowHigh = line + MathF.Round(8 * scale);
+        var bottom = from.Y + pad.Y + line + MathF.Round(6 * scale) + (ready ? rowHigh : 0f);
+        var list = ImGui.GetWindowDrawList();
+        list.AddRectFilled(from + Vector2.One, new Vector2(from.X + wide - 1f, bottom), ImGui.GetColorU32(Theme.Band));
+        list.AddRectFilled(new Vector2(from.X, bottom), new Vector2(from.X + wide, bottom + 1f), ImGui.GetColorU32(Theme.Edge));
+
+        var top = ImGui.GetCursorPos();
+        var logo = (int)MathF.Round(line * 1.15f);
+        ImGui.SetCursorPosY(top.Y - MathF.Round((logo - line) / 2f));
+        theme.Logo(logo);
+        ImGui.SameLine();
+        ImGui.SetCursorPosY(top.Y - MathF.Round(1 * scale));
+        theme.Title("N'yar'pit", Theme.Text);
+
+        var gap = MathF.Round(6 * scale);
+        var searchWide = MathF.Round(190 * scale);
+        ImGui.SetCursorPos(new Vector2(wide - pad.X - line * 2 - gap * 2 - searchWide, top.Y));
+        if (ready)
+        {
+            ImGui.SetNextItemWidth(searchWide);
+            using (ImRaii.PushColor(ImGuiCol.FrameBg, Theme.Back))
+                ImGui.InputTextWithHint("##search", "Search", ref search, 60);
+            ImGui.SetCursorPos(new Vector2(wide - pad.X - line * 2 - gap, top.Y));
+            if (Theme.IconButton("cog", FontAwesomeIcon.Cog, "Profiles, setup, character switcher and other things of N'yar'pit itself", Theme.Accent, category == FeatureCategory.System && search == ""))
+                (category, search) = (FeatureCategory.System, "");
+        }
+        ImGui.SetCursorPos(new Vector2(wide - pad.X - line, top.Y));
+        if (Theme.IconButton("close", FontAwesomeIcon.Times, "Close", new Vector4(1f, 0.35f, 0.3f, 1f)))
+            IsOpen = false;
+
+        if (ready)
+        {
+            ImGui.SetCursorPos(new Vector2(pad.X, top.Y + line + MathF.Round(6 * scale)));
+            DrawCategory(null, "Home", rowHigh);
+            foreach (var (one, name) in Features.Categories)
+            {
+                if (one == FeatureCategory.System)
+                    continue;
+                ImGui.SameLine(0f, MathF.Round(4 * scale));
+                DrawCategory(one, name, rowHigh);
+            }
+        }
+
+        // Without a title bar, the band is what the window is dragged by. ImGui does it by itself, unless told to only use title bars.
+        if (ImGui.GetIO().ConfigWindowsMoveFromTitleBarOnly)
+        {
+            if (ImGui.IsWindowHovered() && !ImGui.IsAnyItemHovered() && ImGui.IsMouseClicked(ImGuiMouseButton.Left) && ImGui.GetMousePos().Y < bottom)
+                dragging = true;
+            if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
+                dragging = false;
+            if (dragging)
+                ImGui.SetWindowPos(from + ImGui.GetIO().MouseDelta);
+        }
+        ImGui.SetCursorScreenPos(new Vector2(from.X + pad.X, bottom + 1f + MathF.Round(10 * scale)));
+    }
+
+    private bool dragging;
+
+    private void DrawCategory(FeatureCategory? one, string name, float high)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var picked = category == one && search == "";
+        var words = ImGui.CalcTextSize(name);
+        var size = new Vector2(MathF.Round(words.X + 24 * scale), high);
+        var from = Theme.Snap(ImGui.GetCursorScreenPos());
+        if (ImGui.InvisibleButton($"category{name}", size))
+            (category, search) = (one, "");
+        var hovered = ImGui.IsItemHovered();
+        var list = ImGui.GetWindowDrawList();
+        if (picked)
+            list.AddRectFilled(from, from + size, ImGui.GetColorU32(Theme.Back));
+        if (picked || hovered)
+            list.AddRectFilled(from, new Vector2(from.X + size.X, from.Y + MathF.Round(2 * scale)), ImGui.GetColorU32(picked ? Theme.Accent : Theme.Off));
+        list.AddText(Theme.Snap(from + (size - words) / 2f), ImGui.GetColorU32(picked ? Theme.Accent : hovered ? Theme.Text : Theme.Dim), name);
+    }
 
     private void DrawPages(string currentJob)
     {
-        if (ImGui.BeginTabItem("Home"))
+        if (category is not { } open || search != "")
         {
             DrawHome();
-            ImGui.EndTabItem();
+            return;
         }
-        foreach (var (category, name) in Features.Categories)
+
+        var features = Features.Of(open).ToArray();
+        var feature = features.FirstOrDefault(f => lastPage.TryGetValue(open, out var last) && f.Id == last) ?? features[0];
+        // Tools for making the plugin: only in a development copy, not for those who install it.
+        var tools = open == FeatureCategory.System && Plugin.PluginInterface.IsDev;
+        if (!tools)
+            tool = "";
+        var first = true;
+        foreach (var one in features)
+            if (DrawChip(one.Name, one.Get?.Invoke(plugin.Configuration), tool == "" && one == feature, ref first))
+                (lastPage[open], tool) = (one.Id, "");
+        foreach (var name in tools ? (string[])["Inspector", "Lab"] : [])
+            if (DrawChip(name, null, tool == name, ref first))
+                tool = name;
+        ImGui.Spacing();
+
+        // A name for each page: every one keeps its own scroll position.
+        using var page = ImRaii.Child(tool != "" ? tool : $"page{feature.Id}");
+        if (!page)
+            return;
+        if (tool != "")
+            DrawTool(tool);
+        else
+            using (ImRaii.PushId(feature.Id.ToString()))
+                DrawFeature(feature, currentJob);
+    }
+
+    // A feature in the rows below the categories, with a dot that says whether it is on. Goes to the next row when there is no room.
+    private static bool DrawChip(string name, bool? on, bool picked, ref bool first)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var gap = MathF.Round(6 * scale);
+        var dot = MathF.Round(6 * scale);
+        var words = ImGui.CalcTextSize(name);
+        var size = Theme.Snap(new Vector2(words.X + 20 * scale + (on == null ? 0f : dot + 7 * scale), ImGui.GetFrameHeight()));
+        if (!first)
         {
-            if (!ImGui.BeginTabItem(name, goTo?.Category == category ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None))
-                continue;
-            if (ImGui.BeginTabBar($"{category}Pages", ImGuiTabBarFlags.FittingPolicyScroll))
-            {
-                foreach (var feature in Features.Of(category))
-                {
-                    var wanted = goTo == feature;
-                    if (!ImGui.BeginTabItem($"{feature.Name}###{feature.Id}", wanted ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None))
-                        continue;
-                    if (wanted)
-                        goTo = null;
-                    using (ImRaii.PushId(feature.Id.ToString()))
-                        DrawFeature(feature, currentJob);
-                    ImGui.EndTabItem();
-                }
-                // Tools for making the plugin: only in a development copy, not for those who install it.
-                if (category == FeatureCategory.System && Plugin.PluginInterface.IsDev)
-                    DrawToolTabs();
-                ImGui.EndTabBar();
-            }
-            ImGui.EndTabItem();
+            ImGui.SameLine(0f, gap);
+            if (ImGui.GetContentRegionAvail().X < size.X)
+                ImGui.NewLine();
         }
+        first = false;
+        var from = Theme.Snap(ImGui.GetCursorScreenPos());
+        var clicked = ImGui.InvisibleButton($"chip{name}", size);
+        var hovered = ImGui.IsItemHovered();
+        Theme.Box(from, from + size, picked || hovered ? Theme.CardOver : Theme.Card, Theme.Edge);
+        if (picked)
+            Theme.Brackets(from, from + size, Vector4.One);
+        var x = from.X + 10 * scale;
+        if (on is { } works)
+        {
+            var at = Theme.Snap(new Vector2(x, from.Y + (size.Y - dot) / 2f));
+            ImGui.GetWindowDrawList().AddRectFilled(at, at + new Vector2(dot), ImGui.GetColorU32(works ? Theme.Accent : Theme.Off));
+            x += dot + 7 * scale;
+        }
+        ImGui.GetWindowDrawList().AddText(Theme.Snap(new Vector2(x, from.Y + (size.Y - words.Y) / 2f)), ImGui.GetColorU32(picked || hovered ? Theme.Text : Theme.Dim), name);
+        return clicked;
     }
 
     // ---------- Home ----------
@@ -53,121 +181,154 @@ public partial class MainWindow
     {
         var config = plugin.Configuration;
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.Spacing();
-        ImGui.SetNextItemWidth(260 * scale);
-        ImGui.InputTextWithHint("##search", "Search", ref search, 60);
-        ImGui.SameLine();
-        ImGui.TextDisabled("Tick a feature to use it, click it for its settings.");
-
         using var page = ImRaii.Child("home");
         if (!page)
             return;
         var any = false;
-        foreach (var (category, name) in Features.Categories)
+        foreach (var (one, name) in Features.Categories)
         {
-            var shown = Features.Of(category).Where(f => f.Matches(search)).ToArray();
+            var shown = Features.Of(one).Where(f => f.Matches(search)).ToArray();
             if (shown.Length == 0)
                 continue;
+            using var id = ImRaii.PushId((int)one);
+            if (any)
+                ImGui.Dummy(new Vector2(0f, 4 * scale));
             any = true;
-            using var id = ImRaii.PushId((int)category);
-            ImGui.Spacing();
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(Cyan, name);
+            theme.Title(name, Theme.Text);
             if (search == "")
             {
+                var switches = shown.Where(f => f.Get != null).ToArray();
                 ImGui.SameLine();
-                DrawAllSwitch(category, true, "All on");
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextDisabled($"{switches.Count(f => f.Get!(config))} of {switches.Length} on");
+                var style = ImGui.GetStyle();
+                var wide = ImGui.CalcTextSize("All on").X + ImGui.CalcTextSize("All off").X + style.FramePadding.X * 4 + style.ItemSpacing.X;
+                ImGui.SameLine(ImGui.GetContentRegionMax().X - wide);
+                DrawAllSwitch(one, true, "All on");
                 ImGui.SameLine();
-                DrawAllSwitch(category, false, "All off");
+                DrawAllSwitch(one, false, "All off");
             }
-
-            var style = ImGui.GetStyle();
-            var gap = style.ItemSpacing.X;
-            var room = ImGui.GetContentRegionAvail().X;
-            var columns = Math.Max(1, (int)((room + gap) / (240 * scale + gap)));
-            var high = ImGui.GetFrameHeight() + style.ItemSpacing.Y + ImGui.GetTextLineHeight() * 3 + style.WindowPadding.Y * 2;
-            var size = new Vector2(MathF.Floor((room - gap * (columns - 1)) / columns), high);
-            for (var i = 0; i < shown.Length; i++)
-            {
-                if (i % columns != 0)
-                    ImGui.SameLine();
-                DrawCard(shown[i], config, size);
-            }
+            DrawCards(shown, config);
         }
         if (!any)
             ImGui.TextDisabled("Nothing found.");
     }
 
     // With Ctrl: a wrong click would take a while to undo.
-    private void DrawAllSwitch(FeatureCategory category, bool on, string label)
+    private void DrawAllSwitch(FeatureCategory one, bool on, string label)
     {
         using (ImRaii.Disabled(!ImGui.GetIO().KeyCtrl))
-            if (ImGui.SmallButton(label))
+            if (ImGui.Button(label))
             {
-                Features.Switch(plugin.Configuration, on, category);
+                Features.Switch(plugin.Configuration, on, one);
                 plugin.Configuration.Save();
             }
-        if (!ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            return;
-        var extras = on ? Features.Of(category).Where(f => f.Extra).Select(f => f.Name).ToArray() : [];
-        ImGui.SetTooltip($"Hold Ctrl and click to switch {(on ? "on" : "off")} everything here{(extras.Length > 0 ? $", except {string.Join(" and ", extras)}" : "")}.");
+        var extras = on ? Features.Of(one).Where(f => f.Extra).Select(f => f.Name).ToArray() : [];
+        Tip($"Hold Ctrl and click to switch {(on ? "on" : "off")} everything here{(extras.Length > 0 ? $", except {string.Join(" and ", extras)}" : "")}.");
     }
 
-    private void DrawCard(Feature feature, Configuration config, Vector2 size)
+    // As many side by side as fit. All of a category are as high as the longest text needs.
+    private void DrawCards(Feature[] shown, Configuration config)
     {
-        using var card = ImRaii.Child($"card{feature.Id}", size, true, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
-        if (!card)
-            return;
-        var overSwitch = false;
-        if (feature is { Get: { } get, Set: { } set })
+        var scale = ImGuiHelpers.GlobalScale;
+        var gap = MathF.Round(8 * scale);
+        var pad = MathF.Round(10 * scale);
+        var room = ImGui.GetContentRegionAvail().X;
+        var columns = Math.Max(1, (int)((room + gap) / (250 * scale + gap)));
+        var wide = MathF.Floor((room - gap * (columns - 1)) / columns);
+        var head = MathF.Round(ImGui.GetTextLineHeight() + 6 * scale);
+        var texts = shown.Select(f => f.Get?.Invoke(config) == true && f.Needs?.Invoke(config) is { } needs ? needs : f.Text).ToArray();
+        var size = new Vector2(wide, MathF.Ceiling(pad * 2 + head + texts.Max(t => ImGui.CalcTextSize(t, false, wide - pad * 2).Y)));
+        for (var i = 0; i < shown.Length; i++)
         {
-            if (Checkbox("##on", () => get(config), v => set(config, v)))
-                config.Save();
-            overSwitch = ImGui.IsItemHovered();
-            ImGui.SameLine();
+            if (i % columns != 0)
+                ImGui.SameLine(0f, gap);
+            var from = Theme.Snap(ImGui.GetCursorScreenPos());
+            DrawCard(shown[i], texts[i], config, from, size, pad, head);
+            ImGui.SetCursorScreenPos(from);
+            ImGui.Dummy(size);
         }
-        else
-            ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(feature.Name);
-        var needs = feature.Get?.Invoke(config) == true ? feature.Needs?.Invoke(config) : null;
-        using (ImRaii.PushColor(ImGuiCol.Text, needs != null ? Orange : ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]))
-            ImGui.TextWrapped(needs ?? feature.Text);
+    }
 
-        if (!ImGui.IsWindowHovered() || overSwitch)
+    private void DrawCard(Feature feature, string text, Configuration config, Vector2 from, Vector2 size, float pad, float head)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var to = from + size;
+        var on = feature.Get?.Invoke(config);
+        var hovered = ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(from, to);
+        Theme.Box(from, to, hovered ? Theme.CardOver : Theme.Card, Theme.Edge);
+        if (on == true)
+            ImGui.GetWindowDrawList().AddRectFilled(from + Vector2.One, new Vector2(from.X + 1f + MathF.Round(2 * scale), to.Y - 1f), ImGui.GetColorU32(Theme.Accent));
+        if (hovered)
+            Theme.Brackets(from, to, Vector4.One);
+
+        var icon = MathF.Round(20 * scale);
+        ImGui.SetCursorScreenPos(from + new Vector2(pad));
+        Theme.Icon(Theme.IconOf(feature.Id), on == false ? Theme.Off : Theme.Accent, icon);
+        ImGui.GetWindowDrawList().AddText(from + new Vector2(pad + icon + MathF.Round(7 * scale), pad), ImGui.GetColorU32(on == false ? Theme.Dim : Theme.Text), feature.Name);
+
+        var overSwitch = false;
+        if (feature is { Get: not null, Set: { } set })
+        {
+            var button = Theme.SwitchSize;
+            ImGui.SetCursorScreenPos(new Vector2(to.X - pad - button.X, from.Y + pad));
+            if (Theme.Switch($"on{feature.Id}", on == true))
+            {
+                set(config, on != true);
+                config.Save();
+            }
+            overSwitch = ImGui.IsItemHovered() || ImGui.IsItemActive();
+        }
+
+        ImGui.SetCursorScreenPos(from + new Vector2(pad, pad + head));
+        using (ImRaii.TextWrapPos(ImGui.GetCursorPosX() + size.X - pad * 2))
+        using (ImRaii.PushColor(ImGuiCol.Text, text != feature.Text ? Orange : on == false ? Theme.Off : Theme.Dim))
+            ImGui.TextUnformatted(text);
+
+        if (!hovered || overSwitch)
             return;
         ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
-            goTo = feature;
-        // The card has room for three lines.
-        if (ImGui.CalcTextSize(feature.Text).X > (size.X - ImGui.GetStyle().WindowPadding.X * 2) * 2.5f)
-        {
-            ImGui.BeginTooltip();
-            ImGui.PushTextWrapPos(300 * ImGuiHelpers.GlobalScale);
-            ImGui.TextUnformatted(feature.Text);
-            ImGui.PopTextWrapPos();
-            ImGui.EndTooltip();
-        }
+            (pressed, pressedAt) = (feature.Id, ImGui.GetMousePos());
+        // On letting go, and only without moving: dragging a card moves the window.
+        if (ImGui.IsMouseReleased(ImGuiMouseButton.Left) && pressed == feature.Id && Vector2.Distance(pressedAt, ImGui.GetMousePos()) < 4f)
+            Open(feature);
     }
+
+    private FeatureId? pressed;
+    private Vector2 pressedAt;
 
     // ---------- A page ----------
 
     private void DrawFeature(Feature feature, string currentJob)
     {
         var config = plugin.Configuration;
-        ImGui.Spacing();
-        var on = true;
-        if (feature is { Get: { } get, Set: { } set })
+        var scale = ImGuiHelpers.GlobalScale;
+        var on = feature.Get?.Invoke(config) ?? true;
+        var start = ImGui.GetCursorPos();
+        theme.Title(feature.Name, on ? Theme.Text : Theme.Dim);
+        if (feature is { Get: not null, Set: { } set })
         {
-            if (Checkbox("Enable", () => get(config), v => set(config, v)))
+            var high = ImGui.GetItemRectSize().Y;
+            ImGui.SameLine(0f, MathF.Round(12 * scale));
+            ImGui.SetCursorPosY(start.Y + MathF.Round((high - Theme.SwitchSize.Y) / 2f));
+            if (Theme.Switch("##on", on))
+            {
+                set(config, !on);
                 config.Save();
-            on = get(config);
+                on = feature.Get(config);
+            }
             ImGui.SameLine();
+            ImGui.SetCursorPosY(start.Y + MathF.Round((high - ImGui.GetTextLineHeight()) / 2f));
+            ImGui.TextColored(on ? Theme.Accent : Theme.Off, on ? "On" : "Off");
+            ImGui.SetCursorPosY(start.Y + high + ImGui.GetStyle().ItemSpacing.Y);
         }
-        using (ImRaii.PushColor(ImGuiCol.Text, ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]))
+        using (ImRaii.PushColor(ImGuiCol.Text, Theme.Dim))
             ImGui.TextWrapped(feature.Text);
         if (on && feature.Needs?.Invoke(config) is { } needs)
             ImGui.TextColored(Orange, needs);
         ImGui.Separator();
+        ImGui.Spacing();
         // Parts have a switch of their own: each can be ticked while the others are off.
         using var off = ImRaii.Disabled(!on && !feature.Parts);
         using var wrap = ImRaii.TextWrapPos(0f); // long grey texts go on on the next line

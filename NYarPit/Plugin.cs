@@ -54,6 +54,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public readonly WindowSystem WindowSystem = new("NYarPit");
 
+    internal Theme Theme { get; init; }
     internal MainWindow MainWindow { get; init; }
     internal SetupWindow SetupWindow { get; init; }
     private TrackerMover TrackerMover { get; init; }
@@ -264,6 +265,7 @@ public sealed class Plugin : IDalamudPlugin
             }
             PluginInterface.UiBuilder.Draw += HotbarGlow.Draw;
 
+            Theme = new Theme();
             MainWindow = new MainWindow(this);
             SetupWindow = new SetupWindow(this);
             TrackerMover = new TrackerMover(this);
@@ -511,6 +513,7 @@ public sealed class Plugin : IDalamudPlugin
 
 
         Clean(MainWindow, "MainWindow");
+        Clean(Theme, "Theme");
 
         CommandManager.RemoveHandler(CommandName);
     }

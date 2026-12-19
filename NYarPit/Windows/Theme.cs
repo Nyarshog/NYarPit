@@ -1,0 +1,258 @@
+using System;
+using System.IO;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game;
+using Dalamud.Interface;
+using Dalamud.Interface.ManagedFontAtlas;
+using Dalamud.Interface.Textures;
+using Dalamud.Interface.Textures.TextureWraps;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
+
+namespace NYarPit.Windows;
+
+// The look of the plugin's own windows: that of our game windows (flat, dark, thin black borders, Overpass), with the green of the pit.
+// Push before the window is drawn, Pop after it (PreDraw and PostDraw). Also the parts that ImGui does not have: switch, brackets, icons.
+public sealed class Theme : IDisposable
+{
+    public static readonly Vector4 Accent = PitButtonLook.Green;
+    public static readonly Vector4 Back = Gray(0.095f), Band = Gray(0.15f), Card = Gray(0.135f), CardOver = Gray(0.175f), Edge = Gray(0f);
+    public static readonly Vector4 Text = Gray(0.92f), Dim = Gray(0.6f), Off = Gray(0.42f);
+    private static readonly Vector4 Field = Gray(0.17f), FieldOver = Gray(0.23f), FieldDown = Gray(0.28f);
+    private static readonly Vector4 DarkAccent = Accent * new Vector4(0.45f, 0.45f, 0.45f, 1f);
+
+    private static readonly (ImGuiCol Part, Vector4 Color)[] Colors =
+    [
+        (ImGuiCol.WindowBg, Back), (ImGuiCol.ChildBg, Vector4.Zero), (ImGuiCol.PopupBg, Gray(0.12f)), (ImGuiCol.Border, Edge), (ImGuiCol.BorderShadow, Vector4.Zero),
+        (ImGuiCol.Text, Text), (ImGuiCol.TextDisabled, Dim), (ImGuiCol.TextSelectedBg, DarkAccent),
+        (ImGuiCol.TitleBg, Band), (ImGuiCol.TitleBgActive, Band), (ImGuiCol.TitleBgCollapsed, Band),
+        (ImGuiCol.FrameBg, Field), (ImGuiCol.FrameBgHovered, FieldOver), (ImGuiCol.FrameBgActive, FieldDown),
+        (ImGuiCol.Button, Field), (ImGuiCol.ButtonHovered, FieldOver), (ImGuiCol.ButtonActive, FieldDown),
+        (ImGuiCol.Header, Field), (ImGuiCol.HeaderHovered, FieldOver), (ImGuiCol.HeaderActive, FieldDown),
+        (ImGuiCol.Tab, Gray(0.13f)), (ImGuiCol.TabHovered, FieldOver), (ImGuiCol.TabActive, DarkAccent), (ImGuiCol.TabUnfocused, Gray(0.13f)), (ImGuiCol.TabUnfocusedActive, DarkAccent),
+        (ImGuiCol.CheckMark, Accent), (ImGuiCol.SliderGrab, Accent * new Vector4(0.8f, 0.8f, 0.8f, 1f)), (ImGuiCol.SliderGrabActive, Accent),
+        (ImGuiCol.ScrollbarBg, Vector4.Zero), (ImGuiCol.ScrollbarGrab, Gray(0.28f)), (ImGuiCol.ScrollbarGrabHovered, Gray(0.36f)), (ImGuiCol.ScrollbarGrabActive, Gray(0.45f)),
+        (ImGuiCol.Separator, Gray(0.24f)), (ImGuiCol.SeparatorHovered, Accent), (ImGuiCol.SeparatorActive, Accent),
+        (ImGuiCol.ResizeGrip, Gray(0.28f)), (ImGuiCol.ResizeGripHovered, Accent), (ImGuiCol.ResizeGripActive, Accent),
+        (ImGuiCol.TableHeaderBg, Band), (ImGuiCol.TableBorderStrong, Edge), (ImGuiCol.TableBorderLight, Gray(0.24f)), (ImGuiCol.NavHighlight, Accent),
+    ];
+
+    private readonly IFontHandle? font, titleFont;
+    private IDisposable? pushedFont;
+    private bool pushed;
+    private IDalamudTextureWrap? logo;
+    private int logoSide;
+
+    public Theme()
+    {
+        var path = Path.Combine(Plugin.PluginInterface.AssemblyLocation.DirectoryName ?? "", "Fonts", "Overpass-Bold.ttf");
+        // Overpass has no Japanese letters: there the names of jobs and statuses need Dalamud's own font.
+        if (!File.Exists(path) || Plugin.ClientState.ClientLanguage == ClientLanguage.Japanese)
+            return;
+        try
+        {
+            font = Font(path, 1f);
+            titleFont = Font(path, 1.45f);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Theme: our font could not be prepared, Dalamud's is used.");
+        }
+    }
+
+    private static IFontHandle Font(string path, float larger) => Plugin.PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(kit =>
+    {
+        var size = UiBuilder.DefaultFontSizePx * larger;
+        // The letters of Overpass sit high in their line.
+        var ours = kit.AddFontFromFile(path, new SafeFontConfig { SizePx = size, GlyphOffset = new Vector2(0f, size * 0.07f), GlyphRanges = [0x20, 0x24F, 0x2010, 0x2044, 0x20AC, 0x20AC, 0x2122, 0x2122, 0] });
+        kit.AddGameSymbol(new SafeFontConfig { SizePx = size, MergeFont = ours });
+        kit.Font = ours;
+    }));
+
+    public void Push()
+    {
+        if (pushed)
+            Pop();
+        pushed = true;
+        var scale = ImGuiHelpers.GlobalScale;
+        foreach (var (part, color) in Colors)
+            ImGui.PushStyleColor(part, color);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(10, 10) * scale);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(7, 4) * scale);
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(8, 6) * scale);
+        ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize, 11 * scale);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 1f);
+        ImGui.PushStyleVar(ImGuiStyleVar.ChildBorderSize, 1f);
+        ImGui.PushStyleVar(ImGuiStyleVar.PopupBorderSize, 1f);
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+        foreach (var rounding in Roundings)
+            ImGui.PushStyleVar(rounding, 0f);
+        pushedFont = font?.Push();
+    }
+
+    private static readonly ImGuiStyleVar[] Roundings =
+        [ImGuiStyleVar.WindowRounding, ImGuiStyleVar.ChildRounding, ImGuiStyleVar.PopupRounding, ImGuiStyleVar.FrameRounding, ImGuiStyleVar.ScrollbarRounding, ImGuiStyleVar.GrabRounding, ImGuiStyleVar.TabRounding];
+
+    public void Pop()
+    {
+        if (!pushed)
+            return;
+        pushed = false;
+        pushedFont?.Dispose();
+        pushedFont = null;
+        ImGui.PopStyleVar(8 + Roundings.Length);
+        ImGui.PopStyleColor(Colors.Length);
+    }
+
+    public void Dispose()
+    {
+        logo?.Dispose();
+        font?.Dispose();
+        titleFont?.Dispose();
+    }
+
+    // ---------- Parts ----------
+
+    public void Title(string text, Vector4 color)
+    {
+        using var large = titleFont?.Push();
+        ImGui.TextColored(color, text);
+    }
+
+    // The pit, drawn for exactly this size.
+    public void Logo(int side)
+    {
+        if (logo == null || logoSide != side)
+        {
+            logo?.Dispose();
+            logo = Plugin.TextureProvider.CreateFromRaw(RawImageSpecification.Rgba32(side, side), PluginIcon.Draw(JobIconStyle.Sign, side, 0, 0, Accent), "N'yar'pit logo");
+            logoSide = side;
+        }
+        var at = ImGui.GetCursorScreenPos();
+        ImGui.SetCursorScreenPos(new Vector2(MathF.Round(at.X), MathF.Round(at.Y)));
+        ImGui.Image(logo.Handle, new Vector2(side));
+    }
+
+    public static void Box(Vector2 from, Vector2 to, Vector4 back, Vector4 border)
+    {
+        var list = ImGui.GetWindowDrawList();
+        list.AddRectFilled(from, to, ImGui.GetColorU32(border));
+        list.AddRectFilled(from + Vector2.One, to - Vector2.One, ImGui.GetColorU32(back));
+    }
+
+    // The same brackets as on the game's tabs and slots.
+    public static void Brackets(Vector2 from, Vector2 to, Vector4 color)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        var (length, thick) = (MathF.Round(8 * scale), MathF.Max(1f, MathF.Round(2 * scale)));
+        var list = ImGui.GetWindowDrawList();
+        var paint = ImGui.GetColorU32(color);
+        foreach (var right in (bool[])[false, true])
+        {
+            foreach (var low in (bool[])[false, true])
+            {
+                var x = right ? to.X - length : from.X;
+                var y = low ? to.Y - thick : from.Y;
+                list.AddRectFilled(new Vector2(x, y), new Vector2(x + length, y + thick), paint);
+                x = right ? to.X - thick : from.X;
+                y = low ? to.Y - length : from.Y;
+                list.AddRectFilled(new Vector2(x, y), new Vector2(x + thick, y + length), paint);
+            }
+        }
+    }
+
+    // In the middle of a place of this width; the cursor goes on behind it only with SameLine, like after any text.
+    public static void Icon(FontAwesomeIcon icon, Vector4 color, float width)
+    {
+        using var symbols = ImRaii.PushFont(UiBuilder.IconFont);
+        var text = icon.ToIconString();
+        var at = ImGui.GetCursorScreenPos();
+        var size = ImGui.CalcTextSize(text);
+        ImGui.GetWindowDrawList().AddText(new Vector2(MathF.Round(at.X + (width - size.X) / 2f), MathF.Round(at.Y)), ImGui.GetColorU32(color), text);
+        ImGui.Dummy(new Vector2(width, size.Y));
+    }
+
+    // A flat button with only an icon, as high as a text field.
+    public static bool IconButton(string id, FontAwesomeIcon icon, string tip, Vector4 over, bool picked = false)
+    {
+        var side = ImGui.GetFrameHeight();
+        var from = Snap(ImGui.GetCursorScreenPos());
+        var clicked = ImGui.InvisibleButton(id, new Vector2(side));
+        var hovered = ImGui.IsItemHovered();
+        var to = from + new Vector2(MathF.Floor(side));
+        Box(from, to, hovered ? FieldOver : Back, Edge);
+        if (picked)
+            Brackets(from, to, Vector4.One);
+        using (var symbols = ImRaii.PushFont(UiBuilder.IconFont))
+        {
+            var text = icon.ToIconString();
+            var size = ImGui.CalcTextSize(text);
+            ImGui.GetWindowDrawList().AddText(Snap(from + (to - from - size) / 2f + new Vector2(0.5f)), ImGui.GetColorU32(hovered ? over : picked ? Accent : Text), text);
+        }
+        if (hovered)
+            ImGui.SetTooltip(tip);
+        return clicked;
+    }
+
+    public static Vector2 SwitchSize => Snap(new Vector2(30, 15) * ImGuiHelpers.GlobalScale);
+
+    // On or off. Returns true when clicked.
+    public static bool Switch(string id, bool on)
+    {
+        var size = SwitchSize;
+        var from = Snap(ImGui.GetCursorScreenPos());
+        ImGui.SetCursorScreenPos(from);
+        var clicked = ImGui.InvisibleButton(id, size);
+        var hovered = ImGui.IsItemHovered();
+        Box(from, from + size, on ? DarkAccent : Gray(0.07f), hovered ? Dim : Edge);
+        var knob = size.Y - 4f;
+        var at = from + new Vector2(on ? size.X - 2f - knob : 2f, 2f);
+        ImGui.GetWindowDrawList().AddRectFilled(at, at + new Vector2(knob), ImGui.GetColorU32(on ? Accent : Off));
+        if (hovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        return clicked;
+    }
+
+    public static Vector2 Snap(Vector2 at) => new(MathF.Floor(at.X), MathF.Floor(at.Y));
+
+    private static Vector4 Gray(float shade) => new(shade, shade, shade, 1f);
+
+    public static FontAwesomeIcon IconOf(FeatureId id) => id switch
+    {
+        FeatureId.HotbarRules => FontAwesomeIcon.Magic,
+        FeatureId.Trackers => FontAwesomeIcon.Stopwatch,
+        FeatureId.Meter => FontAwesomeIcon.ChartBar,
+        FeatureId.BossCastbars => FontAwesomeIcon.Dragon,
+        FeatureId.MouseoverCast => FontAwesomeIcon.MousePointer,
+        FeatureId.UnitFrames => FontAwesomeIcon.Heart,
+        FeatureId.Auras => FontAwesomeIcon.HourglassHalf,
+        FeatureId.Nameplates => FontAwesomeIcon.Tag,
+        FeatureId.Hotbars => FontAwesomeIcon.Th,
+        FeatureId.Minimap => FontAwesomeIcon.Compass,
+        FeatureId.Chat => FontAwesomeIcon.Comments,
+        FeatureId.DutyList => FontAwesomeIcon.ListUl,
+        FeatureId.MainScenario => FontAwesomeIcon.BookOpen,
+        FeatureId.MainMenu => FontAwesomeIcon.Bars,
+        FeatureId.XpBar => FontAwesomeIcon.Star,
+        FeatureId.LimitBreak => FontAwesomeIcon.Fire,
+        FeatureId.Currency => FontAwesomeIcon.Coins,
+        FeatureId.HideElements => FontAwesomeIcon.EyeSlash,
+        FeatureId.WindowStyle => FontAwesomeIcon.WindowMaximize,
+        FeatureId.Tooltips => FontAwesomeIcon.CommentDots,
+        FeatureId.CharacterWindow => FontAwesomeIcon.UserShield,
+        FeatureId.Bags => FontAwesomeIcon.ShoppingBag,
+        FeatureId.Map => FontAwesomeIcon.Map,
+        FeatureId.Duties => FontAwesomeIcon.Dungeon,
+        FeatureId.Teleport => FontAwesomeIcon.Gem,
+        FeatureId.ClickMenus => FontAwesomeIcon.HandPointer,
+        FeatureId.Popups => FontAwesomeIcon.Bell,
+        FeatureId.JobIcons => FontAwesomeIcon.Shapes,
+        FeatureId.Profiles => FontAwesomeIcon.Save,
+        FeatureId.Setup => FontAwesomeIcon.ClipboardList,
+        FeatureId.Characters => FontAwesomeIcon.UserFriends,
+        FeatureId.PitButtons => FontAwesomeIcon.Eye,
+        FeatureId.ReloadUi => FontAwesomeIcon.SyncAlt,
+        _ => FontAwesomeIcon.Circle,
+    };
+}

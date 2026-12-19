@@ -71,7 +71,13 @@ public sealed class SetupWindow : Window
 
     public override bool DrawConditions() => Plugin.ClientState.IsLoggedIn;
 
-    public override void PreDraw() => ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
+    public override void PreDraw()
+    {
+        plugin.Theme.Push();
+        ImGui.SetNextWindowPos(ImGui.GetMainViewport().GetCenter(), ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
+    }
+
+    public override void PostDraw() => plugin.Theme.Pop();
 
     public override void Draw()
     {

@@ -36,6 +36,13 @@ Use these words for every new text. Only what the player reads changed: names in
 - A new text starts with what the player sees, not with how it works. Ranges: "0: square. 100: a circle."
 - Names that players gave things (and the names of the styles that came with the plugin, such as "Marching ants") are saved settings: not changed.
 
+## 3. Looks (2026-12-19, first version, not yet seen by the owner)
+- `Windows\Theme.cs`: colors, thin black borders, no rounding, Overpass (Dalamud's font with a Japanese game client), the green of the pit as the only accent color. Pushed in PreDraw and popped in PostDraw of the main window and the setup.
+- No title bar: `DrawTop` (Pages.cs) draws the band with logo, search, cog (= System, which has no tab of its own) and X. While there is something in the search, Home shows what matches.
+- Categories and pages are our own buttons, not ImGui tabs: `category` and `lastPage` say what is open. The tabs inside a page are still ImGui's.
+- White Corner Brackets: the open page, and the card under the mouse, as on the game's tabs. Green line and icon: the feature is on.
+- A card opens on letting go of the mouse, so that dragging one moves the window.
+- Icons: `Theme.IconOf` (Font Awesome, comes with Dalamud): a new feature needs a line there.
+
 ## Still to do
 - The job letters in `RoleOrder` are English: with the languages.
-- Looks: cards with icons, search and cog at the top right, status.

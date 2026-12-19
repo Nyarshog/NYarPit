@@ -10,11 +10,12 @@ using ClassJob = Lumina.Excel.Sheets.ClassJob;
 
 namespace NYarPit.Windows;
 
-// The main window: Home | Combat | Frames | HUD | Windows | System, with a page for each feature (Windows\Tabs\Pages.cs, Features.cs).
+// The main window: Home | Combat | Frames | HUD | Windows, System behind the cog, with a page for each feature (Windows\Tabs\Pages.cs, Features.cs).
 // The content of the pages lives in Windows\Tabs\.
 public partial class MainWindow : Window, IDisposable
 {
     private readonly Plugin plugin;
+    private readonly Theme theme;
 
     // Roles and their jobs, in the owner's order (job abbreviations; names come from the game's data).
     // "Limited Job" gets every other combat job the game has (Blue Mage, and any future one).
@@ -30,7 +31,7 @@ public partial class MainWindow : Window, IDisposable
     private List<(string Role, List<(uint Id, string Abbreviation, string Name)> Jobs)>? roles;
 
     public MainWindow(Plugin plugin)
-        : base("N'yar'pit##MainWindow", ImGuiWindowFlags.None)
+        : base("N'yar'pit##MainWindow", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse)
     {
         SizeConstraints = new WindowSizeConstraints
         {
@@ -39,6 +40,7 @@ public partial class MainWindow : Window, IDisposable
         };
 
         this.plugin = plugin;
+        theme = plugin.Theme;
     }
 
     public void Dispose() { }
@@ -50,26 +52,27 @@ public partial class MainWindow : Window, IDisposable
 
     public override void OnClose() => plugin.Trackers.Unlocked = plugin.BossCastbars.Unlocked = plugin.UnitFrames.Unlocked = plugin.UnitAuraRows.Unlocked = plugin.LimitBreakBars.Unlocked = plugin.XpBar.Unlocked = plugin.CurrencyDisplay.Unlocked = plugin.MeterBars.Unlocked = plugin.MinimapSkin.Unlocked = plugin.MenuSkin.Unlocked = plugin.ScenarioSkin.Unlocked = plugin.ToDoSkin.Unlocked = plugin.ChatSkin.Unlocked = false;
 
+    public override void PreDraw() => theme.Push();
+
+    public override void PostDraw() => theme.Pop();
+
     public override void Draw()
     {
         using var measured = SpeedTest.Of("MainWindow.Draw");
         var currentJob = RuleEngine.CurrentJob();
+        DrawTop(currentJob != "");
         if (currentJob == "")
         {
             ImGui.Text("Log in to use this plugin.");
             return;
         }
 
-        if (!ImGui.BeginTabBar("TopTabs"))
-            return;
-
         DrawPages(currentJob);
-        ImGui.EndTabBar();
     }
 
-    private void DrawToolTabs()
+    private void DrawTool(string tool)
     {
-        if (ImGui.BeginTabItem("Inspector"))
+        if (tool == "Inspector")
         {
             if (ImGui.CollapsingHeader("Hotbar slots (read-only)"))
                 plugin.HotbarInspector.Draw();
@@ -91,10 +94,8 @@ public partial class MainWindow : Window, IDisposable
                 plugin.SpeedTest.Draw();
             if (ImGui.CollapsingHeader("Bags speed test"))
                 plugin.BagSpeedTest.Draw();
-            ImGui.EndTabItem();
         }
-
-        if (ImGui.BeginTabItem("Lab"))
+        else
         {
             if (ImGui.CollapsingHeader("Nameplate bar (nameplates step 2)", ImGuiTreeNodeFlags.DefaultOpen))
                 plugin.NameplateLab.Draw();
@@ -102,7 +103,6 @@ public partial class MainWindow : Window, IDisposable
                 plugin.GlowPieceLab.Draw();
             if (ImGui.CollapsingHeader("Existing pieces (old lab)"))
                 plugin.NodeLab.Draw();
-            ImGui.EndTabItem();
         }
     }
 
