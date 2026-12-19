@@ -150,6 +150,19 @@ public partial class MainWindow
                 ImGui.TextDisabled("\"Show test enemies\" above shows test debuffs too.");
                 return DrawDebuffOptions(group.Debuffs, false);
             });
+        if (group != null && kind == UnitKind.Enemies)
+        {
+            changed |= ElementFold("Brackets on your target (half inside, half outside)", () => group.TargetedCorners.Show, v => group.TargetedCorners.Show = v, () =>
+            {
+                ImGui.TextDisabled("\"Show test enemies\" above shows them on the first one.");
+                return DrawCorners(group.TargetedCorners);
+            });
+            changed |= ElementFold("Brackets under the mouse (just outside)", () => group.HoveredCorners.Show, v => group.HoveredCorners.Show = v, () =>
+            {
+                ImGui.TextDisabled("Also while the mouse is on the enemy itself or its nameplate. \"Show test enemies\" above shows them on the second one.");
+                return DrawCorners(group.HoveredCorners);
+            });
+        }
         if (group == null || kind == UnitKind.Enemies)
             changed |= ElementFold("Castbar", () => frame.ActiveCastbar.Show, v => frame.ActiveCastbar.Show = v, () =>
         {

@@ -51,6 +51,7 @@ public sealed unsafe class TooltipSkin : IDisposable
         ("ContentsFinderMenu", Frame.None),
         ("ConfigShareMain", Frame.None), ("PlayGuide", Frame.None), ("SupportDesk", Frame.None),
         ("MountNoteBook", Frame.None), ("MinionNoteBook", Frame.None), ("OrnamentNoteBook", Frame.None), ("FishGuide2", Frame.None), ("MiragePrismMiragePlateConfirm", Frame.None),
+        ("HousingInteriorPattern", Frame.None),
     ];
 
     public static bool HasRichTexts(string window) => Array.Exists(Windows, w => w.Name == window && w.Frame == Frame.None);

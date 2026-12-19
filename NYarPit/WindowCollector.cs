@@ -32,6 +32,13 @@ public sealed unsafe class WindowCollector : IDisposable
         "CursorAddon", "ScreenLog", // the mouse cursor and the flying numbers: no windows
     ];
 
+    // Reskinned from their layout files only, never seen: written down too, once.
+    private static readonly HashSet<string> NeverSeen =
+    [
+        "HousingEditInterior", "GSInfoChocoboParam", "GSInfoChocoboPedigree", "GSInfoChocoboAppearance", "GSInfoCardList", "GSInfoCardDeck", "GSInfoMinionBattle", "GSInfoEmj",
+        "PvpProfileColosseum", "PvpProfileFrontline", "PvpProfileManeuvers", "PvpProfileAction", "PvpProfileAdditional",
+    ];
+
     private readonly Configuration configuration;
     private readonly SortedDictionary<string, bool> known = new(StringComparer.Ordinal); // name, has a frame
     private readonly Dictionary<string, long> openSince = [];
@@ -97,7 +104,7 @@ public sealed unsafe class WindowCollector : IDisposable
             if (addon == null || !addon->IsReady || !addon->IsVisible)
                 continue;
             var name = addon->NameString;
-            if (name == "" || known.ContainsKey(name) || failed.Contains(name) || Ours.Contains(name) || name.StartsWith("JobHud", StringComparison.Ordinal) || WindowRecorder.AlwaysThere(name))
+            if (name == "" || known.ContainsKey(name) || failed.Contains(name) || (Ours.Contains(name) && !NeverSeen.Contains(name)) || name.StartsWith("JobHud", StringComparison.Ordinal) || WindowRecorder.AlwaysThere(name))
                 continue;
             openNow.Add(name);
             if (openSince.TryAdd(name, now) || written || now - openSince[name] < OpenForMs)

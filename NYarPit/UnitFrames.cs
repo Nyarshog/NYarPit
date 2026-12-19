@@ -45,6 +45,7 @@ public sealed unsafe class UnitFrames : IDisposable
         public bool Hovered;
         public uint EntityId; // groups only: who it shows now
         public UnitCastbar? Castbar;
+        public CornerPieces? Corners; // enemy list only
         // Back to front.
         public OwnPiece? Border, HealthBack, Health, ManaBack, Mana, Shield, Enmity;
         public (int Height, int Percent) HealthShade, ManaShade;
@@ -59,7 +60,7 @@ public sealed unsafe class UnitFrames : IDisposable
         public long DebuffsReadAt;
 
         public IEnumerable<OwnPiece> Pieces => new[] { Border, HealthBack, Health, ManaBack, Mana, Shield, Enmity }.OfType<OwnPiece>();
-        public bool AnyGone => Pieces.Any(p => p.Gone) || Texts.Exists(t => t.AnyGone) || Debuffs.Exists(d => d.AnyGone) || Castbar is { AnyGone: true } || Icon is { Gone: true } || Job is { Gone: true };
+        public bool AnyGone => Pieces.Any(p => p.Gone) || Texts.Exists(t => t.AnyGone) || Debuffs.Exists(d => d.AnyGone) || Castbar is { AnyGone: true } || Corners is { AnyGone: true } || Icon is { Gone: true } || Job is { Gone: true };
     }
 
     private readonly Plugin plugin;
@@ -431,17 +432,55 @@ public sealed unsafe class UnitFrames : IDisposable
         if (key.Kind == UnitKind.Enemies && group != null)
             LayoutDebuffs(entry, group, size, near);
 
-        if (cast is not { } casting || !frame.ActiveCastbar.Show)
+        if (cast is { } casting && frame.ActiveCastbar.Show)
+        {
+            if (entry.Castbar == null)
+            {
+                entry.Castbar = new UnitCastbar(); // first, so it is cleaned up if attaching fails
+                entry.Castbar.Attach((AtkResNode*)entry.Node.Node);
+                // The brackets stick out over the castbar: made again below, in front of it.
+                entry.Corners?.DisposeAll();
+                entry.Corners = null;
+            }
+            entry.Castbar.Layout(casting, frame.ActiveCastbar, UnitCastbar.PlaceOf(frame, fromMiddle), frame.ShadePercent, texts);
+        }
+        else
         {
             entry.Castbar?.Hide();
+        }
+        if (key.Kind == UnitKind.Enemies && group != null)
+            LayoutCorners(entry, group, size, key.Slot, AnyEnemyFrameHovered());
+    }
+
+    // The mouse is on one of our enemy frames: the game's own "under the mouse" is then only what is behind it in the world.
+    private bool AnyEnemyFrameHovered()
+    {
+        foreach (var (key, entry) in entries)
+            if (key.Kind == UnitKind.Enemies && entry.Hovered && entry.Node.IsVisible)
+                return true;
+        return false;
+    }
+
+    // Enemy list: brackets on your target and on the enemy under the mouse, like on the nameplates. Targeted wins over hovered.
+    // Made-up enemies (no ID): the first one is the target, the second one is under the mouse.
+    private static void LayoutCorners(Entry entry, GroupFrame group, Vector2 size, int slot, bool onFrame)
+    {
+        var targets = Plugin.TargetManager;
+        var test = entry.EntityId == 0;
+        var targeted = test ? slot == 0 : IsShownHere(targets.Target);
+        var hovered = entry.Hovered || (test ? slot == 1 : !onFrame && (IsShownHere(targets.MouseOverNameplateTarget) || IsShownHere(targets.MouseOverTarget)));
+        var style = targeted && group.TargetedCorners.Show ? group.TargetedCorners
+            : hovered && group.HoveredCorners.Show ? group.HoveredCorners
+            : null;
+        if (style == null)
+        {
+            entry.Corners?.Hide();
             return;
         }
-        if (entry.Castbar == null)
-        {
-            entry.Castbar = new UnitCastbar(); // first, so it is cleaned up if attaching fails
-            entry.Castbar.Attach((AtkResNode*)entry.Node.Node);
-        }
-        entry.Castbar.Layout(casting, frame.ActiveCastbar, UnitCastbar.PlaceOf(frame, fromMiddle), frame.ShadePercent, texts);
+        entry.Corners ??= new CornerPieces((AtkResNode*)entry.Border!.Node);
+        entry.Corners.Layout(Vector2.Zero, 1f, Vector2.Zero, size, style == group.TargetedCorners, style);
+
+        bool IsShownHere(IGameObject? who) => who != null && who.EntityId == entry.EntityId;
     }
 
     // Enemy list: around the frame. Made-up enemies (no ID) have made-up debuffs.
@@ -472,6 +511,7 @@ public sealed unsafe class UnitFrames : IDisposable
     }
 
     // Only what the player does with the mouse: the same as clicking a name in the game's party list.
+
     private static void OnClicked(UnitKind kind, Entry entry, AtkEventData* data)
     {
         if (data == null || WhoOf(kind, entry) is not { } who)
@@ -649,6 +689,7 @@ public sealed unsafe class UnitFrames : IDisposable
             debuff.Hide();
         entry.DebuffsReadAt = 0;
         entry.Castbar?.Hide();
+        entry.Corners?.Hide();
     }
 
     private void RemoveAll()
@@ -671,6 +712,7 @@ public sealed unsafe class UnitFrames : IDisposable
         try
         {
             // Front to back: our pieces first, then what holds them.
+            entry.Corners?.DisposeAll();
             entry.Castbar?.DisposeAll();
             foreach (var debuff in entry.Debuffs)
                 debuff.DisposeAll();

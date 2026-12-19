@@ -106,6 +106,7 @@ public sealed class Plugin : IDalamudPlugin
     public MapWindow MapWindow { get; init; }
     public TownSkin TownSkin { get; init; }
     public FishingSkin FishingSkin { get; init; }
+    public DutyReadySkin DutyReadySkin { get; init; }
     public ButtonSkin ButtonSkin { get; init; }
     public TooltipSkin TooltipSkin { get; init; }
     public ToDoSkin ToDoSkin { get; init; }
@@ -160,6 +161,7 @@ public sealed class Plugin : IDalamudPlugin
             MapWindow = new MapWindow(this);
             TownSkin = new TownSkin(this);
             FishingSkin = new FishingSkin(this);
+            DutyReadySkin = new DutyReadySkin(this); // before ButtonSkin, which asks it
             ButtonSkin = new ButtonSkin(this);
             HotbarCooldowns = new HotbarCooldowns(this); // after HotbarBars (its texts go in front), before CostHider (which asks it)
             CostHider = new CostHider(this);
@@ -385,6 +387,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(FishingSkin, "fishing log");
         Clean(MapWindow, "map window");
         Clean(MapSkin, "map");
+        Clean(DutyReadySkin, "Duty Ready window");
         Clean(ButtonSkin, "buttons in windows");
         Clean(TooltipSkin, "tooltips");
         Clean(ToDoSkin, "duty list");

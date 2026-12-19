@@ -64,6 +64,7 @@ public sealed unsafe class JobIconWindows : IDisposable
             }),
             new WindowJobIcons(plugin, "ContentsFinder", (addon, rows) => FindOwn(addon, rows, 34, 14)),
             new WindowJobIcons(plugin, "RaidFinder", (addon, rows) => FindOwn(addon, rows, 34, 6)), // recorded 2026-12-18
+            new WindowJobIcons(plugin, DutyReadySkin.Name, (addon, rows) => FindOwn(addon, rows, 57, 24)), // recorded 2026-12-18
             new WindowJobIcons(plugin, "ActionMenu", (addon, rows) => FindOwn(addon, rows, 5, 9)), // recorded 2026-12-18
             new WindowJobIcons(plugin, "PvpProfile", (addon, rows) => FindOwn(addon, rows, 5, 1)), // recorded 2026-12-18
             new WindowJobIcons(plugin, "ActionDetail", (addon, rows) => FindTooltipJobs(addon, rows, plugin.Configuration.ReskinIcons.Tooltip)),

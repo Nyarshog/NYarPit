@@ -270,7 +270,7 @@ public sealed unsafe class MapSkin : IDisposable
 
     // ---------- Pictures ----------
 
-    private static void Plain(SkinBoxes boxes, PixelSpace at, string id, PixelBox box, int border, Vector4 color, Vector4 line, PixelTint tint)
+    internal static void Plain(SkinBoxes boxes, PixelSpace at, string id, PixelBox box, int border, Vector4 color, Vector4 line, PixelTint tint)
         => boxes.Picture(at, id, box, (box.W, box.H, border, color, line), () => HotbarReskin.DrawSlot(box.W, box.H, border, line, color), tint, false);
 
     // Slanted lines in the bottom right corner.

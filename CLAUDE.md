@@ -69,6 +69,6 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 ## Next (2026-12-19)
 - Version 0.69.0.1 is released (custom repository). The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: the special designs, one at a time, and a few small windows (list at the end of `notes/windows.md`). Windows with artwork of their own are left apart (owner). New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
-- The last group (housing, dyeing, Gold Saucer, PvP) is committed, but the owner has not said how it looks. Ask first: several pages were never recorded.
-- Brackets on the actual target in the enemy list, and hover brackets there.
+- Being tested by the owner: enemy list brackets, the Duty Ready window, dark headings in the Journal, Duty Finder and others.
+- Windows that were never recorded (`WindowCollector.NeverSeen`) are written down when the owner opens them: look at those recordings then.
 - Only when the owner asks: nameplates that are still the game's (`notes/nameplates.md`), a separate way to share hotbar rules and trackers, the character switcher (`notes/misc.md`).

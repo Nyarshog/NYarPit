@@ -12,6 +12,7 @@ namespace NYarPit;
 // What it writes to game pieces: ONLY the alpha (Color.A, and Alpha_2 = what is really drawn) of those pieces, like
 // TargetArrowHider. Originals are remembered, and written back when ours goes away and in Dispose.
 // Hidden buffs and debuffs also lose NodeFlags.RespondToMouse: they still showed their tooltips, a bit beside our icons.
+// The same for the hidden enemy list (2026-12-19): it still caught hovers and clicks under our frames, and targeted the enemies in its own order.
 // The inventory grid is also clickable, which alpha does not change: there the visible flag too, like the currency's button.
 public sealed unsafe class GameFramesHider : IDisposable
 {
@@ -232,7 +233,7 @@ public sealed unsafe class GameFramesHider : IDisposable
                 continue;
             var part = state.Others.Count == 0 ? state.Main : PartOf(node, state.Main, state.Others);
             if ((unwanted & Bit(part)) != 0)
-                KeepHidden(node, state, part is Part.PlayerAuras or Part.TargetAuras or Part.FocusAuras, 0);
+                KeepHidden(node, state, part is Part.PlayerAuras or Part.TargetAuras or Part.FocusAuras or Part.Enemies, 0);
         }
     }
 
@@ -277,7 +278,7 @@ public sealed unsafe class GameFramesHider : IDisposable
             var part = state.Others.Count == 0 ? state.Main : PartOf(node, state.Main, state.Others);
             var off = (unwanted & Bit(part)) != 0;
             HideOrRestore(node, off, pieces, seen, 0);
-            if (part is Part.PlayerAuras or Part.TargetAuras or Part.FocusAuras)
+            if (part is Part.PlayerAuras or Part.TargetAuras or Part.FocusAuras or Part.Enemies)
                 Deafen(node, off, state.Deaf, heard, 0);
         }
         if (state.Deaf.Count > 0)

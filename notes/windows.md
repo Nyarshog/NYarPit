@@ -198,7 +198,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - The PvP actions number their lines up to 600000 in no list (`manyGroups`). These pages, the class tabs there and the line of extra icons (#65) were hidden in the recording: made from the layout file only. The icon numbers of those class tabs are not known, they stay the game's. Your own class icon = #5, value 9.
 - Left the game's: progress bars and reward icons of the challenges, stars and diamonds of the areas, the pin (20x24) of the recommendations.
 
-## Housing, dyeing, Gold Saucer, PvP (2026-12-19, committed by the owner, who has not said yet how it looks)
+## Housing, dyeing, Gold Saucer, PvP (2026-12-19, committed, the recorded ones are fine, owner)
 - New names in `ButtonSkin.Names`: `HousingMenu`, `HousingGoods`, `HousingGoodsStain` (the same window, for dyeing furniture), `HousingEditExterior`, `HousingEditInterior`, `ColorantColoring` (Item Dyeing), `GoldSaucerInfo`, `PvpProfile`, `CharaCardEditMenu`. Their pages are in `PageOf`.
 - Never recorded, names from the program file only: `HousingEditInterior`, all `GSInfo...` pages but `GSInfoGeneral`, all `PvpProfile...` pages but `PvpProfileQuickChat`.
 - Left apart, artwork of their own: `CharaCard` (adventurer plate), `HousingLayout` (the blue bar at the bottom while placing furniture).
@@ -208,8 +208,17 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Dye window: icon parts with 27 frames have the icon as #12 and the frame as #10. Left the game's: the dye colors, the eight pots, the buttons with 36x36 pictures, the backgrounds behind the groups.
 - Left the game's: the magnifier of the furniture search, bars of PvP ranks, cards.
 
+## Duty Ready, bright headings, interior style (2026-12-19, NOT yet verified in game)
+- `DutyReadySkin.cs`, window `ContentsFinderConfirm`: no window part, but paper #66 in a golden frame of ornaments (#20 to #35). Follows the switches of the window frames. Title strip = down to the line #50, with the duty's name. The sign of the duty (#13, icon number = value 2) is drawn again without its round frame, in our border; ring #14 hidden. The X (#19) stays in its place. Own class icon #57 = value 24 (one recording only). Writes only `Alpha_2`.
+- Its letters are dark, made for paper: `ButtonSkin.darkWindow` makes them light. So with the game's font, or labels off, the whole window stays the game's. New in `ButtonSkin`: `UpdateCopy`, a dark text our fonts cannot show is copied in the game's font, light (also for the glamour plates).
+- Left the game's: the small row of party settings below the window (#2), the class pictures of "Your class has changed" (#40, #43). Never seen: the window while waiting for the others, and its warnings.
+- Bright headings (`Journal_Separator`) dark like in the Support Desk (owner, 2026-12-19): `brightBars` also for `Journal` (there it is an Image, not a NineGrid), `ContentsFinder`, `RaidFinder`, `GatheringNote`, `RecipeNote`, `Emote`, `Currency`, `Teleport`. The fishing log has none.
+- `HousingInteriorPattern` (Interior Design, a normal frame): in `ButtonSkin.Names` and `TooltipSkin.Windows`.
+- The collector skipped every window in `ButtonSkin.Names`, so the pages made from layout files alone were never written down: `WindowCollector.NeverSeen` now lets those through, once each.
+
 ## Still to do (2026-12-19)
-- Special designs, one at a time: `Dawn` and `DawnStory` (Trust, Duty Support), `ContentsFinderConfirm` (duty ready), `CFMenuJournalDetail` (the Duty Menu's details page), `Talk` (what NPCs say).
-- Small ones, recorded: `TofuList` (strategy board list, frame of 15 pieces), `FateList`, `Filter`, `BeginnersMansionProblem` (has artwork), `XBMMonsterNotebook` and `XBMMonsterBookDetail`. Not looked at closely.
-- Offered to the owner, no answer: the bright headings (`Journal_Separator`) in the Journal, Duty Finder, logs, Emotes and Currency, dark like those in `brightBars`.
+- Never recorded yet: `WindowCollector.NeverSeen` (interior fixtures, most Gold Saucer and PvP Profile pages). Look at the recordings when they are there; not urgent (owner).
+- Special designs, one at a time: `Dawn` and `DawnStory` (Trust, Duty Support), `CFMenuJournalDetail` (the Duty Menu's details page), `Talk` (what NPCs say).
+- `FateList` belongs to the plugin VanillaPlus: leave it alone (owner).
+- Small ones, recorded: `TofuList` (strategy board list, frame of 15 pieces), `Filter`, `BeginnersMansionProblem` (has artwork), `XBMMonsterNotebook` and `XBMMonsterBookDetail`. Not looked at closely.
 - Left apart, artwork of their own (owner's rule): `Achievement`, `Orchestrion`, `AOZNotebook`, `BannerParty`, `WebLauncher`, `QuestRedo`, `CharaCard`, `HousingLayout`.

@@ -230,6 +230,10 @@ public class GroupFrame : UnitFrame
     // Enemy list only: their debuffs, the same options as on nameplates.
     public NameplateDebuffs Debuffs { get; set; } = new() { Anchor = DebuffAnchor.Left, Growth = DebuffGrowth.Left };
 
+    // Enemy list only: brackets on your target, and on the enemy under the mouse (in the list, its nameplate or itself).
+    public NameplateCorners TargetedCorners { get; set; } = new() { Size = 8 };
+    public NameplateCorners HoveredCorners { get; set; } = new() { Size = 8 };
+
     private bool IsColumn => Direction is GroupDirection.Down or GroupDirection.Up;
     private int Sign => Direction is GroupDirection.Up or GroupDirection.Left ? -1 : 1;
 

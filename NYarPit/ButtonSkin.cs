@@ -105,6 +105,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         "ActionMenu", "ContentsNote", "FateProgress", "AetherCurrent", "RecommendList", "MountSpeed", "McGuffin",
         // Housing, dyeing, the Gold Saucer, PvP. CharaCardEditMenu: the menu of the adventurer plate, not the plate.
         "HousingMenu", "HousingGoods", "HousingGoodsStain", Fixtures, "HousingEditInterior", Dyeing, "GoldSaucerInfo", PvpProfile, "CharaCardEditMenu",
+        "HousingInteriorPattern", // the style of a room, opened from HousingEditInterior
+        DutyReadySkin.Name,
         MapSkin.Name, TownSkin.Name,
     ];
 
@@ -159,6 +161,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         public object? PlateShown, SignShown;
         public CornerPieces? Corners;
         public OwnText? Text;
+        public OwnText? Copy;       // in the game's font, see UpdateCopy
+        public byte[]? CopyShown;
         public readonly List<OwnText> MoreTexts = []; // the second line and on
         public List<string>? Rows;
         public (float Width, int Size, NameplateFont Font, bool Bold) RowsFor; // the place and letters they were cut for
@@ -170,7 +174,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         public float IconRoom;
         public (string Words, float Most, string Shown)? Cut;
 
-        public bool AnyGone => Icon is { Gone: true } || Plate is { Gone: true } || Sign is { Gone: true } || Corners is { AnyGone: true } || Text is { AnyGone: true } || MoreTexts.Exists(t => t.AnyGone);
+        public bool AnyGone => Icon is { Gone: true } || Plate is { Gone: true } || Sign is { Gone: true } || Corners is { AnyGone: true } || Text is { AnyGone: true } || Copy is { AnyGone: true } || MoreTexts.Exists(t => t.AnyGone);
     }
 
     private sealed class State
@@ -274,8 +278,10 @@ public sealed unsafe class ButtonSkin : IDisposable
         deepLines = addon->NameString is "ContactList" or "CircleFinder";
         manyGroups = addon->NameString is "Currency" or "ActionMenu" || addon->NameString.StartsWith(PvpProfile, StringComparison.Ordinal);
         iconButtons = addon->NameString is "BuddySkill" or "BuddyAppearance" or "FishGuide2" or "FishingNote" or "MiragePrismMiragePlate";
-        darkWindow = addon->NameString == WindowSkin.Plates && plugin.Configuration.ReskinWindows.Frame;
-        brightBars = addon->NameString is "SupportDesk" or "HowToList" or "MountSpeed" or "HousingGoods" or "HousingGoodsStain";
+        var dutyReady = addon->NameString == DutyReadySkin.Name && plugin.DutyReadySkin.Shown;
+        darkWindow = dutyReady || (addon->NameString == WindowSkin.Plates && plugin.Configuration.ReskinWindows.Frame);
+        brightBars = addon->NameString is "SupportDesk" or "HowToList" or "MountSpeed" or "HousingGoods" or "HousingGoodsStain"
+            or "Journal" or "ContentsFinder" or "RaidFinder" or "GatheringNote" or "RecipeNote" or "Emote" or "Currency" or "Teleport";
         singleLights = addon->NameString == "SupportDesk";
         keyBoxes = addon->NameString == "ConfigKeybind";
         iconPages = addon->NameString == "ConfigSystem";
@@ -287,7 +293,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         fixtures = name is Fixtures or "HousingEditInterior";
         plates = pvp || name is "ActionMenu" or "ContentsNote";
         framedIcons = pvp || dyeing || fixtures || name is "ActionMenu" or "McGuffin";
-        manyLines = pvp || name is "ActionMenu" or "ContentsNote" or "FateProgress" or "AetherCurrent";
+        manyLines = pvp || dutyReady || name is "ActionMenu" or "ContentsNote" or "FateProgress" or "AetherCurrent";
         Collect(&addon->UldManager, (nint)addon, look, false, 0);
         if (addon->NameString is "ContentsFinder" or "RaidFinder") // two windows that look like one, with the same numbers
             AdjustDutyFinder(addon);
@@ -366,7 +372,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             var node = (AtkResNode*)item.Node;
             var ours = item.Kind switch
             {
-                Kind.Text => UpdateText(entry, (AtkTextNode*)node, look, item),
+                Kind.Text => UpdateCopy(entry, (AtkTextNode*)node, look, item, UpdateText(entry, (AtkTextNode*)node, look, item)),
                 Kind.Highlight => UpdateHighlight(entry, node, look),
                 _ => UpdatePlate(entry, item, look),
             };
@@ -759,7 +765,11 @@ public sealed unsafe class ButtonSkin : IDisposable
     // Support desk and active help: a bright bar with a small pattern at its left end.
     private static bool IsBrightBar(AtkResNode* node)
     {
-        if (node == null || node->Type != NodeType.NineGrid || node->Height != 24)
+        if (node == null || node->Height != 24)
+            return false;
+        if (node->Type == NodeType.Image) // the Journal's
+            return PartOf(node) is (0, 0, 424, _);
+        if (node->Type != NodeType.NineGrid)
             return false;
         var grid = (AtkNineGridNode*)node;
         if (grid->PartsList == null || grid->PartsList->Parts == null || grid->PartId >= grid->PartsList->PartCount)
@@ -1671,6 +1681,45 @@ public sealed unsafe class ButtonSkin : IDisposable
 
     // ---------- Texts ----------
 
+    // A dark text our fonts cannot show (several colors, signs) would be lost on our dark background: the same again in the game's
+    // font, in our light color. done: ours is there already. Returns whether the game's text is replaced.
+    private bool UpdateCopy(Entry entry, AtkTextNode* text, WindowButtonLook look, Found item, bool done)
+    {
+        var node = &text->AtkResNode;
+        var raw = text->NodeText.AsSpan();
+        if (done || !darkWindow || item.Color != null || raw.Length == 0 || !IsDark(SkinBoxes.ColorOf(text)))
+        {
+            entry.Copy?.Hide();
+            return done;
+        }
+        entry.Text?.Hide();
+        foreach (var more in entry.MoreTexts)
+            more.Hide();
+        if (entry.Copy == null)
+        {
+            entry.Copy = NewText(); // first, so it is cleaned up if attaching fails
+            entry.Copy.AttachNode(node, NodePosition.AfterTarget);
+        }
+        if (entry.CopyShown == null || !raw.SequenceEqual(entry.CopyShown))
+        {
+            entry.CopyShown = raw.ToArray();
+            entry.Copy.String = new Lumina.Text.ReadOnly.ReadOnlySeString(entry.CopyShown);
+        }
+        entry.Copy.FontType = text->FontType;
+        entry.Copy.FontSize = text->FontSize;
+        entry.Copy.LineSpacing = text->LineSpacing;
+        entry.Copy.AlignmentType = text->AlignmentType;
+        entry.Copy.TextFlags = (text->TextFlags & (TextFlags.MultiLine | TextFlags.WordWrap)) | TextFlags.Edge;
+        entry.Copy.TextColor = look.SignColor;
+        entry.Copy.TextOutlineColor = new Vector4(0f, 0f, 0f, 1f);
+        entry.Copy.Position = new Vector2(node->X, node->Y);
+        entry.Copy.Size = new Vector2(node->Width, node->Height);
+        entry.Copy.IsVisible = true;
+        return true;
+    }
+
+    private static bool IsDark(Vector4 color) => 0.3f * color.X + 0.59f * color.Y + 0.11f * color.Z < 0.55f;
+
     // False: the game's text stays.
     private bool UpdateText(Entry entry, AtkTextNode* text, WindowButtonLook look, Found item)
     {
@@ -1716,7 +1765,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         // Glare: the orange glow of amounts like "10/50". Black, like in the bags (the owner's choice).
         var outline = (text->TextFlags & TextFlags.Glare) != 0 ? new Vector4(0f, 0f, 0f, 1f) : outlined ? new Vector4(text->EdgeColor.R, text->EdgeColor.G, text->EdgeColor.B, text->EdgeColor.A) / 255f : Vector4.Zero;
         var color = item.Color ?? entry.WordColor ?? SkinBoxes.ColorOf(text);
-        if (darkWindow && item.Color == null && 0.3f * color.X + 0.59f * color.Y + 0.11f * color.Z < 0.55f)
+        if (darkWindow && item.Color == null && IsDark(color))
         {
             color = look.SignColor with { W = color.W };
             outline.X = outline.Y = outline.Z = 0f;
@@ -1931,6 +1980,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             entry.Sign.IsVisible = false;
         entry.Corners?.Hide();
         entry.Text?.Hide();
+        entry.Copy?.Hide();
         foreach (var more in entry.MoreTexts)
             more.Hide();
     }
@@ -1948,6 +1998,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         {
             entry.Corners?.DisposeAll();
             entry.Text?.DisposeAll();
+            entry.Copy?.DisposeAll();
             foreach (var more in entry.MoreTexts)
                 more.DisposeAll();
             if (entry.Icon is { Gone: false })
