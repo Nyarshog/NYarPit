@@ -67,7 +67,7 @@ public partial class MainWindow
         {
             ImGui.TextDisabled("Open a window in the game and it shows up here. Ticked: it keeps the game's look.");
             var c = false;
-            foreach (var name in plugin.WindowSkin.OnScreen.Concat(plugin.DutyReadySkin.Shown ? [DutyReadySkin.Name] : []).Concat(look.Skip).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList())
+            foreach (var name in plugin.WindowSkin.OnScreen.Concat(plugin.DutyReadySkin.Shown ? [DutyReadySkin.Name] : []).Concat(plugin.DutyDetailFit.Active ? [DutyDetailFit.Name] : []).Concat(look.Skip).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList())
                 c |= Checkbox(name, () => look.Skip.Contains(name), v => look.Skip = v ? [.. look.Skip, name] : look.Skip.Where(n => n != name).ToArray());
             return c;
         });

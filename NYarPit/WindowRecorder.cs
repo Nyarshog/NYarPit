@@ -182,6 +182,8 @@ public sealed unsafe class WindowRecorder
                 continue;
             var part = (ushort)node->Type >= 1000 ? ((AtkComponentNode*)node)->Component : null;
             sb.Append(' ', depth * 2).Append($"#{node->NodeId} {node->Type}{(part == null ? "" : $" ({part->GetComponentType()})")} at {node->X},{node->Y} {node->Width}x{node->Height} {(node->IsVisible() ? "" : "HIDDEN ")}alpha={node->Color.A}");
+            if (node->ParentNode != null)
+                sb.Append($" in #{node->ParentNode->NodeId}"); // its place counts from there
             if (node->Type == NodeType.Image)
                 sb.Append(' ').Append(HotbarInspector.TextureInfo((AtkImageNode*)node, false)); // never its file: that crashed the game
             else if (node->Type == NodeType.Text)

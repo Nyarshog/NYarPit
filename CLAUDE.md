@@ -70,5 +70,5 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Version 0.69.0.1 is released (custom repository). The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: the special designs, one at a time, and a few small windows (list at the end of `notes/windows.md`). Windows with artwork of their own are left apart (owner). New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
 - Being tested by the owner: enemy list brackets, the Duty Ready window, dark headings in the Journal, Duty Finder and others.
-- Windows that were never recorded (`WindowCollector.NeverSeen`) are written down when the owner opens them: look at those recordings then.
+- Being tested by the owner: `DutyDetailFit.cs`, the details page (`JournalDetail`) as high as the Duty Finder or Journal beside it. Then `CFMenuJournalDetail` (inside a duty), `Talk` and the small recorded ones (list at the end of `notes/windows.md`). `Dawn` / `DawnStory` are left apart.
 - Only when the owner asks: nameplates that are still the game's (`notes/nameplates.md`), a separate way to share hotbar rules and trackers, the character switcher (`notes/misc.md`).

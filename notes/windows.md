@@ -216,9 +216,16 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - `HousingInteriorPattern` (Interior Design, a normal frame): in `ButtonSkin.Names` and `TooltipSkin.Windows`.
 - The collector skipped every window in `ButtonSkin.Names`, so the pages made from layout files alone were never written down: `WindowCollector.NeverSeen` now lets those through, once each.
 
+## Height of the details page (2026-12-19, NOT yet verified in game)
+- `DutyDetailFit.cs`, window `JournalDetail` (beside the Duty Finder AND the Journal; `CFMenuJournalDetail` is the same layout with the same numbers, but from the Duty Menu inside a duty). Parchment #54 in a frame #11 of loose pieces, text area #40. Top and bottom are made those of the window beside it.
+- First code that writes `Y` and `Height` of game pieces (owner agreed): remembered, put back, all pieces or none. The scroll bar keeps its length.
+- Measured: the gold starts 6 below the parchment piece's top and ends 16 above its end (`PageTop`, `PageBottom`; our windows' border included). The dark picture over duties you cannot enter (#36 in #32) must grow too. The parchment and gold stay the game's: the text on it (JournalCanvas) is dark and must not be touched.
+- The recorder now writes in which piece each piece is ("in #40").
+
 ## Still to do (2026-12-19)
-- Never recorded yet: `WindowCollector.NeverSeen` (interior fixtures, most Gold Saucer and PvP Profile pages). Look at the recordings when they are there; not urgent (owner).
-- Special designs, one at a time: `Dawn` and `DawnStory` (Trust, Duty Support), `CFMenuJournalDetail` (the Duty Menu's details page), `Talk` (what NPCs say).
+- Interior fixtures, Gold Saucer and PvP Profile pages: the owner says they look fine and were opened before, so skip them (2026-12-19). `WindowCollector.NeverSeen` lets them be written down again once; harmless.
+- Special designs, one at a time: `CFMenuJournalDetail` (the Duty Menu's details page), `Talk` (what NPCs say).
+- Left apart (owner, 2026-12-19): `Dawn` and `DawnStory` (Trust, Duty Support): artwork, and the game company said one of them is reworked in the next expansion. Look again after that.
 - `FateList` belongs to the plugin VanillaPlus: leave it alone (owner).
 - Small ones, recorded: `TofuList` (strategy board list, frame of 15 pieces), `Filter`, `BeginnersMansionProblem` (has artwork), `XBMMonsterNotebook` and `XBMMonsterBookDetail`. Not looked at closely.
 - Left apart, artwork of their own (owner's rule): `Achievement`, `Orchestrion`, `AOZNotebook`, `BannerParty`, `WebLauncher`, `QuestRedo`, `CharaCard`, `HousingLayout`.

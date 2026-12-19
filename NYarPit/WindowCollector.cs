@@ -37,6 +37,7 @@ public sealed unsafe class WindowCollector : IDisposable
     [
         "HousingEditInterior", "GSInfoChocoboParam", "GSInfoChocoboPedigree", "GSInfoChocoboAppearance", "GSInfoCardList", "GSInfoCardDeck", "GSInfoMinionBattle", "GSInfoEmj",
         "PvpProfileColosseum", "PvpProfileFrontline", "PvpProfileManeuvers", "PvpProfileAction", "PvpProfileAdditional",
+        "JournalDetail", "ContentsFinder", "Journal", // their recordings are gone, needed for DutyDetailFit
     ];
 
     private readonly Configuration configuration;
