@@ -37,9 +37,12 @@ public partial class MainWindow
         var group = config.TrackerGroups.Find(g => g.Id == pickedTracker);
         var tracker = config.Trackers.Find(t => t.Id == pickedTracker);
 
-        if (ImGui.BeginChild("trackerList", new Vector2(230 * scale, 0), true))
-            DrawTrackerList(group, tracker, currentJob);
-        ImGui.EndChild();
+        using (ImRaii.PushColor(ImGuiCol.ChildBg, Theme.Card))
+        {
+            if (ImGui.BeginChild("trackerList", new Vector2(230 * scale, 0), true))
+                DrawTrackerList(group, tracker, currentJob);
+            ImGui.EndChild();
+        }
         ImGui.SameLine();
         if (ImGui.BeginChild("trackerSettings", Vector2.Zero, true))
         {
@@ -185,7 +188,13 @@ public partial class MainWindow
             plugin.Configuration.Save();
         ImGui.SameLine();
         using var color = ImRaii.PushColor(ImGuiCol.Text, !get() || groupOff ? Grey : JobColors.TextOf(job) ?? (isGroup ? Cyan : Vector4.One));
-        return ImGui.Selectable($"{(name == "" ? "(no name)" : name)}###row", picked);
+        var clicked = ImGui.Selectable($"{(name == "" ? "(no name)" : name)}###row", picked);
+        if (picked)
+        {
+            var from = ImGui.GetItemRectMin();
+            ImGui.GetWindowDrawList().AddRectFilled(from, new Vector2(from.X + MathF.Round(2 * ImGuiHelpers.GlobalScale), ImGui.GetItemRectMax().Y), ImGui.GetColorU32(Theme.Accent));
+        }
+        return clicked;
     }
 
     // ---------- Right: a group ----------
@@ -303,7 +312,7 @@ public partial class MainWindow
 
     private static bool TrackerPage(string name, Func<bool> draw)
     {
-        if (!ImGui.BeginTabItem(name))
+        if (!Theme.Tab(name))
             return false;
         ImGui.Spacing();
         var changed = draw();

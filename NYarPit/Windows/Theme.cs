@@ -12,15 +12,16 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace NYarPit.Windows;
 
-// The look of the plugin's own windows: that of our game windows (flat, dark, thin black borders, Overpass), with the green of the pit.
+// The look of the plugin's own windows: that of our game windows (flat, dark, thin black borders, Overpass), with the red of the pit. Its green is only for single things, such as the server in the character switcher (owner, 2026-12-19).
 // Push before the window is drawn, Pop after it (PreDraw and PostDraw). Also the parts that ImGui does not have: switch, brackets, icons.
 public sealed class Theme : IDisposable
 {
-    public static readonly Vector4 Accent = PitButtonLook.Green;
+    public static readonly Vector4 Accent = PitButtonLook.Red;
+    public static readonly Vector4 Bright = new(0.92f, 0.36f, 0.54f, 1f); // the same red for texts and small icons: Accent is too dark to read
     public static readonly Vector4 Back = Gray(0.095f), Band = Gray(0.15f), Card = Gray(0.135f), CardOver = Gray(0.175f), Edge = Gray(0f);
     public static readonly Vector4 Text = Gray(0.92f), Dim = Gray(0.6f), Off = Gray(0.42f);
     private static readonly Vector4 Field = Gray(0.17f), FieldOver = Gray(0.23f), FieldDown = Gray(0.28f);
-    private static readonly Vector4 DarkAccent = Accent * new Vector4(0.45f, 0.45f, 0.45f, 1f);
+    private static readonly Vector4 DarkAccent = Accent * new Vector4(0.65f, 0.65f, 0.65f, 1f);
 
     private static readonly (ImGuiCol Part, Vector4 Color)[] Colors =
     [
@@ -30,8 +31,8 @@ public sealed class Theme : IDisposable
         (ImGuiCol.FrameBg, Field), (ImGuiCol.FrameBgHovered, FieldOver), (ImGuiCol.FrameBgActive, FieldDown),
         (ImGuiCol.Button, Field), (ImGuiCol.ButtonHovered, FieldOver), (ImGuiCol.ButtonActive, FieldDown),
         (ImGuiCol.Header, Field), (ImGuiCol.HeaderHovered, FieldOver), (ImGuiCol.HeaderActive, FieldDown),
-        (ImGuiCol.Tab, Gray(0.13f)), (ImGuiCol.TabHovered, FieldOver), (ImGuiCol.TabActive, DarkAccent), (ImGuiCol.TabUnfocused, Gray(0.13f)), (ImGuiCol.TabUnfocusedActive, DarkAccent),
-        (ImGuiCol.CheckMark, Accent), (ImGuiCol.SliderGrab, Accent * new Vector4(0.8f, 0.8f, 0.8f, 1f)), (ImGuiCol.SliderGrabActive, Accent),
+        (ImGuiCol.Tab, Gray(0.13f)), (ImGuiCol.TabHovered, FieldOver), (ImGuiCol.TabActive, FieldDown), (ImGuiCol.TabUnfocused, Gray(0.13f)), (ImGuiCol.TabUnfocusedActive, FieldDown),
+        (ImGuiCol.CheckMark, Bright), (ImGuiCol.SliderGrab, Accent), (ImGuiCol.SliderGrabActive, Bright),
         (ImGuiCol.ScrollbarBg, Vector4.Zero), (ImGuiCol.ScrollbarGrab, Gray(0.28f)), (ImGuiCol.ScrollbarGrabHovered, Gray(0.36f)), (ImGuiCol.ScrollbarGrabActive, Gray(0.45f)),
         (ImGuiCol.Separator, Gray(0.24f)), (ImGuiCol.SeparatorHovered, Accent), (ImGuiCol.SeparatorActive, Accent),
         (ImGuiCol.ResizeGrip, Gray(0.28f)), (ImGuiCol.ResizeGripHovered, Accent), (ImGuiCol.ResizeGripActive, Accent),
@@ -188,7 +189,7 @@ public sealed class Theme : IDisposable
         {
             var text = icon.ToIconString();
             var size = ImGui.CalcTextSize(text);
-            ImGui.GetWindowDrawList().AddText(Snap(from + (to - from - size) / 2f + new Vector2(0.5f)), ImGui.GetColorU32(hovered ? over : picked ? Accent : Text), text);
+            ImGui.GetWindowDrawList().AddText(Snap(from + (to - from - size) / 2f + new Vector2(0.5f)), ImGui.GetColorU32(hovered ? over : picked ? Bright : Text), text);
         }
         if (hovered)
             ImGui.SetTooltip(tip);
@@ -208,10 +209,28 @@ public sealed class Theme : IDisposable
         Box(from, from + size, on ? DarkAccent : Gray(0.07f), hovered ? Dim : Edge);
         var knob = size.Y - 4f;
         var at = from + new Vector2(on ? size.X - 2f - knob : 2f, 2f);
-        ImGui.GetWindowDrawList().AddRectFilled(at, at + new Vector2(knob), ImGui.GetColorU32(on ? Accent : Off));
+        ImGui.GetWindowDrawList().AddRectFilled(at, at + new Vector2(knob), ImGui.GetColorU32(on ? Bright : Off));
         if (hovered)
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
         return clicked;
+    }
+
+    // A tab inside a page: ImGui's, with our line on top of the open one.
+    public static bool Tab(string label)
+    {
+        if (!ImGui.BeginTabItem(label))
+            return false;
+        var from = ImGui.GetItemRectMin();
+        ImGui.GetWindowDrawList().AddRectFilled(from, new Vector2(ImGui.GetItemRectMax().X, from.Y + MathF.Round(2 * ImGuiHelpers.GlobalScale)), ImGui.GetColorU32(Accent));
+        return true;
+    }
+
+    // The line left of what belongs to an open section.
+    public static void SideLine(Vector2 from, float bottom)
+    {
+        var x = MathF.Floor(from.X + ImGui.GetStyle().IndentSpacing * 0.4f);
+        if (bottom > from.Y)
+            ImGui.GetWindowDrawList().AddRectFilled(new Vector2(x, from.Y), new Vector2(x + 1f, bottom), ImGui.GetColorU32(Gray(0.28f)));
     }
 
     public static Vector2 Snap(Vector2 at) => new(MathF.Floor(at.X), MathF.Floor(at.Y));

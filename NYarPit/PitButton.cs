@@ -30,9 +30,9 @@ public class PitButtonLook
     public int Border { get; set; } = 1;
     public int Rounding { get; set; } = 0; // of the corners, 100 = a circle
     public JobIconStyle Style { get; set; } = JobIconStyle.DarkSquare;
-    public Vector4 Color { get; set; } = Green;
+    public Vector4 Color { get; set; } = Red;
 
-    // The two versions of the icon (owner, 2026-12-17).
+    // The two versions of the icon (owner, 2026-12-17). Red is the plugin's main color (2026-12-19).
     public static readonly Vector4 Green = new(0.36f, 0.80f, 0.62f, 1f), Red = new(0.64f, 0.16f, 0.32f, 1f);
 }
 

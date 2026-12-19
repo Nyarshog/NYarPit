@@ -29,9 +29,9 @@ public partial class MainWindow
             changed |= SliderInt("Round corners (%)", () => look.Rounding, v => look.Rounding = Math.Clamp(v, 0, 100), 0, 100, scale);
             Tip("0 is a square, 100 is a circle.");
         }
-        changed |= Choice("Green", PitButtonLook.Green, () => look.Color, v => look.Color = v);
-        ImGui.SameLine();
         changed |= Choice("Dark red", PitButtonLook.Red, () => look.Color, v => look.Color = v);
+        ImGui.SameLine();
+        changed |= Choice("Green", PitButtonLook.Green, () => look.Color, v => look.Color = v);
         return changed | Color("Color", () => look.Color, v => look.Color = v);
     }
 

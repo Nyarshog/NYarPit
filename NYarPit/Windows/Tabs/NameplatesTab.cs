@@ -33,7 +33,7 @@ public partial class MainWindow
                 changed |= DrawNameplateType(NameplateType.Companion, "Pets, chocobos, and NPCs fighting on your side.");
                 changed |= DrawNameplateType(NameplateType.Minion, "Minions, yours and other players'. Text only.");
                 changed |= DrawNameplateType(NameplateType.Object, "Treasure coffers, gathering points, furniture, and things you can click on. Text only.");
-                if (ImGui.BeginTabItem("Target & Mouse"))
+                if (Theme.Tab("Target & Mouse"))
                 {
                     changed |= DrawTargetedHovered();
                     ImGui.EndTabItem();
@@ -71,7 +71,7 @@ public partial class MainWindow
     private bool DrawNameplateType(NameplateType type, string description)
     {
         var label = NameplateTypes.Label(type);
-        if (!ImGui.BeginTabItem(label))
+        if (!Theme.Tab(label))
             return false;
 
         // The ID keeps each sub-tab's sliders and folds separate.
@@ -321,36 +321,45 @@ public partial class MainWindow
 
         var changed = false;
         if (ImGui.CollapsingHeader(label))
-        {
-            using var indent = ImRaii.PushIndent();
-            using var off = ImRaii.Disabled(!isOn);
-            changed = draw();
-            ImGui.Spacing();
-        }
+            DrawInside(isOn, () => changed = draw());
         ImGui.PopID();
         return changed;
     }
 
-    // A fold for one element. With get/set: its on/off box sits before the label, and off greys out what is inside.
+    // A fold for one element. With get/set: a switch at its right end, and off greys out the label and what is inside.
     private static bool ElementFold(string label, Func<bool>? get, Action<bool>? set, Func<bool> draw)
     {
         ImGui.PushID(label);
         var changed = false;
+        bool open;
+        using (ImRaii.PushColor(ImGuiCol.Text, Theme.Dim, get != null && !get()))
+            open = ImGui.CollapsingHeader(label, get != null ? ImGuiTreeNodeFlags.AllowItemOverlap : ImGuiTreeNodeFlags.None);
         if (get != null && set != null)
         {
-            changed |= Checkbox("##show", get, set);
-            ImGui.SameLine();
+            var (from, to, next) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax(), ImGui.GetCursorScreenPos());
+            var size = Theme.SwitchSize;
+            ImGui.SetCursorScreenPos(new Vector2(to.X - size.X - ImGui.GetStyle().FramePadding.X, from.Y + (to.Y - from.Y - size.Y) / 2f));
+            if (Theme.Switch("##show", get()))
+            {
+                set(!get());
+                changed = true;
+            }
+            ImGui.SetCursorScreenPos(next);
         }
-
-        if (ImGui.CollapsingHeader(label))
-        {
-            using var indent = ImRaii.PushIndent();
-            using var off = ImRaii.Disabled(get != null && !get());
-            changed |= draw();
-            ImGui.Spacing();
-        }
+        if (open)
+            DrawInside(get == null || get(), () => changed |= draw());
         ImGui.PopID();
         return changed;
+    }
+
+    private static void DrawInside(bool on, Action draw)
+    {
+        var from = ImGui.GetCursorScreenPos();
+        using (ImRaii.PushIndent())
+        using (ImRaii.Disabled(!on))
+            draw();
+        Theme.SideLine(from, ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().ItemSpacing.Y);
+        ImGui.Spacing();
     }
 
     // ---------- Nameplate ----------

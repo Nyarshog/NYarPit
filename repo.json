@@ -26,7 +26,7 @@
                           "https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/hotbars.png",
                           "https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/npcs.png"
                       ],
-        "IconUrl":  "https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/icon.png",
+        "IconUrl":  "https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/icon-red.png",
         "Punchline":  "This is where I keep all my stuff ! :\u003e",
         "Changelog":  "Please restart the game once after this update: updating while it runs can fail to load the plugin.\n\nHotbar Rules and Trackers\n- Hotbars is now called Hotbar Rules: glows, bars and texts are in one list, in groups, with a menu to show one job. Your own rules are kept.\n- Share them: right click a rule, a tracker or a whole group to copy a code, and Paste to add somebody else\u0027s. You see what is in it first. It also works between game languages.\n- New conditions: health of you or your target, the number of enemies nearby, and in or out of combat.\n- Delete unused presets with one button.\n\nFixes\n- Character cards: the picture waits until messages on the screen are gone.\n- Teleport: the number of tickets no longer hides behind its icon.\n- Duty list: \"Duty Information\" and \"Duty Finder\" are gold too.\n",
         "AcceptsFeedback":  false,

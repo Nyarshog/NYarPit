@@ -43,7 +43,7 @@ public partial class MainWindow
             return;
         foreach (var (kind, tab, hideGame) in UnitTabs)
         {
-            if (!ImGui.BeginTabItem(tab))
+            if (!Theme.Tab(tab))
                 continue;
             if (DrawUnitFrame(kind, config.UnitFrameOf(kind), hideGame))
                 config.Save();

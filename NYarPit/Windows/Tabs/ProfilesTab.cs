@@ -11,7 +11,7 @@ namespace NYarPit.Windows;
 // Profiles: saved copies of all settings, to switch between and to send to someone.
 public partial class MainWindow
 {
-    internal static readonly Vector4 Cyan = Theme.Accent; // was cyan until our own look
+    internal static readonly Vector4 Cyan = Theme.Bright; // was cyan until our own look
 
     private Profiles? profiles;
     private string newProfileName = "";

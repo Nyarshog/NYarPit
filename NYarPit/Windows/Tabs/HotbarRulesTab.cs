@@ -41,9 +41,12 @@ public partial class MainWindow
         Tip("Shows every number you made for your job, counting down from 20 seconds.");
         ImGui.Separator();
 
-        if (ImGui.BeginChild("ruleList", new Vector2(230 * scale, 0), true))
-            DrawRuleList(currentJob);
-        ImGui.EndChild();
+        using (ImRaii.PushColor(ImGuiCol.ChildBg, Theme.Card))
+        {
+            if (ImGui.BeginChild("ruleList", new Vector2(230 * scale, 0), true))
+                DrawRuleList(currentJob);
+            ImGui.EndChild();
+        }
         ImGui.SameLine();
         if (ImGui.BeginChild("ruleSettings", Vector2.Zero, true))
         {
@@ -554,17 +557,17 @@ public partial class MainWindow
     {
         if (!ImGui.BeginTabBar("hotbarPresets"))
             return;
-        if (ImGui.BeginTabItem("Glows"))
+        if (Theme.Tab("Glows"))
         {
             DrawPresetsTab();
             ImGui.EndTabItem();
         }
-        if (ImGui.BeginTabItem("Numbers"))
+        if (Theme.Tab("Numbers"))
         {
             DrawTextPresetsTab();
             ImGui.EndTabItem();
         }
-        if (ImGui.BeginTabItem("Bars"))
+        if (Theme.Tab("Bars"))
         {
             DrawBarPresetsTab();
             ImGui.EndTabItem();

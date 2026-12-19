@@ -33,7 +33,7 @@ public partial class MainWindow
             return;
         foreach (var (kind, tab, hideGame) in AuraTabs)
         {
-            if (!ImGui.BeginTabItem(tab))
+            if (!Theme.Tab(tab))
                 continue;
             if (DrawUnitAuras(kind, config.AurasOf(kind), hideGame))
                 config.Save();

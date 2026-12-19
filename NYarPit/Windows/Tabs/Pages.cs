@@ -36,8 +36,11 @@ public partial class MainWindow
         var rowHigh = line + MathF.Round(8 * scale);
         var bottom = from.Y + pad.Y + line + MathF.Round(6 * scale) + (ready ? rowHigh : 0f);
         var list = ImGui.GetWindowDrawList();
+        // ImGui leaves half of the margin empty: the band goes up to the border.
+        ImGui.PushClipRect(from, from + ImGui.GetWindowSize(), false);
         list.AddRectFilled(from + Vector2.One, new Vector2(from.X + wide - 1f, bottom), ImGui.GetColorU32(Theme.Band));
         list.AddRectFilled(new Vector2(from.X, bottom), new Vector2(from.X + wide, bottom + 1f), ImGui.GetColorU32(Theme.Edge));
+        ImGui.PopClipRect();
 
         var top = ImGui.GetCursorPos();
         var logo = (int)MathF.Round(line * 1.15f);
@@ -56,7 +59,7 @@ public partial class MainWindow
             using (ImRaii.PushColor(ImGuiCol.FrameBg, Theme.Back))
                 ImGui.InputTextWithHint("##search", "Search", ref search, 60);
             ImGui.SetCursorPos(new Vector2(wide - pad.X - line * 2 - gap, top.Y));
-            if (Theme.IconButton("cog", FontAwesomeIcon.Cog, "Profiles, setup, character switcher and other things of N'yar'pit itself", Theme.Accent, category == FeatureCategory.System && search == ""))
+            if (Theme.IconButton("cog", FontAwesomeIcon.Cog, "Profiles, setup, character switcher and other things of N'yar'pit itself", Theme.Bright, category == FeatureCategory.System && search == ""))
                 (category, search) = (FeatureCategory.System, "");
         }
         ImGui.SetCursorPos(new Vector2(wide - pad.X - line, top.Y));
@@ -106,7 +109,7 @@ public partial class MainWindow
             list.AddRectFilled(from, from + size, ImGui.GetColorU32(Theme.Back));
         if (picked || hovered)
             list.AddRectFilled(from, new Vector2(from.X + size.X, from.Y + MathF.Round(2 * scale)), ImGui.GetColorU32(picked ? Theme.Accent : Theme.Off));
-        list.AddText(Theme.Snap(from + (size - words) / 2f), ImGui.GetColorU32(picked ? Theme.Accent : hovered ? Theme.Text : Theme.Dim), name);
+        list.AddText(Theme.Snap(from + (size - words) / 2f), ImGui.GetColorU32(picked ? Theme.Bright : hovered ? Theme.Text : Theme.Dim), name);
     }
 
     private void DrawPages(string currentJob)
@@ -168,7 +171,7 @@ public partial class MainWindow
         if (on is { } works)
         {
             var at = Theme.Snap(new Vector2(x, from.Y + (size.Y - dot) / 2f));
-            ImGui.GetWindowDrawList().AddRectFilled(at, at + new Vector2(dot), ImGui.GetColorU32(works ? Theme.Accent : Theme.Off));
+            ImGui.GetWindowDrawList().AddRectFilled(at, at + new Vector2(dot), ImGui.GetColorU32(works ? Theme.Bright : Theme.Off));
             x += dot + 7 * scale;
         }
         ImGui.GetWindowDrawList().AddText(Theme.Snap(new Vector2(x, from.Y + (size.Y - words.Y) / 2f)), ImGui.GetColorU32(picked || hovered ? Theme.Text : Theme.Dim), name);
@@ -264,7 +267,7 @@ public partial class MainWindow
 
         var icon = MathF.Round(20 * scale);
         ImGui.SetCursorScreenPos(from + new Vector2(pad));
-        Theme.Icon(Theme.IconOf(feature.Id), on == false ? Theme.Off : Theme.Accent, icon);
+        Theme.Icon(Theme.IconOf(feature.Id), on == false ? Theme.Off : Theme.Bright, icon);
         ImGui.GetWindowDrawList().AddText(from + new Vector2(pad + icon + MathF.Round(7 * scale), pad), ImGui.GetColorU32(on == false ? Theme.Dim : Theme.Text), feature.Name);
 
         var overSwitch = false;
@@ -320,7 +323,7 @@ public partial class MainWindow
             }
             ImGui.SameLine();
             ImGui.SetCursorPosY(start.Y + MathF.Round((high - ImGui.GetTextLineHeight()) / 2f));
-            ImGui.TextColored(on ? Theme.Accent : Theme.Off, on ? "On" : "Off");
+            ImGui.TextColored(on ? Theme.Bright : Theme.Off, on ? "On" : "Off");
             ImGui.SetCursorPosY(start.Y + high + ImGui.GetStyle().ItemSpacing.Y);
         }
         using (ImRaii.PushColor(ImGuiCol.Text, Theme.Dim))
@@ -393,7 +396,7 @@ public partial class MainWindow
     {
         if (!ImGui.BeginTabBar("HotbarTabs"))
             return;
-        if (ImGui.BeginTabItem("Rules"))
+        if (Theme.Tab("Rules"))
         {
             DrawHotbarRules(currentJob);
             ImGui.EndTabItem();
@@ -411,7 +414,7 @@ public partial class MainWindow
         if (!ImGui.BeginTabBar("HotbarLookTabs"))
             return;
         var changed = false;
-        if (ImGui.BeginTabItem("Look"))
+        if (Theme.Tab("Look"))
         {
             ImGui.Spacing();
             changed |= ElementFold("Hotbars and pet hotbar###Hotbars", () => config.ReskinHotbars.Enabled, v => config.ReskinHotbars.Enabled = v, () => DrawSlotChoice(config.ReskinHotbars));
@@ -419,12 +422,12 @@ public partial class MainWindow
             changed |= ElementFold("QoL Bar", () => config.ReskinQolBar.Enabled, v => config.ReskinQolBar.Enabled = v, DrawQolBar);
             ImGui.EndTabItem();
         }
-        if (ImGui.BeginTabItem("Position and size"))
+        if (Theme.Tab("Position and size"))
         {
             changed |= DrawHotbarPlaces(config.ReskinHotbarPlaces);
             ImGui.EndTabItem();
         }
-        if (ImGui.BeginTabItem("Cooldowns and texts"))
+        if (Theme.Tab("Cooldowns and texts"))
         {
             ImGui.Spacing();
             changed |= Checkbox("Hide the cost", () => config.HideResourceCost, v => config.HideResourceCost = v);

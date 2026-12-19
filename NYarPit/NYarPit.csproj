@@ -20,7 +20,7 @@ A short setup helps you choose when you log in for the first time. Later, /nyp o
 The pit must be fed \o/
 PS : The 69 stays, forever.</Description>
         <RepoUrl>https://github.com/Nyarshog/NYarPit</RepoUrl>
-        <IconUrl>https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/icon.png</IconUrl>
+        <IconUrl>https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/icon-red.png</IconUrl>
         <!-- At most 5, at most 730x380. -->
         <ImageUrls>https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/maps.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/nameplates.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/hotbars.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/npcs.png</ImageUrls>
         <AcceptsFeedback>false</AcceptsFeedback>
@@ -48,7 +48,7 @@ Fixes
   <ItemGroup>
 
     <!-- Dalamud shows this one in the plugin list of a dev plugin. The same drawing as PluginIcon.cs. -->
-    <Content Include="..\Data\icon.png" Link="images\icon.png">
+    <Content Include="..\Data\icon-red.png" Link="images\icon.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
