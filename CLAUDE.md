@@ -30,7 +30,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/nameplates.md` | Nameplates, debuffs, castbars, corners, fonts, positions on screen |
 | `notes/unit-frames.md` | Player, target, party, alliance, enemy list |
 | `notes/auras-trackers.md` | Auras tab and Trackers |
-| `notes/misc.md` | Mouseover cast, boss castbars, plugin icon, minimap and hotbar button, System menu line, character switcher (idea, do not build yet), duty loot |
+| `notes/misc.md` | Mouseover cast, boss castbars, plugin icon, minimap and hotbar button, System menu line, character switcher, duty loot |
 | `notes/meter.md` | Damage and healing meter |
 | `notes/profiles.md` | Profiles, default settings, first-time setup window, one-time upgrade flags |
 | `notes/ui-reload.md` | `/nyprl`, other plugins that keep old pictures |
@@ -70,5 +70,5 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 ## Next (2026-12-19)
 - Version 0.69.0.2 is released (custom repository); installing and updating from the link work. The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: every recorded window is done or left apart (owner: windows with artwork, also the gold frame of the details pages, are not touched). New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
-- To be tested: the popups with a countdown (`notes/reskin-misc.md`), Duty loot (`notes/misc.md`).
-- Only when the owner asks: a separate way to share hotbar rules and trackers, the character switcher (`notes/misc.md`).
+- To be tested: pet hotbar (`notes/hotbars.md`), character switcher (`notes/misc.md`), the popups with a countdown (`notes/reskin-misc.md`), Duty loot (`notes/misc.md`).
+- Only when the owner asks: a separate way to share hotbar rules and trackers.

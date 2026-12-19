@@ -38,6 +38,8 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IAetheryteList AetheryteList { get; private set; } = null!;
     [PluginService] internal static IUnlockState UnlockState { get; private set; } = null!;
     [PluginService] internal static ISeStringEvaluator SeStringEvaluator { get; private set; } = null!;
+    [PluginService] internal static IKeyState KeyState { get; private set; } = null!;
+    [PluginService] internal static INotificationManager Notifications { get; private set; } = null!;
 
     private const string CommandName = "/nyp";
     private const string ReloadCommandName = "/nyprl";
@@ -80,6 +82,9 @@ public sealed class Plugin : IDalamudPlugin
     public PitButton PitButton { get; init; }
     public PitAction PitAction { get; init; }
     public SystemMenuLine SystemMenuLine { get; init; }
+    public CharacterList CharacterList { get; init; }
+    public CharacterSwitcher CharacterSwitcher { get; init; }
+    public CharacterMenu CharacterMenu { get; init; }
     public MinimapSkin MinimapSkin { get; init; }
     public GameFramesHider GameFramesHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
@@ -157,6 +162,9 @@ public sealed class Plugin : IDalamudPlugin
             TextJobIcons = new TextJobIcons(this);
             PitAction = new PitAction(this); // before HotbarReskin, which asks it
             SystemMenuLine = new SystemMenuLine(this);
+            CharacterList = new CharacterList(); // these two before CharacterMenu, which asks them
+            CharacterSwitcher = new CharacterSwitcher();
+            CharacterMenu = new CharacterMenu(this);
             HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
             BagSkin = new BagSkin(this);
             WindowSkin = new WindowSkin(this);
@@ -386,6 +394,9 @@ public sealed class Plugin : IDalamudPlugin
         Clean(MeterReader, "MeterReader");
         Clean(PitAction, "our hotbar button");
         Clean(SystemMenuLine, "our line in the System menu");
+        Clean(CharacterMenu, "characters in the System menu");
+        Clean(CharacterSwitcher, "character switcher");
+        Clean(CharacterList, "list of characters");
 
         Clean(GameNameplateSettings, "game's nameplate settings");
 

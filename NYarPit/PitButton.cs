@@ -283,7 +283,7 @@ public sealed unsafe class PitButton : IDisposable
     {
         for (var hotbar = 1; hotbar <= HotbarSlots.All; hotbar++)
         {
-            var addon = HotbarSlots.Window(hotbar);
+            var addon = hotbar == HotbarSlots.Pet ? null : HotbarSlots.Window(hotbar); // the game fills that one itself
             if (addon == null || !addon->IsReady || !addon->IsVisible)
                 continue;
             var buttons = HotbarSlots.Of(hotbar, addon);

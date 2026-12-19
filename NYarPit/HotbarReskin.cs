@@ -190,7 +190,7 @@ public sealed unsafe class HotbarReskin : IDisposable
         if (BagWindows.IsGrid(hotbar) && BagWindows.WindowOf(hotbar) is var name && BagWindows.IsIconWindow(name)
             && (!config.ReskinWindows.Enabled || config.ReskinWindows.Skip.Contains(name) || (name == BagWindows.Companion && config.ReskinWindows.Skip.Contains("Buddy"))))
             return null;
-        var choice = BagWindows.IsGrid(hotbar) ? config.ReskinBags.Slots : hotbar <= HotbarSlots.Normal ? config.ReskinHotbars : config.ReskinCrossHotbars;
+        var choice = BagWindows.IsGrid(hotbar) ? config.ReskinBags.Slots : HotbarSlots.IsBar(hotbar) ? config.ReskinHotbars : config.ReskinCrossHotbars;
         if (!config.ReskinEnabled || !choice.Enabled || config.ReskinSlotPresets.Count == 0)
             return null;
         return config.ReskinSlotPresets.Find(p => p.Id == choice.PresetId) ?? config.ReskinSlotPresets[0];

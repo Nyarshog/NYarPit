@@ -184,7 +184,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
                     var buttons = SlotSet.Of(hotbar, addon);
                     for (var i = 0; i < buttons.Count; i++)
                     {
-                        var slot = HotbarSlots.Content(hotbar, addon, hotbar <= HotbarSlots.Normal ? i : (int)buttons.Id(i) - 1);
+                        var slot = HotbarSlots.Content(hotbar, addon, HotbarSlots.IsBar(hotbar) ? i : (int)buttons.Id(i) - 1);
                         var holder = buttons.Node(i, HolderId);
                         if (slot == null || holder == null)
                             continue;

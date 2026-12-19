@@ -35,7 +35,7 @@ public sealed unsafe class SlotSet
     public AtkComponentBase* Part(int index) => (AtkComponentBase*)parts[index];
     // The part with the icon, the cooldown, the ants and the numbers. Null: not there.
     public AtkComponentBase* Inside(int index) => (AtkComponentBase*)insides[index];
-    // The key on the button (hotbars 1 to 10). Null: none.
+    // The key on the button (not on cross hotbars). Null: none.
     public AtkTextNode* Shortcut(int index) => (AtkTextNode*)shortcuts[index];
     // The slot's own picture. Null: none.
     public AtkImageNode* Picture(int index) => (AtkImageNode*)pictures[index];
@@ -106,7 +106,7 @@ public sealed unsafe class SlotSet
     {
         Count = 0;
         Array.Clear(nodes);
-        if (hotbar > HotbarSlots.Normal)
+        if (!HotbarSlots.IsBar(hotbar))
         {
             foreach (var (id, part) in HotbarSlots.Of(hotbar, addon))
                 Add(id, (AtkComponentBase*)part, null);

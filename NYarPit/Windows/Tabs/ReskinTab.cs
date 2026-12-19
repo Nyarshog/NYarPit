@@ -36,7 +36,7 @@ public partial class MainWindow
         if (ImGui.BeginTabItem("Hotbar"))
         {
             ImGui.Spacing();
-            var changed = ElementFold("Hotbars", () => config.ReskinHotbars.Enabled, v => config.ReskinHotbars.Enabled = v, () => DrawSlotChoice(config.ReskinHotbars));
+            var changed = ElementFold("Hotbars and pet hotbar###Hotbars", () => config.ReskinHotbars.Enabled, v => config.ReskinHotbars.Enabled = v, () => DrawSlotChoice(config.ReskinHotbars));
             changed |= ElementFold("Cross hotbars", () => config.ReskinCrossHotbars.Enabled, v => config.ReskinCrossHotbars.Enabled = v, () => DrawSlotChoice(config.ReskinCrossHotbars));
             changed |= ElementFold("QoL Bar", () => config.ReskinQolBar.Enabled, v => config.ReskinQolBar.Enabled = v, DrawQolBar);
             changed |= DrawHotbarPlaces(config.ReskinHotbarPlaces);

@@ -49,6 +49,12 @@ public partial class MainWindow
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.Spacing();
+        if (ElementFold("Characters in the System menu", () => config.MiscCharacters.Enabled, v => config.MiscCharacters.Enabled = v, () => DrawCharacters(config.MiscCharacters)))
+            config.Save();
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
         if (ElementFold("Duty loot", () => config.MiscLoot.Enabled, v => config.MiscLoot.Enabled = v, () => DrawLoot(config.MiscLoot)))
             config.Save();
 

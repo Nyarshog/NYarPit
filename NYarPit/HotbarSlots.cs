@@ -8,22 +8,28 @@ namespace NYarPit;
 
 // Read-only: the buttons of all hotbars, cross hotbars included. Everything is looked up when asked, never kept.
 //
-// Hotbars are numbered 1 to 10, then 11 = cross hotbar, 12 and 13 = the left and right double cross hotbar (WXHB).
+// Hotbars are numbered 1 to 10, then 11 = cross hotbar, 12 and 13 = the left and right double cross hotbar (WXHB), 14 = the pet
+// hotbar (pets, mounts with actions, transformations), which is built like 1 to 10.
 // A button's number is its node ID on hotbars, and 1 to 16 (its place in the game's own list) on cross hotbars.
 // Inside, every button has the same parts with the same IDs (ActionBar.uld and ActionCross.uld).
 public static unsafe class HotbarSlots
 {
     public const int Normal = 10;
-    public const int All = 13;
+    public const int Pet = 14;
+    public const int All = 14;
     private const int Cross = 11;
     private const int SlotsPerHotbar = 12;
     private const uint FirstSlotNodeId = 8;
+    private const uint FirstOtherNodeId = 4; // ActionBarHorizontal.uld and ActionBarVertical.uld: no arrows, so the buttons begin here
     private static readonly string[] Windows =
     [
         HotbarGlow.AddonName(1), HotbarGlow.AddonName(2), HotbarGlow.AddonName(3), HotbarGlow.AddonName(4), HotbarGlow.AddonName(5),
         HotbarGlow.AddonName(6), HotbarGlow.AddonName(7), HotbarGlow.AddonName(8), HotbarGlow.AddonName(9), HotbarGlow.AddonName(10),
-        "_ActionCross", "_ActionDoubleCrossL", "_ActionDoubleCrossR",
+        "_ActionCross", "_ActionDoubleCrossL", "_ActionDoubleCrossR", "_ActionBarEx",
     ];
+
+    // Built like hotbars 1 to 10, not like a cross hotbar.
+    public static bool IsBar(int hotbar) => hotbar is <= Normal or Pet;
 
     public static string WindowOf(int hotbar) => Windows[Math.Clamp(hotbar, 1, All) - 1];
 
@@ -37,7 +43,7 @@ public static unsafe class HotbarSlots
     public static List<(uint Slot, nint Part)> Of(int hotbar, AtkUnitBase* addon)
     {
         var result = new List<(uint, nint)>(16);
-        if (hotbar <= Normal)
+        if (IsBar(hotbar))
         {
             Span<nint> nodes = stackalloc nint[SlotsPerHotbar];
             var count = ButtonNodes(addon, nodes);
@@ -76,7 +82,7 @@ public static unsafe class HotbarSlots
         for (var i = 0; i < addon->UldManager.NodeListCount; i++)
         {
             var node = addon->UldManager.NodeList[i];
-            if (node == null || (ushort)node->Type < 1000 || node->NodeId < FirstSlotNodeId)
+            if (node == null || (ushort)node->Type < 1000 || node->NodeId < FirstOtherNodeId || (node->NodeId < FirstSlotNodeId && !HasSlot(node)))
                 continue;
             // Its place among the ones found so far; the 12 smallest IDs stay.
             var at = count;
@@ -93,9 +99,16 @@ public static unsafe class HotbarSlots
         return count;
     }
 
+    private static bool HasSlot(AtkResNode* node)
+    {
+        var whole = NodeLab.ComponentOf(node);
+        var part = whole == null ? null : NodeLab.ComponentOf(NodeLab.FindNode(&whole->UldManager, 3));
+        return part != null && part->GetComponentType() == ComponentType.DragDrop;
+    }
+
     private static AtkComponentBase* Part(int hotbar, AtkUnitBase* addon, uint slot)
     {
-        if (hotbar <= Normal)
+        if (IsBar(hotbar))
         {
             var whole = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, slot));
             return whole == null ? null : NodeLab.ComponentOf(NodeLab.FindNode(&whole->UldManager, 3));
@@ -118,6 +131,8 @@ public static unsafe class HotbarSlots
             return null;
         if (hotbar <= Normal)
             return module->GetSlotById((uint)(hotbar - 1), (uint)index);
+        if (hotbar == Pet)
+            return index < SlotsPerHotbar ? module->PetHotbar.GetHotbarSlot((uint)index) : null;
         if (index > 15)
             return null;
 

@@ -235,6 +235,7 @@ public class Configuration : IPluginConfiguration
     public BossCastLook MiscBossCasts { get; set; } = new(); // BossCastbars
     public PitButtonLook MiscMinimapButton { get; set; } = new(); // PitButton
     public bool MiscSystemMenuLine { get; set; } = true; // SystemMenuLine
+    public CharacterListLook MiscCharacters { get; set; } = new(); // CharacterMenu
     public bool MiscHideInventoryGrid { get; set; } = false; // GameFramesHider
     public bool MiscHideJobGauges { get; set; } = false;
 

@@ -1,0 +1,351 @@
+using System;
+using System.Collections.Generic;
+using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Keys;
+using Dalamud.Interface.ImGuiNotification;
+using Dalamud.Memory;
+using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.FFXIV.Component.GUI;
+using Lumina.Excel.Sheets;
+
+namespace NYarPit;
+
+// Logs in with another character: only after a click in the System menu (CharacterMenu), and only after the player's own "Yes" to the
+// game's question whether to log out. Then the way a player goes: title screen, data center, service account, world, character, "Log in with".
+//
+// What it does to the game: presses its buttons, one at a time, each only when its window is ready. No hooks, nothing sent by
+// ourselves: every check the game has stays. Escape stops it, and so does anything it does not expect (each step has a time limit).
+// Which buttons: what the game's windows are called and the numbers they send were looked up in public sources (2026-12-19).
+public sealed unsafe class CharacterSwitcher : IDisposable
+{
+    private enum Step { None, Leaving, Title, Centers, Account, Characters, Login }
+
+    private const uint LogOutCommand = 23; // sheet MainCommand, "Log Out"
+    private const uint AccountQuestion = 11; // sheet Lobby, "Select a service account."
+    private const int CenterEvent = 17, WorldEvent = 25, FirstCharacterEvent = 5;
+    private const uint CentersButton = 5; // "Data Center" on the title screen
+    private const int QuietMs = 600;    // a window has to be there this long before we press something
+    private const int NotAskedMs = 4000; // no question and no logging out: the player said no, or the game refused
+    private const int WorldMs = 2500;   // how long a world gets to show its characters
+    private const int StepMs = 90_000;
+
+    private readonly HashSet<int> triedWorlds = [];
+    private IActiveNotification? note;
+    private KnownCharacter? target;
+    private Step step;
+    private long stepAt, aliveAt, readyAt, worldAt;
+
+    public CharacterSwitcher() => Plugin.Framework.Update += OnUpdate;
+
+    public void Dispose()
+    {
+        Plugin.Framework.Update -= OnUpdate;
+        Finish();
+    }
+
+    public bool Busy => step != Step.None;
+
+    // Not from inside a click of the game: in an update.
+    public void Start(KnownCharacter character)
+    {
+        if (Busy || !Plugin.ClientState.IsLoggedIn || character.Id == CharacterList.Current)
+            return;
+        var condition = Plugin.Condition;
+        if (condition[ConditionFlag.BoundByDuty] || condition[ConditionFlag.BoundByDuty56] || condition[ConditionFlag.BoundByDuty95] || condition[ConditionFlag.InCombat])
+        {
+            Plugin.ChatGui.PrintError("You cannot switch characters in a duty or in combat.", "N'yar'pit");
+            return;
+        }
+        target = character;
+        Go(Step.Leaving);
+        UIModule.Instance()->ExecuteMainCommand(LogOutCommand);
+    }
+
+    private void Go(Step next)
+    {
+        Plugin.Log.Information($"CharacterSwitcher: {step} -> {next}.");
+        step = next;
+        stepAt = aliveAt = Environment.TickCount64;
+        readyAt = worldAt = 0;
+        triedWorlds.Clear();
+        if (next == Step.Title)
+            note = Plugin.Notifications.AddNotification(new Notification
+            {
+                Title = "N'yar'pit", Content = $"Switching to {target!.Name}. Escape stops it.",
+                Type = NotificationType.Info, InitialDuration = TimeSpan.FromMinutes(5), Minimized = false,
+            });
+    }
+
+    private void Finish()
+    {
+        step = Step.None;
+        target = null;
+        note?.DismissNow();
+        note = null;
+    }
+
+    private void Stop(string why)
+    {
+        var name = target?.Name;
+        Plugin.Log.Warning($"CharacterSwitcher: stopped in {step}: {why}");
+        Finish();
+        Plugin.Notifications.AddNotification(new Notification { Title = "N'yar'pit", Content = $"Not switched to {name}: {why}", Type = NotificationType.Warning, InitialDuration = TimeSpan.FromSeconds(12), Minimized = false });
+    }
+
+    private void OnUpdate(IFramework framework)
+    {
+        if (step == Step.None || target == null)
+            return;
+        using var measured = SpeedTest.Of("CharacterSwitcher.OnUpdate");
+        try
+        {
+            var now = Environment.TickCount64;
+            if (step == Step.Leaving)
+            {
+                Leave(now);
+                return;
+            }
+            if (Plugin.ClientState.IsLoggedIn)
+                Finish(); // the player was faster
+            else if (Plugin.KeyState[VirtualKey.ESCAPE])
+                Stop("you pressed Escape.");
+            else if (now - stepAt > StepMs)
+                Stop("the game took too long, or asked something else. Go on from here yourself.");
+            else if (step == Step.Title)
+                PickCenters(now);
+            else if (step == Step.Centers)
+                PickCenter(now);
+            else if (step == Step.Account)
+                PickAccount(now);
+            else if (step == Step.Characters)
+                PickCharacter(now);
+            else
+                Confirm(now);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "CharacterSwitcher failed.");
+            Stop("something went wrong, see /xllog.");
+        }
+    }
+
+    // The game asks, the player answers. "No": nothing happens for a moment, and we forget about it.
+    private void Leave(long now)
+    {
+        if (!Plugin.ClientState.IsLoggedIn)
+        {
+            Go(Step.Title);
+            return;
+        }
+        var agent = AgentLobby.Instance();
+        if (Window("SelectYesno") != null || Plugin.Condition[ConditionFlag.LoggingOut] || Plugin.Condition[ConditionFlag.BetweenAreas] || Plugin.ObjectTable.LocalPlayer == null
+            || (agent != null && agent->FramesUntilLogout > 0))
+            aliveAt = now;
+        if (now - aliveAt > NotAskedMs)
+        {
+            Plugin.Log.Information("CharacterSwitcher: not logging out.");
+            Finish();
+        }
+    }
+
+    private void PickCenters(long now)
+    {
+        if (Window("TitleDCWorldMap") != null)
+        {
+            Go(Step.Centers);
+            return;
+        }
+        var title = Window("_TitleMenu");
+        var menu = title == null ? null : NodeLab.FindNode(&title->UldManager, 3);
+        // Still fading in, or connecting already.
+        if (!Quiet(now, menu != null && menu->Color.A == 255 && Window("TitleConnect") == null))
+            return;
+        var button = title->GetComponentButtonById(CentersButton);
+        if (button != null && button->IsEnabled)
+            Press(title, button);
+    }
+
+    private void PickCenter(long now)
+    {
+        var map = Window("TitleDCWorldMap");
+        if (!Quiet(now, map != null))
+            return;
+        var center = CharacterList.WorldOf(target!.World).CenterId;
+        if (center == 0)
+        {
+            Stop("its data center is not known.");
+            return;
+        }
+        Send(map, CenterEvent, (int)center);
+        Go(Step.Account);
+    }
+
+    // With more than one service account the game asks which.
+    private void PickAccount(long now)
+    {
+        if (Window("_CharaSelectListMenu") != null)
+        {
+            Go(Step.Characters);
+            return;
+        }
+        var question = Window("SelectString");
+        if (!Quiet(now, question != null))
+            return;
+        var words = NodeLab.FindNode(&question->UldManager, 2);
+        var list = ((AddonSelectString*)question)->PopupMenu.PopupMenu.List;
+        var account = target!.Account;
+        if (words == null || words->Type != NodeType.Text || list == null || account < 0 || account >= list->ListLength
+            || Plain(((AtkTextNode*)words)->NodeText.AsSpan()) != Plain(Plugin.DataManager.GetExcelSheet<Lobby>().GetRow(AccountQuestion).Text.ExtractText()))
+            return; // not known: the player picks, then we go on
+        question->FireCallbackInt(account);
+    }
+
+    private void PickCharacter(long now)
+    {
+        if (Window("SelectYesno") != null)
+        {
+            Stop("the game asks something.");
+            return;
+        }
+        var screen = Window("_CharaSelectListMenu");
+        var agent = AgentLobby.Instance();
+        if (!Quiet(now, screen != null && Window("_CharaSelectWorldServer") != null && agent != null && !agent->TemporaryLocked))
+            return;
+
+        var entries = agent->LobbyData.CharaSelectEntries.AsSpan();
+        for (var i = 0; i < entries.Length; i++)
+        {
+            var entry = entries[i].Value;
+            if (entry == null || entry->ContentId != target!.Id)
+                continue;
+            const CharaSelectCharacterEntryLoginFlags away = CharaSelectCharacterEntryLoginFlags.Unk32;
+            const CharaSelectCharacterEntryLoginFlags blocked = CharaSelectCharacterEntryLoginFlags.Locked | CharaSelectCharacterEntryLoginFlags.NameChangeRequired | CharaSelectCharacterEntryLoginFlags.MissingExVersionForLogin;
+            if ((entry->LoginFlags & away) != 0)
+                Stop("it is visiting another data center. We know where now: try again.");
+            else if ((entry->LoginFlags & blocked) != 0)
+                Stop("the game does not let this character log in as it is.");
+            else
+            {
+                ClickCharacter(screen, i);
+                Go(Step.Login);
+            }
+            return;
+        }
+
+        // Not on this world: the one it was on last, its own, then all others.
+        if (now - worldAt < WorldMs)
+            return;
+        var worlds = Worlds();
+        if (worlds.Count == 0)
+            return;
+        var next = worlds.IndexOf(CharacterList.WorldOf(target!.World).Name);
+        if (next < 0 || triedWorlds.Contains(next))
+            next = worlds.IndexOf(CharacterList.WorldOf(target.Home).Name);
+        if (next < 0 || triedWorlds.Contains(next))
+            next = worlds.FindIndex(w => !triedWorlds.Contains(worlds.IndexOf(w)));
+        if (next < 0)
+        {
+            Stop("it is not on this data center.");
+            return;
+        }
+        triedWorlds.Add(next);
+        worldAt = now;
+        Send(Window("_CharaSelectWorldServer"), WorldEvent, 0, next);
+    }
+
+    // Only a question with the right name in it: "Log in with ...?"
+    private void Confirm(long now)
+    {
+        var question = Window("SelectYesno");
+        if (!Quiet(now, question != null))
+            return;
+        var words = ((AddonSelectYesno*)question)->PromptText;
+        if (words == null || !Plain(words->NodeText.AsSpan()).Contains(Plain(target!.Name), StringComparison.Ordinal))
+        {
+            Stop("the game asks something else.");
+            return;
+        }
+        question->FireCallbackInt(0);
+        Plugin.Log.Information("CharacterSwitcher: logging in.");
+        Finish(); // a queue, if there is one, is the game's
+    }
+
+    // ---------- The game's windows ----------
+
+    // Null: not there, or not shown.
+    private static AtkUnitBase* Window(string name)
+    {
+        var addon = (AtkUnitBase*)Plugin.GameGui.GetAddonByName(name).Address;
+        return addon != null && addon->IsReady && addon->IsVisible ? addon : null;
+    }
+
+    // True once something was ready for a moment. Then it starts to count again, so nothing is pressed twice in a row.
+    private bool Quiet(long now, bool ready)
+    {
+        if (!ready)
+            readyAt = 0;
+        else if (readyAt == 0)
+            readyAt = now;
+        if (!ready || now - readyAt < QuietMs)
+            return false;
+        readyAt = now;
+        return true;
+    }
+
+    // The texts as the world list shows them, in its order.
+    private static List<string> Worlds()
+    {
+        var names = new List<string>();
+        var texts = AtkStage.Instance()->GetStringArrayData()[1];
+        for (var i = 0; texts != null && i < texts->Size && i < 60; i++)
+        {
+            var name = texts->StringArray[i].Value == null ? "" : MemoryHelper.ReadStringNullTerminated((nint)texts->StringArray[i].Value).Trim();
+            if (name == "")
+                break;
+            names.Add(name);
+        }
+        return names;
+    }
+
+    private static void Send(AtkUnitBase* addon, params int[] numbers)
+    {
+        if (addon == null)
+            return;
+        var values = stackalloc AtkValue[numbers.Length];
+        for (var i = 0; i < numbers.Length; i++)
+        {
+            values[i] = default;
+            values[i].SetInt(numbers[i]);
+        }
+        addon->FireCallback((uint)numbers.Length, values, true);
+    }
+
+    // With the button's own event, as if it was clicked.
+    private static void Press(AtkUnitBase* addon, AtkComponentButton* button)
+    {
+        var owner = button->AtkComponentBase.OwnerNode;
+        for (var found = owner == null ? null : owner->AtkResNode.AtkEventManager.Event; found != null; found = found->NextEvent)
+        {
+            if (found->State.EventType != AtkEventType.ButtonClick)
+                continue;
+            var data = new AtkEventData();
+            addon->ReceiveEvent(AtkEventType.ButtonClick, (int)found->Param, found, &data);
+            return;
+        }
+        throw new InvalidOperationException("The game's button has no click.");
+    }
+
+    private static void ClickCharacter(AtkUnitBase* addon, int index)
+    {
+        var click = new AtkEvent { Listener = (AtkEventListener*)addon, Target = &AtkStage.Instance()->AtkEventTarget };
+        var data = new AtkEventData(); // all 0: the left mouse button
+        addon->ReceiveEvent(AtkEventType.MouseClick, FirstCharacterEvent + index, &click, &data);
+    }
+
+    private static string Plain(ReadOnlySpan<byte> text) => Plain(Dalamud.Game.Text.SeStringHandling.SeString.Parse(text).TextValue);
+
+    // Line breaks and spaces differ between the sheet and the window.
+    private static string Plain(string text) => string.Concat(text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+}

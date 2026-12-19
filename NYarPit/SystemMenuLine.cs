@@ -194,8 +194,18 @@ public sealed unsafe class SystemMenuLine : IDisposable
     }
 
     // The text of our line: the list is #3, each line a part in it with the text #2 (seen in game, 2026-12-17). Only reads.
-    private AtkTextNode* OurText(AtkUnitBase* addon)
+    private AtkTextNode* OurText(AtkUnitBase* addon) => OurText(addon, out _);
+
+    // For CharacterMenu: the line itself. Null: not in the menu.
+    public AtkResNode* RowIn(AtkUnitBase* addon)
     {
+        OurText(addon, out var row);
+        return (AtkResNode*)row;
+    }
+
+    private AtkTextNode* OurText(AtkUnitBase* addon, out nint line)
+    {
+        line = 0;
         var list = NodeLab.ComponentOf(NodeLab.FindNode(&addon->UldManager, 3));
         if (list == null)
             return null;
@@ -205,7 +215,10 @@ public sealed unsafe class SystemMenuLine : IDisposable
             var part = row == null || !row->IsVisible() ? null : NodeLab.ComponentOf(row);
             var found = part == null ? null : NodeLab.FindNode(&part->UldManager, 2);
             if (found != null && found->Type == NodeType.Text && ((AtkTextNode*)found)->NodeText.AsSpan().SequenceEqual(text))
+            {
+                line = (nint)row;
                 return (AtkTextNode*)found;
+            }
         }
         return null;
     }

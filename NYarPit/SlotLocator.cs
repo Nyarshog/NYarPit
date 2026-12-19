@@ -49,9 +49,10 @@ public unsafe class SlotLocator
             if (addon == null || !addon->IsVisible)
                 continue;
             var buttons = HotbarSlots.Of(hotbar, addon);
-            foreach (var (button, _) in buttons)
+            for (var i = 0; i < buttons.Count; i++)
             {
-                var slot = HotbarSlots.Content(hotbar, addon, (int)button - 1);
+                var button = buttons[i].Slot;
+                var slot = HotbarSlots.Content(hotbar, addon, HotbarSlots.IsBar(hotbar) ? i : (int)button - 1);
                 if (slot != null && Matches(slot, actionIds, alsoShown))
                     result.Add((hotbar, button));
             }

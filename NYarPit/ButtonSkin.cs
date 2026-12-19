@@ -1869,7 +1869,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             // Numbers that count (coordinates under the mouse) keep their old picture until the new one is drawn: no blinking.
             entry.Counts = before != "" && SkinBoxes.WithoutDigits(before) == SkinBoxes.WithoutDigits(entry.Words);
             entry.Cut = null;
-            entry.IconRoom = entry.EmptyIcons > 0 ? entry.EmptyIcons * TextJobIcons.StepOf(text) : 0f;
+            entry.IconRoom = entry.EmptyIcons > 0 ? entry.EmptyIcons * TextJobIcons.StepOf(text) + (menuMarks ? 5f : 0f) : 0f; // System menu: a space after our eye
         }
         var bags = plugin.Configuration.ReskinBags;
         var (font, bold, percent) = item.Slot && bags is { Enabled: true, Texts: true } ? (bags.Font, bags.Bold, bags.SizePercent) : (look.Font, look.Bold, look.SizePercent);
