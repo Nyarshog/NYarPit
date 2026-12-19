@@ -75,6 +75,7 @@ public sealed unsafe class ToDoSkin : IDisposable
     private TrackerNode? holder; // of both
     private readonly WindowPlacer placer = new();
     private readonly Dictionary<string, Words> known = [];
+    private readonly Dictionary<string, float> widths = []; // of what we drew last, in screen pixels
     private readonly HashSet<string> loggedErrors = [];
     private bool turned; // we picked the direction
     private int tries;
@@ -178,6 +179,7 @@ public sealed unsafe class ToDoSkin : IDisposable
             Plugin.Log.Information($"ToDoSkin: right {((AddonToDoList*)addon)->RightAligned}, pieces: {SkinBoxes.PiecesOf(&addon->UldManager)}");
 
         boxes.Begin(ours, NodePosition.AsLastChild);
+        widths.Clear();
         var shortBars = ShortBars(parts);
         var numbered = new HashSet<string>(); // short bars that have a number of the game on them
         foreach (var (id, text) in found)
@@ -337,6 +339,9 @@ public sealed unsafe class ToDoSkin : IDisposable
         }
     }
 
+    // How wide we draw this line of the list, in screen pixels. Null: we do not.
+    public float? WidthOf(string line) => holder is { IsVisible: true } && widths.TryGetValue(line, out var wide) ? wide : null;
+
     private void PutText(PixelSpace at, string id, AtkTextNode* text, float zoom, float shift, DutyListLook look)
     {
         var node = &text->AtkResNode;
@@ -369,7 +374,10 @@ public sealed unsafe class ToDoSkin : IDisposable
         {
             var box = new PixelBox((int)MathF.Round(left), (int)MathF.Round(top + i * step), (int)MathF.Round(right), (int)MathF.Round(top + (i + 1) * step));
             var align = side switch { 0 => AlignmentType.Left, 1 => AlignmentType.Center, _ => AlignmentType.Right };
-            all &= boxes.Label(at, $"{id} {i}", lines[i], box, size, look.Font, look.Bold, SkinBoxes.ColorOf(text), tint, 0f, align, look.OutlineColor) > 0f;
+            var wide = boxes.Label(at, $"{id} {i}", lines[i], box, size, look.Font, look.Bold, SkinBoxes.ColorOf(text), tint, 0f, align, look.OutlineColor);
+            all &= wide > 0f;
+            if (wide > 0f)
+                widths[lines[i]] = wide * at.Scale.X;
         }
         if (all) // the game's stays until ours is drawn
             boxes.Replaced.Add((nint)text);
@@ -521,6 +529,7 @@ public sealed unsafe class ToDoSkin : IDisposable
             behind.PutBack(addon);
             RemoveHolder();
             known.Clear();
+            widths.Clear();
             if (turned)
             {
                 turned = false;

@@ -302,7 +302,7 @@ public sealed unsafe class PitButton : IDisposable
     }
 
     // One of the game's windows is over it. Only reads.
-    private static bool IsCovered(Vector2 place, float side)
+    public static bool IsCovered(Vector2 place, float side)
     {
         ref var units = ref RaptureAtkUnitManager.Instance()->AtkUnitManager.AllLoadedUnitsList;
         for (var i = 0; i < units.Count; i++)

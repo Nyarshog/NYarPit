@@ -24,6 +24,7 @@ public sealed class LootData : IDisposable
     private const string Source = "https://raw.githubusercontent.com/Critical-Impact/LuminaSupplemental/main/src/LuminaSupplemental.Excel/Generated/";
     private const int MostBytes = 8_000_000; // per file; the largest is 0.5 MB
     private const uint ByTerritory = 100_000; // above: the number of a territory instead of a duty
+    private const uint Dungeons = 2; // sheet ContentType
 
     // File and first line: anything else is not what we know how to read.
     private static readonly (string File, string Head)[] Files =
@@ -180,6 +181,7 @@ public sealed class LootData : IDisposable
         var inChest = Lines(texts, 4).ToLookup(l => Number(l[2]),
             l => new LootItem(Number(l[1]), (int)Number(l[4]), float.TryParse(l[5], NumberStyles.Float, CultureInfo.InvariantCulture, out var chance) ? chance : 0f));
         var fights = bosses.GroupBy(b => b.Row).ToDictionary(g => g.Key, g => g.First());
+        var withCoffer = new HashSet<(uint Duty, uint Fight)>(); // bosses the list itself gives a coffer
         var chests = new Dictionary<uint, List<(uint Number, List<LootItem> Items)>>();
         foreach (var l in Lines(texts, 3))
         {
@@ -192,6 +194,7 @@ public sealed class LootData : IDisposable
             if (fights.TryGetValue(Number(l[6]), out var boss) && boss.Duty == duty)
             {
                 items.ForEach(i => ToBoss(duty, boss.Fight, i));
+                withCoffer.Add((duty, boss.Fight));
                 continue;
             }
             if (!chests.TryGetValue(duty, out var list))
@@ -209,34 +212,36 @@ public sealed class LootData : IDisposable
             return all.Length == 0 ? $"Boss {fight + 1}" : string.Join(", ", all);
         }
 
+        var duties = Plugin.DataManager.GetExcelSheet<ContentFinderCondition>();
         var result = new Dictionary<uint, LootPart[]>();
         foreach (var duty in ofBosses.Keys.Select(k => k.Duty).Concat(chests.Keys).Concat(rest.Select(r => r.Key)).Distinct().Where(d => d != 0))
         {
             var fightsHere = ofBosses.Where(b => b.Key.Duty == duty).OrderBy(b => b.Key.Fight).ToList();
-            var coffers = new List<(List<uint> Numbers, List<LootItem> Items)>();
-            foreach (var (number, items) in chests.GetValueOrDefault(duty, []).OrderBy(c => c.Number))
+            // Along the way of a dungeon: one part for all of them. Elsewhere one for those with the same things in them.
+            var dungeon = duties.GetRowOrDefault(duty)?.ContentType.RowId == Dungeons;
+            var coffers = new List<(int Count, List<LootItem> Items)>();
+            foreach (var (_, items) in chests.GetValueOrDefault(duty, []).OrderBy(c => c.Number))
             {
-                // Everything in it is also known of one boss: it is that boss' coffer.
-                var owners = fightsHere.Where(f => items.Count > 1 && items.All(i => f.Value.Any(b => b.Id == i.Id))).ToList();
+                // Everything in it is also known of one boss, and that one has no coffer yet: it is that boss' coffer.
+                var owners = fightsHere.Where(f => items.Count > 1 && !withCoffer.Contains(f.Key) && items.All(i => f.Value.Any(b => b.Id == i.Id))).ToList();
                 if (owners.Count == 1)
                 {
                     items.ForEach(i => Merge(owners[0].Value, i));
                     continue;
                 }
-                // The same things in several coffers: one part for all of them.
                 var ids = items.Select(i => i.Id).ToHashSet();
-                var same = coffers.FindIndex(c => ids.SetEquals(c.Items.Select(i => i.Id)));
+                var same = coffers.FindIndex(c => dungeon || ids.SetEquals(c.Items.Select(i => i.Id)));
                 if (same < 0)
                 {
-                    coffers.Add(([number], items));
+                    coffers.Add((1, items));
                     continue;
                 }
-                coffers[same].Numbers.Add(number);
+                coffers[same] = (coffers[same].Count + 1, coffers[same].Items);
                 items.ForEach(i => Merge(coffers[same].Items, i));
             }
             var parts = new List<LootPart>();
             parts.AddRange(fightsHere.Select(f => new LootPart(NameOf(duty, f.Key.Fight), [.. f.Value])));
-            parts.AddRange(coffers.Select(c => new LootPart((c.Numbers.Count == 1 ? "Coffer " : "Coffers ") + string.Join(", ", c.Numbers), [.. c.Items])));
+            parts.AddRange(coffers.Select((c, i) => new LootPart((coffers.Count > 1 ? $"Group {i + 1}: " : "") + (c.Count == 1 ? "Coffer" : $"Coffers ({c.Count})"), [.. c.Items])));
             var shown = parts.SelectMany(p => p.Items).Select(i => i.Id).ToHashSet();
             var others = rest[duty].Where(i => !shown.Contains(i.Id)).DistinctBy(i => i.Id).ToArray();
             if (others.Length > 0)

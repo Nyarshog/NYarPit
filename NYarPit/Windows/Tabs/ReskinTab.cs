@@ -21,6 +21,12 @@ public partial class MainWindow
         using var off = ImRaii.Disabled(!config.ReskinEnabled);
         if (!ImGui.BeginTabBar("ReskinTabs"))
             return;
+        if (ImGui.BeginTabItem("Windows"))
+        {
+            if (DrawWindows(config.ReskinWindows))
+                config.Save();
+            ImGui.EndTabItem();
+        }
         if (ImGui.BeginTabItem("Icons"))
         {
             if (DrawIcons(config.ReskinIcons))
@@ -38,7 +44,7 @@ public partial class MainWindow
                 config.Save();
             ImGui.EndTabItem();
         }
-        foreach (var name in new[] { "Minimap", "Map", "Limit Break", "Currency", "Bags", "Windows", "Chat", "Misc." })
+        foreach (var name in new[] { "Minimap", "Map", "Limit Break", "Currency", "Bags", "Chat", "Misc." })
         {
             if (!ImGui.BeginTabItem(name))
                 continue;
@@ -60,10 +66,7 @@ public partial class MainWindow
                     if (DrawCurrency(config.ReskinCurrency))
                         config.Save();
                     break;
-                case "Windows":
-                    if (DrawWindows(config.ReskinWindows))
-                        config.Save();
-                    break;
+
                 case "Chat":
                     if (DrawChat(config.ReskinChat))
                         config.Save();

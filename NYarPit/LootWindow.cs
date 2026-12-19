@@ -8,7 +8,9 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.System.Input;
 using FFXIVClientStructs.FFXIV.Client.UI;
+using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using KamiToolKit.Core.Primitives;
 using KamiToolKit.UI.Nodes;
@@ -26,6 +28,10 @@ public class LootLook
     public bool Update { get; set; } = true; // LootData.LookForNewer
     public bool MyJob { get; set; } = false; // the two buttons in the window
     public bool HideOwned { get; set; } = false;
+    public int ButtonTextSize { get; set; } = 13; // those two
+    public int HeadTextSize { get; set; } = 14;   // bosses and coffers
+    public int ItemTextSize { get; set; } = 13;
+    public int NumberTextSize { get; set; } = 12; // item level, percentage, how many
 }
 
 public sealed unsafe class LootAddon : NativeAddon
@@ -34,7 +40,7 @@ public sealed unsafe class LootAddon : NativeAddon
     public OwnHolder? Holder { get; private set; }
     public OwnHolder? Tip { get; private set; } // lies on the line under the mouse, the game puts the item tooltip beside it
     public int Count { get; init; }
-    public Action<int>? Clicked { get; init; }
+    public Action<int, bool>? Clicked { get; init; } // true: with the right button
     public Action<int>? Pressed { get; init; }
     public Action? Closing { get; init; }
 
@@ -54,8 +60,8 @@ public sealed unsafe class LootAddon : NativeAddon
             Zones.Add(zone);
             zone.AddEvent(AtkEventType.MouseClick, (_, _, _, _, data) =>
             {
-                if (data != null && data->MouseData.ButtonId == 0)
-                    Clicked?.Invoke(index);
+                if (data != null && data->MouseData.ButtonId is 0 or 1)
+                    Clicked?.Invoke(index, data->MouseData.ButtonId == 1);
             });
             zone.AddEvent(AtkEventType.MouseDown, (_, _, _, _, data) =>
             {
@@ -76,8 +82,9 @@ public sealed unsafe class LootAddon : NativeAddon
 }
 
 // What drops in a duty: the one picked in the Duty Finder or Raid Finder, otherwise the one you are in. A real game window like
-// ScenarioWindow. Opened by the button in the Duty Finder (DutyFinderBar), by /nyp loot, or on entering a duty.
-// Reads the game and changes nothing in it; a click on a piece of gear opens the game's own fitting room.
+// ScenarioWindow. Opened by its buttons (LootButtons), by /nyp loot, or on entering a duty.
+// Reads the game and changes nothing in it. A click on an item puts its link in the chat's text field, a right click opens a menu
+// with the lines of the one the chat has: the same texts and the game's own functions, made by us, since the chat's is the chat's.
 public sealed unsafe class LootWindow : IDisposable
 {
     private const string Name = "NYarPitLoot", Details = "JournalDetail";
@@ -87,12 +94,24 @@ public sealed unsafe class LootWindow : IDisposable
 
     // In the window's own units, like ScenarioWindow.
     private const float Wide = 440f, Side = 14f, Top = 44f, Below = 22f;
-    private const float FilterHeight = 24f, FilterWide = 130f, RowHeight = 26f, Space = 6f, BarWide = 10f, BarGap = 4f;
-    private const float LevelWide = 44f, ChanceWide = 46f, MarkWide = 20f, AmountWide = 40f, TextGap = 6f;
-    private const int Rows = 18, WheelRows = 3;
-    private const int MyJobZone = Rows, OwnedZone = Rows + 1, BarZone = Rows + 2, ZoneCount = Rows + 3; // the first ones: the lines
-    private const float ListTop = Top + FilterHeight + Space;
-    private const float High = ListTop + Rows * RowHeight + Below;
+    private const float High = 564f, FilterGap = 4f, Space = 6f, BarWide = 10f, BarGap = 4f;
+    private const float LevelWide = 44f, ChanceWide = 46f, MarkWide = 20f, AmountWide = 40f, TextGap = 6f; // the first two at size 12
+    private const int MostRows = 24, WheelRows = 3;
+    private const int MyJobZone = MostRows, OwnedZone = MostRows + 1, BarZone = MostRows + 2, ZoneCount = MostRows + 3; // the first ones: the lines
+    private const int LeastText = 8, MostText = 24;
+
+    // Texts of the game (sheet Addon), as the chat's menu has them.
+    private const uint CompareText = 2150, TryOnText = 2426, SearchText = 4379, LinkText = 4697, RecipesText = 13439, CopyText = 159;
+
+    // As large as the texts need; the window stays as it is.
+    private int ButtonText => Math.Clamp(Look.ButtonTextSize, LeastText, MostText);
+    private int HeadText => Math.Clamp(Look.HeadTextSize, LeastText, MostText);
+    private int ItemText => Math.Clamp(Look.ItemTextSize, LeastText, MostText);
+    private int NumberText => Math.Clamp(Look.NumberTextSize, LeastText, MostText);
+    private float FilterHeight => Math.Max(20f, MathF.Round(ButtonText * 1.85f));
+    private float RowHeight => Math.Max(20f, MathF.Round(Math.Max(HeadText, Math.Max(ItemText, NumberText)) * 1.85f));
+    private float ListTop => Top + FilterHeight + Space;
+    private int Rows => Math.Clamp((int)((High - Below - ListTop) / RowHeight), 1, MostRows);
 
     // Head: the name of a boss or coffer, Amount: how many things it has. Otherwise "" and an item.
     private sealed record Line(int Part, string Head, int Amount, LootItem Item, string Name, uint Icon, int Level, bool Gear, bool Owned, Vector4 Color);
@@ -113,9 +132,14 @@ public sealed unsafe class LootWindow : IDisposable
     private (uint Duty, int Version, uint Job, bool MyJob, bool HideOwned) shownFor;
     private int first; // the uppermost line
     private bool dragging, rebuild;
-    private long readAt, ownedAt;
+    private long readAt, ownedAt, pageAt;
+    private uint? picked; // on the details page
     private uint tooltip; // the item whose tooltip we opened
     private int tooltipLine;
+    private Line? menuWanted; // opened in our next update
+    private int menuLine;
+    private KamiToolKit.UI.ContextMenu.ContextMenu? menu;
+    private uint knownOnPage;
 
     public LootWindow(Plugin plugin)
     {
@@ -130,6 +154,10 @@ public sealed unsafe class LootWindow : IDisposable
 
     public bool IsOpen => window is { Gone: false, IsOpen: true };
 
+    // For LootButtons: loot is known of the duty on the details page, and of the one you are in.
+    public bool KnownOnPage => IsOn && knownOnPage != 0;
+    public bool KnownInside => IsOn && lastInside != 0 && data.Of(lastInside) is { Length: > 0 };
+
     // Must run on the game's main thread, before KamiToolKit shuts down. CloseAndWait comes first, if it can.
     public void Dispose()
     {
@@ -139,6 +167,7 @@ public sealed unsafe class LootWindow : IDisposable
             if (window is { Gone: false })
                 Plugin.Log.Warning("LootWindow: still open while unloading.");
             boxes.PutBack(null);
+            menu?.Dispose();
             window?.Dispose();
         }
         catch (Exception ex)
@@ -202,6 +231,7 @@ public sealed unsafe class LootWindow : IDisposable
     private void OnClosing()
     {
         HideTooltip();
+        menuWanted = null;
         boxes.PutBack(null);
     }
 
@@ -218,6 +248,13 @@ public sealed unsafe class LootWindow : IDisposable
                 if (inside != 0 && IsOn && Look.OpenInDuty && window is null or { Gone: true } && data.Of(inside) is null or { Length: > 0 })
                     Toggle();
             }
+            var now = Environment.TickCount64;
+            if (IsOn && now - pageAt >= ReadEveryMs)
+            {
+                pageAt = now;
+                picked = Picked();
+                knownOnPage = picked is { } page && data.Of(page) is { Length: > 0 } ? page : 0;
+            }
             if (window is null or { Gone: true })
                 return;
             if (!IsOn || !Plugin.ClientState.IsLoggedIn)
@@ -232,6 +269,11 @@ public sealed unsafe class LootWindow : IDisposable
             Scroll();
             texts.NewFrame(NewTextsPerFrame);
             Draw(plugin.Configuration.ReskinWindows.Inside);
+            if (menuWanted is { } line)
+            {
+                menuWanted = null;
+                OpenMenu(line);
+            }
         }
         catch (Exception ex)
         {
@@ -247,7 +289,7 @@ public sealed unsafe class LootWindow : IDisposable
         if (now - readAt >= ReadEveryMs)
         {
             readAt = now;
-            var wanted = Picked() ?? (inside != 0 ? inside : duty);
+            var wanted = picked ?? (inside != 0 ? inside : duty);
             if (wanted != duty)
             {
                 duty = wanted;
@@ -402,10 +444,10 @@ public sealed unsafe class LootWindow : IDisposable
         var right = Wide - Side - (scrolls ? BarWide + BarGap : 0f);
         var hovered = 0u;
         var hoveredLine = -1;
-        for (var i = 0; i < Rows; i++)
+        for (var i = 0; i < MostRows; i++)
         {
             var zone = window.Zones[i];
-            if (first + i >= lines.Count)
+            if (i >= Rows || first + i >= lines.Count)
             {
                 zone.IsVisible = false;
                 continue;
@@ -449,11 +491,12 @@ public sealed unsafe class LootWindow : IDisposable
         void Filter(int index, int place, string words, bool on)
         {
             var zone = window!.Zones[index];
-            var left = Side + place * (FilterWide + 4f);
-            Put(zone, left, Top, FilterWide, FilterHeight);
-            var box = new PixelBox(at.X(left), at.Y(Top), at.X(left + FilterWide), at.Y(Top + FilterHeight));
+            var wide = (Wide - 2f * Side - FilterGap) / 2f;
+            var left = Side + place * (wide + FilterGap);
+            Put(zone, left, Top, wide, FilterHeight);
+            var box = new PixelBox(at.X(left), at.Y(Top), at.X(left + wide), at.Y(Top + FilterHeight));
             boxes.Box(at, "filter " + place, box, border, IsOver(zone) ? look.LineColor : look.Color, look.BorderColor);
-            boxes.Label(at, "filter " + place, words, box, 13, look.Font, look.Bold, on ? look.CheckColor : look.SignColor, PixelTint.None, 2f, AlignmentType.Center);
+            boxes.Label(at, "filter " + place, words, box, ButtonText, look.Font, look.Bold, on ? look.CheckColor : look.SignColor, PixelTint.None, 2f, AlignmentType.Center);
         }
     }
 
@@ -463,9 +506,9 @@ public sealed unsafe class LootWindow : IDisposable
         var side = Math.Max(6, (int)MathF.Round(10f * at.Scale.Y));
         var (x, y) = (inside.Left + side / 2, (inside.Top + inside.Bottom - side) / 2);
         boxes.Picture(at, "arrow " + i, new PixelBox(x, y, x + side, y + side), (side, unfolded, look.SignColor), () => ScenarioWindow.DrawArrow(side, unfolded, look.SignColor), PixelTint.None);
-        var from = inside.Right - (int)MathF.Round(AmountWide * at.Scale.X);
-        boxes.Label(at, "name " + i, line.Head, inside with { Left = x + side, Right = from }, 14, look.Font, true, look.CheckColor, PixelTint.None, TextGap);
-        boxes.Label(at, "chance " + i, $"{line.Amount}", inside with { Left = from }, 12, look.Font, look.Bold, look.SignColor with { W = 0.65f }, PixelTint.None, TextGap, AlignmentType.Right);
+        var from = inside.Right - (int)MathF.Round(AmountWide * NumberText / 12f * at.Scale.X);
+        boxes.Label(at, "name " + i, line.Head, inside with { Left = x + side, Right = from }, HeadText, look.Font, true, look.CheckColor, PixelTint.None, TextGap);
+        boxes.Label(at, "chance " + i, $"{line.Amount}", inside with { Left = from }, NumberText, look.Font, look.Bold, look.SignColor with { W = 0.65f }, PixelTint.None, TextGap, AlignmentType.Right);
     }
 
     private void PutItem(PixelSpace at, int i, PixelBox inside, Line line, WindowButtonLook look)
@@ -474,10 +517,10 @@ public sealed unsafe class LootWindow : IDisposable
         var picture = inside with { Right = inside.Left + inside.H };
         if (IconOf(line.Icon, picture.W, picture.H) is { } pixels)
             boxes.Picture(at, "icon " + i, picture, (line.Icon, picture.W, picture.H), () => pixels, tint);
-        var chanceFrom = inside.Right - (int)MathF.Round(ChanceWide * at.Scale.X);
-        var levelFrom = chanceFrom - (int)MathF.Round(LevelWide * at.Scale.X);
+        var chanceFrom = inside.Right - (int)MathF.Round(ChanceWide * NumberText / 12f * at.Scale.X);
+        var levelFrom = chanceFrom - (int)MathF.Round(LevelWide * NumberText / 12f * at.Scale.X);
         var markFrom = levelFrom - (int)MathF.Round(MarkWide * at.Scale.X);
-        boxes.Label(at, "name " + i, line.Name, inside with { Left = picture.Right, Right = markFrom }, 13, look.Font, look.Bold, line.Color, tint, TextGap);
+        boxes.Label(at, "name " + i, line.Name, inside with { Left = picture.Right, Right = markFrom }, ItemText, look.Font, look.Bold, line.Color, tint, TextGap);
         if (line.Owned)
         {
             var side = Math.Max(6, (int)MathF.Round(14f * at.Scale.Y));
@@ -485,9 +528,9 @@ public sealed unsafe class LootWindow : IDisposable
             boxes.Picture(at, "mark " + i, new PixelBox(markFrom, top, markFrom + side, top + side), (side, look.CheckColor), () => MenuSigns.Draw(MenuSigns.Check, side, look.CheckColor), PixelTint.None);
         }
         if (line.Level > 0)
-            boxes.Label(at, "level " + i, $"i{line.Level}", inside with { Left = levelFrom, Right = chanceFrom }, 12, look.Font, look.Bold, look.SignColor, tint, 2f, AlignmentType.Right);
+            boxes.Label(at, "level " + i, $"i{line.Level}", inside with { Left = levelFrom, Right = chanceFrom }, NumberText, look.Font, look.Bold, look.SignColor, tint, 2f, AlignmentType.Right);
         if (line.Item.Chance > 0f)
-            boxes.Label(at, "chance " + i, line.Item.Chance < 1f ? "<1%" : $"{line.Item.Chance:0}%", inside with { Left = chanceFrom }, 12, look.Font, look.Bold, look.SignColor with { W = 0.75f }, tint, TextGap, AlignmentType.Right);
+            boxes.Label(at, "chance " + i, line.Item.Chance < 1f ? "<1%" : $"{line.Item.Chance:0}%", inside with { Left = chanceFrom }, NumberText, look.Font, look.Bold, look.SignColor with { W = 0.75f }, tint, TextGap, AlignmentType.Right);
     }
 
     // By ourselves and not by the zones: a line shows another item, or the name of a boss, after scrolling.
@@ -525,8 +568,14 @@ public sealed unsafe class LootWindow : IDisposable
 
     private static bool IsOver(CollisionNode zone) => SkinBoxes.IsOver((AtkResNode*)zone.Node);
 
-    private void OnClick(int index)
+    private void OnClick(int index, bool right)
     {
+        if (right)
+        {
+            if (index < Rows && first + index < lines.Count && lines[first + index].Head == "")
+                (menuWanted, menuLine) = (lines[first + index], index);
+            return;
+        }
         if (index is MyJobZone or OwnedZone)
         {
             if (index == MyJobZone)
@@ -545,9 +594,45 @@ public sealed unsafe class LootWindow : IDisposable
                     folded.Add(line.Part);
                 rebuild = true;
             }
-            else if (line.Gear)
-                AgentTryon.TryOn(0xFF, line.Item.Id);
+            else
+                AgentChatLog.Instance()->LinkItem(line.Item.Id);
         }
+    }
+
+    private void OpenMenu(Line line)
+    {
+        var id = line.Item.Id;
+        var name = Plugin.DataManager.GetExcelSheet<Item>().GetRowOrDefault(id)?.Name.ExtractText() ?? "";
+        HideTooltip();
+        menu ??= new KamiToolKit.UI.ContextMenu.ContextMenu();
+        menu.Clear();
+        if (line.Gear)
+        {
+            Add(CompareText, () =>
+            {
+                var addon = (AtkUnitBase*)Plugin.GameGui.GetAddonByName(Name).Address;
+                if (addon != null)
+                    AgentItemComp.Instance()->CompareItem(addon->Id, id, 0, 0);
+            });
+            Add(TryOnText, () => AgentTryon.TryOn(0xFF, id));
+        }
+        Add(SearchText, () => ItemFinderModule.Instance()->SearchForItem(id));
+        Add(LinkText, () => AgentChatLog.Instance()->LinkItem(id));
+        Add(RecipesText, () => AgentRecipeProductList.Instance()->SearchForRecipesUsingItem(id));
+        Add(CopyText, () => ImGui.SetClipboardText(name));
+        menu.Open(window!.Zones[menuLine]);
+
+        void Add(uint text, Action action) => menu.AddItem(Plugin.DataManager.GetExcelSheet<Addon>().GetRowOrDefault(text)?.Text.ExtractText() ?? "?", () =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                LogOnce(ex, $"LootWindow: the line {text} of the menu failed.");
+            }
+        });
     }
 
     // Null: still being read, or not there.

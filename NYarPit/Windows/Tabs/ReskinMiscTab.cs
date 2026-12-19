@@ -18,7 +18,27 @@ public partial class MainWindow
         changed |= ElementFold("Popups", () => config.ReskinPopups.Enabled, v => config.ReskinPopups.Enabled = v, () => DrawPopups(config.ReskinPopups));
         changed |= ElementFold("XP Bar", () => config.ReskinXpBar.Enabled, v => config.ReskinXpBar.Enabled = v, () => DrawXpBar(config.ReskinXpBar));
         changed |= ElementFold("Duty List", () => config.ReskinDutyList.Enabled, v => config.ReskinDutyList.Enabled = v, () => DrawDutyList(config.ReskinDutyList));
+        // Both are in the window's frame, so they need that (WindowSkin).
+        var look = config.ReskinWindows;
+        using (ImRaii.Disabled(!look.Enabled || !look.Frame))
+        {
+            changed |= ElementFold("Teleport: row of shortcuts", () => look.TeleportShortcuts, v => look.TeleportShortcuts = v, () => DrawTeleport(look));
+            changed |= Checkbox("Duty Finder: settings inside the window", () => look.DutyBarInside, v => look.DutyBarInside = v);
+        }
+        Tip("Our own buttons between your job and the tabs, instead of the game's bar above the window (its cog moves into the title). The window gets a little taller. Needs Windows > Frame and background.");
         return changed;
+    }
+
+    // TeleportShortcuts.cs
+    private static bool DrawTeleport(WindowLook look)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        ImGui.TextDisabled("Return, your houses and the aetheryte tickets in your bags: only what you have. Needs Windows > Frame and background.");
+        ImGui.TextUnformatted("Number of tickets");
+        var changed = SliderInt("Text size", () => look.TicketTextSize, v => look.TicketTextSize = Math.Clamp(v, 6, 24), 6, 24, scale);
+        changed |= Dropdown("Position", DebuffTextAnchorNames, () => look.TicketTextAnchor, v => look.TicketTextAnchor = v, scale);
+        changed |= SliderInt("Left / right", () => look.TicketTextX, v => look.TicketTextX = Math.Clamp(v, -30, 30), -30, 30, scale);
+        return changed | SliderInt("Up / down", () => look.TicketTextY, v => look.TicketTextY = Math.Clamp(v, -30, 30), -30, 30, scale);
     }
 
     // ToDoSkin.cs

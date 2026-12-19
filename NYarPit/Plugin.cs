@@ -112,6 +112,7 @@ public sealed class Plugin : IDalamudPlugin
     public TofuSkin TofuSkin { get; init; }
     public DutyReadySkin DutyReadySkin { get; init; }
     public LootWindow LootWindow { get; init; }
+    public LootButtons LootButtons { get; init; }
     public DutyFinderBar DutyFinderBar { get; init; }
     public TeleportShortcuts TeleportShortcuts { get; init; }
     public DutyDetailFit DutyDetailFit { get; init; }
@@ -173,7 +174,7 @@ public sealed class Plugin : IDalamudPlugin
             FishingSkin = new FishingSkin(this);
             TofuSkin = new TofuSkin(this);
             DutyReadySkin = new DutyReadySkin(this); // before ButtonSkin, which asks it
-            LootWindow = new LootWindow(this); // before DutyFinderBar, which has its button
+            LootWindow = new LootWindow(this);
             DutyFinderBar = new DutyFinderBar(this);
             TeleportShortcuts = new TeleportShortcuts(this);
             DutyDetailFit = new DutyDetailFit(this);
@@ -183,6 +184,7 @@ public sealed class Plugin : IDalamudPlugin
             CostHider = new CostHider(this);
             OverlayWindows = new OverlayWindows();
             ToDoSkin = new ToDoSkin(this); // in the overlay windows
+            LootButtons = new LootButtons(this); // after OverlayWindows and ToDoSkin, which it asks every frame
             Trackers = new Trackers(this);
             UnitFrames = new UnitFrames(this);
             BossCastbars = new BossCastbars(this);
@@ -409,6 +411,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(DutyReadySkin, "Duty Ready window");
         Clean(DutyDetailFit, "Duty Finder details page");
         Clean(DutyFinderBar, "Duty Finder settings");
+        Clean(LootButtons, "loot buttons");
         Clean(LootWindow, "loot window");
         Clean(TeleportShortcuts, "Teleport shortcuts");
         Clean(TalkSkin, "dialogue box");

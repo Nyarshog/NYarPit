@@ -225,7 +225,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - The gold frame and parchment stay (owner, 2026-12-19: "no touch if artwork"), also for `CFMenuJournalDetail`. While closing, the last size is kept for a second (`KeepMs`): the Duty Finder closes first, and the page was seen jumping back.
 
 ## Settings row inside the Duty Finder (2026-12-19, verified in game by the owner)
-- `DutyFinderBar.cs`, `ContentsFinder` and `RaidFinder`, switch `WindowLook.DutyBarInside`. Our own 8 signs and 4 languages between job (#30) and tabs. Everything directly in the window from Y 124 on goes 34 down; root, window part and its large pieces get 34 taller. `DutyDetailFit` then follows by itself.
+- `DutyFinderBar.cs`, `ContentsFinder` and `RaidFinder`, switch `WindowLook.DutyBarInside` (shown in Reskin > Misc. since 2026-12-19, like the Teleport row: the Windows tab is only for the general look). Our own 8 signs and 4 languages between job (#30) and tabs. Everything directly in the window from Y 124 on goes 34 down; root, window part and its large pieces get 34 taller. `DutyDetailFit` then follows by itself.
 - The game's golden bar #4 above the window (owner, 2026-12-19): gold #21, signs #6 and languages #15 go far off the screen by their Y, the cog #5 moves into the title, left of the cross. If #6 is hidden, SimpleTweaks ("Improved Duty Finder Settings") uses the bar and it stays as it is. #75 (Collision, #64 in `RaidFinder`) around the bar shrinks to the 6 that lie over the window.
 - Reading: `ContentsFinder.Instance()` (ClientStructs) and the game options `ContentsFinderUseLangType..` and `ContentsFinderSupplyEnable` (join in progress). Changing: the game's own function, found by its first bytes, only on a click, never while registered. It takes 27 bytes: 12 new, 12 old (for the chat lines), changed. Not found after a patch: no row, the game's layout stays, an error in the log.
 - "Obtaining data..." is the game's own text (#54 in `ContentsFinder`): the wait is the same without the reskin (owner, 2026-12-19).
@@ -273,7 +273,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - `TeleportShortcuts.cs`, switch `WindowLook.TeleportShortcuts`, built like `DutyFinderBar`: everything from Y 77 on goes 34 down, root and window part 34 taller. Our pieces at the end of the window (`AfterAllSiblings`). A click teleports, uses Return or a ticket, then closes the window.
 - From the game's sheets: estates by their PlaceName (1145 Free Company, 1160 private, the same in every district), apartments by `IAetheryteEntry.IsApartment`; a shared estate (someone else's) gets no button. Return = GeneralAction 8. Tickets to one place = items with ItemAction kind 9994 (7 of them; new ones are found by themselves). The general Aetheryte Ticket is not one of them.
 - House signs: `MenuSigns.House`, `CompanyHouse`, `Apartment`.
-- Number of tickets: size, position and shift in Reskin > Windows > Teleport (`TicketText...`, `PutAmount`).
+- Number of tickets: size, position and shift in Reskin > Misc. > Teleport (`TicketText...`, `PutAmount`).
 - Pictures of the expansions: cut 10 instead of 6 (`ButtonSkin`, `Teleport_hr1.tex`), so the shiny edge is gone and the meteors fill the tab. Also in the Mount speed window.
 
 ## Ideas (owner, 2026-12-19; not built, being discussed)

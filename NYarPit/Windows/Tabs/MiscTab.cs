@@ -91,12 +91,20 @@ public partial class MainWindow
     private bool DrawLoot(LootLook look)
     {
         ImGui.TextDisabled("A window with what drops in the duty you picked in the Duty Finder, or the one you are in.");
-        ImGui.TextDisabled("Open it with the coffer button in the Duty Finder (needs Reskin > Windows > Duty Finder: settings inside the window) or /nyp loot.");
+        ImGui.TextDisabled("Open it with the coffer button: beside the level on the duty's page, and beside Duty Information when you are in one. Or with /nyp loot.");
+        ImGui.TextDisabled("In it: click an item to link it in the chat, right click for more.");
         if (ImGui.Button("Open or close it"))
             plugin.LootWindow.Toggle();
         var changed = Checkbox("Open it when entering a duty", () => look.OpenInDuty, v => look.OpenInDuty = v);
         changed |= Checkbox("Look for newer lists", () => look.Update, v => look.Update = v);
         Tip("The game itself does not say what drops where: this comes from lists that players keep (LuminaSupplemental on GitHub). Newer ones are downloaded when you open the window, at most once a day. Off: the lists that came with the plugin.");
+        var scale = ImGuiHelpers.GlobalScale;
+        ImGui.TextUnformatted("Text sizes");
+        changed |= SliderInt("Bosses and coffers", () => look.HeadTextSize, v => look.HeadTextSize = Math.Clamp(v, 8, 24), 8, 24, scale);
+        changed |= SliderInt("Items", () => look.ItemTextSize, v => look.ItemTextSize = Math.Clamp(v, 8, 24), 8, 24, scale);
+        changed |= SliderInt("Item level and chance", () => look.NumberTextSize, v => look.NumberTextSize = Math.Clamp(v, 8, 24), 8, 24, scale);
+        changed |= SliderInt("Buttons at the top", () => look.ButtonTextSize, v => look.ButtonTextSize = Math.Clamp(v, 8, 24), 8, 24, scale);
+        Tip("The lines get as high as the texts need. The window stays as large as it is.");
         return changed;
     }
 

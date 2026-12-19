@@ -13,7 +13,7 @@ public static class MenuSigns
     public const int Count = 7; // the game's pictures 1 to 7
     public const int Check = 8; // not on a button: the channel in use, in the chat's menu
     public const int Moon = 9, Swords = 10; // beside the XP bar
-    public const int Coffer = 14; // Duty Finder: LootWindow
+    public const int Coffer = 14; // LootButtons
     public const int House = 11, CompanyHouse = 12, Apartment = 13; // Teleport window
     private const float Grid = 24f;
 
