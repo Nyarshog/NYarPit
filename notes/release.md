@@ -12,6 +12,9 @@ Own repository (owner, 2026-12-18), not Dalamud's official list: that one allows
 - Inspector, Lab, and the "loaded" line in chat only show in a development copy (`IsDev`).
 - `AcceptsFeedback` is off: the feedback button would go to the Dalamud team.
 
+## 0.69.0.2, made 2026-12-19
+All windows reskinned, nameplates (aggro colors, dead enemies, minions and objects), AutoRetainer. The first update that others get: no saved setting was renamed or removed since 0.69.0.1 (checked).
+
 ## The first one: 0.69.0.1, released 2026-12-18. Still to do
 - Email: done 2026-12-18. All commits have GitHub's private address and `HotbarSkin.png` is out of the history (every commit number changed). Backup with the OLD address, never upload: `D:\GitHub\NYarPit-backup-2026-12-18`. GitHub still shows old commits to who knows their number; only GitHub Support can remove those.
 - Pictures for the installer: `Data\images`, at most 5 of at most 730x380 (Dalamud refuses larger ones), listed in `ImageUrls` in the csproj.
