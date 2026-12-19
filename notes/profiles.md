@@ -1,5 +1,7 @@
 # Profiles and default settings
 
+Since 2026-12-19 there are no modules but features (`notes/settings-window.md`): what Load brings back is `ProfileParts`, and the setup has one page per category.
+
 Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an earlier one.
 
 ## Profiles (2026-12-15, checked outside the game on a copy of the owner's settings, not yet verified in game)
@@ -22,5 +24,4 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - The built-in "Default" profile still has every module on.
 - A pasted profile keeps its own places: they are not fitted to another screen size.
 - The starting settings were cleaned for strangers (2026-12-18): no rules, bars, texts or trackers (presets stay), action IDs, mouseover cast, "disable the game's ants", "hide cost" and "hide key" off, no plugins picked for `/nyprl`, player auras start left of the minimap, meter a bit higher. `EnsureDefaults` no longer adds sample rules when the list is empty.
-- Wish for later (owner): a separate way to share hotbar rules and trackers.
 - The namespace and the folder got the plugin's name (2026-12-18). Dalamud writes the full class names into `NYarPit.json` and fails on unknown ones, so `SettingsNames.cs` puts the current namespace in before the settings are read, and keeps the file as it was in `pluginConfigs\NYarPit\settings-before-rename.json`. Tested on copies of the owner's files from two clients: no value lost. Profiles and shared texts hold no class names. An older build cannot read the new file.

@@ -97,7 +97,7 @@ public sealed unsafe class HotbarLayout : IDisposable
     private HotbarPlace? PlaceOf(int hotbar)
     {
         var config = plugin.Configuration;
-        if (!config.ReskinEnabled || hotbar < 1 || hotbar > config.ReskinHotbarPlaces.Length)
+        if (!config.HotbarLooksEnabled || hotbar < 1 || hotbar > config.ReskinHotbarPlaces.Length)
             return null;
         var place = config.ReskinHotbarPlaces[hotbar - 1];
         return place is { Enabled: true, Filled: true } ? place : null;
@@ -235,7 +235,7 @@ public sealed unsafe class HotbarLayout : IDisposable
     private void FillWhenShown(int hotbar)
     {
         var config = plugin.Configuration;
-        if (!config.ReskinEnabled || hotbar > config.ReskinHotbarPlaces.Length || config.ReskinHotbarPlaces[hotbar - 1] is not { Enabled: true, Filled: false } place)
+        if (!config.HotbarLooksEnabled || hotbar > config.ReskinHotbarPlaces.Length || config.ReskinHotbarPlaces[hotbar - 1] is not { Enabled: true, Filled: false } place)
             return;
         if (CopyFromGame(hotbar, place))
             config.Save();

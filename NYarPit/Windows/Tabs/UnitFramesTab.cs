@@ -31,14 +31,10 @@ public partial class MainWindow
 
     private void DrawUnitFrames()
     {
-        // Each main tab is a module: its first option switches the whole module on or off.
         var config = plugin.Configuration;
-        if (Checkbox("Enable the Unit Frames module", () => config.UnitFramesEnabled, v => config.UnitFramesEnabled = v))
-            config.Save();
         if (plugin.OverlayWindows.Failed)
             ImGui.TextColored(Orange, "Unit frames could not start, see /xllog.");
 
-        using var off = ImRaii.Disabled(!config.UnitFramesEnabled);
         Checkbox("Unlock positions", () => plugin.UnitFrames.Unlocked, v => plugin.UnitFrames.Unlocked = v);
         Tip("Shows all frames and castbars, to drag with the mouse. Without a target, a frame shows you; party, alliance and enemy list show made-up ones. Locked again when this window closes.");
         ImGui.Separator();

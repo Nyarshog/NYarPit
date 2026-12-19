@@ -261,7 +261,7 @@ public sealed unsafe class UnitFrames : IDisposable
     {
         ShowIcon(entry, job == 0 ? 0 : FirstJobIcon + job, place, size);
         var look = plugin.Configuration.ReskinIcons.Units;
-        var ours = job != 0 && plugin.Configuration.ReskinEnabled && look.Enabled && entry.Icon != null;
+        var ours = job != 0 && plugin.Configuration.ReskinIcons.Enabled && look.Enabled && entry.Icon != null;
         if (ours && entry.Job == null)
         {
             entry.Job = NewPiece(); // first, so it is cleaned up if attaching fails

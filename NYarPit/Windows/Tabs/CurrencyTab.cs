@@ -32,9 +32,8 @@ public partial class MainWindow
         ImGui.Spacing();
         if (plugin.OverlayWindows.Failed)
             ImGui.TextColored(Orange, "The currency display could not start, see /xllog.");
-        var changed = Checkbox("Enable", () => look.Enabled, v => look.Enabled = v);
+        var changed = false;
         ImGui.TextDisabled("Switch off \"Expanded Currency Display\" in Simple Tweaks, or its currencies show too.");
-        using var off = ImRaii.Disabled(!look.Enabled);
         changed |= Checkbox("Hide the game's currency", () => look.HideGame, v => look.HideGame = v);
         changed |= Checkbox("Mouse over and click", () => look.Clickable, v => look.Clickable = v);
         Tip("Mouse over a currency: amount/maximum, and (this week/weekly cap) if it has one.\nClick: the game's Currency window, on the right tab.");

@@ -13,6 +13,7 @@ namespace NYarPit;
 [Serializable]
 public class CharacterLook
 {
+    public bool Enabled { get; set; } = true;
     public bool Arrange { get; set; } = true; // the slots in our order
     public bool PreviewBorder { get; set; } = true; // thin border around the character, its width and color are those of windows
     public bool Bars { get; set; } = true;    // condition below each slot, with its percentage
@@ -101,7 +102,7 @@ public sealed unsafe class CharacterSkin : IDisposable
     private bool IsOn(Func<CharacterLook, bool> part)
     {
         var look = plugin.Configuration.ReskinWindows;
-        return plugin.Configuration.ReskinEnabled && look.Enabled && !look.Skip.Contains(Name) && part(look.Character);
+        return plugin.Configuration.ReskinEnabled && look.Enabled && look.Character.Enabled && !look.Skip.Contains(Name) && part(look.Character);
     }
 
     // ---------- Places ----------

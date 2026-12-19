@@ -37,9 +37,8 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.Spacing();
-        var changed = Checkbox("Enable", () => look.Enabled, v => look.Enabled = v);
+        var changed = false;
         ImGui.TextDisabled("Switch off \"Minimap Adjustments\" in Simple Tweaks, both change the same things.");
-        using var off = ImRaii.Disabled(!look.Enabled);
         ImGui.Spacing();
 
         changed |= ElementFold("Own position and scale", () => look.OwnPlace, v => look.OwnPlace = v, () =>

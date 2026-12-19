@@ -10,16 +10,11 @@ public partial class MainWindow
 {
     private void DrawMeter()
     {
-        // Each main tab is a module: its first option switches the whole module on or off.
         var config = plugin.Configuration;
         var look = config.Meter;
         var meter = plugin.MeterBars;
         var scale = ImGuiHelpers.GlobalScale;
-        if (Checkbox("Enable the Meter module", () => config.MeterEnabled, v => config.MeterEnabled = v))
-            config.Save();
-        ImGui.Separator();
 
-        using var off = ImRaii.Disabled(!config.MeterEnabled);
         ImGui.Spacing();
         if (plugin.MeterReader.Failed)
             ImGui.TextColored(Orange, "The meter cannot count, see /xllog. Restart the game if reloading the plugin does not help.");
@@ -58,7 +53,7 @@ public partial class MainWindow
                 ImGui.SameLine();
             }
             c |= Color("Background", () => look.BackColor, v => look.BackColor = v);
-            ImGui.TextDisabled("The job icon has the look of Reskin > Icons > Unit Frames.");
+            ImGui.TextDisabled("The job icon has the look of Job Icons > Unit Frames.");
             return c;
         });
         changed |= ElementFold("Name", () => look.Name.Show, v => look.Name.Show = v, () => DrawTextLook(look.Name));

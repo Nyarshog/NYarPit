@@ -140,7 +140,7 @@ public sealed class QolBarSkin : IDisposable
     {
         var config = plugin.Configuration;
         var choice = config.ReskinQolBar;
-        if (!config.ReskinEnabled || !choice.Enabled || config.ReskinSlotPresets.Count == 0)
+        if (!config.HotbarLooksEnabled || !choice.Enabled || config.ReskinSlotPresets.Count == 0)
             return null;
         var skin = config.ReskinSlotPresets.Find(p => p.Id == choice.PresetId) ?? config.ReskinSlotPresets[0];
         return new Look(skin.BorderWidth, skin.BorderColor, skin.Slots, skin.Brackets, skin.BracketsColor);

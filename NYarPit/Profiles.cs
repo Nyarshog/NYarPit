@@ -23,6 +23,14 @@ public sealed class Profile
     [JsonIgnore] public string File = "";
 }
 
+// What Load can bring back on its own, each with the settings that belong to it (Profiles.PartOf).
+[Flags]
+public enum ProfileParts
+{
+    HotbarRules = 1, Trackers = 2, Combat = 4, UnitFrames = 8, Auras = 16, Nameplates = 32, Hud = 64, Windows = 128, System = 256,
+    All = 511,
+}
+
 // Profiles: saved copies of all settings, one file each in the plugin's settings folder ("profiles").
 public sealed class Profiles
 {
@@ -103,15 +111,19 @@ public sealed class Profiles
     }
 
     // Puts a profile's settings into the running ones, and keeps a backup of what was there.
-    public void Load(Profile profile, Configuration config, bool nameplates, bool hotbars, bool trackers = false, bool misc = false, bool unitFrames = false, bool reskin = false, bool meter = false, bool auras = false)
+    public void Load(Profile profile, Configuration config, ProfileParts parts)
     {
-        // First read everything, so a damaged profile changes nothing.
+        // First read everything, so a damaged profile changes nothing. One from before every feature had its own switch gets them here:
+        // the switch of a whole tab also counts when only a part of that tab is loaded.
+        var saved = profile.Settings.ToObject<Configuration>()!;
+        var split = saved.SplitSwitches();
         var values = new List<(PropertyInfo Property, object Value)>();
         foreach (var property in typeof(Configuration).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (!property.CanWrite || property.Name is nameof(Configuration.Version) or nameof(Configuration.SetupWanted) || !(IsNameplates(property.Name) ? nameplates : IsTrackers(property.Name) ? trackers : IsMisc(property.Name) ? misc : IsUnitFrames(property.Name) ? unitFrames : IsReskin(property.Name) ? reskin : IsMeter(property.Name) ? meter : IsAuras(property.Name) ? auras : hotbars))
+            if (!property.CanWrite || property.Name is nameof(Configuration.Version) or nameof(Configuration.SetupWanted) || !IsIn(property.Name, parts))
                 continue;
-            if (profile.Settings[property.Name]?.ToObject(property.PropertyType) is { } value)
+            var isThere = profile.Settings[property.Name] is { Type: not JTokenType.Null } || (split && property.Name == nameof(Configuration.HotbarLooksEnabled));
+            if (isThere && property.GetValue(saved) is { } value)
                 values.Add((property, value));
         }
 
@@ -122,26 +134,37 @@ public sealed class Profiles
         foreach (var (property, value) in values)
             property.SetValue(config, value);
         // The places in the defaults are the owner's, for an unusual keypad: never for others (owner, 2026-12-18).
-        if (profile == defaults && reskin)
+        if (profile == defaults && parts.HasFlag(ProfileParts.Hud) && parts.HasFlag(ProfileParts.Windows))
             ScreenFit.StartAtGamePlaces(config);
-        config.FitPlacesToScreen = profile == defaults && hotbars && misc && unitFrames && reskin && meter && auras; // a saved profile has its own places
+        config.FitPlacesToScreen = profile == defaults && parts == ProfileParts.All; // a saved profile has its own places
         config.EnsureDefaults(); // profiles saved by an older version
         config.Save();
     }
 
     private static bool IsNameplates(string setting) => setting.StartsWith("Nameplate", StringComparison.Ordinal) || setting == nameof(Configuration.CompanionsSplit);
 
-    private static bool IsMisc(string setting) => setting.StartsWith("Misc", StringComparison.Ordinal);
+    private static bool IsIn(string setting, ProfileParts parts) => (PartOf(setting) & parts) != 0;
 
-    private static bool IsReskin(string setting) => setting.StartsWith("Reskin", StringComparison.Ordinal);
-
-    private static bool IsMeter(string setting) => setting.StartsWith("Meter", StringComparison.Ordinal);
-
-    private static bool IsUnitFrames(string setting) => setting.StartsWith("UnitFrame", StringComparison.Ordinal);
-
-    private static bool IsTrackers(string setting) => setting.StartsWith("Tracker", StringComparison.Ordinal);
-
-    private static bool IsAuras(string setting) => setting.StartsWith("Aura", StringComparison.Ordinal);
+    private static ProfileParts PartOf(string setting) => setting switch
+    {
+        _ when IsNameplates(setting) => ProfileParts.Nameplates,
+        _ when setting.StartsWith("Tracker", StringComparison.Ordinal) => ProfileParts.Trackers,
+        _ when setting.StartsWith("UnitFrame", StringComparison.Ordinal) => ProfileParts.UnitFrames,
+        _ when setting.StartsWith("Aura", StringComparison.Ordinal) => ProfileParts.Auras,
+        _ when setting.StartsWith("Meter", StringComparison.Ordinal) => ProfileParts.Combat,
+        nameof(Configuration.MiscBossCasts) or nameof(Configuration.MiscMouseoverCast) => ProfileParts.Combat,
+        nameof(Configuration.ReskinBags) or nameof(Configuration.ReskinClickMenus) or nameof(Configuration.ReskinPopups) or nameof(Configuration.ReskinIcons)
+            or nameof(Configuration.ShowActionIdInTooltip) or nameof(Configuration.MiscLoot) => ProfileParts.Windows,
+        _ when setting.StartsWith("ReskinWindow", StringComparison.Ordinal) => ProfileParts.Windows,
+        nameof(Configuration.MiscMinimapButton) or nameof(Configuration.MiscSystemMenuLine) or nameof(Configuration.MiscCharacters) or nameof(Configuration.MiscReloadPlugins) => ProfileParts.System,
+        nameof(Configuration.MiscHideInventoryGrid) or nameof(Configuration.MiscHideJobGauges) => ProfileParts.Hud,
+        nameof(Configuration.HotbarLooksEnabled) or nameof(Configuration.CooldownSwipe) or nameof(Configuration.CooldownText) or nameof(Configuration.ChargesText)
+            or nameof(Configuration.HideResourceCost) or nameof(Configuration.HideShortcutText) or nameof(Configuration.ShortcutText)
+            or nameof(Configuration.OutOfRangeOverlay) or nameof(Configuration.OutOfRangeColor) => ProfileParts.Hud,
+        nameof(Configuration.ReskinEnabled) or nameof(Configuration.MiscEnabled) => 0, // always on now
+        _ when setting.StartsWith("Reskin", StringComparison.Ordinal) => ProfileParts.Hud,
+        _ => ProfileParts.HotbarRules,
+    };
 
     // ---------- Sharing: the whole profile as one line of text ----------
 

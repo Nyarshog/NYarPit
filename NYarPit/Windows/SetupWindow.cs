@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
@@ -7,12 +8,12 @@ using Dalamud.Interface.Windowing;
 
 namespace NYarPit.Windows;
 
-// The first-time setup (owner, 2026-12-18, like ElvUI in WoW). A fresh install starts with every module off and gets this window
-// after logging in, until it is finished or skipped (Configuration.SetupWanted). One page per module; every choice works at once, so
-// it is seen in the game behind the window. Later: /nyp setup, or the button in the Profiles tab. Then it starts from what is on now.
+// The first-time setup (owner, 2026-12-18, like ElvUI in WoW). A fresh install starts with every feature off and gets this window
+// after logging in, until it is finished or skipped (Configuration.SetupWanted). One page per category of Features.cs; every choice works at once, so
+// it is seen in the game behind the window. Later: /nyp setup, or the button on System > Setup. Then it starts from what is on now.
 public sealed class SetupWindow : Window
 {
-    private sealed record Page(string Title, string Text, string Switch, Func<Configuration, bool> Get, Action<Configuration, bool> Set, Action? More = null);
+    private sealed record Page(FeatureCategory Category, string Title, string Text, Action? More = null);
 
     private readonly Plugin plugin;
     private readonly Page[] pages;
@@ -30,37 +31,23 @@ public sealed class SetupWindow : Window
         RespectCloseHotkey = false; // Escape is pressed all the time in the game
         pages =
         [
-            new("Reskin", "A flat, dark look with thin borders for the game's own interface: hotbars, windows, bags, chat, map, minimap, tooltips and menus.",
-                "Use the new look", c => c.ReskinEnabled, (c, v) => c.ReskinEnabled = v, DrawReskin),
-            new("Hotbar Rules", "Your own rules for when a button glows, and bars, countdowns and numbers on your buttons. You make the rules later, in the Hotbar Rules tab.",
-                "Use the hotbar extras", c => c.HotbarsEnabled, (c, v) => c.HotbarsEnabled = v, DrawHotbars),
-            new("Trackers", "Icons and bars of your own anywhere on the screen, for the cooldowns, buffs and job gauges you want to keep an eye on. You make them later, in the Trackers tab.",
-                "Use the trackers", c => c.TrackersEnabled, (c, v) => c.TrackersEnabled = v),
-            new("Unit frames", "New HP and MP bars with castbars for you, your target, its target, your focus, your party, the alliance and the enemy list. They replace the game's.",
-                "Use the unit frames", c => c.UnitFramesEnabled, (c, v) => c.UnitFramesEnabled = v),
-            new("Auras", "Buffs and debuffs of you, your target, its target and your focus as tidy rows of icons with the time left.",
-                "Use the auras", c => c.AurasEnabled, (c, v) => c.AurasEnabled = v),
-            new("Nameplates", "New nameplates over enemies, players and NPCs: a clean bar with the name, level, castbar and debuffs.",
-                "Use the nameplates", c => c.NameplateSimple, (c, v) => c.NameplateSimple = v),
-            new("Meter", "Damage and healing of your group while you fight, in a small window.",
-                "Use the meter", c => c.MeterEnabled, (c, v) => c.MeterEnabled = v),
-            new("Misc.", "Castbars for bosses, a button on the minimap and a line in the System menu to open N'yar'pit.",
-                "Use the extras", c => c.MiscEnabled, (c, v) => c.MiscEnabled = v, DrawMisc),
+            new(FeatureCategory.Combat, "Combat", "Things to keep an eye on while you fight. Your own rules and trackers are made later, on their pages.", DrawCombat),
+            new(FeatureCategory.Frames, "Frames", "Bars, buffs and names of you, your group and your enemies, instead of the game's."),
+            new(FeatureCategory.Hud, "HUD", "A flat, dark look with thin borders for what is always on the screen. Everything starts where you have it now.", DrawHud),
+            new(FeatureCategory.Windows, "Windows", "The same look for the game's windows, and a few extras in them."),
+            new(FeatureCategory.System, "System", "Extras for the plugin itself and for switching characters."),
         ];
     }
 
     // What a fresh install starts with: the default settings, but nothing on yet and everything where the player has it.
     public static void Prepare(Configuration config)
     {
-        SetAll(config, false);
+        config.SplitSwitches(); // first: it must not read what is switched off here
+        Features.Switch(config, false);
 
         ScreenFit.StartAtGamePlaces(config);
         config.SetupWanted = true;
     }
-
-    private static void SetAll(Configuration config, bool on) =>
-        config.ReskinEnabled = config.HotbarsEnabled = config.UnitFramesEnabled = config.AurasEnabled = config.NameplateSimple =
-            config.TrackersEnabled = config.MeterEnabled = config.MiscEnabled = on;
 
     public void Start()
     {
@@ -117,7 +104,7 @@ public sealed class SetupWindow : Window
         ImGui.SameLine();
         if (MainWindow.AddButton("Switch everything on"))
         {
-            SetAll(Config, true);
+            Features.Switch(Config, true);
             Config.Save();
             at = pages.Length + 1;
         }
@@ -125,7 +112,7 @@ public sealed class SetupWindow : Window
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.Spacing();
-        ImGui.TextWrapped("Already using N'yar'pit in another game client, or got a profile from someone? Copy its code there (Profiles tab, Share), then press:");
+        ImGui.TextWrapped("Already using N'yar'pit in another game client, or got a profile from someone? Copy its code there (System > Profiles, Share), then press:");
         if (MainWindow.AddButton("Paste a profile"))
             PasteProfile();
         if (message != "")
@@ -143,7 +130,7 @@ public sealed class SetupWindow : Window
             }
             var profiles = plugin.MainWindow.ProfileList;
             var added = profiles.Add(pasted.Name, pasted.Settings);
-            profiles.Load(added, Config, true, true, true, true, true, true, true, true);
+            profiles.Load(added, Config, ProfileParts.All);
             message = $"Loaded \"{added.Name}\".";
             at = pages.Length + 1;
         }
@@ -159,53 +146,35 @@ public sealed class SetupWindow : Window
         Title(page.Title);
         ImGui.TextWrapped(page.Text);
         ImGui.Spacing();
-        Option(page.Switch, () => page.Get(Config), v => page.Set(Config, v));
+        foreach (var feature in Features.Of(page.Category))
+        {
+            if (feature is not { Get: { } get, Set: { } set })
+                continue;
+            using var id = ImRaii.PushId(feature.Id.ToString());
+            Option(feature.Name, () => get(Config), v => set(Config, v));
+            using (ImRaii.PushIndent())
+            using (ImRaii.PushColor(ImGuiCol.Text, ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]))
+                ImGui.TextWrapped(get(Config) && feature.Needs?.Invoke(Config) is { } needs ? $"{feature.Text} {needs}" : feature.Text);
+        }
         if (page.More == null)
             return;
+        ImGui.Spacing();
+        ImGui.Separator();
         ImGui.Spacing();
         page.More();
     }
 
-    private void DrawReskin()
-    {
-        using var off = ImRaii.Disabled(!Config.ReskinEnabled);
-        ImGui.Text("Parts:");
-        using var table = ImRaii.Table("parts", 3);
-        if (!table)
-            return;
-        Part("Windows", () => Config.ReskinWindows.Enabled, v => Config.ReskinWindows.Enabled = v);
-        Part("Bags", () => Config.ReskinBags.Enabled, v => Config.ReskinBags.Enabled = v);
-        Part("Chat", () => Config.ReskinChat.Enabled, v => Config.ReskinChat.Enabled = v);
-        Part("Minimap", () => Config.ReskinMinimap.Enabled, v => Config.ReskinMinimap.Enabled = v);
-        Part("Main menu", () => Config.ReskinMainMenu.Enabled, v => Config.ReskinMainMenu.Enabled = v);
-        Part("Main scenario", () => Config.ReskinScenario.Enabled, v => Config.ReskinScenario.Enabled = v);
-        Part("Duty list", () => Config.ReskinDutyList.Enabled, v => Config.ReskinDutyList.Enabled = v);
-        Part("Click menus", () => Config.ReskinClickMenus.Enabled, v => Config.ReskinClickMenus.Enabled = v);
-        Part("Popups", () => Config.ReskinPopups.Enabled, v => Config.ReskinPopups.Enabled = v);
-        Part("XP bar", () => Config.ReskinXpBar.Enabled, v => Config.ReskinXpBar.Enabled = v);
-        Part("Limit break", () => Config.ReskinLimitBreak.Enabled, v => Config.ReskinLimitBreak.Enabled = v);
-        Part("Currency", () => Config.ReskinCurrency.Enabled, v => Config.ReskinCurrency.Enabled = v);
-    }
-
-    private void Part(string label, Func<bool> get, Action<bool> set)
-    {
-        ImGui.TableNextColumn();
-        Option(label, get, set);
-    }
-
-    private void DrawHotbars()
+    private void DrawCombat()
     {
         using var off = ImRaii.Disabled(!Config.HotbarsEnabled);
-        Option("Switch off the game's own marching ants", () => Config.DisableGameAnts, v => Config.DisableGameAnts = v);
-        Option("Hide the cost number on buttons", () => Config.HideResourceCost, v => Config.HideResourceCost = v);
-        Option("Hide the key on buttons (the keys keep working)", () => Config.HideShortcutText, v => Config.HideShortcutText = v);
+        Option("Hotbar Rules: switch off the game's own marching ants", () => Config.DisableGameAnts, v => Config.DisableGameAnts = v);
     }
 
-    private void DrawMisc()
+    private void DrawHud()
     {
-        using var off = ImRaii.Disabled(!Config.MiscEnabled);
-        Option("Use actions on the character under the mouse", () => Config.MiscMouseoverCast, v => Config.MiscMouseoverCast = v);
-        ImGui.TextDisabled("Handy for healers. Without anyone under the mouse, your target is used as always.");
+        using var off = ImRaii.Disabled(!Config.HotbarLooksEnabled);
+        Option("Hotbars: hide the cost number on buttons", () => Config.HideResourceCost, v => Config.HideResourceCost = v);
+        Option("Hotbars: hide the key on buttons (the keys keep working)", () => Config.HideShortcutText, v => Config.HideShortcutText = v);
     }
 
     private void DrawLast()
@@ -213,16 +182,18 @@ public sealed class SetupWindow : Window
         Title("All set");
         if (message != "")
             ImGui.TextWrapped(message);
-        ImGui.TextWrapped("Everything can be changed later: /nyp opens N'yar'pit, with a tab for each part. The first option of a tab switches the whole part on or off, and \"Unlock positions\" lets you drag its pieces.");
+        ImGui.TextWrapped("Everything can be changed later: /nyp opens N'yar'pit, with a card for each feature. Tick a card to switch it on or off, click it for its settings, and \"Unlock positions\" lets you drag its pieces.");
         ImGui.Spacing();
         ImGui.Text("On now:");
         var any = false;
         foreach (var page in pages)
         {
-            if (!page.Get(Config))
+            var on = string.Join(", ", Features.Of(page.Category).Where(f => f.Get?.Invoke(Config) == true).Select(f => f.Name));
+            if (on == "")
                 continue;
             any = true;
-            ImGui.BulletText(page.Title);
+            ImGui.Bullet();
+            ImGui.TextWrapped($"{page.Title}: {on}");
         }
         if (!any)
             ImGui.TextDisabled("Nothing: the game looks as it always did.");

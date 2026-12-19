@@ -274,11 +274,11 @@ public sealed class Plugin : IDalamudPlugin
 
             CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
             {
-                HelpMessage = "Open the N'yar'pit window. /nyp setup: go through all modules one by one. /nyp loot: what drops in the duty you picked or are in. /nyp speed: measure how fast the plugin is."
+                HelpMessage = "Open the N'yar'pit window. /nyp setup: go through all features again. /nyp loot: what drops in the duty you picked or are in. /nyp speed: measure how fast the plugin is."
             });
             CommandManager.AddHandler(ReloadCommandName, new CommandInfo((_, _) => UiReloader.Start())
             {
-                HelpMessage = "Reload the game's UI, and the plugins picked in the Misc. tab."
+                HelpMessage = "Reload the game's UI, and the plugins picked on its page Reload UI."
             });
 
             // Tell the UI system that we want our windows to be drawn through the window system

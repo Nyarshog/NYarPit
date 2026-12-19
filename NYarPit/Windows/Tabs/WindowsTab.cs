@@ -13,9 +13,7 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.Spacing();
-        var changed = Checkbox("Enable", () => look.Enabled, v => look.Enabled = v);
-        Tip("All of the game's normal windows, and tooltips. Menus, the map and windows with a frame of their own keep the game's look.");
-        using var off = ImRaii.Disabled(!look.Enabled);
+        var changed = false;
         ImGui.Spacing();
 
         changed |= ElementFold("Frame and background", () => look.Frame, v => look.Frame = v, () =>
@@ -31,10 +29,23 @@ public partial class MainWindow
         });
         changed |= ElementFold("Buttons", null, null, () => DrawWindowButtons(look));
 
-        changed |= ElementFold("Tooltips", () => look.Tooltips.Enabled, v => look.Tooltips.Enabled = v, () =>
+        changed |= ElementFold("Windows that keep the game's look", null, null, () =>
         {
-            var tips = look.Tooltips;
-            ImGui.TextDisabled("Items and actions. The font is the one under Buttons > Font of labels and lists. The game's HUD Layout still decides where they are.");
+            ImGui.TextDisabled("Open a window in the game and it shows up here. Ticked: it keeps the game's look.");
+            var c = false;
+            foreach (var name in plugin.WindowSkin.OnScreen.Concat(plugin.DutyReadySkin.Shown ? [DutyReadySkin.Name] : []).Concat(plugin.DutyDetailFit.Active ? [DutyDetailFit.Name] : []).Append(TalkSkin.Name).Concat(look.Skip).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList())
+                c |= Checkbox(name, () => look.Skip.Contains(name), v => look.Skip = v ? [.. look.Skip, name] : look.Skip.Where(n => n != name).ToArray());
+            return c;
+        });
+        return changed;
+    }
+
+    private bool DrawTooltipLook(TooltipLook tips)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        return ElementFold("Our look", () => tips.Enabled, v => tips.Enabled = v, () =>
+        {
+            ImGui.TextDisabled("Items and actions. The font is the one under Window Style > Buttons > Font of labels and lists. The game's HUD Layout still decides where they are.");
             var c = Checkbox("Also the small ones of buttons", () => tips.Small, v => tips.Small = v);
             c |= SliderInt("Border (pixels)", () => tips.Border, v => tips.Border = Math.Clamp(v, 0, 10), 0, 5, scale);
             c |= Color("Background", () => tips.BackColor, v => tips.BackColor = v);
@@ -45,34 +56,28 @@ public partial class MainWindow
             ImGui.SameLine();
             return c | Color("Behind the item level", () => tips.BandColor, v => tips.BandColor = v);
         });
-        changed |= ElementFold("Character window", null, null, () =>
-        {
-            var own = look.Character;
-            var c = Checkbox("Our order of the slots", () => own.Arrange, v => own.Arrange = v);
-            Tip("Soul crystal and facewear in the top corners, main hand first in the left column.");
-            c |= Checkbox("Our border around the preview", () => own.PreviewBorder, v => own.PreviewBorder = v);
-            Tip("As wide and in the color of the border of windows (Frame and background).");
-            c |= Checkbox("Condition below each slot", () => own.Bars, v => own.Bars = v);
-            using var off = ImRaii.Disabled(!own.Bars);
-            c |= SliderInt("Text size", () => own.TextSize, v => own.TextSize = Math.Clamp(v, 6, 12), 6, 12, scale);
-            c |= SliderInt("Low below (%)", () => own.LowPercent, v => own.LowPercent = Math.Clamp(v, 0, 100), 0, 100, scale);
-            c |= Color("Good", () => own.GoodColor, v => own.GoodColor = v);
-            ImGui.SameLine();
-            c |= Color("Above 100%", () => own.OverColor, v => own.OverColor = v);
-            ImGui.SameLine();
-            c |= Color("Low", () => own.LowColor, v => own.LowColor = v);
-            ImGui.SameLine();
-            return c | Color("Empty part", () => own.BackColor, v => own.BackColor = v);
-        });
-        changed |= ElementFold("Windows that keep the game's look", null, null, () =>
-        {
-            ImGui.TextDisabled("Open a window in the game and it shows up here. Ticked: it keeps the game's look.");
-            var c = false;
-            foreach (var name in plugin.WindowSkin.OnScreen.Concat(plugin.DutyReadySkin.Shown ? [DutyReadySkin.Name] : []).Concat(plugin.DutyDetailFit.Active ? [DutyDetailFit.Name] : []).Append(TalkSkin.Name).Concat(look.Skip).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList())
-                c |= Checkbox(name, () => look.Skip.Contains(name), v => look.Skip = v ? [.. look.Skip, name] : look.Skip.Where(n => n != name).ToArray());
-            return c;
-        });
-        return changed;
+    }
+
+    private bool DrawCharacterWindow(WindowLook look)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        ImGui.Spacing();
+        var own = look.Character;
+        var c = Checkbox("Our order of the slots", () => own.Arrange, v => own.Arrange = v);
+        Tip("Soul crystal and facewear in the top corners, main hand first in the left column.");
+        c |= Checkbox("Our border around the preview", () => own.PreviewBorder, v => own.PreviewBorder = v);
+        Tip("As wide and in the color of the border of windows (Frame and background).");
+        c |= Checkbox("Condition below each slot", () => own.Bars, v => own.Bars = v);
+        using var off = ImRaii.Disabled(!own.Bars);
+        c |= SliderInt("Text size", () => own.TextSize, v => own.TextSize = Math.Clamp(v, 6, 12), 6, 12, scale);
+        c |= SliderInt("Low below (%)", () => own.LowPercent, v => own.LowPercent = Math.Clamp(v, 0, 100), 0, 100, scale);
+        c |= Color("Good", () => own.GoodColor, v => own.GoodColor = v);
+        ImGui.SameLine();
+        c |= Color("Above 100%", () => own.OverColor, v => own.OverColor = v);
+        ImGui.SameLine();
+        c |= Color("Low", () => own.LowColor, v => own.LowColor = v);
+        ImGui.SameLine();
+        return c | Color("Empty part", () => own.BackColor, v => own.BackColor = v);
     }
 
     // The X of every window, and what is inside the windows (ButtonSkin.cs).

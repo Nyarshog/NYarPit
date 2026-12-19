@@ -12,9 +12,7 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.Spacing();
-        var changed = Checkbox("Enable", () => look.Enabled, v => look.Enabled = v);
-        Tip("The chat window, and tabs taken out of it. The messages and what you type keep the game's font and colors.");
-        using var off = ImRaii.Disabled(!look.Enabled);
+        var changed = false;
         ImGui.Spacing();
 
         changed |= ElementFold("Position and size", null, null, () =>

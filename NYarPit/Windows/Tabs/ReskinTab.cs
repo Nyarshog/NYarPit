@@ -10,95 +10,6 @@ namespace NYarPit.Windows;
 // Reskin: our own look for parts of the game's interface, instead of texture mods.
 public partial class MainWindow
 {
-    private void DrawReskin()
-    {
-        // Each main tab is a module: its first option switches the whole module on or off.
-        var config = plugin.Configuration;
-        if (Checkbox("Enable the Reskin module", () => config.ReskinEnabled, v => config.ReskinEnabled = v))
-            config.Save();
-        ImGui.Separator();
-
-        using var off = ImRaii.Disabled(!config.ReskinEnabled);
-        if (!ImGui.BeginTabBar("ReskinTabs"))
-            return;
-        if (ImGui.BeginTabItem("Windows"))
-        {
-            if (DrawWindows(config.ReskinWindows))
-                config.Save();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Icons"))
-        {
-            if (DrawIcons(config.ReskinIcons))
-                config.Save();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Hotbar"))
-        {
-            ImGui.Spacing();
-            var changed = ElementFold("Hotbars and pet hotbar###Hotbars", () => config.ReskinHotbars.Enabled, v => config.ReskinHotbars.Enabled = v, () => DrawSlotChoice(config.ReskinHotbars));
-            changed |= ElementFold("Cross hotbars", () => config.ReskinCrossHotbars.Enabled, v => config.ReskinCrossHotbars.Enabled = v, () => DrawSlotChoice(config.ReskinCrossHotbars));
-            changed |= ElementFold("QoL Bar", () => config.ReskinQolBar.Enabled, v => config.ReskinQolBar.Enabled = v, DrawQolBar);
-            changed |= DrawHotbarPlaces(config.ReskinHotbarPlaces);
-            if (changed)
-                config.Save();
-            ImGui.EndTabItem();
-        }
-        foreach (var name in new[] { "Minimap", "Map", "Limit Break", "Currency", "Bags", "Chat", "Misc." })
-        {
-            if (!ImGui.BeginTabItem(name))
-                continue;
-            switch (name)
-            {
-                case "Minimap":
-                    if (DrawMinimap(config.ReskinMinimap))
-                        config.Save();
-                    break;
-                case "Map":
-                    if (DrawMap(config.ReskinWindows) | DrawTown(config.ReskinWindows)) // | and not ||: both are always drawn
-                        config.Save();
-                    break;
-                case "Limit Break":
-                    if (DrawLimitBreak(config.ReskinLimitBreak))
-                        config.Save();
-                    break;
-                case "Currency":
-                    if (DrawCurrency(config.ReskinCurrency))
-                        config.Save();
-                    break;
-
-                case "Chat":
-                    if (DrawChat(config.ReskinChat))
-                        config.Save();
-                    break;
-                case "Misc.":
-                    if (DrawReskinMisc(config))
-                        config.Save();
-                    break;
-                case "Bags":
-                    if (DrawBags(config.ReskinBags))
-                        config.Save();
-                    break;
-            }
-            ImGui.EndTabItem();
-        }
-        if (BeginPresetsTab("Reskin"))
-        {
-            // One category for each kind of thing that can have a look.
-            if (ImGui.BeginTabBar("ReskinPresetKinds"))
-            {
-                if (ImGui.BeginTabItem("Slots"))
-                {
-                    DrawSlotPresets();
-                    ImGui.EndTabItem();
-                }
-                ImGui.EndTabBar();
-            }
-            ImGui.EndTabItem();
-        }
-        ImGui.EndTabBar();
-    }
-
     private static readonly string[] LimitBreakGrowNames = ["Centered, side by side", "To the right", "To the left", "Centered, stacked", "Downward", "Upward"];
     private static readonly string[] LimitBreakTextNames = ["Percent (73.5%)", "Amount (7,350)", "Amount and full (7,350 / 10,000)"];
 
@@ -109,9 +20,7 @@ public partial class MainWindow
         ImGui.Spacing();
         if (plugin.OverlayWindows.Failed)
             ImGui.TextColored(Orange, "The limit break bars could not start, see /xllog.");
-        var changed = Checkbox("Enable", () => look.Enabled, v => look.Enabled = v);
-        using var off = ImRaii.Disabled(!look.Enabled);
-        changed |= Checkbox("Hide the game's limit break", () => look.HideGameBars, v => look.HideGameBars = v);
+        var changed = Checkbox("Hide the game's limit break", () => look.HideGameBars, v => look.HideGameBars = v);
         // Not settings: off again after a reload.
         Checkbox("Show test limit break", () => bars.Test, v => bars.Test = v);
         Tip("Three bars that fill up again and again.");
@@ -180,7 +89,6 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.Spacing();
-        ImGui.Text("Position and size");
         ImGui.TextDisabled("Ticked: the hotbar follows these settings, and Edit HUD no longer moves it. Unticked: the game's own place.");
         var changed = false;
         for (var i = 0; i < places.Length; i++)

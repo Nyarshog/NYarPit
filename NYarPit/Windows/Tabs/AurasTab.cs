@@ -21,14 +21,10 @@ public partial class MainWindow
 
     private void DrawAuras()
     {
-        // Each main tab is a module: its first option switches the whole module on or off.
         var config = plugin.Configuration;
-        if (Checkbox("Enable the Auras module", () => config.AurasEnabled, v => config.AurasEnabled = v))
-            config.Save();
         if (plugin.OverlayWindows.Failed)
-            ImGui.TextColored(Orange, "Auras could not start, see /xllog.");
+            ImGui.TextColored(Orange, "Buffs and debuffs could not start, see /xllog.");
 
-        using var off = ImRaii.Disabled(!config.AurasEnabled);
         Checkbox("Unlock positions", () => plugin.UnitAuraRows.Unlocked, v => plugin.UnitAuraRows.Unlocked = v);
         Tip("Shows all rows with test icons, to drag with the mouse (green = buffs, cyan = debuffs). Locked again when this window closes.");
         ImGui.Separator();

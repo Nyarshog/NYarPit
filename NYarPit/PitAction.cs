@@ -111,7 +111,7 @@ public sealed unsafe class PitAction : IDisposable
         using var measured = SpeedTest.Of("PitAction.OnUpdate");
         try
         {
-            var wanted = !Failed && plugin.Configuration.MiscEnabled;
+            var wanted = !Failed && plugin.Configuration.PitButtons;
             if (on != wanted)
                 Switch(wanted);
             if (on && Environment.TickCount64 >= nextScan)

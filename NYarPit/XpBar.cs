@@ -336,7 +336,7 @@ public sealed unsafe class XpBar : IDisposable
     private void ShowJob(Bar bar, uint job, Vector2 at, int side)
     {
         var look = plugin.Configuration.ReskinIcons.Units;
-        var ours = job != 0 && look.Enabled && plugin.JobIcons.Put(bar.Job, ref bar.JobShown, look.PictureOf(job, side, side));
+        var ours = job != 0 && plugin.Configuration.ReskinIcons.Enabled && look.Enabled && plugin.JobIcons.Put(bar.Job, ref bar.JobShown, look.PictureOf(job, side, side));
         bar.Job.Position = at;
         bar.Job.Size = new Vector2(side);
         bar.Job.IsVisible = ours;

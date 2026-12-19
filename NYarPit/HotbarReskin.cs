@@ -191,7 +191,7 @@ public sealed unsafe class HotbarReskin : IDisposable
             && (!config.ReskinWindows.Enabled || config.ReskinWindows.Skip.Contains(name) || (name == BagWindows.Companion && config.ReskinWindows.Skip.Contains("Buddy"))))
             return null;
         var choice = BagWindows.IsGrid(hotbar) ? config.ReskinBags.Slots : HotbarSlots.IsBar(hotbar) ? config.ReskinHotbars : config.ReskinCrossHotbars;
-        if (!config.ReskinEnabled || !choice.Enabled || config.ReskinSlotPresets.Count == 0)
+        if ((!BagWindows.IsGrid(hotbar) && !config.HotbarLooksEnabled) || !choice.Enabled || config.ReskinSlotPresets.Count == 0)
             return null;
         return config.ReskinSlotPresets.Find(p => p.Id == choice.PresetId) ?? config.ReskinSlotPresets[0];
     }
@@ -274,8 +274,8 @@ public sealed unsafe class HotbarReskin : IDisposable
         {
             replaced.Clear();
         }
-        var pit = plugin.PitAction.InUse; // our own button needs its picture, also without the Reskin module
-        var on = Plugin.KamiReady && (plugin.Configuration.ReskinEnabled || pit);
+        var pit = plugin.PitAction.InUse; // our own button needs its picture, also without a look for hotbars
+        var on = Plugin.KamiReady && (plugin.Configuration.HotbarLooksEnabled || plugin.Configuration.ReskinBags.Enabled || pit);
         if (!on && entries.Count == 0)
             return;
 

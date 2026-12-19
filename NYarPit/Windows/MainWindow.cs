@@ -10,9 +10,8 @@ using ClassJob = Lumina.Excel.Sheets.ClassJob;
 
 namespace NYarPit.Windows;
 
-// The main window: the tab structure. Each tab's content lives in Windows\Tabs\.
-//   Hotbar Rules | Trackers | Unit Frames | Auras | Nameplates | Reskin | Meter | Misc. | Profiles  ............  Inspector | Lab   (tools on the right edge)
-//     Hotbar Rules: Rules (the list, in groups) | Presets (Ants & Glows | Texts | Bars) | Misc.
+// The main window: Home | Combat | Frames | HUD | Windows | System, with a page for each feature (Windows\Tabs\Pages.cs, Features.cs).
+// The content of the pages lives in Windows\Tabs\.
 public partial class MainWindow : Window, IDisposable
 {
     private readonly Plugin plugin;
@@ -61,78 +60,16 @@ public partial class MainWindow : Window, IDisposable
             return;
         }
 
-        string[] mainTabs = { "Hotbar Rules", "Trackers", "Unit Frames", "Auras", "Nameplates", "Reskin", "Meter", "Misc.", "Profiles" };
-        // Tools for making the plugin: only in a development copy, not for those who install it.
-        var tools = Plugin.PluginInterface.IsDev;
-        string[] toolTabs = { "Inspector", "Lab" };
-        var spacerLabel = tools ? RightEdgeSpacer(mainTabs, toolTabs) : null;
-
         if (!ImGui.BeginTabBar("TopTabs"))
             return;
 
-        if (ImGui.BeginTabItem("Hotbar Rules"))
-        {
-            DrawHotbars(currentJob);
-            ImGui.EndTabItem();
-        }
+        DrawPages(currentJob);
+        ImGui.EndTabBar();
+    }
 
-        if (ImGui.BeginTabItem("Trackers"))
-        {
-            DrawTrackers(currentJob);
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Unit Frames"))
-        {
-            DrawUnitFrames();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Auras"))
-        {
-            DrawAuras();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Nameplates"))
-        {
-            DrawNameplates();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Reskin"))
-        {
-            DrawReskin();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Meter"))
-        {
-            DrawMeter();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Misc."))
-        {
-            DrawMisc();
-            ImGui.EndTabItem();
-        }
-
-        // Not a module: its name is cyan to stand apart. Only the tab's own text, not what is inside.
-        ImGui.PushStyleColor(ImGuiCol.Text, Cyan);
-        var profilesOpen = ImGui.BeginTabItem("Profiles");
-        ImGui.PopStyleColor();
-        if (profilesOpen)
-        {
-            DrawProfiles();
-            ImGui.EndTabItem();
-        }
-
-        // An invisible, do-nothing tab that fills the gap, so the tools sit on the right edge.
-        if (spacerLabel != null)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Tab, Vector4.Zero);
-            ImGui.PushStyleColor(ImGuiCol.TabHovered, Vector4.Zero);
-            ImGui.PushStyleColor(ImGuiCol.TabActive, Vector4.Zero);
-            ImGui.TabItemButton(spacerLabel, ImGuiTabItemFlags.NoTooltip);
-            ImGui.PopStyleColor(3);
-        }
-
-        if (tools && ImGui.BeginTabItem("Inspector"))
+    private void DrawToolTabs()
+    {
+        if (ImGui.BeginTabItem("Inspector"))
         {
             if (ImGui.CollapsingHeader("Hotbar slots (read-only)"))
                 plugin.HotbarInspector.Draw();
@@ -157,7 +94,7 @@ public partial class MainWindow : Window, IDisposable
             ImGui.EndTabItem();
         }
 
-        if (tools && ImGui.BeginTabItem("Lab"))
+        if (ImGui.BeginTabItem("Lab"))
         {
             if (ImGui.CollapsingHeader("Nameplate bar (nameplates step 2)", ImGuiTreeNodeFlags.DefaultOpen))
                 plugin.NameplateLab.Draw();
@@ -167,117 +104,6 @@ public partial class MainWindow : Window, IDisposable
                 plugin.NodeLab.Draw();
             ImGui.EndTabItem();
         }
-
-        ImGui.EndTabBar();
-    }
-
-    // Builds the label of the gap-filling tab: as many spaces as fit between the main tabs and the tools.
-    // (A tab is as wide as its label plus padding, so spaces give it the width we want.)
-    private static string? RightEdgeSpacer(string[] mainTabs, string[] toolTabs)
-    {
-        var style = ImGui.GetStyle();
-        var tabPadding = style.FramePadding.X * 2f;
-        var used = 0f;
-        foreach (var label in mainTabs.Concat(toolTabs))
-            used += ImGui.CalcTextSize(label).X + tabPadding;
-
-        var tabCount = mainTabs.Length + toolTabs.Length + 1;
-        used += style.ItemInnerSpacing.X * (tabCount - 1) + tabPadding + 2f; // + the spacer's own padding, + a small margin
-
-        var gap = ImGui.GetContentRegionAvail().X - used;
-        var spaceWidth = ImGui.CalcTextSize(" ").X;
-        if (gap < spaceWidth || spaceWidth <= 0f)
-            return null;
-
-        return new string(' ', (int)(gap / spaceWidth)) + "###RightEdgeSpacer";
-    }
-
-    private void DrawHotbars(string currentJob)
-    {
-        // Each main tab is a module: its first option switches the whole module on or off.
-        var config = plugin.Configuration;
-        var enabled = config.HotbarsEnabled;
-        if (ImGui.Checkbox("Enable the Hotbar Rules module", ref enabled))
-        {
-            config.HotbarsEnabled = enabled;
-            config.Save();
-        }
-        ImGui.SameLine();
-        ImGui.TextDisabled("(off: no glow rules, the game's ants, cost numbers and tooltips are left alone)");
-        ImGui.Separator();
-
-        using var disabled = Dalamud.Interface.Utility.Raii.ImRaii.Disabled(!enabled);
-        if (!ImGui.BeginTabBar("HotbarTabs"))
-            return;
-
-        if (ImGui.BeginTabItem("Rules"))
-        {
-            DrawHotbarRules(currentJob);
-            ImGui.EndTabItem();
-        }
-
-        if (BeginPresetsTab("Hotbars"))
-        {
-            DrawHotbarPresets();
-            ImGui.EndTabItem();
-        }
-
-        if (ImGui.BeginTabItem("Misc."))
-        {
-            DrawHotbarMisc();
-            ImGui.EndTabItem();
-        }
-
-        ImGui.EndTabBar();
-    }
-
-    // Hotbar Rules > Misc.: tweaks that don't belong to a job.
-    private void DrawHotbarMisc()
-    {
-        var config = plugin.Configuration;
-        ImGui.Spacing();
-
-        var disable = config.DisableGameAnts;
-        if (ImGui.Checkbox("Disable the game's own ants", ref disable))
-        {
-            config.DisableGameAnts = disable;
-            config.Save();
-        }
-        ImGui.Indent();
-        ImGui.TextDisabled("No action shows the game's marching ants anymore.");
-        ImGui.TextDisabled("Your own rules still show their ants or glows.");
-        ImGui.Unindent();
-
-        ImGui.Spacing();
-        var hideCost = config.HideResourceCost;
-        if (ImGui.Checkbox("Hide resource cost", ref hideCost))
-        {
-            config.HideResourceCost = hideCost;
-            config.Save();
-        }
-        ImGui.Indent();
-        ImGui.TextDisabled("Hides the cost number in the bottom-left of hotbar buttons (e.g. 50 Soul on Blood Stalk).");
-        ImGui.Unindent();
-
-        ImGui.Spacing();
-        if (Checkbox("Hide shortcut text", () => config.HideShortcutText, v => config.HideShortcutText = v))
-            config.Save();
-        ImGui.Indent();
-        ImGui.TextDisabled("Hides the key in the top-left of hotbar buttons. The keys keep working.");
-        ImGui.Unindent();
-
-        ImGui.Spacing();
-        var showId = config.ShowActionIdInTooltip;
-        if (ImGui.Checkbox("Show action ID in tooltips", ref showId))
-        {
-            config.ShowActionIdInTooltip = showId;
-            config.Save();
-        }
-        ImGui.Indent();
-        ImGui.TextDisabled("Adds the ID after the action's name, e.g. \"Gluttony [ID:24'393]\".");
-        ImGui.Unindent();
-
-        DrawCooldownOptions();
     }
 
     // Every Presets tab has a cyan name. Only the tab's own text, not what is inside.
@@ -285,22 +111,6 @@ public partial class MainWindow : Window, IDisposable
     {
         using var color = Dalamud.Interface.Utility.Raii.ImRaii.PushColor(ImGuiCol.Text, Cyan);
         return ImGui.BeginTabItem($"Presets###{id}Presets");
-    }
-
-    private static void DrawComingLater(string name)
-    {
-        if (ImGui.BeginTabItem(name))
-        {
-            ImGui.Spacing();
-            ImGui.TextWrapped($"{name}: coming later. Hotbars come first.");
-            ImGui.EndTabItem();
-        }
-    }
-
-    private static void ComingLaterText()
-    {
-        ImGui.Spacing();
-        ImGui.TextWrapped("Coming later.");
     }
 
     private List<(string Role, List<(uint Id, string Abbreviation, string Name)> Jobs)> Roles()

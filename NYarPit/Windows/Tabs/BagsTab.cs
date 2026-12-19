@@ -12,9 +12,7 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.Spacing();
-        var changed = Checkbox("Enable", () => look.Enabled, v => look.Enabled = v);
-        Tip("Your own bags in all three sizes, key items and crystals, the Armoury Chest, the saddlebags, your retainers' bags, and the slots of what you wear in the Character window.");
-        using var off = ImRaii.Disabled(!look.Enabled);
+        var changed = false;
         ImGui.Spacing();
 
         changed |= ElementFold("Slots", () => look.Slots.Enabled, v => look.Slots.Enabled = v, () => DrawSlotChoice(look.Slots));
@@ -44,7 +42,7 @@ public partial class MainWindow
             ImGui.TextDisabled("Colors stay the game's, except the orange glow of the slot count. A text with the game's own symbols in it keeps the game's font.");
             return c;
         });
-        ImGui.TextDisabled("The frame and the X are in the Windows tab.");
+        ImGui.TextDisabled("The frame and the X are under Window Style.");
         return changed;
     }
 }

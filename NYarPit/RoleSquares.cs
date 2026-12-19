@@ -92,7 +92,7 @@ public sealed unsafe class RoleSquares : IDisposable
     {
         using var measured = SpeedTest.Of("RoleSquares.OnUpdate");
         var config = plugin.Configuration;
-        var on = Plugin.KamiReady && config.ReskinEnabled && config.ReskinIcons.Roles;
+        var on = Plugin.KamiReady && config.ReskinIcons is { Enabled: true, Roles: true };
         if (pictures.Count > MostPictures)
             ForgetPictures(); // each piece holds its own share
         foreach (var (name, state) in windows)

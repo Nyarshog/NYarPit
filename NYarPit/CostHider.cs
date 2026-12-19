@@ -46,7 +46,7 @@ public unsafe class CostHider : IDisposable
             if (hotbar == 0 || addon == null || !addon->IsVisible)
                 return; // not drawn: looked at again when it shows
 
-            if (plugin.Configuration.HotbarsEnabled && (plugin.Configuration.HideResourceCost || plugin.Configuration.CooldownText.Enabled))
+            if (plugin.Configuration.HotbarLooksEnabled && (plugin.Configuration.HideResourceCost || plugin.Configuration.CooldownText.Enabled))
                 Hide(hotbar, addon);
             else
                 Restore(hotbar, addon);

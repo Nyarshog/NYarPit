@@ -46,6 +46,7 @@ public class JobIconLook
 [Serializable]
 public class IconSkins
 {
+    public bool Enabled { get; set; } = true; // all of them
     public JobIconLook Units { get; set; } = new();
     public JobIconLook Plain { get; set; } = new();
     public JobIconLook Framed { get; set; } = new();
@@ -138,7 +139,7 @@ public sealed class JobIcons : IDisposable
     public (uint Job, JobIconLook Look)? Replacing(Configuration settings, uint icon)
     {
         if (icon == PitAction.IconId)
-            return settings.MiscEnabled ? (OurSign, OurLook(settings)) : null;
+            return settings.PitButtons ? (OurSign, OurLook(settings)) : null;
         var (job, set) = JobOf(icon);
         var skins = settings.ReskinIcons;
         var look = set switch
@@ -149,7 +150,7 @@ public sealed class JobIcons : IDisposable
             Gearset => skins.Gearset,
             _ => null,
         };
-        return look != null && look.Enabled && settings.ReskinEnabled ? (job, look) : null;
+        return look != null && look.Enabled && skins.Enabled ? (job, look) : null;
     }
 
     // Null: not ready yet, or it cannot be made.

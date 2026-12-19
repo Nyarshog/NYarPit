@@ -75,7 +75,7 @@ public sealed unsafe class TextJobIcons : IDisposable
             GiveBack(window, menu);
     }
 
-    private JobIconLook? Look => plugin.Configuration is { ReskinEnabled: true } settings && settings.ReskinIcons.Text.Enabled ? settings.ReskinIcons.Text : null;
+    private JobIconLook? Look => plugin.Configuration is { ReskinIcons.Enabled: true } settings && settings.ReskinIcons.Text.Enabled ? settings.ReskinIcons.Text : null;
 
     private static AtkUnitBase* Window(string name)
     {

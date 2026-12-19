@@ -19,9 +19,6 @@ public partial class MainWindow
         var config = plugin.Configuration;
         var changed = false;
 
-        changed |= Checkbox("Replace the game's nameplates", () => config.NameplateSimple, v => config.NameplateSimple = v);
-        ImGui.SameLine();
-        ImGui.TextDisabled("(the whole Nameplates module; off = the game's own nameplates)");
         ImGui.TextDisabled("While on, the game's own \"Display Name\" settings are kept on Always. Yours come back when you switch this off.");
         ImGui.Separator();
 

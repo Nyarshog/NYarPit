@@ -54,7 +54,7 @@ public unsafe class TooltipActionId : IDisposable
             var hovered = Plugin.GameGui.HoveredAction;
             var shown = text->NodeText.ToString();
 
-            if (!plugin.Configuration.ShowActionIdInTooltip || !plugin.Configuration.HotbarsEnabled)
+            if (!plugin.Configuration.ShowActionIdInTooltip)
             {
                 RemoveTag(text, shown);
                 return;

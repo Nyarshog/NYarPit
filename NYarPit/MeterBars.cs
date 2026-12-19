@@ -332,7 +332,7 @@ public sealed unsafe class MeterBars : IDisposable
     {
         var config = plugin.Configuration;
         var look = config.ReskinIcons.Units;
-        var ours = job != 0 && config.ReskinEnabled && look.Enabled && plugin.JobIcons.Put(bar.Job, ref bar.JobShown, look.PictureOf(job, size, size));
+        var ours = job != 0 && config.ReskinIcons.Enabled && look.Enabled && plugin.JobIcons.Put(bar.Job, ref bar.JobShown, look.PictureOf(job, size, size));
         bar.Job.Position = at;
         bar.Job.Size = new Vector2(size);
         bar.Job.IsVisible = ours;

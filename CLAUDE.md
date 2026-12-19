@@ -33,6 +33,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/misc.md` | Mouseover cast, boss castbars, plugin icon, minimap and hotbar button, System menu line, character switcher, duty loot |
 | `notes/meter.md` | Damage and healing meter |
 | `notes/profiles.md` | Profiles, default settings, first-time setup window, one-time upgrade flags |
+| `notes/settings-window.md` | The plugin's own window: Home, categories, pages, switches, steps still to do |
 | `notes/ui-reload.md` | `/nyprl`, other plugins that keep old pictures |
 | `notes/reskin.md` | Hotbars (look, position, clicks, Edit HUD), QoL Bar, limit break, minimap, currency, job icons |
 | `notes/bags.md` | Bags, Armoury Chest, saddlebags, retainers, speed |
@@ -42,7 +43,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/release.md` | Making a release (`release.ps1`, `repo.json`), what was never tested |
 
 ## Owner's standing wishes
-- Every main tab is a module whose FIRST option switches the whole module on or off; off = greyed out and the game left alone.
+- Every feature has a page whose FIRST option switches it on or off, and a card with the same switch on Home; off = greyed out and the game left alone. A new feature = a line in `Features.cs` and a case in `Pages.cs` (`notes/settings-window.md`).
 - Buttons that add something are green (`AddButton`), buttons that remove something are red (`RemoveButton`).
 - Native pieces in the game's own UI, not ImGui overlays.
 - Reskin look: flat dark background, pixel-perfect thin border, our own font. Goal: no more Material UI and CornerHotbarFrame mods.
@@ -68,7 +69,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
 ## Next (2026-12-19)
-- Order the owner wants: first features, then the look and ergonomics of our own settings window, and other game languages with that. Controller: much later, the owner has none.
+- Features are done for now (owner, 2026-12-19). Now our own settings window: structure (built), then the wording, then the looks, and other game languages with that. Controller: much later, the owner has none.
 - Version 0.69.0.4 is the newest (custom repository); installing and updating from the link work. The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: every recorded window is done or left apart (owner: windows with artwork, also the gold frame of the details pages, are not touched). New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
 - To be tested: the arrows beside the title cards (only with more than 5 characters, `notes/misc.md`), a 1920x1080 screen (how: `notes/release.md`).

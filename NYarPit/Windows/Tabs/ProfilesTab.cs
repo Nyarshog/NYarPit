@@ -17,14 +17,13 @@ public partial class MainWindow
     private string newProfileName = "";
     private string profileMessage = "";
     // What Load brings back. All on at first (owner, 2026-12-16).
-    private bool loadNameplates = true;
-    private bool loadHotbars = true;
-    private bool loadTrackers = true;
-    private bool loadAuras = true;
-    private bool loadMisc = true;
-    private bool loadReskin = true;
-    private bool loadMeter = true;
-    private bool loadUnitFrames = true;
+    private ProfileParts loadParts = ProfileParts.All;
+    private static readonly (ProfileParts Part, string Name)[] ProfilePartNames =
+    [
+        (ProfileParts.HotbarRules, "Hotbar Rules"), (ProfileParts.Trackers, "Trackers"), (ProfileParts.Combat, "Damage Meter, Boss Castbars, Mouseover Cast"),
+        (ProfileParts.UnitFrames, "Unit Frames"), (ProfileParts.Auras, "Buffs & Debuffs"), (ProfileParts.Nameplates, "Nameplates"),
+        (ProfileParts.Hud, "HUD"), (ProfileParts.Windows, "Windows"), (ProfileParts.System, "System"),
+    ];
 
     // Made when first asked for: it reads the profiles folder. The setup window uses the same one.
     internal Profiles ProfileList => profiles ??= new Profiles(System.IO.Path.Combine(Plugin.PluginInterface.GetPluginConfigDirectory(), "profiles"));
@@ -65,21 +64,15 @@ public partial class MainWindow
         if (ImGui.Button("Copy changes of the current settings"))
             CopyChanges("Current settings", Profiles.Copy(config));
         Tip("Copies only what differs from the defaults, as readable text.");
-        ImGui.SameLine();
-        if (ImGui.Button("Run the setup again"))
-            plugin.SetupWindow.Start();
-        Tip("Goes through all modules one by one, as after a fresh install. Nothing changes until you change it there.");
 
         ImGui.Spacing();
         ImGui.Text("Load brings back:");
-        WrappedCheckbox("Nameplates", ref loadNameplates);
-        WrappedCheckbox("Hotbar Rules (with all rules and presets)", ref loadHotbars);
-        WrappedCheckbox("Trackers", ref loadTrackers);
-        WrappedCheckbox("Misc.", ref loadMisc);
-        WrappedCheckbox("Unit Frames", ref loadUnitFrames);
-        WrappedCheckbox("Auras", ref loadAuras);
-        WrappedCheckbox("Reskin", ref loadReskin);
-        WrappedCheckbox("Meter", ref loadMeter);
+        foreach (var (part, name) in ProfilePartNames)
+        {
+            var load = loadParts.HasFlag(part);
+            if (WrappedCheckbox(name, ref load))
+                loadParts = load ? loadParts | part : loadParts & ~part;
+        }
 
         ImGui.TextColored(Cyan, profileMessage);
         ImGui.Separator();
@@ -98,25 +91,25 @@ public partial class MainWindow
     }
 
     // Beside the last thing if there is room, otherwise on a new line.
-    private static void WrappedCheckbox(string label, ref bool value)
+    private static bool WrappedCheckbox(string label, ref bool value)
     {
         var style = ImGui.GetStyle();
         var width = ImGui.GetFrameHeight() + style.ItemInnerSpacing.X + ImGui.CalcTextSize(label).X;
         var right = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
         if (ImGui.GetItemRectMax().X + style.ItemSpacing.X + width <= right)
             ImGui.SameLine();
-        ImGui.Checkbox(label, ref value);
+        return ImGui.Checkbox(label, ref value);
     }
 
     private void DrawProfile(Profile profile, bool isDefault)
     {
         using var id = ImRaii.PushId(isDefault ? "default" : profile.File);
 
-        using (ImRaii.Disabled(!loadNameplates && !loadHotbars && !loadTrackers && !loadMisc && !loadUnitFrames && !loadReskin && !loadMeter && !loadAuras))
+        using (ImRaii.Disabled(loadParts == 0))
             if (ImGui.Button("Load"))
                 Try(() =>
                 {
-                    profiles!.Load(profile, plugin.Configuration, loadNameplates, loadHotbars, loadTrackers, loadMisc, loadUnitFrames, loadReskin, loadMeter, loadAuras);
+                    profiles!.Load(profile, plugin.Configuration, loadParts);
                     return $"Loaded \"{profile.Name}\". Your settings from before are in Backups.";
                 });
 
@@ -163,7 +156,7 @@ public partial class MainWindow
         ImGui.SameLine();
         ImGui.Text(profile.Name);
         ImGui.SameLine();
-        ImGui.TextDisabled(isDefault ? "(every module on, in the plugin's own look)" : $"{profile.SavedAt:yyyy-MM-dd HH:mm}");
+        ImGui.TextDisabled(isDefault ? "(every feature on, in the plugin's own look)" : $"{profile.SavedAt:yyyy-MM-dd HH:mm}");
     }
 
     private void CopyChanges(string name, JObject settings) => Try(() =>

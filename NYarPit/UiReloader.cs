@@ -79,8 +79,6 @@ public sealed unsafe class UiReloader : IDisposable
     // Why it cannot be done now, or null.
     public string? Blocked()
     {
-        if (!plugin.Configuration.MiscEnabled)
-            return "the Misc. module is off";
         if (Busy)
             return "a reload is already running";
         if (plugin.QolBarSkin.Busy)

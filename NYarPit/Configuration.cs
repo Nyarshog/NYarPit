@@ -150,7 +150,7 @@ public class Configuration : IPluginConfiguration
     public List<HotbarRuleGroup> HotbarGroups { get; set; } = new();
     public List<TextPreset> TextPresets { get; set; } = new();
 
-    // Hotbar Rules tab on/off as a whole module (off = no rules, no ants changes, no cost hiding, no tooltip IDs).
+    // Hotbar Rules on/off (off = no rules, no ants changes).
     public bool HotbarsEnabled { get; set; } = true;
 
     // Inspector: write down every window that opens and is not ours yet (WindowCollector, development copy only).
@@ -215,7 +215,14 @@ public class Configuration : IPluginConfiguration
         _ => UnitFramePlayer,
     };
 
-    // Reskin: our own look for parts of the game's interface.
+    // Every feature has a switch of its own since 2026-12-19 (Features.cs): see SplitSwitches. ReskinEnabled and MiscEnabled were the
+    // switches of two whole tabs, and are always on now.
+    public bool SwitchesMade { get; set; } = false;
+    // HUD > Hotbars: the look and places of hotbars, and their cooldowns and texts.
+    public bool HotbarLooksEnabled { get; set; } = true;
+    [Newtonsoft.Json.JsonIgnore] public bool PitButtons => MiscMinimapButton.Enabled || MiscSystemMenuLine;
+
+    // Our own look for parts of the game's interface.
     public bool ReskinEnabled { get; set; } = true;
     public HotbarSkin ReskinHotbar { get; set; } = new() { Id = "" }; // the first version, only copied once into the presets
     public List<HotbarSkin> ReskinSlotPresets { get; set; } = new(); // at least one, see EnsureDefaults
@@ -447,6 +454,33 @@ public class Configuration : IPluginConfiguration
         }
     }
 
+    // Once (2026-12-19): what was off because its whole tab was off is now off itself, so nobody sees a change. Also for profiles.
+    public bool SplitSwitches()
+    {
+        if (SwitchesMade)
+            return false;
+        HotbarLooksEnabled = ReskinEnabled || HotbarsEnabled; // both off: its parts keep their own switches
+        if (HotbarLooksEnabled && !ReskinEnabled)
+        {
+            ReskinHotbars.Enabled = ReskinCrossHotbars.Enabled = ReskinQolBar.Enabled = false;
+            foreach (var place in ReskinHotbarPlaces)
+                place.Enabled = false;
+        }
+        if (HotbarLooksEnabled && !HotbarsEnabled)
+            CooldownSwipe.Enabled = CooldownText.Enabled = ChargesText.Enabled = ShortcutText.Enabled = HideResourceCost = HideShortcutText = OutOfRangeOverlay = false;
+        if (!HotbarsEnabled)
+            ShowActionIdInTooltip = false;
+        if (!ReskinEnabled)
+            ReskinMinimap.Enabled = ReskinChat.Enabled = ReskinDutyList.Enabled = ReskinScenario.Enabled = ReskinMainMenu.Enabled = ReskinXpBar.Enabled = ReskinLimitBreak.Enabled =
+                ReskinCurrency.Enabled = ReskinWindows.Enabled = ReskinWindows.Map.Enabled = ReskinWindows.Town.Enabled = ReskinBags.Enabled = ReskinClickMenus.Enabled = ReskinPopups.Enabled = ReskinIcons.Enabled = false;
+        if (!ReskinWindows.Enabled)
+            ReskinWindows.Tooltips.Enabled = ReskinWindows.Character.Enabled = ReskinWindows.TeleportShortcuts = ReskinWindows.DutyBarInside = false; // they needed it
+        if (!MiscEnabled)
+            MiscMouseoverCast = MiscBossCasts.Enabled = MiscMinimapButton.Enabled = MiscSystemMenuLine = MiscCharacters.Enabled = MiscLoot.Enabled = MiscHideInventoryGrid = MiscHideJobGauges = false;
+        ReskinEnabled = MiscEnabled = SwitchesMade = true;
+        return true;
+    }
+
     public void EnsureDefaults()
     {
         UnitFrameAlliance.PlaceSecond();
@@ -455,7 +489,7 @@ public class Configuration : IPluginConfiguration
         UpgradeConditions();
         FillGaugeFields();
         MakeNameplateStyles();
-        var moved = false;
+        var moved = SplitSwitches();
         foreach (var type in Enum.GetValues<NameplateType>())
             moved |= NameplateStyleOf(type).MakeElements();
         moved |= SplitCompanions();

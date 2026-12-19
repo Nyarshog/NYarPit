@@ -33,7 +33,7 @@ After logging in, a short setup lets you choose what you want. Nothing is on bef
 
 ## Commands
 
-- `/nyp` opens the window, with a tab for each module
+- `/nyp` opens the window, with a card and a page for each feature
 - `/nyp setup` goes through the setup again
 - `/nyp loot` shows what drops in the duty you picked or are in
 - `/nyprl` reloads the game's interface

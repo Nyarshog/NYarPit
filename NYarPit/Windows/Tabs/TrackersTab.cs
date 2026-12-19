@@ -21,17 +21,12 @@ public partial class MainWindow
 
     private void DrawTrackers(string currentJob)
     {
-        // Each main tab is a module: its first option switches the whole module on or off.
         var config = plugin.Configuration;
         var trackers = plugin.Trackers;
         var scale = ImGuiHelpers.GlobalScale;
-        if (Checkbox("Enable the Trackers module", () => config.TrackersEnabled, v => config.TrackersEnabled = v))
-            config.Save();
         if (trackers.Failed)
             ImGui.TextColored(Orange, "Trackers could not start, see /xllog.");
 
-        using var off = ImRaii.Disabled(!config.TrackersEnabled);
-        ImGui.SameLine();
         Checkbox("Unlock positions", () => trackers.Unlocked, v => trackers.Unlocked = v);
         Tip("Shows everything, to drag with the mouse. Groups have a name bar to drag. Locked again when this window closes.");
         ImGui.SameLine();

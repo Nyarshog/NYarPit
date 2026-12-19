@@ -165,7 +165,7 @@ public sealed unsafe class HotbarCooldowns : IDisposable
         using var measured = SpeedTest.Of("HotbarCooldowns.OnUpdate");
         replaced.Clear();
         var config = plugin.Configuration;
-        var on = Plugin.KamiReady && config.HotbarsEnabled && (config.CooldownSwipe.Enabled || config.CooldownText.Enabled || config.ChargesText.Enabled || config.OutOfRangeOverlay || config.HideShortcutText || config.ShortcutText.Enabled);
+        var on = Plugin.KamiReady && config.HotbarLooksEnabled && (config.CooldownSwipe.Enabled || config.CooldownText.Enabled || config.ChargesText.Enabled || config.OutOfRangeOverlay || config.HideShortcutText || config.ShortcutText.Enabled);
         if (!on && entries.Count == 0)
             return;
 

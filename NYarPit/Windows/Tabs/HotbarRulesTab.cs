@@ -20,6 +20,10 @@ public partial class MainWindow
         var config = plugin.Configuration;
         var scale = ImGuiHelpers.GlobalScale;
 
+        if (Checkbox("Disable the game's own ants", () => config.DisableGameAnts, v => config.DisableGameAnts = v))
+            config.Save();
+        Tip("No action shows the game's marching ants anymore. Your own rules still show their ants or glows.");
+        ImGui.SameLine();
         if (Checkbox("Block glows on actions above your level", () => config.BlockGlowAboveLevel, v => config.BlockGlowAboveLevel = v))
             config.Save();
         Tip("No glow on actions you cannot use because a duty lowered your level (level sync).");

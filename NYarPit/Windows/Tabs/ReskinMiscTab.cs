@@ -9,26 +9,6 @@ namespace NYarPit.Windows;
 // Reskin > Misc.: the simple reskins, each in a fold with its own switch.
 public partial class MainWindow
 {
-    private bool DrawReskinMisc(Configuration config)
-    {
-        ImGui.Spacing();
-        var changed = ElementFold("Main Menu", () => config.ReskinMainMenu.Enabled, v => config.ReskinMainMenu.Enabled = v, () => DrawMainMenu(config.ReskinMainMenu));
-        changed |= ElementFold("Main Scenario", () => config.ReskinScenario.Enabled, v => config.ReskinScenario.Enabled = v, () => DrawScenario(config.ReskinScenario));
-        changed |= ElementFold("Click Menus", () => config.ReskinClickMenus.Enabled, v => config.ReskinClickMenus.Enabled = v, () => DrawClickMenus(config.ReskinClickMenus));
-        changed |= ElementFold("Popups", () => config.ReskinPopups.Enabled, v => config.ReskinPopups.Enabled = v, () => DrawPopups(config.ReskinPopups));
-        changed |= ElementFold("XP Bar", () => config.ReskinXpBar.Enabled, v => config.ReskinXpBar.Enabled = v, () => DrawXpBar(config.ReskinXpBar));
-        changed |= ElementFold("Duty List", () => config.ReskinDutyList.Enabled, v => config.ReskinDutyList.Enabled = v, () => DrawDutyList(config.ReskinDutyList));
-        // Both are in the window's frame, so they need that (WindowSkin).
-        var look = config.ReskinWindows;
-        using (ImRaii.Disabled(!look.Enabled || !look.Frame))
-        {
-            changed |= ElementFold("Teleport: row of shortcuts", () => look.TeleportShortcuts, v => look.TeleportShortcuts = v, () => DrawTeleport(look));
-            changed |= Checkbox("Duty Finder: settings inside the window", () => look.DutyBarInside, v => look.DutyBarInside = v);
-        }
-        Tip("Our own buttons between your job and the tabs, instead of the game's bar above the window (its cog moves into the title). The window gets a little taller. Needs Windows > Frame and background.");
-        return changed;
-    }
-
     // TeleportShortcuts.cs
     private static bool DrawTeleport(WindowLook look)
     {
@@ -137,7 +117,7 @@ public partial class MainWindow
         changed |= Color("Border color", () => look.BorderColor, v => look.BorderColor = v);
         ImGui.Spacing();
         changed |= Checkbox("Job icon", () => look.ShowJobIcon, v => look.ShowJobIcon = v);
-        Tip("With the look of Reskin > Icons > Unit Frames.");
+        Tip("With the look of Job Icons > Unit Frames.");
         ImGui.SameLine();
         changed |= Checkbox("Job and level", () => look.ShowJob, v => look.ShowJob = v);
         changed |= Checkbox("Percentage", () => look.ShowPercent, v => look.ShowPercent = v);

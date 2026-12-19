@@ -12,64 +12,6 @@ public partial class MainWindow
 {
     private string reloadPluginSearch = "";
 
-    private void DrawMisc()
-    {
-        // Each main tab is a module: its first option switches the whole module on or off.
-        var config = plugin.Configuration;
-        if (Checkbox("Enable the Misc. module", () => config.MiscEnabled, v => config.MiscEnabled = v))
-            config.Save();
-        ImGui.Separator();
-
-        using var off = ImRaii.Disabled(!config.MiscEnabled);
-        ImGui.Spacing();
-        if (Checkbox("Auto mouseover cast", () => config.MiscMouseoverCast, v => config.MiscMouseoverCast = v))
-            config.Save();
-        using (ImRaii.PushIndent())
-            DrawMouseoverNotes();
-
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-        if (ElementFold("Boss castbars", () => config.MiscBossCasts.Enabled, v => config.MiscBossCasts.Enabled = v, () => DrawBossCasts(config.MiscBossCasts)))
-            config.Save();
-
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-        if (ElementFold("Button on the minimap", () => config.MiscMinimapButton.Enabled, v => config.MiscMinimapButton.Enabled = v, () => DrawMinimapButton(config.MiscMinimapButton)))
-            config.Save();
-
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-        if (Checkbox("N'yar'pit Settings in the System menu", () => config.MiscSystemMenuLine, v => config.MiscSystemMenuLine = v))
-            config.Save();
-        Tip("A line in the game's own System menu that opens this window, below those of Dalamud.");
-
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-        if (ElementFold("Characters in the System menu", () => config.MiscCharacters.Enabled, v => config.MiscCharacters.Enabled = v, () => DrawCharacters(config.MiscCharacters)))
-            config.Save();
-
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-        if (ElementFold("Duty loot", () => config.MiscLoot.Enabled, v => config.MiscLoot.Enabled = v, () => DrawLoot(config.MiscLoot)))
-            config.Save();
-
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-        if (ElementFold("Hide UI Elements", null, null, DrawHideElements))
-            config.Save();
-
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-        DrawUiReload();
-    }
-
     // PitButton.cs
     private static bool DrawMinimapButton(PitButtonLook look)
     {
@@ -154,7 +96,7 @@ public partial class MainWindow
         var cast = plugin.MouseoverCast;
         if (cast.Failed)
             ImGui.TextColored(Orange, "This could not start, see /xllog.");
-        else if (config is { MiscEnabled: true, MiscMouseoverCast: true } && cast.Last != "")
+        else if (config.MiscMouseoverCast && cast.Last != "")
             ImGui.Text($"Last action: {cast.Last}");
     }
 
@@ -174,7 +116,7 @@ public partial class MainWindow
         ImGui.TextDisabled("Shows changed Penumbra UI mods, like a visit to the Aesthetician. Only while your character is free.");
         if (reloader.Busy)
             ImGui.TextColored(Orange, "Reloading...");
-        else if (blocked != null && config.MiscEnabled)
+        else if (blocked != null)
             ImGui.TextColored(Orange, $"Not now: {blocked}.");
         else if (reloader.Last != "")
             ImGui.Text(reloader.Last);

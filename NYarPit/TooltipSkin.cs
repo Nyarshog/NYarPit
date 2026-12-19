@@ -144,13 +144,13 @@ public sealed unsafe class TooltipSkin : IDisposable
     private bool IsOn(State state)
     {
         var look = plugin.Configuration.ReskinWindows;
-        if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled || !look.Enabled)
+        if (!Plugin.KamiReady || !plugin.Configuration.ReskinEnabled)
             return false;
         return state.Frame switch
         {
             Frame.Tooltip => look.Tooltips.Enabled,
             Frame.Small => look.Tooltips is { Enabled: true, Small: true },
-            _ => look.Inside.Labels && look.Inside.Font != NameplateFont.Axis && !look.Skip.Contains(state.Name),
+            _ => look.Enabled && look.Inside.Labels && look.Inside.Font != NameplateFont.Axis && !look.Skip.Contains(state.Name),
         };
     }
 

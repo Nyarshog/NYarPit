@@ -13,11 +13,11 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         var map = windows.Map;
         ImGui.Spacing();
-        var changed = Checkbox("Enable", () => map.Enabled, v => map.Enabled = v);
+        var changed = Checkbox("Big map", () => map.Enabled, v => map.Enabled = v);
         Tip("The big map. Off: it is the game's again, also its place and size.");
         using var off = ImRaii.Disabled(!map.Enabled);
         if (windows.Skip.Contains(MapSkin.Name))
-            ImGui.TextColored(Orange, "AreaMap is ticked under Windows > Windows that keep the game's look, so nothing here works.");
+            ImGui.TextColored(Orange, "AreaMap is ticked under Window Style > Windows that keep the game's look, so nothing here works.");
         ImGui.Spacing();
 
         changed |= ElementFold("Position and size", () => map.OwnPlace, v => map.OwnPlace = v, () =>
@@ -54,9 +54,9 @@ public partial class MainWindow
         });
         changed |= ElementFold("Look", null, null, () =>
         {
-            ImGui.TextDisabled("Colors, border and font are those of Reskin > Windows.");
+            ImGui.TextDisabled("Colors, border and font are those of Window Style.");
             if (!windows.Enabled)
-                ImGui.TextColored(Orange, "Reskin > Windows is off, so these three do nothing.");
+                ImGui.TextColored(Orange, "Window Style is off, so these three do nothing.");
             var c = Checkbox("Frame, background and X", () => map.Frame, v => map.Frame = v);
             c |= Checkbox("Buttons and zoom", () => map.Buttons, v => map.Buttons = v);
             c |= Checkbox("Texts and menus", () => map.Texts, v => map.Texts = v);
@@ -114,11 +114,11 @@ public partial class MainWindow
         return ElementFold("Aethernet window", () => town.Enabled, v => town.Enabled = v, () =>
         {
             using var off = ImRaii.Disabled(!town.Enabled);
-            ImGui.TextDisabled("What opens at an aethernet shard. Colors, border and font are those of Reskin > Windows.");
+            ImGui.TextDisabled("What opens at an aethernet shard. Colors, border and font are those of Window Style.");
             if (!windows.Enabled)
-                ImGui.TextColored(Orange, "Reskin > Windows is off, so the first two do nothing.");
+                ImGui.TextColored(Orange, "Window Style is off, so the first two do nothing.");
             if (windows.Skip.Contains(TownSkin.Name))
-                ImGui.TextColored(Orange, "TelepotTown is ticked under Windows > Windows that keep the game's look, so nothing here works.");
+                ImGui.TextColored(Orange, "TelepotTown is ticked under Window Style > Windows that keep the game's look, so nothing here works.");
             var c = Checkbox("Frame around its map, and both X", () => town.Frame, v => town.Frame = v);
             using (ImRaii.Disabled(!town.Frame))
             {
