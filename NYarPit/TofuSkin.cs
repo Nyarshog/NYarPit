@@ -15,7 +15,13 @@ namespace NYarPit;
 public sealed unsafe class TofuSkin : IDisposable
 {
     public const string Name = "TofuList";
-    public const uint Board = 18; // what is drawn on the board: ButtonSkin leaves it alone
+    private const string Canvas = "_TofuEditObjectCanvas", Preview = "TofuPreview";
+
+    // All with the same frame (2026-12-19): the list, the editor, its layers, the objects to add, the settings of one, a shared board.
+    public static readonly string[] Windows = [Name, Canvas, "_TofuEditObjectLayer", "_TofuObjectList", "_TofuEditObjectEdit", Preview];
+
+    // The group with what is drawn on the board: ButtonSkin leaves it alone. 0: no board in this window.
+    public static uint BoardIn(string window) => window switch { Name => 18, Canvas => 16, Preview => 8, _ => 0 };
 
     private const uint Cross = 16, Active = 19, Frame = 20;
     private const float Edge = 1f, Strip = 40f; // the board starts 44 below the top

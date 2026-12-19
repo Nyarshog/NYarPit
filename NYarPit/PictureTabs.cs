@@ -39,6 +39,9 @@ public static class PictureTabs
             return null;
         var sheet = task.GetAwaiter().GetResult();
         var pixels = new byte[w * h * 4];
+        // Cut below 0: a sign alone, half see-through in the file (138 of 255), and what is next to it there is another one.
+        var alone = from.Cut < 0;
+        float side = from.Side - 2 * from.Cut;
         for (var y = 0; y < h; y++)
         {
             for (var x = 0; x < w; x++)
@@ -50,8 +53,11 @@ public static class PictureTabs
                     for (var i = 0; i < Fine * Fine; i++)
                     {
                         // Of the whole button, not of what is inside our border: at 100% two pixels of the file are then exactly one.
-                        var one = At(sheet, from.X + (x + (i % Fine + 0.5f) / Fine) * from.Side / w, from.Y + (y + (i / Fine + 0.5f) / Fine) * from.Side / h);
-                        sign += Math.Clamp(((one.X - one.Z) * 255f - 3f) / 18f, 0f, 1f) * one.W;
+                        float right = from.Cut + (x + (i % Fine + 0.5f) / Fine) * side / w, down = from.Cut + (y + (i / Fine + 0.5f) / Fine) * side / h;
+                        if (alone && (right < 0f || down < 0f || right >= from.Side || down >= from.Side))
+                            continue;
+                        var one = At(sheet, from.X + right, from.Y + down);
+                        sign += Math.Clamp(((one.X - one.Z) * 255f - 3f) / 18f, 0f, 1f) * (alone ? Math.Min(1f, one.W * 255f / 138f) : one.W);
                     }
                     shown = Over(back, color with { W = color.W * sign / (Fine * Fine) });
                 }

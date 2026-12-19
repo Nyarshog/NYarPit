@@ -107,7 +107,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         // Housing, dyeing, the Gold Saucer, PvP. CharaCardEditMenu: the menu of the adventurer plate, not the plate.
         "HousingMenu", "HousingGoods", "HousingGoodsStain", Fixtures, "HousingEditInterior", Dyeing, "GoldSaucerInfo", PvpProfile, "CharaCardEditMenu",
         "HousingInteriorPattern", // the style of a room, opened from HousingEditInterior
-        DutyReadySkin.Name, TalkSkin.Name, TofuSkin.Name,
+        DutyReadySkin.Name, TalkSkin.Name, .. TofuSkin.Windows,
         MapSkin.Name, TownSkin.Name,
     ];
 
@@ -132,9 +132,10 @@ public sealed unsafe class ButtonSkin : IDisposable
     // Plate: the background behind a line or a group of texts. Rim: an icon that gets only our border, in front of it (Goal: what the
     // mouse is on then). Shape: the dark picture of an empty slot, ours is light.
     // Tool: a square button with a sign (strategy boards), drawn from the game's picture in one piece.
+    // Lit: the glow in front of an icon in a grid (objects for a strategy board), brackets instead.
     // Toggle: a square that stays on (a language): the game's letter stays in front of ours, brackets while it is on.
     // Cell: a small icon that gets a plate BEHIND it (the Market Board's categories). Dot: one of several choices.
-    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section, Icon, Page, Picked, Heading, Preview, Square, Key, Track, Knob, Turn, Plate, Rim, Shape, Toggle, Tool }
+    private enum Kind { Tab, Button, Round, Check, Head, MenuBack, Highlight, Text, Field, Step, Frame, Picture, Half, Cell, Dot, Section, Icon, Page, Picked, Heading, Preview, Square, Key, Track, Knob, Turn, Plate, Rim, Shape, Toggle, Tool, Lit }
 
     // Middle: the height a text is centered on, in the units of the group it is in.
     // ToLeft: a text that may stick out that much to the left; it ends where its place ends.
@@ -197,7 +198,8 @@ public sealed unsafe class ButtonSkin : IDisposable
     // Here the game's signs for gil, high quality and the numbers in a box are written out, like in the tooltips. Only where there is room for it.
     private static readonly string[] SignsWritten = ["FreeCompanyChest", "Bank", "GrandCompanySupplyList"];
     private bool writeSigns; // the window being updated is one of those
-    private bool boards;     // the list of strategy boards
+    private bool boards;     // strategy boards: the list, the editor, a shared one
+    private uint board;      // the group with the drawing in it
     private bool slotTexts;  // it has items with a number on them
     private bool deepLines;  // its lines have more backgrounds behind the two highlights than elsewhere
     private bool manyGroups; // the game numbers its lines up to 600000, in no list
@@ -295,7 +297,8 @@ public sealed unsafe class ButtonSkin : IDisposable
         menuMarks = addon->NameString == "SystemMenu";
         var name = addon->NameString;
         var pvp = name.StartsWith(PvpProfile, StringComparison.Ordinal); // its pages of actions look like those in ActionMenu
-        boards = name == TofuSkin.Name;
+        boards = Array.IndexOf(TofuSkin.Windows, name) >= 0;
+        board = TofuSkin.BoardIn(name);
         darkWindow |= boards && plugin.Configuration.ReskinWindows.Frame; // gold and gray letters, made for a light frame
         dyeing = name == Dyeing;
         furniture = name is "HousingGoods" or "HousingGoodsStain";
@@ -599,7 +602,7 @@ public sealed unsafe class ButtonSkin : IDisposable
             var node = manager->NodeList[i];
             if (node == null || node->NodeId >= (depth == 0 && !(manyGroups && (ushort)node->Type >= 1000) ? MostOuterNodeId : MostNodeId) || !IsShownInPart(node))
                 continue;
-            if (boards && depth == 0 && node->NodeId == TofuSkin.Board)
+            if (boards && depth == 0 && node->NodeId == board)
                 continue;
             if (boards && inList && look.Lines && node->Type == NodeType.Image && node->Width == 20 && node->Height == 20 && PartOf(node) is { V: 88, Count: 26 } folder)
             {
@@ -866,9 +869,11 @@ public sealed unsafe class ButtonSkin : IDisposable
     // #5 = the bar (a button with one background), #4 = its colored part (the game makes it as long as the value), #3 = the knob (a button with one picture).
     private void CollectSlider(AtkComponentBase* part)
     {
-        var bar = NodeLab.ComponentOf(NodeLab.FindNode(&part->UldManager, 5));
-        var color = NodeLab.FindNode(&part->UldManager, 4);
-        var knob = NodeLab.FindNode(&part->UldManager, 3);
+        // Without a number in it (objects of a strategy board) everything is one lower.
+        var last = boards && NodeLab.FindNode(&part->UldManager, 5) == null ? 4u : 5u;
+        var bar = NodeLab.ComponentOf(NodeLab.FindNode(&part->UldManager, last));
+        var color = NodeLab.FindNode(&part->UldManager, last - 1);
+        var knob = NodeLab.FindNode(&part->UldManager, last - 2);
         var inside = NodeLab.ComponentOf(knob);
         if (bar == null || inside == null || color == null || color->Type != NodeType.NineGrid || color->Height != 7)
             return;
@@ -975,7 +980,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         if ((next != null && next->Type != NodeType.Collision) || NodeLab.FindNode(&part->UldManager, 4) != null)
             return null;
         var picture = ImageIn(part, 2, 28);
-        if (picture != null && (PartOf(picture).Count >= 20 || PartOf(picture) is (28 or 56 or 84, 0, 28, 3 or 4) || PartOf(picture) is { Count: 1, U: > 0 })) // one alone: the quest details' button
+        if (picture != null && (PartOf(picture).Count >= 20 || SheetOf(PartOf(picture)) == BoardSigns || PartOf(picture) is (28 or 56 or 84, 0, 28, 3 or 4) || PartOf(picture) is { Count: 1, U: > 0 })) // one alone: the quest details' button
             return picture;
         picture = ImageIn(part, 2, 24);
         if (picture != null && (IsSmallSign(PartOf(picture)) || SheetOf(PartOf(picture)) != null))
@@ -998,6 +1003,7 @@ public sealed unsafe class ButtonSkin : IDisposable
     {
         (26, 32, 24, 1) or (52 or 84, 34, 28, 10 or 12) => "ui/uld/MinionNoteBook_hr1.tex",
         (60 or 88 or 116, 0, 28, 6 or 8) => "ui/uld/FishingNoteBook_hr1.tex",
+        (_, 0 or 108, 28, 13 or 17) => BoardSigns, // the editor and its layers
         _ => null,
     };
 
@@ -1017,6 +1023,15 @@ public sealed unsafe class ButtonSkin : IDisposable
 
     private void CollectIconTab(AtkComponentBase* part)
     {
+        // Kinds of objects for a strategy board: a sign (#4) in a group, on a plate (#5), with a ring (#2) around the chosen one.
+        if (boards && ImageIn(part, 4, 24) is var thing && thing != null && PartOf(thing) is { Width: 24, V: 64 } what
+            && ImageIn(part, 5, 32) is var dark && dark != null && ImageIn(part, 2, 36) is var chosenRing && chosenRing != null && NodeLab.FindNode(&part->UldManager, 3) is var around3 && around3 != null)
+        {
+            // Cut below 0: the sign has 3 free around it, like on the game's plate.
+            found.Add(new Found(Kind.Picture, (nint)around3, (nint)part, false, (nint)thing, (nint)chosenRing, (nint)dark, 0, new TabPicture(BoardSigns, what.U * 2, what.V * 2, 48, -6)));
+            return;
+        }
+
         // A page number of a guide (#4), or its star or "all" (#2): the plate of the chosen one is #5 or #3.
         foreach (var id in (ReadOnlySpan<uint>)[5, 3])
         {
@@ -1163,6 +1178,9 @@ public sealed unsafe class ButtonSkin : IDisposable
         return grids.OrderBy(g => g.Id).Select(g => g.Node).ToList();
     }
 
+    // The visible part of a square button of the strategy boards. The first five of the upper row are larger.
+    private static TabPicture ToolAt(int u, int v) => v == 28 && u <= 176 ? new TabPicture(BoardSigns, u * 2 + 6, v * 2 + 6, 60, 0) : new TabPicture(BoardSigns, u * 2 + 10, v * 2 + 10, 52, 0);
+
     private void CollectButton(AtkComponentBase* part, WindowButtonLook look)
     {
         if (!look.Buttons)
@@ -1173,9 +1191,15 @@ public sealed unsafe class ButtonSkin : IDisposable
             return;
         if (iconButtons && CollectIconButton(part))
             return;
-        if (boards && ImageIn(part, 2, 36) is var tool && tool != null && PartOf(tool) is { Width: 36, Count: 26 } sign)
+        if (boards && ImageIn(part, 2, 36) is var tool && tool != null && PartOf(tool) is { Width: 36, V: 28 or 64, Count: >= 20 } sign)
         {
-            found.Add(new Found(Kind.Tool, (nint)tool, (nint)part, Picture: new TabPicture(BoardSigns, sign.U * 2 + 10, sign.V * 2 + 10, 52, 0))); // the visible part
+            found.Add(new Found(Kind.Tool, (nint)tool, (nint)part, Picture: ToolAt(sign.U, sign.V)));
+            return;
+        }
+        // Saving a shared board: a colored sign (#2, stays the game's) on a plate of its own (#3). Side 0: our plate without a sign.
+        if (boards && ImageIn(part, 3, 36) is var under && under != null && ImageIn(part, 2, 28) != null)
+        {
+            found.Add(new Found(Kind.Tool, (nint)under, (nint)part, Picture: new TabPicture(BoardSigns, 0, 0, 0, 0)));
             return;
         }
         if (singleLights && back != null && back->Type == NodeType.NineGrid && back->Height == 20)
@@ -1261,6 +1285,14 @@ public sealed unsafe class ButtonSkin : IDisposable
         // Round ones that stay on: a golden ring around them (Character window).
         else if (ImageIn(part, 3, 24) is var sign && sign != null && IsSmallSign(PartOf(sign)) && ImageIn(part, 2, 28) is var ring && ring != null)
             found.Add(new Found(Kind.Round, (nint)sign, (nint)part, false, (nint)ring));
+        // Mirror an object of a strategy board: a glow (#2) while it is on.
+        else if (boards && ImageIn(part, 3, 36) is var flip && flip != null && PartOf(flip) is { Width: 36, V: 28 or 64 } side2 && NodeLab.FindNode(&part->UldManager, 2) is var glow2 && glow2 != null && glow2->Type == NodeType.NineGrid)
+            found.Add(new Found(Kind.Tool, (nint)flip, (nint)part, false, (nint)glow2, Picture: ToolAt(side2.U, side2.V)));
+        // The editor of strategy boards: the grid and the like, with a ring (#2) while it is on. In its layers: the eye.
+        else if (boards && ImageIn(part, 3, 28) is var way && way != null && SheetOf(PartOf(way)) != null && ImageIn(part, 2, 32) is var ring3 && ring3 != null)
+            found.Add(new Found(Kind.Round, (nint)way, (nint)part, false, (nint)ring3));
+        else if (boards && ImageIn(part, 2, 28) is var eye && eye != null && PartOf(eye) is { Width: 28, Count: 4 } seen && seen.U % 28 == 0 && seen.V % 28 == 0)
+            found.Add(new Found(Kind.Round, (nint)eye, (nint)part));
         // Languages: a letter (#3) on a square (#4), with a golden ring (#2) while it is on.
         else if (ImageIn(part, 4, 32) is var square && square != null && ImageIn(part, 2, 36) is var golden && golden != null
             && check != null && check->Type == NodeType.Image && check->Width == 16 && check->Height == 20)
@@ -1308,6 +1340,12 @@ public sealed unsafe class ButtonSkin : IDisposable
             grids.RemoveAll(g => ((AtkResNode*)g)->Width < 100);
         if (deepLines) // not the plate around an activity, which is in front of them
             grids.RemoveAll(g => ((AtkResNode*)g)->Width < part->OwnerNode->AtkResNode.Width);
+        if (boards && grids.Count == 1 && ((AtkResNode*)grids[0])->Width == 52 && ImageIn(part, 3, 44) != null)
+        {
+            if (((AtkResNode*)grids[0])->IsVisible() && look.SelectedCorners.Show && look.HoverCorners.Show)
+                found.Add(new Found(Kind.Lit, grids[0], (nint)part, true));
+            return;
+        }
         for (var i = 0; i < Math.Min(2, grids.Count); i++)
             if ((grids.Count is 2 or 3 || deepLines || (singleLights && !IsBrightBar((AtkResNode*)grids[i]))) && ((AtkResNode*)grids[i])->IsVisible() && ((AtkResNode*)grids[i])->Height >= 16) // lower: a bar (Reputation)
                 found.Add(new Found(Kind.Highlight, grids[i], (nint)part, true));
@@ -1364,7 +1402,9 @@ public sealed unsafe class ButtonSkin : IDisposable
             Kind.Plate => (corner + new Vector2(2f), new Vector2(node->Width - 4f, node->Height - 4f)),
             Kind.Picture => (new Vector2(3f), new Vector2(30f)),
             Kind.Half => (corner + new Vector2(1f, 0f), new Vector2(node->Width - 2f, node->Height - 1f)),
+            Kind.Tool when item.Picture.Side == 60 => (corner + new Vector2(3f), new Vector2(30f)),
             Kind.Tool => (corner + new Vector2(5f), new Vector2(26f)),
+            Kind.Lit => (corner + new Vector2(4f), new Vector2(node->Width - 8f, node->Height - 8f)), // the icon behind it
             Kind.Round when node->Width == 32 => (corner + new Vector2(3f), new Vector2(26f)),
             Kind.Round => (corner + new Vector2((node->Width - 22f) / 2f), new Vector2(22f)),
             Kind.Section => (corner + new Vector2(0f, 2f), new Vector2(node->Width - 4f, node->Height - 4f)),
@@ -1448,10 +1488,10 @@ public sealed unsafe class ButtonSkin : IDisposable
             }
         }
         var border = Math.Clamp(look.Border, 0, 6);
-        if (item.Kind == Kind.Picked)
+        if (item.Kind is Kind.Picked or Kind.Lit)
             border = 0;
         var edge = look.BorderColor;
-        var fill = item.Kind is Kind.Picked or Kind.Preview or Kind.Rim ? Vector4.Zero : look.Color; // only its brackets or border are seen
+        var fill = item.Kind is Kind.Picked or Kind.Lit or Kind.Preview or Kind.Rim ? Vector4.Zero : look.Color; // only its brackets or border are seen
         if (item.Kind == Kind.Heading)
         {
             var scenario = plugin.Configuration.ReskinScenario;
@@ -1473,7 +1513,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         var wanted = (w, h, border, fill, edge, item.Picture, look.SignColor);
         if (!wanted.Equals(entry.PlateShown))
         {
-            var drawn = item.Kind == Kind.Tool ? PictureTabs.DrawTool(item.Picture, w, h, border, look.BorderColor, look.Color, look.SignColor) : item.Kind == Kind.Shape ? PictureTabs.DrawShape(item.Picture, w, h) : item.Kind == Kind.Picture ? DrawPicture(item.Picture, w, h, border, look) : HotbarReskin.DrawSlot(w, h, border, edge, fill);
+            var drawn = item.Kind == Kind.Tool || (item.Kind == Kind.Picture && item.Picture.File == BoardSigns) ? PictureTabs.DrawTool(item.Picture, w, h, border, look.BorderColor, look.Color, look.SignColor) : item.Kind == Kind.Shape ? PictureTabs.DrawShape(item.Picture, w, h) : item.Kind == Kind.Picture ? DrawPicture(item.Picture, w, h, border, look) : HotbarReskin.DrawSlot(w, h, border, edge, fill);
             if (drawn == null)
             {
                 entry.Plate.IsVisible = false;
@@ -1505,9 +1545,10 @@ public sealed unsafe class ButtonSkin : IDisposable
         var lit = item.Kind == Kind.Key && IsLit(item) && !SkinBoxes.IsOver((AtkResNode*)((AtkComponentBase*)item.Part)->OwnerNode);
         var selected = item.Kind == Kind.Picked || lit || (item.Kind is Kind.Tab or Kind.Page or Kind.Frame or Kind.Picture or Kind.Cell ? ((AtkComponentRadioButton*)item.Part)->IsSelected
             : item.Kind == Kind.Half ? IsLightHalf((AtkNineGridNode*)node)
-            : item.Kind is Kind.Round or Kind.Toggle && item.Other != 0 && ((AtkComponentCheckBox*)item.Part)->IsChecked);
+            : item.Kind is Kind.Round or Kind.Toggle or Kind.Tool && item.Other != 0 && ((AtkComponentCheckBox*)item.Part)->IsChecked);
         var owner = IsInNoPart(item) ? null : item.Kind == Kind.Rim && item.Goal != 0 ? (AtkComponentNode*)item.Goal : ((AtkComponentBase*)item.Part)->OwnerNode;
-        var hovered = item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Head or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Page or Kind.Icon or Kind.Square or Kind.Key or Kind.Turn or Kind.Rim or Kind.Toggle or Kind.Tool && owner != null && SkinBoxes.IsOver((AtkResNode*)owner);
+        var hovered = item.Kind is Kind.Tab or Kind.Button or Kind.Round or Kind.Check or Kind.Step or Kind.Head or Kind.Frame or Kind.Picture or Kind.Cell or Kind.Dot or Kind.Page or Kind.Icon or Kind.Square or Kind.Key or Kind.Turn or Kind.Rim or Kind.Toggle or Kind.Tool or Kind.Lit && owner != null && SkinBoxes.IsOver((AtkResNode*)owner);
+        selected |= item.Kind == Kind.Lit && !hovered; // the game shows its glow: one of the two
         var corners = selected ? look.SelectedCorners : look.HoverCorners;
         if (corners.Show && (selected || hovered))
         {

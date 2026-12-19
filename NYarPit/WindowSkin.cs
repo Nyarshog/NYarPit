@@ -267,7 +267,8 @@ public sealed unsafe class WindowSkin : IDisposable
         }
 
         // #7 = the X, a button with one picture of 28x28. Also in many windows with another frame.
-        var crossId = (highest == 11 && addon->NameString == Sharing) || (highest == 15 && addon->NameString == TofuSkin.Name) ? 6 : 7;
+        var isBoards = highest == 15 && Array.IndexOf(TofuSkin.Windows, addon->NameString) >= 0;
+        var crossId = (highest == 11 && addon->NameString == Sharing) || isBoards ? 6 : 7;
         var button = NodeLab.ComponentOf(nodes[crossId]);
         if (button != null && button->GetComponentType() == ComponentType.Button)
         {
@@ -294,7 +295,7 @@ public sealed unsafe class WindowSkin : IDisposable
 
         // The strategy boards (recorded 2026-12-18): back to front #13 the background, #12 a color, #11 a large faint picture, #9 a shine
         // at the top, #8 the edge, #7 the line, #3 the title.
-        if (highest == 15 && addon->NameString == TofuSkin.Name && Is(nodes[13], NodeType.NineGrid) && Is(nodes[12], NodeType.Image) && Is(nodes[11], NodeType.Image)
+        if (isBoards && Is(nodes[13], NodeType.NineGrid) && Is(nodes[12], NodeType.Image) && Is(nodes[11], NodeType.Image)
             && Is(nodes[9], NodeType.NineGrid) && Is(nodes[8], NodeType.NineGrid) && Is(nodes[7], NodeType.NineGrid) && Is(nodes[2], NodeType.Res) && Is(nodes[3], NodeType.Text))
         {
             parts.Edge = (1f, 1f, 1f, 30f);
