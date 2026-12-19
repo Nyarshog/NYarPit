@@ -87,6 +87,7 @@ public sealed class Plugin : IDalamudPlugin
     public CharacterSwitcher CharacterSwitcher { get; init; }
     public CharacterMenu CharacterMenu { get; init; }
     public LogInQuestion LogInQuestion { get; init; }
+    public NativeProgress NativeProgress { get; init; }
     public SwitchProgress SwitchProgress { get; init; }
     public PlatePictures PlatePictures { get; init; }
     public PlateMenu PlateMenu { get; init; }
@@ -173,6 +174,7 @@ public sealed class Plugin : IDalamudPlugin
             CharacterSwitcher = new CharacterSwitcher();
             CharacterMenu = new CharacterMenu(this);
             LogInQuestion = new LogInQuestion(this); // these two ask CharacterSwitcher
+            NativeProgress = new NativeProgress(this); // before SwitchProgress, which asks it
             SwitchProgress = new SwitchProgress(this);
             PlatePictures = new PlatePictures();
             PlateMenu = new PlateMenu(this); // asks PlatePictures
@@ -410,6 +412,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(CharacterMenu, "characters in the System menu");
         Clean(LogInQuestion, "log in question");
         Clean(SwitchProgress, "switch progress");
+        Clean(NativeProgress, "native progress");
         Clean(PlateMenu, "plate menu");
         Clean(TitleCards, "title cards");
         Clean(PlatePopup, "plate popup");

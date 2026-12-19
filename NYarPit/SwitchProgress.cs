@@ -6,18 +6,21 @@ using Dalamud.Bindings.ImGui;
 
 namespace NYarPit;
 
-// While CharacterSwitcher logs in: a box above the middle of the screen with who it is, and how far. Not with pieces in the game's interface like
-// everything else: between title screen, character selection and game, the game throws its whole interface away and builds another one.
-// Drawn by Dalamud in the look and font of our windows. Nothing in it can be clicked, and it never takes the mouse.
+// While CharacterSwitcher logs in: a box above the middle of the screen with who it is, and how far. NativeProgress shows it with native pieces;
+// this is the same box drawn by Dalamud, for when that one cannot (KamiToolKit did not start, or the game's window is not there).
+// Nothing in it can be clicked, and it never takes the mouse.
 public sealed class SwitchProgress : IDisposable
 {
-    private const float Middle = 0.2f;  // of the screen, from the top
-    private const float Wide = 460f, Side = 24f, BarHigh = 22f;
-    private const int TitleSize = 16, SmallSize = 11; // points
-    private const float ScreenHigh = 1440f; // the sizes above are for a screen this high
+    // Shared with NativeProgress.
+    public const float Middle = 0.2f;  // of the screen, from the top
+    public const float Wide = 460f, Side = 24f, BarHigh = 22f;
+    public const int TitleSize = 16, SmallSize = 11; // points
+    public const float ScreenHigh = 1440f; // the sizes above are for a screen this high
+    private const int WaitMs = 500;        // how long the native one gets to appear
 
     private readonly Plugin plugin;
     private readonly ScreenTexts texts;
+    private long since;
     private bool shown;
     private bool logged;
 
@@ -36,7 +39,13 @@ public sealed class SwitchProgress : IDisposable
 
     private void Draw()
     {
-        if (plugin.CharacterSwitcher.Progress is not { } progress)
+        var now = Environment.TickCount64;
+        var state = plugin.CharacterSwitcher.Progress;
+        if (state == null)
+            since = 0;
+        else if (since == 0)
+            since = now;
+        if (state is not { } progress || plugin.NativeProgress.Shows || (Plugin.KamiReady && now - since < WaitMs))
         {
             if (shown)
                 texts.Forget();
@@ -45,6 +54,8 @@ public sealed class SwitchProgress : IDisposable
         }
         try
         {
+            if (!shown)
+                Plugin.Log.Information("SwitchProgress: the native box is not there, drawn by Dalamud.");
             shown = true;
             Draw(progress);
         }
