@@ -25,7 +25,7 @@ public class DutyListLook
     public bool Bold { get; set; } = false;
     public int TextSize { get; set; } = 100; // percent of the game's, which has several sizes
     public Vector4 OutlineColor { get; set; } = new(0f, 0f, 0f, 1f);
-    public Vector4 QuestColor { get; set; } = new(1f, 0.8f, 0.32f, 1f); // quest names: as the minimap's cog while it is on (owner, 2026-12-19)
+    public Vector4 QuestColor { get; set; } = new(1f, 0.8f, 0.32f, 1f); // quest names and headings: as the minimap's cog while it is on (owner, 2026-12-19)
 
     // The Level Sync button and the bars. Borders in screen pixels.
     public int Border { get; set; } = 1;
@@ -67,6 +67,9 @@ public sealed unsafe class ToDoSkin : IDisposable
     private const int MostTries = 3;
     private const uint ButtonKind = 12, LongBarKind = 11;
     private const string QuestRow = "/7"; // copies of template #7: 70001 and on
+    // Sheet Addon: "Duty Information" (in a duty) and "Duty Finder" (while waiting in the queue; there are two of it, which one is used here is not known).
+    private static readonly Lazy<HashSet<string>> headings = new(() => new uint[] { 10057, 2500, 2832 }
+        .Select(row => Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Addon>().GetRowOrDefault(row)?.Text.ExtractText() ?? "").Where(words => words != "").ToHashSet());
 
     // Lines null: something our fonts cannot show (colors, icons), so the game's text stays.
     private sealed record Words(byte[] Raw, int Width, string[]? Lines);
@@ -373,7 +376,7 @@ public sealed unsafe class ToDoSkin : IDisposable
         var tint = PixelTint.Of(node, null); // with the whole window's: ours are not inside it
         // The game only tells a quest's name from its objectives by the color of the glow around it, which ours does not have.
         var color = SkinBoxes.ColorOf(text);
-        if (id.StartsWith(QuestRow) && id.IndexOf('/', 1) == 6)
+        if ((id.StartsWith(QuestRow) && id.IndexOf('/', 1) == 6) || headings.Value.Contains(string.Join(" ", lines)))
             color = look.QuestColor with { W = look.QuestColor.W * color.W };
         var all = true;
         for (var i = 0; i < lines.Length; i++)

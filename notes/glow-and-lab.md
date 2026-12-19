@@ -8,10 +8,10 @@ Also verified 2026-12-14: built-in ants (Dashes / Dots / Soft glow, per-style de
 Next planned: action ID in tooltips (read-only tooltip inspector first, then a Misc. toggle; it is a new kind of write).
 
 ## Ideas, in rough priority
-1. Combined conditions: AND list done (2026-12-14, per-condition fold in the rules tab). Still to do: a "NOT" option per condition and a self-buff condition, e.g. Gluttony off cooldown AND Soul >= 50; Blood Stalk not while Enshrouded.
+1. Combined conditions: AND list done (2026-12-14, per-condition fold in the rules tab). Still to do: a "NOT" option per condition, e.g. Gluttony off cooldown AND Soul >= 50; Blood Stalk not while Enshrouded.
 2. Presets and automatic slot finding for Overlay mode too.
 3. Settings window cleanup (hide manual hotbar/node fields, Inspector behind a Developer toggle).
-4. More condition types (self buff, in combat, enemy count, target HP), then more jobs.
+4. More condition types: health, enemies nearby and combat are built (2026-12-19, `FightConditions.cs`, works in game). An enemy = what the game lets you use action 7 ("attack") on; counted every 100 ms, only if a rule asks; distance up to the enemy's edge, height ignored. `ConditionEditor.PickableTypes` = order of the dropdown (Group is made with a button).
 5. "My image" follow-ups: "keep original colors" option (no tint), animation (pulse, or a multi-picture sheet like the ants).
 
 ## Resolved: a different glow IMAGE (done with option 2, own KamiToolKit pieces)

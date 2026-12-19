@@ -370,10 +370,11 @@ public sealed unsafe class TeleportShortcuts : IDisposable
             {
                 var small = Math.Max(4, (int)MathF.Round(inside.W * 0.8f));
                 var (sx, sy) = (inside.Left + (inside.W - small) / 2, inside.Top + (inside.H - small) / 2);
-                boxes.Picture(at, "sign " + shortcut.Id, new PixelBox(sx, sy, sx + small, sy + small), (shortcut.Sign, small, look.SignColor), () => MenuSigns.Draw(shortcut.Sign, small, look.SignColor), tint);
+                boxes.Picture(at, "sign " + shortcut.Id, new PixelBox(sx, sy, sx + small, sy + small), (shortcut.Sign, small, look.SignColor), () => MenuSigns.Draw(shortcut.Sign, small, look.SignColor), tint, false);
             }
+            // Behind the texts, however late the game has read it: the first time after logging in, the number is there before the icon.
             else if (IconOf(shortcut.Icon, inside.W, inside.H) is { } pixels)
-                boxes.Picture(at, "icon " + shortcut.Id, inside, (shortcut.Icon, inside.W, inside.H), () => pixels, tint);
+                boxes.Picture(at, "icon " + shortcut.Id, inside, (shortcut.Icon, inside.W, inside.H), () => pixels, tint, false);
 
             if (wait > 0f)
                 boxes.Label(at, "wait " + shortcut.Id, wait >= 60f ? $"{MathF.Ceiling(wait / 60f):0}m" : $"{MathF.Ceiling(wait):0}", inside, 12, look.Font, true, Vector4.One, PixelTint.None, 0f, AlignmentType.Center);

@@ -70,7 +70,7 @@ public partial class MainWindow
         changed |= SliderInt("Text size (%)", () => look.TextSize, v => look.TextSize = Math.Clamp(v, 50, 200), 60, 150, scale);
         Tip("Only the text. The game uses several sizes in this list, 100 = the same as the game's. Scale above makes everything larger.");
         changed |= Color("Outline", () => look.OutlineColor, v => look.OutlineColor = v);
-        changed |= Color("Quest names", () => look.QuestColor, v => look.QuestColor = v);
+        changed |= Color("Quest names and headings", () => look.QuestColor, v => look.QuestColor = v);
 
         ImGui.Spacing();
         ImGui.TextUnformatted("Level Sync button and progress bars");

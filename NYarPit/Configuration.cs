@@ -13,6 +13,9 @@ public enum ConditionType
     Cooldown = 1,  // was "action off cooldown"
     Gauge = 2,     // was "Reaper Soul gauge at least"
     Group = 3,     // several conditions read together, like brackets (no groups inside groups)
+    Combat = 4,
+    Enemies = 5,   // how many are close
+    Health = 6,    // in percent
 }
 
 public enum ConditionJoin { And, Or }
@@ -21,6 +24,7 @@ public enum AuraOwner { Target, Player }
 public enum TargetKind { Hostile, Friendly, Any }
 public enum AuraState { Present, Missing }
 public enum CooldownState { OffCooldown, OnCooldown }
+public enum CombatState { InCombat, OutOfCombat }
 
 // Job gauge values. Saved as numbers: only add at the end.
 public enum GaugeType
@@ -74,6 +78,20 @@ public class RuleCondition
     public GaugeType Gauge { get; set; } = GaugeType.ReaperSoul;    // old: Reaper-only list, moved to GaugeField once
     public Compare GaugeCompare { get; set; } = Compare.GreaterOrEqual;
     public float GaugeAmount { get; set; } = 50f;
+
+    // Combat
+    public CombatState CombatState { get; set; } = CombatState.InCombat;
+
+    // Enemies
+    public AuraOwner EnemiesAround { get; set; } = AuraOwner.Player;
+    public float EnemyRange { get; set; } = 5f;             // in yalms
+    public bool OnlyFighting { get; set; } = false;         // only enemies that are in combat
+    public Compare EnemyCompare { get; set; } = Compare.GreaterOrEqual;
+    public int EnemyCount { get; set; } = 3;
+
+    // Health, in percent. Whose: AuraOn and TargetKind, as for auras.
+    public Compare HealthCompare { get; set; } = Compare.LessOrEqual;
+    public float HealthPercent { get; set; } = 50f;
 
     // Group: its own conditions, joined by their own AND/OR.
     public List<RuleCondition> Conditions { get; set; } = new();

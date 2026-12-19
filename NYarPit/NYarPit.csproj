@@ -2,7 +2,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
     <PropertyGroup>
         <!-- The 69 stays forever (owner), only the rest changes. -->
-        <Version>0.69.0.3</Version>
+        <Version>0.69.0.4</Version>
         <!-- Manifest fields (see https://github.com/goatcorp/DalamudPackager/blob/827d88dc/DalamudPackager/DalamudPackager.cs#L420) -->
         <Author>N'yar'shog</Author>
         <Name>N'yar'pit</Name>
@@ -24,17 +24,19 @@ PS : The 69 stays, forever.</Description>
         <!-- At most 5, at most 730x380. -->
         <ImageUrls>https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/maps.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/nameplates.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/hotbars.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/npcs.png</ImageUrls>
         <AcceptsFeedback>false</AcceptsFeedback>
-        <Changelog>Characters
-- New in the System menu: a list of your characters. Click one to log in with it, also on another data center or service account. A small window shows how far it is.
-- New on the title screen: your characters as cards. "Update plate" in the menu of your adventurer plate gives a card its portrait.
+        <Changelog>Please restart the game once after this update: updating while it runs can fail to load the plugin.
 
-Duties and teleport
-- New: Duty Loot, a window with what drops in a duty, per boss and coffer, and what you already have. It has a button in the Duty Finder.
-- Teleport: a row of shortcuts for Return, your houses, your apartment and your aetheryte tickets.
+Hotbar Rules and Trackers
+- Hotbars is now called Hotbar Rules: glows, bars and texts are in one list, in groups, with a menu to show one job. Your own rules are kept.
+- Share them: right click a rule, a tracker or a whole group to copy a code, and Paste to add somebody else's. You see what is in it first. It also works between game languages.
+- New conditions: health of you or your target, the number of enemies nearby, and in or out of combat.
+- Delete unused presets with one button.
 
-Reskin
-- The pet hotbar and the small popups with a countdown have the new look too.
-- Duty list: quest names are gold, so they stand out from their objectives.</Changelog>
+Fixes
+- Character cards: the picture waits until messages on the screen are gone.
+- Teleport: the number of tickets no longer hides behind its icon.
+- Duty list: "Duty Information" and "Duty Finder" are gold too.
+</Changelog>
         <Tags>ui;hotbar;nameplates;unit frames;trackers;meter</Tags>
         <!-- Dispose does not run on the game's main thread: our own window needs a few frames to close (Plugin.Dispose). -->
         <CanUnloadAsync>true</CanUnloadAsync>

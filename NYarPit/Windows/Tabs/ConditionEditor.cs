@@ -163,11 +163,11 @@ public partial class MainWindow
             return edit;
         }
 
-        var type = (int)condition.Type;
+        var type = Array.IndexOf(PickableTypes, condition.Type);
         ImGui.SetNextItemWidth(160 * scale);
-        if (ImGui.Combo("Type", ref type, "Aura (buff / debuff)\0Cooldown\0Resource (gauge, MP)\0"))
+        if (ImGui.Combo("Type", ref type, "Aura (buff / debuff)\0Cooldown\0Resource (gauge, MP)\0Health (HP)\0Enemies nearby\0Combat\0"))
         {
-            condition.Type = (ConditionType)type;
+            condition.Type = PickableTypes[type];
             changed = true;
         }
 
@@ -181,6 +181,21 @@ public partial class MainWindow
                 break;
             case ConditionType.Gauge:
                 DrawGaugeEditor(condition, job, ref changed);
+                break;
+            case ConditionType.Health:
+                DrawHealthEditor(condition, ref changed);
+                break;
+            case ConditionType.Enemies:
+                DrawEnemiesEditor(condition, ref changed);
+                break;
+            case ConditionType.Combat:
+                var combat = (int)condition.CombatState;
+                ImGui.SetNextItemWidth(160 * scale);
+                if (ImGui.Combo("State", ref combat, "In combat\0Not in combat\0"))
+                {
+                    condition.CombatState = (CombatState)combat;
+                    changed = true;
+                }
                 break;
         }
 
@@ -265,6 +280,22 @@ public partial class MainWindow
             changed = true;
         }
 
+        DrawWho(c, ref changed);
+
+        var mine = c.OnlyMine;
+        if (ImGui.Checkbox("Only if I applied it", ref mine))
+        {
+            c.OnlyMine = mine;
+            changed = true;
+        }
+    }
+
+    // In the order of the dropdown. Groups are made with a button.
+    private static readonly ConditionType[] PickableTypes = [ConditionType.Aura, ConditionType.Cooldown, ConditionType.Gauge, ConditionType.Health, ConditionType.Enemies, ConditionType.Combat];
+
+    private static void DrawWho(RuleCondition c, ref bool changed)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
         var on = (int)c.AuraOn;
         ImGui.SetNextItemWidth(120 * scale);
         if (ImGui.Combo("On", ref on, "Target\0Player (me)\0"))
@@ -283,11 +314,56 @@ public partial class MainWindow
                 changed = true;
             }
         }
+    }
 
-        var mine = c.OnlyMine;
-        if (ImGui.Checkbox("Only if I applied it", ref mine))
+    private static void DrawHealthEditor(RuleCondition c, ref bool changed)
+    {
+        DrawWho(c, ref changed);
+        CompareField("###healthCompare", c.HealthCompare, v => { c.HealthCompare = v; }, ref changed);
+        ImGui.SameLine();
+        var percent = c.HealthPercent;
+        ImGui.SetNextItemWidth(90 * ImGuiHelpers.GlobalScale);
+        if (ImGui.InputFloat("% of maximum HP###healthPercent", ref percent, 0, 0, "%.1f"))
         {
-            c.OnlyMine = mine;
+            c.HealthPercent = Math.Clamp(percent, 0f, 100f);
+            changed = true;
+        }
+    }
+
+    private static void DrawEnemiesEditor(RuleCondition c, ref bool changed)
+    {
+        var scale = ImGuiHelpers.GlobalScale;
+        CompareField("###enemyCompare", c.EnemyCompare, v => { c.EnemyCompare = v; }, ref changed);
+        ImGui.SameLine();
+        var count = c.EnemyCount;
+        ImGui.SetNextItemWidth(90 * scale);
+        if (ImGui.InputInt("enemies###enemyCount", ref count, 1))
+        {
+            c.EnemyCount = Math.Clamp(count, 0, 100);
+            changed = true;
+        }
+
+        var range = c.EnemyRange;
+        ImGui.SetNextItemWidth(90 * scale);
+        if (ImGui.InputFloat("yalms around###enemyRange", ref range, 0, 0, "%.1f"))
+        {
+            c.EnemyRange = Math.Clamp(range, 0f, 100f);
+            changed = true;
+        }
+        Tip("Up to the edge of each enemy, like the radius in an action's tooltip.");
+        ImGui.SameLine();
+        var around = (int)c.EnemiesAround;
+        ImGui.SetNextItemWidth(120 * scale);
+        if (ImGui.Combo("###enemiesAround", ref around, "Target\0Player (me)\0"))
+        {
+            c.EnemiesAround = (AuraOwner)around;
+            changed = true;
+        }
+
+        var fighting = c.OnlyFighting;
+        if (ImGui.Checkbox("Only enemies that are in combat", ref fighting))
+        {
+            c.OnlyFighting = fighting;
             changed = true;
         }
     }
@@ -553,6 +629,15 @@ public partial class MainWindow
 
             case ConditionType.Gauge:
                 return join + $"Resource: {RuleEngine.GaugeLabel(job, c.GaugeField)} {RuleEngine.Symbol(c.GaugeCompare)} {c.GaugeAmount:0.#}";
+
+            case ConditionType.Combat:
+                return c.CombatState == CombatState.InCombat ? "In combat" : "Not in combat";
+
+            case ConditionType.Enemies:
+                return $"Enemies: {RuleEngine.Symbol(c.EnemyCompare)} {c.EnemyCount} within {c.EnemyRange:0.#} yalms of {(c.EnemiesAround == AuraOwner.Player ? "me" : "target")}{(c.OnlyFighting ? ", in combat" : "")}";
+
+            case ConditionType.Health:
+                return $"Health: {(c.AuraOn == AuraOwner.Player ? "my" : "target's")} HP {RuleEngine.Symbol(c.HealthCompare)} {c.HealthPercent:0.#}%";
 
             case ConditionType.Group:
                 return c.Conditions.Count == 0

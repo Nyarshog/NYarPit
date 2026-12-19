@@ -392,7 +392,7 @@ public sealed unsafe class DutyFinderBar : IDisposable
             if (letter != "")
                 boxes.Label(at, "letter " + i, letter, inside, 14, look.Font, look.Bold, look.SignColor, tint, 0f, AlignmentType.Center);
             else if (IconOf(icon, inside.W, inside.H) is { } pixels)
-                boxes.Picture(at, "icon " + i, inside, (icon, inside.W, inside.H), () => pixels, tint);
+                boxes.Picture(at, "icon " + i, inside, (icon, inside.W, inside.H), () => pixels, tint, false); // behind the line, however late it was read
             if (on)
                 boxes.Picture(at, "on " + i, inside with { Top = inside.Bottom - Math.Max(1, side / 13) }, (inside.W, side, look.CheckColor),
                     () => HotbarReskin.DrawSlot(inside.W, Math.Max(1, side / 13), 0, look.CheckColor, look.CheckColor), PixelTint.None);

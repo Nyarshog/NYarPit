@@ -213,6 +213,9 @@ public unsafe partial class RuleEngine(Configuration config)
             ConditionType.Aura => EvaluateAura(condition),
             ConditionType.Cooldown => EvaluateCooldown(condition),
             ConditionType.Gauge => EvaluateGauge(condition),
+            ConditionType.Combat => EvaluateCombat(condition),
+            ConditionType.Enemies => EvaluateEnemies(condition),
+            ConditionType.Health => EvaluateHealth(condition),
             ConditionType.Group when condition.Conditions.Count == 0 => new GlowResult(false, "Empty group: add a condition to it."),
             ConditionType.Group => EvaluateList(condition.Conditions, groupPrefix),
             _ => new GlowResult(false, "Unknown condition."),
@@ -250,19 +253,8 @@ public unsafe partial class RuleEngine(Configuration config)
             return new GlowResult(false, $"No status named \"{c.StatusName}\" found (type an ID, or check the name).");
         var label = c.StatusName != "" ? c.StatusName : $"status {c.StatusId}";
 
-        IBattleChara? who;
-        if (c.AuraOn == AuraOwner.Player)
-        {
-            who = player;
-        }
-        else
-        {
-            if (Plugin.TargetManager.Target is not IBattleChara target || target.IsDead)
-                return new GlowResult(false, "No living target.");
-            if (!TargetKindMatches(target, c.TargetKind))
-                return new GlowResult(false, c.TargetKind == TargetKind.Hostile ? "Target is not hostile." : "Target is not friendly.");
-            who = target;
-        }
+        if (WhoOf(c, out var why) is not { } who)
+            return new GlowResult(false, why);
 
         float? remaining = null;
         foreach (var status in who.StatusList)
@@ -296,6 +288,21 @@ public unsafe partial class RuleEngine(Configuration config)
         // Auras without a duration report 0 seconds.
         var ok = Matches(remaining.Value, c.AuraTimeCompare, c.AuraSeconds);
         return new GlowResult(ok, $"{label} has {remaining:0.0}s left (wanted {Symbol(c.AuraTimeCompare)} {c.AuraSeconds:0.#}s).");
+    }
+
+    // You, or your target. Null: "why" says it.
+    private static IBattleChara? WhoOf(RuleCondition c, out string why)
+    {
+        why = "";
+        if (c.AuraOn == AuraOwner.Player)
+            return Plugin.ObjectTable.LocalPlayer;
+        if (Plugin.TargetManager.Target is not IBattleChara target || target.IsDead)
+            why = "No living target.";
+        else if (!TargetKindMatches(target, c.TargetKind))
+            why = c.TargetKind == TargetKind.Hostile ? "Target is not hostile." : "Target is not friendly.";
+        else
+            return target;
+        return null;
     }
 
     private static bool TargetKindMatches(IBattleChara target, TargetKind kind)

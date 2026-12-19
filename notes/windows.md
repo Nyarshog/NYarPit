@@ -273,6 +273,7 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - `TeleportShortcuts.cs`, switch `WindowLook.TeleportShortcuts`, built like `DutyFinderBar`: everything from Y 77 on goes 34 down, root and window part 34 taller. Our pieces at the end of the window (`AfterAllSiblings`). A click teleports, uses Return or a ticket, then closes the window.
 - From the game's sheets: estates by their PlaceName (1145 Free Company, 1160 private, the same in every district), apartments by `IAetheryteEntry.IsApartment`; a shared estate (someone else's) gets no button. Return = GeneralAction 8. Tickets to one place = items with ItemAction kind 9994 (7 of them; new ones are found by themselves). The general Aetheryte Ticket is not one of them.
 - House signs: `MenuSigns.House`, `CompanyHouse`, `Apartment`.
+- A picture that overlaps a text goes in `SkinBoxes.Picture(..., inFront: false)`: the game reads icons late, and a picture made after the text covered it (first opening after logging in, fixed 2026-12-19, not yet verified).
 - Number of tickets: size, position and shift in Reskin > Misc. > Teleport (`TicketText...`, `PutAmount`).
 - Pictures of the expansions: cut 10 instead of 6 (`ButtonSkin`, `Teleport_hr1.tex`), so the shiny edge is gone and the meteors fill the tab. Also in the Mount speed window.
 
