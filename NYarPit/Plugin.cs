@@ -36,6 +36,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static INamePlateGui NamePlateGui { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] internal static IAetheryteList AetheryteList { get; private set; } = null!;
+    [PluginService] internal static IUnlockState UnlockState { get; private set; } = null!;
     [PluginService] internal static ISeStringEvaluator SeStringEvaluator { get; private set; } = null!;
 
     private const string CommandName = "/nyp";
@@ -110,6 +111,7 @@ public sealed class Plugin : IDalamudPlugin
     public FishingSkin FishingSkin { get; init; }
     public TofuSkin TofuSkin { get; init; }
     public DutyReadySkin DutyReadySkin { get; init; }
+    public LootWindow LootWindow { get; init; }
     public DutyFinderBar DutyFinderBar { get; init; }
     public TeleportShortcuts TeleportShortcuts { get; init; }
     public DutyDetailFit DutyDetailFit { get; init; }
@@ -171,6 +173,7 @@ public sealed class Plugin : IDalamudPlugin
             FishingSkin = new FishingSkin(this);
             TofuSkin = new TofuSkin(this);
             DutyReadySkin = new DutyReadySkin(this); // before ButtonSkin, which asks it
+            LootWindow = new LootWindow(this); // before DutyFinderBar, which has its button
             DutyFinderBar = new DutyFinderBar(this);
             TeleportShortcuts = new TeleportShortcuts(this);
             DutyDetailFit = new DutyDetailFit(this);
@@ -243,7 +246,7 @@ public sealed class Plugin : IDalamudPlugin
 
             CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
             {
-                HelpMessage = "Open the N'yar'pit window. /nyp setup: go through all modules one by one. /nyp speed: measure how fast the plugin is."
+                HelpMessage = "Open the N'yar'pit window. /nyp setup: go through all modules one by one. /nyp loot: what drops in the duty you picked or are in. /nyp speed: measure how fast the plugin is."
             });
             CommandManager.AddHandler(ReloadCommandName, new CommandInfo((_, _) => UiReloader.Start())
             {
@@ -337,6 +340,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             UiReloader.WaitUntilDone();
             ScenarioWindow.CloseAndWait();
+            LootWindow.CloseAndWait();
         }
         catch (Exception ex)
         {
@@ -405,6 +409,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(DutyReadySkin, "Duty Ready window");
         Clean(DutyDetailFit, "Duty Finder details page");
         Clean(DutyFinderBar, "Duty Finder settings");
+        Clean(LootWindow, "loot window");
         Clean(TeleportShortcuts, "Teleport shortcuts");
         Clean(TalkSkin, "dialogue box");
         Clean(ButtonSkin, "buttons in windows");
@@ -496,6 +501,11 @@ public sealed class Plugin : IDalamudPlugin
         if (args.Trim().Equals("speed", StringComparison.OrdinalIgnoreCase))
         {
             SpeedTest.Start();
+            return;
+        }
+        if (args.Trim().Equals("loot", StringComparison.OrdinalIgnoreCase))
+        {
+            LootWindow.Toggle();
             return;
         }
         if (args.Trim().Equals("setup", StringComparison.OrdinalIgnoreCase))

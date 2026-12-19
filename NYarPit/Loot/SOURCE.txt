@@ -1,0 +1,3 @@
+The loot lists in this folder (Dungeon*.csv) are unchanged files of LuminaSupplemental by Critical-Impact:
+https://github.com/Critical-Impact/LuminaSupplemental (src/LuminaSupplemental.Excel/Generated)
+License: GPL-3.0, see LICENSE.txt. Taken on 2026-12-19.

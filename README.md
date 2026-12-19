@@ -11,6 +11,7 @@ A plugin for FINAL FANTASY XIV (with XIVLauncher and Dalamud). It gives the game
 - **Nameplates:** with level, castbar and debuffs
 - **Trackers:** icons and bars for cooldowns, buffs and job gauges, anywhere on the screen
 - **Meter:** damage and healing of your group
+- **Duty loot:** what drops in the duty you picked, and what of it you already have
 
 ![Map and minimap](Data/images/maps.png)
 ![Enemy nameplates](Data/images/nameplates.png)
@@ -33,6 +34,7 @@ After logging in, a short setup lets you choose what you want. Nothing is on bef
 
 - `/nyp` opens the window, with a tab for each module
 - `/nyp setup` goes through the setup again
+- `/nyp loot` shows what drops in the duty you picked or are in
 - `/nyprl` reloads the game's interface
 
 ## Something wrong?
@@ -43,7 +45,7 @@ This is a plugin from outside Dalamud's official list, so please do not ask the 
 
 ## License
 
-[AGPL-3.0](LICENSE.md). Uses [KamiToolKit](https://github.com/MidoriKami/KamiToolKit) (AGPL-3.0) and the fonts Overpass (OFL 1.1) and Roboto Condensed (Apache 2.0).
+[AGPL-3.0](LICENSE.md). Uses [KamiToolKit](https://github.com/MidoriKami/KamiToolKit) (AGPL-3.0) and the fonts Overpass (OFL 1.1) and Roboto Condensed (Apache 2.0). The loot lists are from [LuminaSupplemental](https://github.com/Critical-Impact/LuminaSupplemental) (GPL-3.0), kept by its contributors.
 
 ##
 

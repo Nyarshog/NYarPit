@@ -37,6 +37,10 @@ public class WindowLook
 
     public bool DutyBarInside { get; set; } = true; // DutyFinderBar
     public bool TeleportShortcuts { get; set; } = true; // TeleportShortcuts
+    public int TicketTextSize { get; set; } = 9; // how many tickets, on their icon
+    public DebuffTextAnchor TicketTextAnchor { get; set; } = DebuffTextAnchor.BottomRight;
+    public int TicketTextX { get; set; } = 0;
+    public int TicketTextY { get; set; } = 0;
 
     public WindowButtonLook Inside { get; set; } = new(); // ButtonSkin
     public TooltipLook Tooltips { get; set; } = new();    // TooltipSkin

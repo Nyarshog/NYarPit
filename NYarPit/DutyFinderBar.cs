@@ -53,6 +53,7 @@ public sealed unsafe class DutyFinderBar : IDisposable
     ];
     private const int Languages = 4; // the last ones, on the right
     private const uint LootmasterIcon = 60646;
+    private const float LootLeft = 288f; // the settings end at 250, the languages begin at 352
 
     private struct Saved
     {
@@ -72,6 +73,8 @@ public sealed unsafe class DutyFinderBar : IDisposable
         public readonly Dictionary<nint, Saved> Pieces = [];
         public readonly SkinBoxes Boxes = new(texts);
         public readonly Zone?[] Zones = new Zone?[Buttons.Length];
+        public Zone? Loot; // the button of LootWindow
+        public bool LootClicked;
         public Setting? Clicked; // done in our next update
         public bool Moved;
     }
@@ -334,6 +337,11 @@ public sealed unsafe class DutyFinderBar : IDisposable
                     state.Clicked = null;
                     Click(clicked);
                 }
+                if (state.LootClicked)
+                {
+                    state.LootClicked = false;
+                    plugin.LootWindow.Toggle();
+                }
                 Draw(addon, state, plugin.Configuration.ReskinWindows.Inside);
             }
             catch (Exception ex)
@@ -397,9 +405,45 @@ public sealed unsafe class DutyFinderBar : IDisposable
                 boxes.Picture(at, "on " + i, inside with { Top = inside.Bottom - Math.Max(1, side / 13) }, (inside.W, side, look.CheckColor),
                     () => HotbarReskin.DrawSlot(inside.W, Math.Max(1, side / 13), 0, look.CheckColor, look.CheckColor), PixelTint.None);
         }
+        DrawLoot(state, at, job, look, top, side, border);
         boxes.End();
         if (logged.Add("row " + addon->NameString))
             Plugin.Log.Information($"DutyFinderBar: row in {addon->NameString}, settings {string.Join(" ", values)}.");
+    }
+
+    // Between the settings and the languages: opens and closes the window with the duty's loot.
+    private void DrawLoot(State state, PixelSpace at, AtkResNode* place, WindowButtonLook look, int top, int side, int border)
+    {
+        if (!plugin.LootWindow.IsOn)
+        {
+            RemoveLoot(state);
+            return;
+        }
+        if (state.Loot is not { } zone)
+        {
+            zone = state.Loot = new Zone { Node = new CollisionNode { Size = new Vector2(Side), Position = new Vector2(LootLeft, RowTop), IsVisible = true, ShowClickableCursor = true } };
+            zone.Node.TextTooltip = new Lumina.Text.SeStringBuilder().Append("Duty Loot").ToReadOnlySeString();
+            zone.Node.AddEvent(AtkEventType.MouseClick, (_, _, _, _, data) => state.LootClicked |= data != null && data->MouseData.ButtonId == 0);
+            zone.Node.AttachNode(place, NodePosition.AfterTarget);
+        }
+        var x = at.X(LootLeft);
+        var sign = Math.Max(4, (int)MathF.Round((side - 2 * border) * 0.8f));
+        var (sx, sy) = (x + (side - sign) / 2, top + (side - sign) / 2);
+        var color = plugin.LootWindow.IsOpen ? look.CheckColor : look.SignColor;
+        var over = SkinBoxes.IsOver((AtkResNode*)zone.Node.Node);
+        state.Boxes.Box(at, "back loot", new PixelBox(x, top, x + side, top + side), border, over ? look.LineColor : look.Color, look.BorderColor);
+        state.Boxes.Picture(at, "loot", new PixelBox(sx, sy, sx + sign, sy + sign), (sign, color), () => MenuSigns.Draw(MenuSigns.Coffer, sign, color), PixelTint.None);
+    }
+
+    private static void RemoveLoot(State state)
+    {
+        state.LootClicked = false;
+        if (state.Loot is not { } old)
+            return;
+        state.Loot = null;
+        if (SkinBoxes.IsOver((AtkResNode*)old.Node.Node))
+            old.Node.HideTextTooltip();
+        old.Node.Dispose();
     }
 
     private static Zone ZoneOf(State state, int index, AtkResNode* place)
@@ -432,6 +476,7 @@ public sealed unsafe class DutyFinderBar : IDisposable
                     old.Node.HideTextTooltip();
                 old.Node.Dispose();
             }
+            RemoveLoot(state);
             state.Boxes.PutBack(null); // hides no game pieces
         }
         catch (Exception ex)

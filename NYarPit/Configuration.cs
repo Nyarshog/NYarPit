@@ -210,6 +210,7 @@ public class Configuration : IPluginConfiguration
     public ChatLook ReskinChat { get; set; } = new();
     public MenuLook ReskinMainMenu { get; set; } = new();
     public ScenarioLook ReskinScenario { get; set; } = new();
+    public LootLook MiscLoot { get; set; } = new(); // LootWindow
     public ClickMenuLook ReskinClickMenus { get; set; } = new();
     public PopupLook ReskinPopups { get; set; } = new();
     public DutyListLook ReskinDutyList { get; set; } = new();

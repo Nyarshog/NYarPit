@@ -378,9 +378,35 @@ public sealed unsafe class TeleportShortcuts : IDisposable
             if (wait > 0f)
                 boxes.Label(at, "wait " + shortcut.Id, wait >= 60f ? $"{MathF.Ceiling(wait / 60f):0}m" : $"{MathF.Ceiling(wait):0}", inside, 12, look.Font, true, Vector4.One, PixelTint.None, 0f, AlignmentType.Center);
             else if (shortcut.Amount > 0)
-                boxes.Label(at, "amount " + shortcut.Id, $"{shortcut.Amount}", inside with { Top = inside.Top + inside.H / 2 }, 11, look.Font, true, Vector4.One, PixelTint.None, 1f, AlignmentType.Right);
+                PutAmount(at, shortcut, inside, look);
         }
         boxes.End();
+    }
+
+    private void PutAmount(PixelSpace at, Shortcut shortcut, PixelBox icon, WindowButtonLook look)
+    {
+        var window = plugin.Configuration.ReskinWindows;
+        var size = Math.Clamp(window.TicketTextSize, 6, 24);
+        var tall = (int)MathF.Round(AuraIcons.TextHeight(size) * at.Scale.Y);
+        // The letters have some space above and below them in their own line: that part may stick out.
+        var space = (int)MathF.Round(size * 0.2f * at.Scale.Y);
+        var top = window.TicketTextAnchor switch
+        {
+            DebuffTextAnchor.Above => icon.Top - tall,
+            DebuffTextAnchor.Below => icon.Bottom,
+            DebuffTextAnchor.TopLeft or DebuffTextAnchor.Top or DebuffTextAnchor.TopRight => icon.Top - space,
+            DebuffTextAnchor.BottomLeft or DebuffTextAnchor.Bottom or DebuffTextAnchor.BottomRight => icon.Bottom - tall + space,
+            _ => icon.Top + (icon.H - tall) / 2,
+        };
+        var alignment = window.TicketTextAnchor switch
+        {
+            DebuffTextAnchor.TopLeft or DebuffTextAnchor.Left or DebuffTextAnchor.BottomLeft => AlignmentType.Left,
+            DebuffTextAnchor.TopRight or DebuffTextAnchor.Right or DebuffTextAnchor.BottomRight => AlignmentType.Right,
+            _ => AlignmentType.Center,
+        };
+        var (x, y) = ((int)MathF.Round(window.TicketTextX * at.Scale.X), (int)MathF.Round(window.TicketTextY * at.Scale.Y));
+        boxes.Label(at, "amount " + shortcut.Id, $"{shortcut.Amount}", new PixelBox(icon.Left + x, top + y, icon.Right + x, top + y + tall), size, look.Font, true,
+            Vector4.One, PixelTint.None, 1f, alignment);
     }
 
     // Wait: seconds left of Return's cooldown.

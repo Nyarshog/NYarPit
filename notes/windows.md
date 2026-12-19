@@ -269,13 +269,13 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Left apart (owner, 2026-12-19): `AOZNotebook` (blue mage's spellbook), `XBMMonsterNotebook` and `XBMMonsterBookDetail` (beastmaster's bestiary): their own thing, the artwork rule.
 - Left apart, artwork of their own (owner's rule): `Achievement`, `Orchestrion`, `AOZNotebook`, `BannerParty`, `WebLauncher`, `QuestRedo`, `CharaCard`, `HousingLayout`.
 
-## Teleport window: row of shortcuts (2026-12-19, NOT yet verified in game)
+## Teleport window: row of shortcuts (2026-12-19, works in game)
 - `TeleportShortcuts.cs`, switch `WindowLook.TeleportShortcuts`, built like `DutyFinderBar`: everything from Y 77 on goes 34 down, root and window part 34 taller. Our pieces at the end of the window (`AfterAllSiblings`). A click teleports, uses Return or a ticket, then closes the window.
 - From the game's sheets: estates by their PlaceName (1145 Free Company, 1160 private, the same in every district), apartments by `IAetheryteEntry.IsApartment`; a shared estate (someone else's) gets no button. Return = GeneralAction 8. Tickets to one place = items with ItemAction kind 9994 (7 of them; new ones are found by themselves). The general Aetheryte Ticket is not one of them.
 - House signs: `MenuSigns.House`, `CompanyHouse`, `Apartment`.
+- Number of tickets: size, position and shift in Reskin > Windows > Teleport (`TicketText...`, `PutAmount`).
+- Pictures of the expansions: cut 10 instead of 6 (`ButtonSkin`, `Teleport_hr1.tex`), so the shiny edge is gone and the meteors fill the tab. Also in the Mount speed window.
 
 ## Ideas (owner, 2026-12-19; not built, being discussed)
 
-- Loot of a duty, like the plugin Duty Loot Preview (its code has no license: never copy it). The game does not hold this: it comes from the package `LuminaSupplemental.Excel` (GPL-3.0, fits our AGPL; about 6 MB; chests from players' records, boss drops kept by hand). New duties are only in it after an update of the package, so after a release of ours.
-  - Other sources checked (2026-12-19): the game's files have nothing (`InstanceContentRewardItem` is empty in every row). The Lodestone database lists loot per boss and coffer, but has no download, uses its own codes instead of the game's item numbers, showed nothing for a trial, and Square Enix' Terms of Service forbid scraping: not used.
-  - Only six files of that package are needed (`Generated/Dungeon*.csv` in Critical-Impact/LuminaSupplemental), 0.8 MB together: we could ship just those, and fetch newer ones from its GitHub, so new duties need no release of ours. Proposed to the owner.
+- None open.

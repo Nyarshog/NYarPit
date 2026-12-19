@@ -56,6 +56,10 @@ Fixes
     <Content Include="Fonts\*.ttf;Fonts\*-OFL.txt;Fonts\*-LICENSE.txt" Exclude="Fonts\Expressway.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <!-- What drops in duties (LootData.cs), with its license. -->
+    <Content Include="Loot\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
   </ItemGroup>
 

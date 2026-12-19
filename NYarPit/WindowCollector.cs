@@ -29,7 +29,7 @@ public sealed unsafe class WindowCollector : IDisposable
     private static readonly HashSet<string> Ours =
     [
         .. ButtonSkin.Names, .. BagWindows.All, BagWindows.Armoury,
-        "ContextMenu", "AddonContextSub", "AddonContextMenuTitle", "ItemDetail", "ActionDetail", "NYarPitScenario",
+        "ContextMenu", "AddonContextSub", "AddonContextMenuTitle", "ItemDetail", "ActionDetail", "NYarPitScenario", "NYarPitLoot",
         "CursorAddon", "ScreenLog", // the mouse cursor and the flying numbers: no windows
     ];
 

@@ -49,6 +49,12 @@ public partial class MainWindow
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.Spacing();
+        if (ElementFold("Duty loot", () => config.MiscLoot.Enabled, v => config.MiscLoot.Enabled = v, () => DrawLoot(config.MiscLoot)))
+            config.Save();
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Spacing();
         if (ElementFold("Hide UI Elements", null, null, DrawHideElements))
             config.Save();
 
@@ -79,6 +85,19 @@ public partial class MainWindow
         ImGui.SameLine();
         changed |= Choice("Dark red", PitButtonLook.Red, () => look.Color, v => look.Color = v);
         return changed | Color("Color", () => look.Color, v => look.Color = v);
+    }
+
+    // LootWindow.cs
+    private bool DrawLoot(LootLook look)
+    {
+        ImGui.TextDisabled("A window with what drops in the duty you picked in the Duty Finder, or the one you are in.");
+        ImGui.TextDisabled("Open it with the coffer button in the Duty Finder (needs Reskin > Windows > Duty Finder: settings inside the window) or /nyp loot.");
+        if (ImGui.Button("Open or close it"))
+            plugin.LootWindow.Toggle();
+        var changed = Checkbox("Open it when entering a duty", () => look.OpenInDuty, v => look.OpenInDuty = v);
+        changed |= Checkbox("Look for newer lists", () => look.Update, v => look.Update = v);
+        Tip("The game itself does not say what drops where: this comes from lists that players keep (LuminaSupplemental on GitHub). Newer ones are downloaded when you open the window, at most once a day. Off: the lists that came with the plugin.");
+        return changed;
     }
 
     private static readonly string[] PluginIconLooks = ["Sign alone", "Colored sign on a dark square", "Light sign on a colored square"];

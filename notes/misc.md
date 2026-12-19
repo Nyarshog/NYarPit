@@ -39,3 +39,12 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - Nameplate mode no longer needs the game's HP bar: our bar shows wherever the game shows a name (its `NamePlateHpType*` options do not count). Kinds we do not cover keep the game's plate: new ones to add later (owner).
 - Next after these: replace the owner's Material UI and CornerHotbarFrame mods with our own reskin.
 
+
+## Duty loot (2026-12-19, NOT yet verified in game)
+- Misc. > Duty loot, settings `MiscLoot`. `LootWindow.cs`: a real game window (`NYarPitLoot`, built like `ScenarioWindow`). Opened by the coffer button in the Duty Finder's row (`DutyFinderBar.DrawLoot`), `/nyp loot`, or on entering a duty (off by default).
+- Which duty: the name on the details page (`JournalDetail`) while the Duty Finder or Raid Finder is open (ClientStructs knows no picked duty for the Raid Finder), otherwise `GameMain.CurrentContentFinderConditionId`. A page without a known name is logged.
+- `LootData.cs`: six files of LuminaSupplemental (GPL-3.0) in `NYarPit/Loot`, with license and source. Newer ones from its GitHub at most once a day, only when the window opens, into `pluginConfigs\NYarPit\loot\`; refused when the first line of a file or the number of duties is not as expected. To refresh the shipped ones before a release: copy the six files again and change the date in `SOURCE.txt`.
+- Duty numbers above 100000 in those files are a territory + 100000. A coffer without a boss whose things all belong to one boss is that boss' coffer; coffers with the same things are one part. Percentages: how often players found it in that coffer.
+- Covered on 2026-12-19: all 103 dungeons, 154 of 155 raids, 91 of 107 trials; hardly anything else.
+- Item tooltip: shown by us on a piece (`Tip`) that never gets the mouse. With a tooltip on the lines themselves, a boss' name would show that of the item scrolled away.
+- Other sources checked: the game's files have nothing (`InstanceContentRewardItem` is empty). The Lodestone database has no download, its own item codes, nothing for a trial we looked at, and Square Enix' Terms of Service forbid scraping. Duty Loot Preview (plugin) has no license: never copy its code.

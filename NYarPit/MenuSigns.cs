@@ -13,6 +13,7 @@ public static class MenuSigns
     public const int Count = 7; // the game's pictures 1 to 7
     public const int Check = 8; // not on a button: the channel in use, in the chat's menu
     public const int Moon = 9, Swords = 10; // beside the XP bar
+    public const int Coffer = 14; // Duty Finder: LootWindow
     public const int House = 11, CompanyHouse = 12, Apartment = 13; // Teleport window
     private const float Grid = 24f;
 
@@ -111,6 +112,15 @@ public static class MenuSigns
                     g.DrawLine(pen, 21.8f, 8.4f, 14.2f, 6.2f);
                     g.DrawLine(pen, 5.6f, 7, 4.6f, 2);
                     g.DrawLine(pen, 18.4f, 7, 19.4f, 2);
+                }
+                break;
+            case Coffer: // lid, body with a lock
+                using (var coffer = new GraphicsPath(FillMode.Alternate))
+                {
+                    coffer.AddPolygon([new PointF(1.5f, 10), new PointF(1.5f, 7.5f), new PointF(5, 4), new PointF(19, 4), new PointF(22.5f, 7.5f), new PointF(22.5f, 10)]);
+                    coffer.AddRectangle(new RectangleF(1.5f, 11.5f, 21, 9.5f));
+                    coffer.AddRectangle(new RectangleF(10, 11.5f, 4, 4.5f));
+                    g.FillPath(fill, coffer);
                 }
                 break;
             case House:

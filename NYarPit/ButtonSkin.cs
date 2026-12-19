@@ -1142,7 +1142,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         if (group != null && group->Type == NodeType.Res && ImageIn(part, 4, 36) is var golden && golden != null && PartOf(golden).Count == 11)
         {
             picture = ImageIn(part, 6, 32);
-            TabPicture? shownHere = picture != null && PartOf(picture) is { Width: 32, Count: 23 } town ? new TabPicture("ui/uld/Teleport_hr1.tex", town.U * 2, town.V * 2, 64, 6) : null;
+            TabPicture? shownHere = picture != null && PartOf(picture) is { Width: 32, Count: 23 } town ? new TabPicture("ui/uld/Teleport_hr1.tex", town.U * 2, town.V * 2, 64, 10) : null; // 6 cuts off the frame, 10 also its shine
             if (shownHere == null)
             {
                 picture = ImageIn(part, 6, 36);
@@ -1163,7 +1163,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         {
             TabPicture? shownHere = PartOf(picture) switch
             {
-                { Width: 32, Count: 15 } area when ImageIn(part, 2, 36) != null && PartOf(chosen).Count == 11 => new TabPicture("ui/uld/Teleport_hr1.tex", area.U * 2, area.V * 2, 64, 6),
+                { Width: 32, Count: 15 } area when ImageIn(part, 2, 36) != null && PartOf(chosen).Count == 11 => new TabPicture("ui/uld/Teleport_hr1.tex", area.U * 2, area.V * 2, 64, 10),
                 { Width: 32, Count: 10 } kind when chosen->Type == NodeType.NineGrid => new TabPicture("ui/uld/MainCommandCategory_Icon_hr1.tex", kind.U * 2, kind.V * 2, 64, 10),
                 _ => null,
             };
