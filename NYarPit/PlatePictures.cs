@@ -45,6 +45,14 @@ public sealed class PlatePictures : IDisposable
     private volatile bool copied;
     private long waitingSince;     // 0: not waiting for something in front of the portrait
     private bool somethingInFront; // copied although it did not go away
+
+    // Parts of the screen that are always there (begin of their names): never a message, also when they lie over or behind the plate.
+    private static readonly string[] AlwaysThere =
+    [
+        "_NaviMap", "_ActionBar", "_ActionCross", "_ActionDoubleCross", "_MainCross", "_ToDoList", "_Exp", "_TargetInfo", "_TargetCursor", "_FocusTargetInfo", "_Status", "_ParameterWidget",
+        "_Money", "_MainCommand", "_EnemyList", "_PartyList", "_AllianceList", "_LimitBreak", "_CastBar", "_BagWidget", "_Notification", "_DTR",
+    ];
+    private readonly HashSet<string> stayed = []; // others that were still there after the longest wait: no messages either
     private bool logged;
 
     private readonly string folder = Path.Combine(Plugin.PluginInterface.GetPluginConfigDirectory(), "plates");
@@ -187,18 +195,22 @@ public sealed class PlatePictures : IDisposable
                 }
             }
             somethingInFront = false;
-            if (InFront(addon, from, to) is { } front)
+            var front = InFront(addon, from, to);
+            if (front != null)
             {
                 var now = Environment.TickCount64;
+                var window = (AtkUnitBase*)Plugin.GameGui.GetAddonByName(front).Address;
                 if (waited == 0)
-                    Plugin.Log.Information($"PlatePictures: {front} is in front of the portrait, waiting.");
+                    Plugin.Log.Information($"PlatePictures: {front} (layer {(window == null ? "?" : window->DepthLayer.ToString())}, the plate {addon->DepthLayer}) is in front of the portrait, waiting.");
                 waitingSince = waited == 0 ? now : waited;
                 Said = "Waiting for the message in front of your plate to go away...";
                 if (now - waitingSince < MostWaitMs)
                     return;
                 Plugin.Log.Information($"PlatePictures: {front} is still in front, copying anyway.");
                 waitingSince = 0;
-                somethingInFront = true;
+                while (front != null && front.StartsWith('_') && stayed.Add(front))
+                    front = InFront(addon, from, to);
+                somethingInFront = front != null;
             }
             covering.Clear();
             var manager = &addon->UldManager;
@@ -230,7 +242,7 @@ public sealed class PlatePictures : IDisposable
 
     // The name of a window that shows something over this part of the screen, in front of the plate: a message, a tooltip, a question. Null: none.
     // Only reads. Windows of the same layer do not count, except those of the screen itself ("_"), which all messages are.
-    private static unsafe string? InFront(AtkUnitBase* plate, Vector2 from, Vector2 to)
+    private unsafe string? InFront(AtkUnitBase* plate, Vector2 from, Vector2 to)
     {
         ref var units = ref RaptureAtkUnitManager.Instance()->AtkUnitManager.AllLoadedUnitsList;
         for (var i = 0; i < units.Count; i++)
@@ -239,7 +251,7 @@ public sealed class PlatePictures : IDisposable
             if (addon == null || addon == plate || !addon->IsVisible || !addon->IsReady || addon->RootNode == null || addon->DepthLayer < plate->DepthLayer)
                 continue;
             var name = addon->NameString;
-            if (name == PlateMenu || (addon->DepthLayer == plate->DepthLayer && !name.StartsWith('_')))
+            if (name == PlateMenu || stayed.Contains(name) || Array.Exists(AlwaysThere, a => name.StartsWith(a, StringComparison.Ordinal)) || (addon->DepthLayer == plate->DepthLayer && !name.StartsWith('_')))
                 continue;
             if (Shows(&addon->UldManager, addon->Scale, from, to, 0))
                 return name;
@@ -370,7 +382,7 @@ public sealed class PlatePictures : IDisposable
     }
 
     // In the few frames since we looked.
-    private static unsafe bool MessageCame()
+    private unsafe bool MessageCame()
     {
         var addon = Window();
         var portrait = addon == null ? null : addon->GetNodeById(Portrait);
