@@ -16,24 +16,28 @@ namespace NYarPit;
 
 // Our own row with the Duty Finder's settings, inside the window, between your job and the tabs: a click changes one. The window
 // gets that much taller, everything below goes down. Both tabs: ContentsFinder and RaidFinder, the same layout (recorded 2026-12-18
-// and 19). The details page beside it follows by itself (DutyDetailFit). The game's golden bar above the window, and what
-// SimpleTweaks puts in it, are left alone (owner, 2026-12-19).
+// and 19). The details page beside it follows by itself (DutyDetailFit). The game's golden bar above the window goes away, its cog
+// moves into the title, left of the cross (owner, 2026-12-19). Another plugin that uses that bar (SimpleTweaks) keeps it as it is.
 //
 // What it writes to the game (the owner's OK, 2026-12-19):
-// - Y and Height of the pieces found by Find. What the game gave is remembered; a value that is not the one we wrote is a new one
+// - X, Y and Height of the pieces found by Find. What the game gave is remembered; a value that is not the one we wrote is a new one
 //   of the game. Put back when off and in Dispose.
 // - The settings themselves, only on a click, with the game's own function: the one its settings window uses for Confirm.
 public sealed unsafe class DutyFinderBar : IDisposable
 {
     private static readonly string[] Names = ["ContentsFinder", "RaidFinder"];
 
-    private const uint Job = 30;
+    private const uint Job = 30, Bar = 4, Cog = 5, Signs = 6, Language = 15, Gold = 21; // the last four are in the bar
     private const uint MostNodeId = 100_000; // higher ones are other plugins' pieces, and ours
 
     // The job ends at 124, the tabs begin at 128.
     private const float Below = 124f;
     private const int Room = 34;
     private const float Left = 14f, Right = 468f, RowTop = 130f, Side = 26f, Gap = 4f;
+
+    // The bar is at 2,2, the cross' middle at 463,54: the cog (28 x 28) has its own 24 to the left. Away: far above the screen. Their
+    // place and not Alpha_2: what ButtonSkin puts beside them goes along, and nothing unseen is left under the mouse.
+    private const float CogX = 423f, CogY = 38f, Away = -5000f;
 
     // In the order of the list the game's function takes. Loot: 0 normal, 1 greed only, 2 lootmaster. The others: 0 or 1.
     private enum Setting { Japanese, English, German, French, Loot, InProgress, Unrestricted, LevelSync, MinimumLevel, SilenceEcho, Explorer, LimitedLeveling }
@@ -52,7 +56,7 @@ public sealed unsafe class DutyFinderBar : IDisposable
 
     private struct Saved
     {
-        public float Y, WroteY;
+        public float X, Y, WroteX, WroteY;
         public ushort Height, WroteHeight;
     }
 
@@ -178,6 +182,8 @@ public sealed unsafe class DutyFinderBar : IDisposable
         {
             var node = (AtkResNode*)piece;
             var ours = state.Pieces.TryGetValue(piece, out var saved);
+            if (!ours || node->X != saved.WroteX)
+                saved.X = saved.WroteX = node->X;
             if (!ours || node->Y != saved.WroteY)
                 saved.Y = saved.WroteY = node->Y;
             if (!ours || node->Height != saved.WroteHeight)
@@ -196,24 +202,40 @@ public sealed unsafe class DutyFinderBar : IDisposable
             return false;
         }
 
+        // SimpleTweaks hides the game's signs and puts its own there: then the bar stays as it is.
+        var bar = NodeLab.FindNode(&addon->UldManager, Bar);
+        var signs = NodeLab.FindNode(&addon->UldManager, Signs);
+        var hideBar = bar != null && bar->ParentNode == root && state.Pieces[(nint)bar] is { X: 2f, Y: 2f } && signs != null && signs->IsVisible();
+        if (logged.Add($"bar {addon->NameString} {hideBar}"))
+            Plugin.Log.Information($"DutyFinderBar: the bar above {addon->NameString} {(hideBar ? "is hidden, its cog in the title" : "stays (used by another plugin, or not as we know it)")}.");
+
         foreach (var piece in found)
         {
             var node = (AtkResNode*)piece;
             var saved = state.Pieces[piece];
-            var (down, taller) = (0, 0);
-            if (node == root || node == part || node->ParentNode != root) // the last: in the window part
+            var (x, down, taller) = (saved.X, 0f, 0);
+            if (bar != null && node->ParentNode == bar)
+            {
+                if (hideBar && node->NodeId == Cog)
+                    (x, down) = (CogX, CogY - saved.Y);
+                else if (hideBar)
+                    down = Away;
+            }
+            else if (hideBar && node->Type == NodeType.Collision && node->ParentNode == root && saved is { Y: 0f, Height: 40 })
+                (down, taller) = (34f, -34); // what catches the mouse around the bar: only the part that is over the window
+            else if (node == root || node == part || node->ParentNode != root) // the last: in the window part
                 taller = Room;
             else if (saved.Y >= Below)
                 down = Room;
-            (saved.WroteY, saved.WroteHeight) = (saved.Y + down, (ushort)(saved.Height + taller));
+            (saved.WroteX, saved.WroteY, saved.WroteHeight) = (x, saved.Y + down, (ushort)(saved.Height + taller));
             state.Pieces[piece] = saved; // first, so it is put back if something goes wrong
-            Write(node, saved.WroteY, saved.WroteHeight);
+            Write(node, saved.WroteX, saved.WroteY, saved.WroteHeight);
         }
         state.Moved = true;
         return true;
     }
 
-    // The root, what is directly in it, and the four large pieces of the window part.
+    // The root, what is directly in it, what is in the bar, and the four large pieces of the window part.
     private void Find(AtkUnitBase* addon)
     {
         found.Clear();
@@ -227,6 +249,12 @@ public sealed unsafe class DutyFinderBar : IDisposable
             if (node != null && node != root && node->ParentNode == root && node->NodeId < MostNodeId)
                 found.Add((nint)node);
         }
+        foreach (var id in (ReadOnlySpan<uint>)[Cog, Signs, Language, Gold])
+        {
+            var node = NodeLab.FindNode(&addon->UldManager, id);
+            if (node != null && node->ParentNode != null && node->ParentNode->NodeId == Bar && node->ParentNode->ParentNode == root)
+                found.Add((nint)node);
+        }
         var part = NodeLab.ComponentOf((AtkResNode*)addon->WindowNode);
         if (part == null)
             return;
@@ -238,10 +266,10 @@ public sealed unsafe class DutyFinderBar : IDisposable
         }
     }
 
-    private static void Write(AtkResNode* node, float y, ushort height)
+    private static void Write(AtkResNode* node, float x, float y, ushort height)
     {
-        if (node->Y != y)
-            node->SetPositionFloat(node->X, y);
+        if (node->X != x || node->Y != y)
+            node->SetPositionFloat(x, y);
         if (node->Height != height)
             node->SetHeight(height);
     }
@@ -265,7 +293,7 @@ public sealed unsafe class DutyFinderBar : IDisposable
                 if (!state.Pieces.TryGetValue(piece, out var saved))
                     continue;
                 var node = (AtkResNode*)piece;
-                Write(node, node->Y == saved.WroteY ? saved.Y : node->Y, node->Height == saved.WroteHeight ? saved.Height : node->Height);
+                Write(node, node->X == saved.WroteX ? saved.X : node->X, node->Y == saved.WroteY ? saved.Y : node->Y, node->Height == saved.WroteHeight ? saved.Height : node->Height);
             }
         }
         catch (Exception ex)

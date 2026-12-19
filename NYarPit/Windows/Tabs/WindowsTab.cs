@@ -32,7 +32,7 @@ public partial class MainWindow
         changed |= ElementFold("Buttons", null, null, () => DrawWindowButtons(look));
         using (ImRaii.Disabled(!look.Frame))
             changed |= Checkbox("Duty Finder: settings inside the window", () => look.DutyBarInside, v => look.DutyBarInside = v);
-        Tip("Our own buttons between your job and the tabs. The window gets a little taller. Needs Frame and background.");
+        Tip("Our own buttons between your job and the tabs, instead of the game's bar above the window (its cog moves into the title). The window gets a little taller. Needs Frame and background.");
         changed |= ElementFold("Tooltips", () => look.Tooltips.Enabled, v => look.Tooltips.Enabled = v, () =>
         {
             var tips = look.Tooltips;
