@@ -81,3 +81,8 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
   - A character that logs in without a saved plate: a popup in the upper middle of the screen. Left our red logo, right in red "Click the pit to update plate", below it smaller in white "It will serve for title screen log in window". A click opens the plate, and chat says when it is saved.
   - The pit button at the hotbar that has no use yet is something else and stays as it is.
 - `PlatePictures` WRITES `Alpha_2` of the plate's pieces #3 to #19 that lie over the portrait (server #6, X #4, decorations), only while copying (3 frames before it, 1 second at most), then puts them back.
+- The portrait test worked in game (2026-12-19): clean, 256x420. Built after it, not tried yet:
+  - `PlateMenu.cs`: "Update plate" with the red eye, below the game's list in `CharaCardEditMenu`. WRITES the heights of the window, its frame and background (+22), like `CharacterMenu`, put back when off.
+  - `PlatePopup.cs`: upper middle of the screen, only for a logged in character without a file in `plates\`. In KamiToolKit's overlay window, no game memory written. Click: `PlatePictures.OpenAndCopy` (the game's `AgentCharaCard.OpenCharaCard` with the own content id, then waits 2 seconds after `PortraitTexture` is there). Right click: not now, until the next login. Hidden in duties, combat, cutscenes and under game windows. Switch: `CharacterListLook.AskForPlate`.
+  - Chat says "Your plate has been updated." or why not.
+  - Still to build: the cards on the title screen.

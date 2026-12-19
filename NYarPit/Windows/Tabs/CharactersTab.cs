@@ -60,7 +60,7 @@ public partial class MainWindow
         ImGui.TextDisabled("Someone missing? Characters are added when you are on the character selection screen of their data center, or play them.");
         ImGui.TextDisabled("More than one service account? Its number is learned on that screen too. Until then the game asks which one, and you pick it.");
         ImGui.Spacing();
-        DrawPlateTest();
+        changed |= DrawPlate(look);
         return changed;
 
         // A new array each time, never changed while it is being drawn.
@@ -72,22 +72,24 @@ public partial class MainWindow
         }
     }
 
-    // The test of PlatePictures: later the plates are for a list on the title screen.
-    private void DrawPlateTest()
+    private bool DrawPlate(CharacterListLook look)
     {
         var plates = plugin.PlatePictures;
         ImGui.Separator();
-        ImGui.TextUnformatted("Portrait of your adventurer plate (test)");
-        ImGui.TextDisabled("Open your own adventurer plate, with no other game window in front of it, then click the button. The server name and the X are gone for a blink.");
+        ImGui.TextUnformatted("Portrait of your adventurer plate");
+        ImGui.TextDisabled("For a list on the title screen, which comes later. Open your own plate and choose Update plate in its menu, or click the button.");
+        var changed = Checkbox("Ask for it on characters that have none", () => look.AskForPlate, v => look.AskForPlate = v);
+        Tip("In the upper middle of the screen, after logging in. Right click it: not now.");
         using (ImRaii.Disabled(!plates.CanCopy))
             if (ImGui.Button("Save my portrait"))
                 plates.Copy();
         ImGui.SameLine();
         ImGui.TextDisabled(plates.Said != "" ? plates.Said : PlatePictures.OwnPlateOpen ? "Your plate is open." : "Your plate is not open.");
         if (CharacterList.Current == 0 || plates.Of(CharacterList.Current) is not { } picture)
-            return;
+            return changed;
         var wide = Math.Min(picture.Width, ImGui.GetContentRegionAvail().X);
         if (wide > 0f)
             ImGui.Image(picture.Handle, new Vector2(wide, wide * picture.Height / picture.Width));
+        return changed;
     }
 }

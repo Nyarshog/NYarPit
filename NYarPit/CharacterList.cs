@@ -19,6 +19,7 @@ public class CharacterListLook
     public bool Enabled { get; set; } = true;
     public CharacterSort Sort { get; set; } = CharacterSort.Server;
     public int TextSize { get; set; } = 12; // the game's own lines: 14
+    public bool AskForPlate { get; set; } = true; // PlatePopup
 }
 
 // One character as we know it. In a file of our own, never in the settings: so it never ends up in a profile that is shared.

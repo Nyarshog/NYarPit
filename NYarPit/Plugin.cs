@@ -89,6 +89,8 @@ public sealed class Plugin : IDalamudPlugin
     public LogInQuestion LogInQuestion { get; init; }
     public SwitchProgress SwitchProgress { get; init; }
     public PlatePictures PlatePictures { get; init; }
+    public PlateMenu PlateMenu { get; init; }
+    public PlatePopup PlatePopup { get; init; }
     public MinimapSkin MinimapSkin { get; init; }
     public GameFramesHider GameFramesHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
@@ -172,6 +174,7 @@ public sealed class Plugin : IDalamudPlugin
             LogInQuestion = new LogInQuestion(this); // these two ask CharacterSwitcher
             SwitchProgress = new SwitchProgress(this);
             PlatePictures = new PlatePictures();
+            PlateMenu = new PlateMenu(this); // asks PlatePictures
             HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
             BagSkin = new BagSkin(this);
             WindowSkin = new WindowSkin(this);
@@ -208,6 +211,7 @@ public sealed class Plugin : IDalamudPlugin
             XpBar = new XpBar(this);
             MinimapSkin = new MinimapSkin(this);
             PitButton = new PitButton(this); // asks MinimapSkin for its place
+            PlatePopup = new PlatePopup(this); // after PlatePictures and OverlayWindows, which it asks
             UnitAuraRows = new UnitAuraRows(this); // after MinimapSkin, which it asks
             GameFramesHider = new GameFramesHider(this); // after UnitFrames, UnitAuraRows, LimitBreakBars, CurrencyDisplay and XpBar, which it asks
             MouseoverCast = new MouseoverCast(this);
@@ -404,6 +408,8 @@ public sealed class Plugin : IDalamudPlugin
         Clean(CharacterMenu, "characters in the System menu");
         Clean(LogInQuestion, "log in question");
         Clean(SwitchProgress, "switch progress");
+        Clean(PlateMenu, "plate menu");
+        Clean(PlatePopup, "plate popup");
         Clean(PlatePictures, "plate pictures");
         Clean(CharacterSwitcher, "character switcher");
         Clean(CharacterList, "list of characters");

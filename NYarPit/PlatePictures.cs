@@ -16,7 +16,8 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace NYarPit;
 
-// The portrait of the player's own adventurer plate per character, for a list on the title screen (not built yet: this is the test of the picture).
+// The portrait of the player's own adventurer plate per character, for a list on the title screen (not built yet).
+// Saved by "Update plate" in the plate's menu (PlateMenu), by the popup for characters without one (PlatePopup) and in the settings.
 // The game has no picture of it, it draws it while the window is open: we copy that part of the screen, before Dalamud's windows are drawn
 // on it. Another game window in front of the plate would be in it.
 //
@@ -28,6 +29,12 @@ public sealed class PlatePictures : IDisposable
     private const uint Portrait = 20, FirstInFront = 3; // pieces of the window: 3 to 19 are drawn in front of the portrait
     private const int FramesHidden = 3;                 // before the copy: by then the screen shows it
     private const int MostMs = 1000;
+    private const string PlateMenu = "CharaCardEditMenu";
+    private const int SettleMs = 2000, OpenMs = 20_000; // after opening the plate: the portrait is there, but may still be drawn
+
+    private readonly ConcurrentQueue<(string Text, bool Error)> toSay = new(); // chat only from the main thread
+    private readonly ConcurrentDictionary<ulong, bool> saved = new();
+    private long openedAt, portraitAt; // 0: not opened by us
 
     private readonly HashSet<nint> covering = [], hidden = [];
     private (ulong Id, ImGuiViewportTextureArgs Part)? wanted;
@@ -86,6 +93,52 @@ public sealed class PlatePictures : IDisposable
 
     public bool CanCopy => !busy && OwnPlateOpen;
 
+    public bool IsWorking => busy || openedAt != 0;
+
+    // There is a picture of this character.
+    public bool Has(ulong id) => saved.GetOrAdd(id, i => File.Exists(FileOf(i)));
+
+    // Opens the player's own plate and saves the portrait once it is there.
+    public unsafe void OpenAndCopy()
+    {
+        var agent = AgentCharaCard.Instance();
+        if (CharacterList.Current == 0 || agent == null || IsWorking)
+            return;
+        openedAt = Environment.TickCount64;
+        portraitAt = 0;
+        if (!OwnPlateOpen)
+            agent->OpenCharaCard(CharacterList.Current);
+    }
+
+    private unsafe void WaitForPortrait()
+    {
+        var now = Environment.TickCount64;
+        if (now - openedAt > OpenMs || CharacterList.Current == 0)
+        {
+            openedAt = 0;
+            Say("Your plate could not be saved. Open it yourself and choose Update plate in its menu.", true);
+            return;
+        }
+        if (!OwnPlateOpen || AgentCharaCard.Instance()->Data->PortraitTexture == null)
+        {
+            portraitAt = 0;
+            return;
+        }
+        if (portraitAt == 0)
+            portraitAt = now;
+        if (now - portraitAt < SettleMs)
+            return;
+        Plugin.Log.Information($"PlatePictures: opened by us, portrait there after {portraitAt - openedAt} ms, character loaded {AgentCharaCard.Instance()->Data->CharaView.CharacterLoaded}.");
+        openedAt = 0;
+        Copy();
+    }
+
+    private void Say(string text, bool error = false)
+    {
+        Said = text;
+        toSay.Enqueue((text, error));
+    }
+
     public unsafe void Copy()
     {
         if (!CanCopy)
@@ -96,7 +149,7 @@ public sealed class PlatePictures : IDisposable
             var portrait = addon->GetNodeById(Portrait);
             if (portrait == null || portrait->Width != 256 || portrait->Height != 420 || AgentCharaCard.Instance()->Data->PortraitTexture == null)
             {
-                Said = "The portrait is not there yet. Try again in a moment.";
+                Say("The portrait is not there yet. Try again in a moment.", true);
                 return;
             }
             var view = ImGui.GetMainViewport();
@@ -104,8 +157,18 @@ public sealed class PlatePictures : IDisposable
             var size = to - from;
             if (size.X < 50f || size.Y < 50f || from.X < 0f || from.Y < 0f || to.X > view.Size.X || to.Y > view.Size.Y)
             {
-                Said = "The plate is not completely on the screen. Move it and try again.";
+                Say("The portrait is not completely on the screen. Move the plate and try again.", true);
                 return;
+            }
+            var menu = (AtkUnitBase*)Plugin.GameGui.GetAddonByName(PlateMenu).Address;
+            if (menu != null && menu->IsVisible && menu->RootNode != null)
+            {
+                var (start, end) = PlaceOf(menu->RootNode, menu->Scale);
+                if (start.X < to.X && end.X > from.X && start.Y < to.Y && end.Y > from.Y)
+                {
+                    Say("The plate's menu is in front of the portrait. Move the plate to the left and try again.", true);
+                    return;
+                }
             }
             covering.Clear();
             var manager = &addon->UldManager;
@@ -189,6 +252,13 @@ public sealed class PlatePictures : IDisposable
     // Every frame, also while none of our windows is open.
     private void OnScreen()
     {
+        while (toSay.TryDequeue(out var said))
+            if (said.Error)
+                Plugin.ChatGui.PrintError(said.Text, "N'yar'pit");
+            else
+                Plugin.ChatGui.Print(said.Text, "N'yar'pit");
+        if (openedAt != 0)
+            WaitForPortrait();
         if (wanted is { } now && frames >= FramesHidden)
         {
             wanted = null;
@@ -203,7 +273,7 @@ public sealed class PlatePictures : IDisposable
         {
             wanted = null;
             busy = false;
-            Said = "The plate was closed. Open it and try again.";
+            Say("The plate was closed. Open it and try again.", true);
         }
     }
 
@@ -216,7 +286,8 @@ public sealed class PlatePictures : IDisposable
             var png = Plugin.TextureReadback.GetSupportedImageEncoderInfos().First(e => e.Extensions.Any(x => x.Equals(".png", StringComparison.OrdinalIgnoreCase)));
             Directory.CreateDirectory(folder);
             await Plugin.TextureReadback.SaveToFileAsync(picture, png.ContainerGuid, FileOf(id), leaveWrapOpen: true, cancellationToken: stopping.Token).ConfigureAwait(false);
-            Said = $"Saved, {picture.Width}x{picture.Height}.";
+            saved[id] = true;
+            Say("Your plate has been updated.");
             Plugin.Log.Information($"PlatePictures: saved, {picture.Width}x{picture.Height}.");
             await Read(id).ConfigureAwait(false);
         }
@@ -275,7 +346,7 @@ public sealed class PlatePictures : IDisposable
 
     private void Failed(Exception ex)
     {
-        Said = "That did not work, see /xllog.";
+        Say("Saving the plate did not work, see /xllog.", true);
         Plugin.Log.Error(ex, "PlatePictures: copying the plate failed.");
     }
 }
