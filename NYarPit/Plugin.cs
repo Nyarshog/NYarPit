@@ -39,7 +39,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IUnlockState UnlockState { get; private set; } = null!;
     [PluginService] internal static ISeStringEvaluator SeStringEvaluator { get; private set; } = null!;
     [PluginService] internal static IKeyState KeyState { get; private set; } = null!;
-    [PluginService] internal static INotificationManager Notifications { get; private set; } = null!;
+
 
     private const string CommandName = "/nyp";
     private const string ReloadCommandName = "/nyprl";
@@ -85,6 +85,8 @@ public sealed class Plugin : IDalamudPlugin
     public CharacterList CharacterList { get; init; }
     public CharacterSwitcher CharacterSwitcher { get; init; }
     public CharacterMenu CharacterMenu { get; init; }
+    public LogInQuestion LogInQuestion { get; init; }
+    public SwitchProgress SwitchProgress { get; init; }
     public MinimapSkin MinimapSkin { get; init; }
     public GameFramesHider GameFramesHider { get; init; }
     public MouseoverCast MouseoverCast { get; init; }
@@ -165,6 +167,8 @@ public sealed class Plugin : IDalamudPlugin
             CharacterList = new CharacterList(); // these two before CharacterMenu, which asks them
             CharacterSwitcher = new CharacterSwitcher();
             CharacterMenu = new CharacterMenu(this);
+            LogInQuestion = new LogInQuestion(this); // these two ask CharacterSwitcher
+            SwitchProgress = new SwitchProgress(this);
             HotbarReskin = new HotbarReskin(this); // before HotbarCooldowns, which asks it
             BagSkin = new BagSkin(this);
             WindowSkin = new WindowSkin(this);
@@ -395,6 +399,8 @@ public sealed class Plugin : IDalamudPlugin
         Clean(PitAction, "our hotbar button");
         Clean(SystemMenuLine, "our line in the System menu");
         Clean(CharacterMenu, "characters in the System menu");
+        Clean(LogInQuestion, "log in question");
+        Clean(SwitchProgress, "switch progress");
         Clean(CharacterSwitcher, "character switcher");
         Clean(CharacterList, "list of characters");
 

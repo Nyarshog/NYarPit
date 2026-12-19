@@ -30,6 +30,7 @@ public sealed class KnownCharacter
     public uint World { get; set; } // where it was last: another data center shows it only there
     public byte Race { get; set; }
     public byte Sex { get; set; }   // 0 male, 1 female
+    public byte Job { get; set; }   // the last one seen, sheet ClassJob; 0: not known
     public int Account { get; set; } = -1; // which service account, -1: not known
     public bool Show { get; set; } = true;
 }
@@ -171,7 +172,7 @@ public sealed unsafe class CharacterList : IDisposable
         Put(new KnownCharacter
         {
             Id = me.ContentId, Name = me.CharacterName, Home = me.HomeWorld.RowId, World = me.CurrentWorld.RowId,
-            Race = (byte)me.Race.RowId, Sex = (byte)me.Sex, // the account: only sure on the selection screen
+            Race = (byte)me.Race.RowId, Sex = (byte)me.Sex, Job = (byte)me.ClassJob.RowId, // the account: only sure on the selection screen
         });
     }
 
@@ -186,14 +187,14 @@ public sealed unsafe class CharacterList : IDisposable
         for (var i = 0; i < center.Length && i < 100; i++)
         {
             ref var entry = ref center[i];
-            Put(new KnownCharacter { Id = entry.ContentId, Name = entry.NameString, Home = entry.HomeWorldId, World = entry.CurrentWorldId, Race = entry.ClientSelectData.Race, Sex = entry.ClientSelectData.Sex, Account = agent->ServiceAccountIndex });
+            Put(new KnownCharacter { Id = entry.ContentId, Name = entry.NameString, Home = entry.HomeWorldId, World = entry.CurrentWorldId, Race = entry.ClientSelectData.Race, Sex = entry.ClientSelectData.Sex, Job = entry.ClientSelectData.CurrentClass, Account = agent->ServiceAccountIndex });
         }
         var picked = agent->LobbyData.CharaSelectEntries.AsSpan();
         for (var i = 0; i < picked.Length && i < 100; i++)
         {
             var entry = picked[i].Value;
             if (entry != null)
-                Put(new KnownCharacter { Id = entry->ContentId, Name = entry->NameString, Home = entry->HomeWorldId, World = entry->CurrentWorldId, Race = entry->ClientSelectData.Race, Sex = entry->ClientSelectData.Sex, Account = agent->ServiceAccountIndex });
+                Put(new KnownCharacter { Id = entry->ContentId, Name = entry->NameString, Home = entry->HomeWorldId, World = entry->CurrentWorldId, Race = entry->ClientSelectData.Race, Sex = entry->ClientSelectData.Sex, Job = entry->ClientSelectData.CurrentClass, Account = agent->ServiceAccountIndex });
         }
         if (logged.Add($"read {center.Length} {picked.Length} {agent->ServiceAccountIndex} {agent->DataCenter}"))
             Plugin.Log.Information($"CharacterList: character selection: {center.Length} on the data center, {picked.Length} on the world, service account {agent->ServiceAccountIndex}, data center {agent->DataCenter}; {characters.Length} known.");
@@ -221,9 +222,10 @@ public sealed unsafe class CharacterList : IDisposable
         var (race, sex) = now.Race == 0 ? (known.Race, known.Sex) : (now.Race, now.Sex);
         var world = now.World == 0 ? known.World : now.World;
         var account = now.Account < 0 ? known.Account : now.Account;
-        if ((known.Name, known.Home, known.World, known.Race, known.Sex, known.Account) == (now.Name, now.Home, world, race, sex, account))
+        var job = now.Job == 0 || Plugin.DataManager.GetExcelSheet<ClassJob>().GetRowOrDefault(now.Job) == null ? known.Job : now.Job;
+        if ((known.Name, known.Home, known.World, known.Race, known.Sex, known.Account, known.Job) == (now.Name, now.Home, world, race, sex, account, job))
             return;
-        (known.Name, known.Home, known.World, known.Race, known.Sex, known.Account) = (now.Name, now.Home, world, race, sex, account);
+        (known.Name, known.Home, known.World, known.Race, known.Sex, known.Account, known.Job) = (now.Name, now.Home, world, race, sex, account, job);
         Save();
     }
 

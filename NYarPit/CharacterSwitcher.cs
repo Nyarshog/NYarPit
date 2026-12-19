@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Keys;
-using Dalamud.Interface.ImGuiNotification;
+
 using Dalamud.Memory;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
@@ -20,7 +20,10 @@ namespace NYarPit;
 // Which buttons: what the game's windows are called and the numbers they send were looked up in public sources (2026-12-19).
 public sealed unsafe class CharacterSwitcher : IDisposable
 {
-    private enum Step { None, Leaving, Title, Centers, Account, Characters, Login }
+    private enum Step { None, Leaving, Title, Centers, Account, Characters, Login, Entering }
+
+    // For SwitchProgress. Step: 1 to Steps.
+    public readonly record struct State(string Who, int Step, int Steps, string Words, bool Failed);
 
     private const uint LogOutCommand = 23; // sheet MainCommand, "Log Out"
     private const uint AccountQuestion = 11; // sheet Lobby, "Select a service account."
@@ -29,11 +32,11 @@ public sealed unsafe class CharacterSwitcher : IDisposable
     private const int QuietMs = 600;    // a window has to be there this long before we press something
     private const int NotAskedMs = 4000; // no question and no logging out: the player said no, or the game refused
     private const int WorldMs = 2500;   // how long a world gets to show its characters
-    private const int StepMs = 90_000;
+    private const int StepMs = 90_000, FailedMs = 12_000;
     private const int ClickMs = 4000, MostClicks = 5; // how long a click on a character gets to bring up the question
 
     private readonly HashSet<int> triedWorlds = [];
-    private IActiveNotification? note;
+    private (string Who, string Why, long Until)? failed;
     private KnownCharacter? target;
     private int clicks;
     private bool noted;
@@ -48,7 +51,35 @@ public sealed unsafe class CharacterSwitcher : IDisposable
         Finish();
     }
 
-    public bool Busy => step != Step.None;
+    // Before the player's answer another character can still be picked.
+    public bool Busy => step > Step.Leaving || (step == Step.Leaving && Plugin.Condition[ConditionFlag.LoggingOut]);
+
+    // The game is asking (or about to ask) whether to log out for this one. Null: not now.
+    public KnownCharacter? Asking => step == Step.Leaving ? target : null;
+
+    // Null: nothing to show.
+    public State? Progress
+    {
+        get
+        {
+            const int steps = (int)Step.Entering;
+            if (failed is { } last)
+                return Environment.TickCount64 < last.Until ? new State(last.Who, 0, steps, last.Why, true) : null;
+            if (target is not { } who || !Busy)
+                return null;
+            var words = step switch
+            {
+                Step.Leaving => "Logging out",
+                Step.Title => "Title screen",
+                Step.Centers => "Choosing the data center",
+                Step.Account => who.Account < 0 ? "Connecting. If the game asks, pick the service account." : "Connecting to the data center",
+                Step.Characters => "Looking for the character",
+                Step.Login => "Confirming",
+                _ => "Entering the game",
+            };
+            return new State($"{who.Name} - {CharacterList.WorldOf(who.Home).Name}", (int)step, steps, step is > Step.Leaving and < Step.Entering ? words + (words.EndsWith('.') ? " " : ".  ") + "Escape stops it." : words, false);
+        }
+    }
 
     // Not from inside a click of the game: in an update.
     public void Start(KnownCharacter character)
@@ -62,6 +93,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             return;
         }
         target = character;
+        failed = null;
         clicks = 0;
         noted = false;
         Go(Step.Leaving);
@@ -75,28 +107,19 @@ public sealed unsafe class CharacterSwitcher : IDisposable
         stepAt = aliveAt = Environment.TickCount64;
         readyAt = worldAt = 0;
         triedWorlds.Clear();
-        if (next == Step.Title)
-            note = Plugin.Notifications.AddNotification(new Notification
-            {
-                Title = "N'yar'pit", Content = $"Switching to {target!.Name}. Escape stops it.",
-                Type = NotificationType.Info, InitialDuration = TimeSpan.FromMinutes(5), Minimized = false,
-            });
     }
 
     private void Finish()
     {
         step = Step.None;
         target = null;
-        note?.DismissNow();
-        note = null;
     }
 
     private void Stop(string why)
     {
-        var name = target?.Name;
         Plugin.Log.Warning($"CharacterSwitcher: stopped in {step}: {why}");
+        failed = (target?.Name ?? "", char.ToUpperInvariant(why[0]) + why[1..], Environment.TickCount64 + FailedMs);
         Finish();
-        Plugin.Notifications.AddNotification(new Notification { Title = "N'yar'pit", Content = $"Not switched to {name}: {why}", Type = NotificationType.Warning, InitialDuration = TimeSpan.FromSeconds(12), Minimized = false });
     }
 
     private void OnUpdate(IFramework framework)
@@ -110,6 +133,13 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             if (step == Step.Leaving)
             {
                 Leave(now);
+                return;
+            }
+            if (step == Step.Entering)
+            {
+                // From here on it is the game's: a queue or an error is in the middle of the screen.
+                if (Window("SelectOk") != null || now - stepAt > StepMs || (Plugin.ObjectTable.LocalPlayer != null && !Plugin.Condition[ConditionFlag.BetweenAreas]))
+                    Finish();
                 return;
             }
             if (Plugin.ClientState.IsLoggedIn)
@@ -288,7 +318,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
         }
         question->FireCallbackInt(0);
         Plugin.Log.Information("CharacterSwitcher: logging in.");
-        Finish(); // a queue, if there is one, is the game's
+        Go(Step.Entering);
     }
 
     // ---------- The game's windows ----------
