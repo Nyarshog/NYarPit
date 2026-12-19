@@ -30,6 +30,8 @@ public sealed unsafe class CharacterMenu : IDisposable
     private const float LineHeight = 22f, Large = 300f;
     private const float BarWide = 8f, EyeGap = 5f, Gap = 8f;
     private const int MostExtra = 400;
+    private const float Indent = 10f, AccountSide = 15f; // Indent: of the characters, from the word "Characters"
+    public const int MinSize = 8, MaxSize = 18; // of their texts
 
     private record struct Box4(float X, float Y, ushort W, ushort H);
 
@@ -51,6 +53,7 @@ public sealed unsafe class CharacterMenu : IDisposable
     private KnownCharacter[] shown = [];
     private nint window;
     private bool moved, dragging;
+    private bool unfolded, closed; // every time the menu opens it starts folded
     private float top;      // of our first line, in the window
     private int first, rows, extra; // extra: how much wider the window is
     private int clicked = -1; // a zone, done in our next update
@@ -111,7 +114,7 @@ public sealed unsafe class CharacterMenu : IDisposable
     {
         pieces.Clear();
         window = 0;
-        moved = dragging = false;
+        moved = dragging = unfolded = false;
         clicked = -1;
         first = 0;
     }
@@ -152,11 +155,16 @@ public sealed unsafe class CharacterMenu : IDisposable
             return false;
         }
 
+        if (closed && addon->IsVisible)
+        {
+            closed = unfolded = false;
+            first = 0;
+        }
         var above = plugin.SystemMenuLine.RowIn(addon);
         var from = above != null && pieces.TryGetValue((nint)above, out var row) ? row.Game.Y + LineHeight : 0f;
         top = pieces[(nint)list].Game.Y + from;
         shown = plugin.CharacterList.InOrder(Look.Sort).Where(c => c.Show).ToArray();
-        rows = Look.Unfolded ? Math.Min(Math.Min(shown.Length, Most), RoomFor(addon)) : 0;
+        rows = unfolded ? Math.Min(Math.Min(shown.Length, Most), RoomFor(addon)) : 0;
         var taller = (int)((1 + rows) * LineHeight);
         var wider = rows > 0 ? extra : 0;
         foreach (var (piece, kind) in found)
@@ -291,7 +299,10 @@ public sealed unsafe class CharacterMenu : IDisposable
         }
         var addon = Addon();
         if (addon == null || (nint)addon != window || !addon->IsReady || !addon->IsVisible)
-            return; // closed: ours are in the window itself and hide with it
+        {
+            closed = true; // ours are in the window itself and hide with it
+            return;
+        }
         try
         {
             if (!IsOn || CopiedLines.Unsafe(addon))
@@ -303,10 +314,7 @@ public sealed unsafe class CharacterMenu : IDisposable
             var zone = clicked;
             clicked = -1;
             if (zone == HeadZone)
-            {
-                Look.Unfolded = !Look.Unfolded;
-                plugin.Configuration.Save();
-            }
+                unfolded = !unfolded;
             else if (zone is > HeadZone and < BarZone && zone <= rows && first + zone - 1 < shown.Length && shown[first + zone - 1] is var picked && picked.Id != CharacterList.Current)
             {
                 addon->Close(true);
@@ -370,17 +378,21 @@ public sealed unsafe class CharacterMenu : IDisposable
         if (over)
             Light(top, right);
         Eye("head", left, top, plugin.Configuration.MiscMinimapButton.Color);
-        var wide = Text("head", "Characters", inside, top, right - inside, PixelTint.None);
+        var wide = Text("head", "Characters", inside, top, right - inside, size);
         if (wide > 0f)
         {
             var side = Math.Max(6, (int)MathF.Round(9f * at.Scale.Y));
             var (x, y) = (at.X(inside + wide + Gap), at.Y(top + LineHeight / 2f) - side / 2);
-            boxes.Picture(at, "arrow", new PixelBox(x, y, x + side, y + side), (side, Look.Unfolded, color), () => ScenarioWindow.DrawArrow(side, Look.Unfolded, color), PixelTint.None);
+            boxes.Picture(at, "arrow", new PixelBox(x, y, x + side, y + side), (side, unfolded, color), () => ScenarioWindow.DrawArrow(side, unfolded, color), PixelTint.None);
         }
 
         var scrolls = rows > 0 && MostFirst > 0;
         var end = right - (scrolls ? BarWide + 4f : 0f);
-        var begin = inside + eye + EyeGap;
+        var begin = inside + Indent;
+        var lineSize = Math.Clamp(Look.TextSize, MinSize, MaxSize);
+        if (ours)
+            lineSize = BagSkin.SizeOf((byte)lineSize, false, look.SizePercent);
+        var accounts = plugin.CharacterList.ManyAccounts;
         var current = CharacterList.Current;
         for (var i = 0; i < Most; i++)
         {
@@ -395,8 +407,10 @@ public sealed unsafe class CharacterMenu : IDisposable
             if (Put(place, i + 1, list->X, y, end - list->X, LineHeight, !here) && !here)
                 Light(y, end);
             if (here)
-                Eye("here", inside, y, PitButtonLook.Green);
-            Text("line " + i, CharacterList.Line(character), begin, y, end - begin, PixelTint.None);
+                Eye("here", left, y, PitButtonLook.Green);
+            else if (accounts)
+                Account(i, y, character.Account);
+            Text("line " + i, CharacterList.Line(character), begin, y, end - begin, lineSize);
         }
 
         if (scrolls)
@@ -424,8 +438,18 @@ public sealed unsafe class CharacterMenu : IDisposable
             boxes.Picture(at, "eye " + id, new PixelBox(px, py, px + w, py + h), (w, h, tone), () => PluginIcon.DrawEyeAlone(w, h, tone), PixelTint.None);
         }
 
-        float Text(string id, string words, float x, float y, float room, PixelTint tint)
-            => boxes.Label(at, id, words, new PixelBox(at.X(x), at.Y(y + 1f), at.X(x + room), at.Y(y + LineHeight)), size, font, bold, color, tint, 0f, AlignmentType.Left, outline);
+        // The number of the service account, where the eye would be. Not known yet: a question mark, then the game asks.
+        void Account(int line, float y, int account)
+        {
+            var side = Math.Max(8, (int)MathF.Round(AccountSide * at.Scale.Y));
+            var (px, py) = (at.X(left + eye / 2f) - side / 2, at.Y(y + 1f + (LineHeight - 1f) / 2f) - side / 2);
+            var box = new PixelBox(px, py, px + side, py + side);
+            boxes.Box(at, "y account " + line, box, Math.Clamp(look.Border, 1, 2), look.Color, look.BorderColor);
+            boxes.Label(at, "account " + line, account < 0 ? "?" : $"{account + 1}", box, 11, font, true, color, PixelTint.None, 0f, AlignmentType.Center, outline);
+        }
+
+        float Text(string id, string words, float x, float y, float room, int textSize)
+            => boxes.Label(at, id, words, new PixelBox(at.X(x), at.Y(y + 1f), at.X(x + room), at.Y(y + LineHeight)), textSize, font, bold, color, PixelTint.None, 0f, AlignmentType.Left, outline);
 
         // The window is as wide as the longest line needs. A text's width is only known once it was drawn: each is drawn once, invisible.
         void Measure()
@@ -434,10 +458,10 @@ public sealed unsafe class CharacterMenu : IDisposable
             foreach (var character in shown)
             {
                 var words = CharacterList.Line(character);
-                var key = (words, font, bold, size);
+                var key = (words, font, bold, lineSize);
                 if (!widths.TryGetValue(key, out var width))
                 {
-                    width = boxes.Label(at, "measure", words, new PixelBox(at.X(begin), at.Y(top), at.X(begin + 2000f), at.Y(top + LineHeight)), size, font, bold, color with { W = 0f }, new PixelTint(Vector3.One, 0f), 0f);
+                    width = boxes.Label(at, "measure", words, new PixelBox(at.X(begin), at.Y(top), at.X(begin + 2000f), at.Y(top + LineHeight)), lineSize, font, bold, color with { W = 0f }, new PixelTint(Vector3.One, 0f), 0f);
                     if (width <= 0f)
                         break;
                     widths[key] = width;

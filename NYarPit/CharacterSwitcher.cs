@@ -30,10 +30,13 @@ public sealed unsafe class CharacterSwitcher : IDisposable
     private const int NotAskedMs = 4000; // no question and no logging out: the player said no, or the game refused
     private const int WorldMs = 2500;   // how long a world gets to show its characters
     private const int StepMs = 90_000;
+    private const int ClickMs = 4000, MostClicks = 5; // how long a click on a character gets to bring up the question
 
     private readonly HashSet<int> triedWorlds = [];
     private IActiveNotification? note;
     private KnownCharacter? target;
+    private int clicks;
+    private bool noted;
     private Step step;
     private long stepAt, aliveAt, readyAt, worldAt;
 
@@ -59,6 +62,8 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             return;
         }
         target = character;
+        clicks = 0;
+        noted = false;
         Go(Step.Leaving);
         UIModule.Instance()->ExecuteMainCommand(LogOutCommand);
     }
@@ -178,6 +183,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             Stop("its data center is not known.");
             return;
         }
+        Plugin.Log.Information($"CharacterSwitcher: data center {center}, service account {target.Account}.");
         Send(map, CenterEvent, (int)center);
         Go(Step.Account);
     }
@@ -206,13 +212,18 @@ public sealed unsafe class CharacterSwitcher : IDisposable
     {
         if (Window("SelectYesno") != null)
         {
-            Stop("the game asks something.");
+            Go(Step.Login); // looks at what it asks
             return;
         }
         var screen = Window("_CharaSelectListMenu");
         var agent = AgentLobby.Instance();
-        if (!Quiet(now, screen != null && Window("_CharaSelectWorldServer") != null && agent != null && !agent->TemporaryLocked))
+        // Not asked: the agent's "TemporaryLocked", and whether the world list shows (stuck here in game, 2026-12-19). Written down instead.
+        if (!Quiet(now, screen != null && agent != null))
             return;
+        var worldList = (AtkUnitBase*)Plugin.GameGui.GetAddonByName("_CharaSelectWorldServer").Address;
+        if (!noted)
+            Plugin.Log.Information($"CharacterSwitcher: {agent->LobbyData.CharaSelectEntries.Count} characters here, world list there {worldList != null}, shown {worldList != null && worldList->IsVisible}, locked {agent->TemporaryLocked}.");
+        noted = true;
 
         var entries = agent->LobbyData.CharaSelectEntries.AsSpan();
         for (var i = 0; i < entries.Length; i++)
@@ -226,8 +237,11 @@ public sealed unsafe class CharacterSwitcher : IDisposable
                 Stop("it is visiting another data center. We know where now: try again.");
             else if ((entry->LoginFlags & blocked) != 0)
                 Stop("the game does not let this character log in as it is.");
+            else if (clicks++ >= MostClicks)
+                Stop("the game does not react to the click on it.");
             else
             {
+                Plugin.Log.Information($"CharacterSwitcher: clicking character {i + 1} of {entries.Length}, marks {entry->LoginFlags}.");
                 ClickCharacter(screen, i);
                 Go(Step.Login);
             }
@@ -235,7 +249,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
         }
 
         // Not on this world: the one it was on last, its own, then all others.
-        if (now - worldAt < WorldMs)
+        if (now - worldAt < WorldMs || worldList == null || !worldList->IsReady)
             return;
         var worlds = Worlds();
         if (worlds.Count == 0)
@@ -247,12 +261,13 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             next = worlds.FindIndex(w => !triedWorlds.Contains(worlds.IndexOf(w)));
         if (next < 0)
         {
-            Stop("it is not on this data center.");
+            Stop("it is not on this service account and data center. Open the selection screen it is on once, then we know.");
             return;
         }
         triedWorlds.Add(next);
         worldAt = now;
-        Send(Window("_CharaSelectWorldServer"), WorldEvent, 0, next);
+        Plugin.Log.Information($"CharacterSwitcher: looking on {worlds[next]}.");
+        Send(worldList, WorldEvent, 0, next);
     }
 
     // Only a question with the right name in it: "Log in with ...?"
@@ -260,7 +275,11 @@ public sealed unsafe class CharacterSwitcher : IDisposable
     {
         var question = Window("SelectYesno");
         if (!Quiet(now, question != null))
+        {
+            if (question == null && now - stepAt > ClickMs)
+                Go(Step.Characters); // the click came too early: again
             return;
+        }
         var words = ((AddonSelectYesno*)question)->PromptText;
         if (words == null || !Plain(words->NodeText.AsSpan()).Contains(Plain(target!.Name), StringComparison.Ordinal))
         {

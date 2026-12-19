@@ -18,7 +18,7 @@ public class CharacterListLook
 {
     public bool Enabled { get; set; } = true;
     public CharacterSort Sort { get; set; } = CharacterSort.Server;
-    public bool Unfolded { get; set; } = false;
+    public int TextSize { get; set; } = 12; // the game's own lines: 14
 }
 
 // One character as we know it. In a file of our own, never in the settings: so it never ends up in a profile that is shared.
@@ -80,7 +80,11 @@ public sealed unsafe class CharacterList : IDisposable
     public static (string Name, string Center, uint CenterId) WorldOf(uint world)
     {
         var row = Plugin.DataManager.GetExcelSheet<World>().GetRowOrDefault(world);
-        return row == null ? ("?", "?", 0) : (row.Value.Name.ExtractText(), row.Value.DataCenter.ValueNullable?.Name.ExtractText() ?? "?", row.Value.DataCenter.RowId);
+        if (row == null)
+            return ("?", "?", 0);
+        // Not its "DataCenter": since a game patch that is the number of the region (seen 2026-12-19: Shiva 6 = Chaos, but it is on 7 = Light).
+        var center = (uint)row.Value.Unknown0;
+        return (row.Value.Name.ExtractText(), Plugin.DataManager.GetExcelSheet<WorldDCGroupType>().GetRowOrDefault(center)?.Name.ExtractText() ?? "?", center);
     }
 
     private static string RaceOf(KnownCharacter character)
@@ -88,6 +92,9 @@ public sealed unsafe class CharacterList : IDisposable
         var row = Plugin.DataManager.GetExcelSheet<Race>().GetRowOrDefault(character.Race);
         return row == null ? "" : (character.Sex == 1 ? row.Value.Feminine : row.Value.Masculine).ExtractText();
     }
+
+    // The characters are on more than one service account.
+    public bool ManyAccounts => characters.Where(c => c.Account >= 0).Select(c => c.Account).Distinct().Count() > 1;
 
     // ---------- Changes ----------
 
@@ -161,11 +168,10 @@ public sealed unsafe class CharacterList : IDisposable
         var me = Plugin.PlayerState;
         if (!me.IsLoaded || me.ContentId == 0 || me.HomeWorld.RowId == 0 || string.IsNullOrEmpty(me.CharacterName))
             return;
-        var agent = AgentLobby.Instance();
         Put(new KnownCharacter
         {
             Id = me.ContentId, Name = me.CharacterName, Home = me.HomeWorld.RowId, World = me.CurrentWorld.RowId,
-            Race = (byte)me.Race.RowId, Sex = (byte)me.Sex, Account = agent == null ? -1 : agent->ServiceAccountIndex,
+            Race = (byte)me.Race.RowId, Sex = (byte)me.Sex, // the account: only sure on the selection screen
         });
     }
 
@@ -189,8 +195,8 @@ public sealed unsafe class CharacterList : IDisposable
             if (entry != null)
                 Put(new KnownCharacter { Id = entry->ContentId, Name = entry->NameString, Home = entry->HomeWorldId, World = entry->CurrentWorldId, Race = entry->ClientSelectData.Race, Sex = entry->ClientSelectData.Sex, Account = agent->ServiceAccountIndex });
         }
-        if (logged.Add($"read {center.Length} {picked.Length}"))
-            Plugin.Log.Information($"CharacterList: character selection: {center.Length} on the data center, {picked.Length} on the world, service account {agent->ServiceAccountIndex}; {characters.Length} known.");
+        if (logged.Add($"read {center.Length} {picked.Length} {agent->ServiceAccountIndex} {agent->DataCenter}"))
+            Plugin.Log.Information($"CharacterList: character selection: {center.Length} on the data center, {picked.Length} on the world, service account {agent->ServiceAccountIndex}, data center {agent->DataCenter}; {characters.Length} known.");
     }
 
     private void Put(KnownCharacter now)

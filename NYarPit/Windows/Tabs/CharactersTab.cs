@@ -23,6 +23,8 @@ public partial class MainWindow
                 list.Keep(list.InOrder(look.Sort));
             look.Sort = v;
         }, ImGuiHelpers.GlobalScale);
+        changed |= SliderInt("Text size", () => look.TextSize, v => look.TextSize = Math.Clamp(v, CharacterMenu.MinSize, CharacterMenu.MaxSize), CharacterMenu.MinSize, CharacterMenu.MaxSize, ImGuiHelpers.GlobalScale);
+        Tip("Of the characters in the list. The game's own lines are 14.");
         ImGui.Spacing();
 
         var characters = list.InOrder(look.Sort);
@@ -47,9 +49,15 @@ public partial class MainWindow
                 list.Keep(characters.Where(c => c != character).ToArray());
             ImGui.SameLine();
             ImGui.TextUnformatted(CharacterList.Line(character));
+            if (list.ManyAccounts)
+            {
+                ImGui.SameLine();
+                ImGui.TextDisabled(character.Account < 0 ? "(account not known yet)" : $"(account {character.Account + 1})");
+            }
         }
         ImGui.Spacing();
         ImGui.TextDisabled("Someone missing? Characters are added when you are on the character selection screen of their data center, or play them.");
+        ImGui.TextDisabled("More than one service account? Its number is learned on that screen too. Until then the game asks which one, and you pick it.");
         return changed;
 
         // A new array each time, never changed while it is being drawn.
