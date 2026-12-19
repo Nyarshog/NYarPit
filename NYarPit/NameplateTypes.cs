@@ -222,6 +222,19 @@ public class NameplateStyle
     // Player tabs only: fill colored by the player's current role or job instead of FillColor (JobColors).
     public bool UseJobColor { get; set; } = false;
     public JobColorMode JobColorMode { get; set; } = JobColorMode.Role;
+    // Hostile NPC only: fill (or text in Text only) colored by whether the enemy attacks first. No rank icon: the usual color.
+    public bool UseAggroColor { get; set; } = true;
+    public Vector4 AggroColor { get; set; } = new(0.95f, 0.12f, 0.12f, 1f);
+    public Vector4 PassiveColor { get; set; } = new(0.95f, 0.78f, 0.1f, 1f);
+
+    // The game's rank icons (looked at in its files, 2026-12-19): 61701-61706 blue = does not attack first,
+    // 61707-61712 gold with red spikes = attacks first. Null: no such icon.
+    public Vector4? AggroColorOf(int iconId) => !UseAggroColor ? null : iconId switch
+    {
+        >= 61701 and <= 61706 => PassiveColor,
+        >= 61707 and <= 61712 => AggroColor,
+        _ => null,
+    };
 
     // Same size at any distance (the game shrinks plates far away).
     public bool FixedSize { get; set; } = true;

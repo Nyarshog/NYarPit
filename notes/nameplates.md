@@ -68,6 +68,9 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - The corners work in game and were committed (owner, 2026-12-15); corners when hovering the character itself are wanted too.
 - `TargetArrowHider.cs` (verified and committed by the owner 2026-12-15): hides the game's target arrow while our Targeted corners show on the target's nameplate (`NameplateBars.TargetCornersShown`); otherwise the arrow stays. The arrow is the window `_TargetCursor` (name from the game's exe, picture from `TargetCursor.uld`). New write: alpha (Color.A + Alpha_2) of that window's pieces, restored when the corners go and in Dispose. `_TargetCursorGround` (ground targeting) is never touched.
 
+## Color by aggro (2026-12-19, NOT yet verified in game)
+- Hostile NPC tab, `NameplateStyle.UseAggroColor` (on by default), both modes. The game has no color for it, only the rank icon beside the name (`NameIconId`): 61701-61706 (blue) = does not attack first, 61707-61712 (gold with red spikes) = attacks first; the six ranks in the same order. Seen in the pictures themselves. No such icon: the usual Fill or Text color.
+
 ## Minions and Objects (2026-12-19, NOT yet verified in game)
 - The list below is done: `NameplateType.Minion` and `Object` (everything with a nameplate that is no character), both text only (`NameplateTypes.IsTextOnly`), own tabs, start as a copy of Friendly NPC (`MakeObjectNameplates`, flag `NameplateObjectsMade`). Their name is the one the game writes on the plate (`ShownNameOf`), their own name is often shorter. The game's marker above them stays. Fighters and players without HP are ours too now, with a full bar.
 
@@ -79,4 +82,5 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 
 ## Dead enemies (2026-12-18, NOT yet verified in game)
 - The plate of a dead enemy stayed until its body was gone (owner, duties): ours shows wherever the game shows a name, and nothing looked at death. `UpdatePlate` now hides ours for `HostileNpc` with `IsDead`, keeps the game's pieces hidden (`SimpleShown` stays true) and makes the click zone one point. Players and companions keep theirs when dead.
+- Works in duties too (owner, 2026-12-19), with the fix below.
 - It still happened in duties (owner, 2026-12-19). Cause not known; what the first fix missed: a body with another plate kind (then it was a "companion"), without HP (then the game's plate came back) or not marked dead yet. Now `IsBody`: whoever was seen alive as an enemy stays one when dead, or with HP 0. The log says once for each kind of body what the game made of it: "first dead enemy like this".

@@ -107,6 +107,21 @@ public partial class MainWindow
         NameplateMode? picked = null;
 
         ImGui.Spacing();
+        if (type == NameplateType.HostileNpc)
+        {
+            changed |= Checkbox("Color by aggro", () => style.UseAggroColor, v => style.UseAggroColor = v);
+            ImGui.SameLine();
+            ImGui.TextDisabled("(replaces the Fill color, or the Text color in Text only)");
+            using (ImRaii.Disabled(!style.UseAggroColor))
+            using (ImRaii.PushIndent())
+            {
+                changed |= Color("Attacks first", () => style.AggroColor, v => style.AggroColor = v);
+                ImGui.SameLine();
+                changed |= Color("Does not attack first", () => style.PassiveColor, v => style.PassiveColor = v);
+                ImGui.TextDisabled("Enemies without the game's rank icon keep the usual color.");
+            }
+            ImGui.Spacing();
+        }
         changed |= ModeFold("Nameplate", NameplateMode.Nameplate, style, ref picked, () => DrawBarMode(style, isPlayer));
         changed |= ModeFold("Text only", NameplateMode.TextOnly, style, ref picked, () => DrawTextOnlyMode(style.TextOnly, isPlayer, false));
 

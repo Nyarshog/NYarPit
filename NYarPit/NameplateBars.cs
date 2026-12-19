@@ -432,7 +432,7 @@ public unsafe class NameplateBars : IDisposable
 
         Look(bar.Back!, Place(c, k, -w / 2f, -h / 2f), new Vector2(w, h), k, style.BackColor);
         var fillWidth = (w - 2 * pad) * hp;
-        Look(bar.Fill!, Place(c, k, -w / 2f + pad, -h / 2f + pad), new Vector2(MathF.Max(0f, fillWidth), h - 2 * pad), k, FillColor(owner, style));
+        Look(bar.Fill!, Place(c, k, -w / 2f + pad, -h / 2f + pad), new Vector2(MathF.Max(0f, fillWidth), h - 2 * pad), k, AggroColor(bar) ?? FillColor(owner, style));
         bar.Back!.IsVisible = true;
         bar.Fill!.IsVisible = fillWidth >= 0.5f;
 
@@ -485,7 +485,7 @@ public unsafe class NameplateBars : IDisposable
         if (tag != "")
             name = style.TagBefore ? $"{tag} {name}" : $"{name} {tag}";
 
-        var color = owner is IPlayerCharacter player && style.UseJobColor ? JobColors.Of(player.ClassJob.RowId, style.JobColorMode) ?? style.Color : style.Color;
+        var color = owner is IPlayerCharacter player && style.UseJobColor ? JobColors.Of(player.ClassJob.RowId, style.JobColorMode) ?? style.Color : AggroColor(bar) ?? style.Color;
         var line = MathF.Round(Math.Clamp(style.Size, 6, 64) * 1.4f);
         const float Box = 600f; // wide enough for any name; the text is centered in it
         var nameWidth = texts.Update(bar.TextA!, Place(c, k, -Box / 2f, -line / 2f), new Vector2(Box, line), k, AlignmentType.Center, name, style.Size, style.Font, style.Bold, color, style.OutlineColor);
@@ -753,6 +753,9 @@ public unsafe class NameplateBars : IDisposable
             return "100%";
         return $"{Math.Clamp((int)(owner.CurrentHp * 100.0 / owner.MaxHp), 1, 99)}%";
     }
+
+    // Enemies: whether they attack first, by the game's rank icon (NameplateStyle.AggroColorOf).
+    private Vector4? AggroColor(PlateBar bar) => bar.Style == Config.NameplateHostileNpc ? bar.Style.AggroColorOf(bar.IconId) : null;
 
     // Players can be colored by role or job; everyone else, and unknown jobs, use the tab's own Fill color.
     private static Vector4 FillColor(ICharacter owner, NameplateStyle style)
