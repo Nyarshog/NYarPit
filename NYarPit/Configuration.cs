@@ -254,12 +254,15 @@ public class Configuration : IPluginConfiguration
     public NameplateStyle NameplateHostilePlayer { get; set; } = new();
     public NameplateStyle NameplateFriendlyPlayer { get; set; } = new();
     public NameplateStyle NameplateCompanion { get; set; } = new();
+    public NameplateStyle NameplateMinion { get; set; } = new();
+    public NameplateStyle NameplateObject { get; set; } = new();
     // Nameplates > Targeted/Hovered: corners around the nameplate (CornerPieces).
     public NameplateCorners NameplateTargeted { get; set; } = new();
     public NameplateCorners NameplateHovered { get; set; } = new();
     public bool CompanionsSplit { get; set; } = false;
     public bool NameplateStylesMade { get; set; } = false;
     public bool NameplateNpcTitlesMade { get; set; } = false;
+    public bool NameplateObjectsMade { get; set; } = false; // MakeObjectNameplates
     public bool DefaultColorsMade { get; set; } = false; // DefaultColors.Renew
 
     public NameplateStyle NameplateStyleOf(NameplateType type) => type switch
@@ -268,6 +271,8 @@ public class Configuration : IPluginConfiguration
         NameplateType.FriendlyNpc => NameplateFriendlyNpc,
         NameplateType.HostilePlayer => NameplateHostilePlayer,
         NameplateType.Companion => NameplateCompanion,
+        NameplateType.Minion => NameplateMinion,
+        NameplateType.Object => NameplateObject,
         _ => NameplateFriendlyPlayer,
     };
 
@@ -395,6 +400,27 @@ public class Configuration : IPluginConfiguration
         return true;
     }
 
+    // Once (2026-12-19): minions and objects had the game's nameplates. They start with the look of the friendly NPCs.
+    private bool MakeObjectNameplates()
+    {
+        if (NameplateObjectsMade)
+            return false;
+        NameplateMinion = Copy();
+        NameplateObject = Copy();
+        NameplateObjectsMade = true;
+        return true;
+
+        NameplateStyle Copy()
+        {
+            var json = Newtonsoft.Json.JsonConvert.SerializeObject(NameplateFriendlyNpc);
+            var style = Newtonsoft.Json.JsonConvert.DeserializeObject<NameplateStyle>(json) ?? new NameplateStyle();
+            // Icon: theirs is not the head marker, which stays above them.
+            (style.TextOnly.IconScalePercent, style.TextOnly.IconX, style.TextOnly.IconY) = (100, 0, 0);
+            style.TextOnly.ShowTitle = false;
+            return style;
+        }
+    }
+
     public void EnsureDefaults()
     {
         UnitFrameAlliance.PlaceSecond();
@@ -434,6 +460,8 @@ public class Configuration : IPluginConfiguration
             DefaultColorsMade = true;
             moved = true;
         }
+        moved |= MakeObjectNameplates(); // after everything the friendly NPCs get
+        NameplateMinion.Mode = NameplateObject.Mode = NameplateMode.TextOnly;
         moved |= ReskinIcons.MakeSets();
         MakeWindows();
         ReskinMinimap.MakeAnchors();

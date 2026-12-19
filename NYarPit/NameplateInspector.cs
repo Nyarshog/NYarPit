@@ -15,7 +15,7 @@ namespace NYarPit;
 // It never follows image/texture pointers (that crashed the hotbar Inspector, 2026-12-14).
 public unsafe class NameplateInspector : IDisposable
 {
-    private readonly record struct PlateInfo(ulong ObjectId, string Name, string Kind, nint PlateAddress, int IconId, int MarkerId, string Title, bool TitleAbove, string Tag, bool HasStatus);
+    private readonly record struct PlateInfo(ulong ObjectId, string Name, string Kind, nint PlateAddress, int IconId, int MarkerId, string Title, bool TitleAbove, string Tag, bool HasStatus, string Shown);
 
     // Plate address -> who it belongs to. Refreshed by the nameplate service.
     private Dictionary<nint, PlateInfo> plates = new();
@@ -41,7 +41,9 @@ public unsafe class NameplateInspector : IDisposable
                 var name = h.GameObject?.Name.TextValue ?? "(no object)";
                 next[h.NamePlateObjectAddress] = new PlateInfo(h.GameObjectId, name, h.NamePlateKind.ToString(), h.NamePlateObjectAddress, h.NameIconId, h.MarkerIconId,
                                                                 h.DisplayTitle ? h.Title.TextValue.Trim() : "", h.IsPrefixTitle, h.FreeCompanyTag.TextValue.Trim(),
-                                                                h.GetFieldAsSpan(NamePlateStringField.StatusPrefix).Length > 0);
+                                                                h.GetFieldAsSpan(NamePlateStringField.StatusPrefix).Length > 0,
+                                                                h.GameObject is { } thing && (thing.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Companion || thing is not Dalamud.Game.ClientState.Objects.Types.ICharacter)
+                                                                    ? h.Name.TextValue.Replace('\n', ' ').Trim() : "");
             }
             plates = next;
         }
@@ -76,6 +78,9 @@ public unsafe class NameplateInspector : IDisposable
 
     // The title the game shows for that plate ("" = none), and whether it goes above the name.
     public (string Text, bool Above) TitleOf(nint plate) => plates.TryGetValue(plate, out var info) ? (info.Title, info.TitleAbove) : ("", false);
+
+    // Minions and objects: the name as the game writes it on the plate ("" = not known).
+    public string ShownNameOf(nint plate) => plates.TryGetValue(plate, out var info) ? info.Shown : "";
 
     // The free company tag the game shows after the name, with its marks ("" = none).
     public string TagOf(nint plate) => plates.TryGetValue(plate, out var info) ? info.Tag : "";
@@ -146,7 +151,7 @@ public unsafe class NameplateInspector : IDisposable
     // Our own type (Nameplates sub-tab) for the list, when the character has HP.
     private static string TypeName(AddonNamePlate* addon, PlateInfo info)
     {
-        if (Plugin.ObjectTable.SearchById(info.ObjectId) is not Dalamud.Game.ClientState.Objects.Types.ICharacter owner)
+        if (Plugin.ObjectTable.SearchById(info.ObjectId) is not { } owner)
             return "";
         var plate = FindPlate(addon, info.PlateAddress, out _);
         return plate == null ? "" : ", " + TypeLabel(NameplateTypes.Of(plate->NamePlateKind, plate->UseAttackCursor, owner));
@@ -156,9 +161,12 @@ public unsafe class NameplateInspector : IDisposable
     private static string TypeLine(AddonNamePlate.NamePlateObject* p, ulong objectId)
     {
         var obj = Plugin.ObjectTable.SearchById(objectId);
+        if (obj == null)
+            return "  our type: none (nobody known)";
+        var type = TypeLabel(NameplateTypes.Of(p->NamePlateKind, p->UseAttackCursor, obj));
         if (obj is not Dalamud.Game.ClientState.Objects.Types.ICharacter owner)
-            return $"  our type: none (not a character: the game's nameplate stays), objectKind={obj?.ObjectKind}";
-        return $"  our type: {TypeLabel(NameplateTypes.Of(p->NamePlateKind, p->UseAttackCursor, owner))}, objectKind={owner.ObjectKind} subKind={owner.SubKind} statusFlags=[{owner.StatusFlags}] hp={owner.CurrentHp}/{owner.MaxHp}";
+            return $"  our type: {type}, objectKind={obj.ObjectKind} subKind={obj.SubKind}";
+        return $"  our type: {type}, objectKind={owner.ObjectKind} subKind={owner.SubKind} statusFlags=[{owner.StatusFlags}] hp={owner.CurrentHp}/{owner.MaxHp} dead={owner.IsDead}";
     }
 
     private static AddonNamePlate.NamePlateObject* FindPlate(AddonNamePlate* addon, nint wanted, out int index)

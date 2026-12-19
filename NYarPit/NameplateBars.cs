@@ -191,6 +191,35 @@ public unsafe class NameplateBars : IDisposable
 
     private bool loggedUpdateError, loggedDrawError, loggedZoneError;
 
+    // Seen alive as an enemy. A body may get another label from the game, and then it would be a "companion".
+    private readonly HashSet<ulong> enemies = [];
+    private readonly HashSet<string> loggedBodies = [];
+    private const int MostEnemies = 2000; // then it starts again: only bodies lying around at that moment are forgotten
+
+    // A dead enemy, whatever the game calls it now.
+    private bool IsBody(AddonNamePlate.NamePlateObject* plate, IGameObject owner)
+    {
+        if (owner is not IBattleNpc fighter)
+            return false;
+        var isEnemy = plate->NamePlateKind == UIObjectKind.BattleNpcEnemy;
+        if (!fighter.IsDead && (fighter.CurrentHp > 0 || fighter.MaxHp == 0))
+        {
+            if (enemies.Count >= MostEnemies)
+                enemies.Clear();
+            if (isEnemy)
+                enemies.Add(fighter.GameObjectId);
+            else
+                enemies.Remove(fighter.GameObjectId); // it changed sides
+            return false;
+        }
+        if (!isEnemy && !enemies.Contains(fighter.GameObjectId) && !fighter.StatusFlags.HasFlag(Dalamud.Game.ClientState.Objects.Enums.StatusFlags.Hostile))
+            return false;
+        var state = $"plate kind {plate->NamePlateKind}, dead {fighter.IsDead}, has HP {fighter.MaxHp > 0}";
+        if (loggedBodies.Add(state))
+            Plugin.Log.Information($"NameplateBars: first dead enemy like this: {state}, HP {fighter.CurrentHp}, marks {fighter.StatusFlags}.");
+        return true;
+    }
+
     public NameplateBars(Plugin plugin)
     {
         auraIcons = new AuraIcons(texts);
@@ -267,13 +296,15 @@ public unsafe class NameplateBars : IDisposable
         var hasName = gameName != null && gameName->IsVisible();
         var show = plate->IsVisible && (hasBar || hasName);
 
-        ICharacter? owner = null;
+        IGameObject? owner = null;
         NameplateType? kind = null;
+        var isBody = false;
         if (show)
         {
             var id = plugin.NameplateInspector.OwnerOf(key);
-            owner = id == 0 ? null : Plugin.ObjectTable.SearchById(id) as ICharacter;
-            kind = owner == null ? null : NameplateTypes.Of(plate->NamePlateKind, plate->UseAttackCursor, owner);
+            owner = id == 0 ? null : Plugin.ObjectTable.SearchById(id);
+            isBody = owner != null && IsBody(plate, owner);
+            kind = owner == null ? null : isBody ? NameplateType.HostileNpc : NameplateTypes.Of(plate->NamePlateKind, plate->UseAttackCursor, owner);
             show = kind != null;
         }
 
@@ -283,8 +314,8 @@ public unsafe class NameplateBars : IDisposable
         {
             style = Config.NameplateStyleOf(kind!.Value);
             // Wherever the game shows a name or an HP bar: its own HP bar settings do not count (owner, 2026-12-16; the names
-            // are kept on by GameNameplateSettings). Friendly NPCs (quest NPCs, vendors) need their name.
-            show = style.Enabled && (kind != NameplateType.FriendlyNpc || hasName && owner!.Name.TextValue != "");
+            // are kept on by GameNameplateSettings). Friendly NPCs (quest NPCs, vendors), minions and objects need their name.
+            show = style.Enabled && (!NameplateTypes.IsTextOnly(kind.Value) || hasName && NameOf(key, owner!) != "");
         }
 
         bars.TryGetValue(key, out var bar);
@@ -316,7 +347,7 @@ public unsafe class NameplateBars : IDisposable
         bar.IconId = !iconShown ? 0 : isNpc ? plugin.NameplateInspector.MarkerOf(key) : plugin.NameplateInspector.IconOf(key);
         bar.MarkerMoved = isNpc && style!.TextOnly.ShowIcon && bar.IconId > 0;
         bar.ServiceId = isNpc && style.TextOnly.ShowService && owner!.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.EventNpc ? NpcServices.IconOf(owner.BaseId)
-            : owner is IPlayerCharacter && plugin.NameplateInspector.HasStatus(key) ? (int)(owner.OnlineStatus.ValueNullable?.Icon ?? 0) : 0;
+            : owner is IPlayerCharacter someone && plugin.NameplateInspector.HasStatus(key) ? (int)(someone.OnlineStatus.ValueNullable?.Icon ?? 0) : 0;
         bar.SimpleShown = true;
 
         // The game scales the whole plate with distance (seen 0.77 to 1.26). To keep ours the same size, each of our
@@ -329,13 +360,13 @@ public unsafe class NameplateBars : IDisposable
 
         // A dead enemy has no nameplate, however long its body stays (owner, 2026-12-18: very visible in duties). The game
         // keeps the plate, so the game's pieces stay hidden too (SimpleShown), and the click zone shrinks to one point.
-        if (kind == NameplateType.HostileNpc && owner!.IsDead)
+        if (isBody)
         {
             HideOurs(bar);
             bar.SimpleShown = true;
             bar.ZoneOffset = bar.ZoneSize = Vector2.Zero;
             // Still the target for a moment: the game's arrow must not flash up now that our corners are gone.
-            if (Config.NameplateTargeted.Show && Plugin.TargetManager.Target?.GameObjectId == owner.GameObjectId)
+            if (Config.NameplateTargeted.Show && Plugin.TargetManager.Target?.GameObjectId == owner!.GameObjectId)
                 TargetCornersShown = true;
             return;
         }
@@ -343,16 +374,20 @@ public unsafe class NameplateBars : IDisposable
         if (style.Mode == NameplateMode.TextOnly)
             LayoutTextOnly(key, bar, owner!, style.TextOnly);
         else
-            LayoutNameplate(key, bar, owner!, style);
+            LayoutNameplate(key, bar, (ICharacter)owner!, style); // the others are text only
         LayoutDebuffs(plate, bar, owner!, kind!.Value, style.Debuffs);
         LayoutCastbar(plate, bar, owner!, kind!.Value, style.Castbar);
         LayoutCorners(plate, bar, owner!);
-        if (style.Castbar.Show && kind != NameplateType.FriendlyNpc)
+        if (style.Castbar.Show && !NameplateTypes.IsTextOnly(kind!.Value))
             castbarsOf.Add(owner!.EntityId);
     }
 
+    // Objects often have a longer name on the plate than of their own ("Lv. 90 ..."): the game's.
+    private string NameOf(nint key, IGameObject owner)
+        => plugin.NameplateInspector.ShownNameOf(key) is { Length: > 0 } shown ? shown : owner.Name.TextValue;
+
     // Corners around the healthbar, or around everything shown in Text only. Targeted wins over hovered.
-    private void LayoutCorners(AddonNamePlate.NamePlateObject* plate, PlateBar bar, ICharacter owner)
+    private void LayoutCorners(AddonNamePlate.NamePlateObject* plate, PlateBar bar, IGameObject owner)
     {
         // Hovered: the mouse is on the nameplate, or on the character itself.
         var targets = Plugin.TargetManager;
@@ -387,7 +422,7 @@ public unsafe class NameplateBars : IDisposable
         var w = Math.Max(1, style.Width);
         var h = Math.Max(1, style.Height);
         var pad = Math.Clamp(style.Padding, 0, Math.Min(w, h) / 2);
-        var hp = Math.Clamp(owner.CurrentHp / (float)owner.MaxHp, 0f, 1f);
+        var hp = owner.MaxHp == 0 ? 1f : Math.Clamp(owner.CurrentHp / (float)owner.MaxHp, 0f, 1f);
         var k = bar.K;
         var c = Place(bar.Pivot, k, style.X + w / 2f - bar.Pivot.X, style.Y + h / 2f - bar.Pivot.Y);
         bar.Center = c;
@@ -436,7 +471,7 @@ public unsafe class NameplateBars : IDisposable
     }
 
     // Text only: the name (with FC tag) centered on X/Y, the title above or below it like the game, the icon beside the name.
-    private void LayoutTextOnly(nint key, PlateBar bar, ICharacter owner, NameplateTextOnly style)
+    private void LayoutTextOnly(nint key, PlateBar bar, IGameObject owner, NameplateTextOnly style)
     {
         bar.Back!.IsVisible = bar.Fill!.IsVisible = false;
 
@@ -445,12 +480,12 @@ public unsafe class NameplateBars : IDisposable
         bar.Center = c;
 
         var isPlayer = owner is IPlayerCharacter;
-        var name = ShortName(owner.Name.TextValue, style.ShortenNames, style.ShortenOver);
+        var name = ShortName(NameOf(key, owner), style.ShortenNames, style.ShortenOver);
         var tag = style.ShowTag && isPlayer ? plugin.NameplateInspector.TagOf(key) : "";
         if (tag != "")
             name = style.TagBefore ? $"{tag} {name}" : $"{name} {tag}";
 
-        var color = isPlayer && style.UseJobColor ? JobColors.Of(owner.ClassJob.RowId, style.JobColorMode) ?? style.Color : style.Color;
+        var color = owner is IPlayerCharacter player && style.UseJobColor ? JobColors.Of(player.ClassJob.RowId, style.JobColorMode) ?? style.Color : style.Color;
         var line = MathF.Round(Math.Clamp(style.Size, 6, 64) * 1.4f);
         const float Box = 600f; // wide enough for any name; the text is centered in it
         var nameWidth = texts.Update(bar.TextA!, Place(c, k, -Box / 2f, -line / 2f), new Vector2(Box, line), k, AlignmentType.Center, name, style.Size, style.Font, style.Bold, color, style.OutlineColor);
@@ -564,10 +599,10 @@ public unsafe class NameplateBars : IDisposable
     private const int DebuffsReadEveryMs = 100;
 
     // A centered row above everything shown (the click zone), time left under each icon.
-    private void LayoutDebuffs(AddonNamePlate.NamePlateObject* plate, PlateBar bar, ICharacter owner, NameplateType kind, NameplateDebuffs style)
+    private void LayoutDebuffs(AddonNamePlate.NamePlateObject* plate, PlateBar bar, IGameObject owner, NameplateType kind, NameplateDebuffs style)
     {
-        // Friendly NPCs (quest NPCs, vendors) never have any.
-        if (!style.Show || kind == NameplateType.FriendlyNpc || owner is not IBattleChara fighter)
+        // Friendly NPCs (quest NPCs, vendors), minions and objects never have any.
+        if (!style.Show || NameplateTypes.IsTextOnly(kind) || owner is not IBattleChara fighter)
         {
             bar.ShownDebuffs.Clear();
             bar.DebuffsOf = 0;
@@ -591,10 +626,10 @@ public unsafe class NameplateBars : IDisposable
     }
 
     // Castbar: like the healthbar, centered right under everything else (the click zone).
-    private void LayoutCastbar(AddonNamePlate.NamePlateObject* plate, PlateBar bar, ICharacter owner, NameplateType kind, NameplateCastbar style)
+    private void LayoutCastbar(AddonNamePlate.NamePlateObject* plate, PlateBar bar, IGameObject owner, NameplateType kind, NameplateCastbar style)
     {
         ShownCast? casting = null;
-        if (style.Show && kind != NameplateType.FriendlyNpc && owner is IBattleChara fighter)
+        if (style.Show && !NameplateTypes.IsTextOnly(kind) && owner is IBattleChara fighter)
             casting = TestCasts.Contains(kind) ? CastReader.ReadTest() : CastReader.Read(fighter);
 
         var root = plate->RootComponentNode;
@@ -710,6 +745,8 @@ public unsafe class NameplateBars : IDisposable
     // 100% only when really full, 0% only when really at 0.
     private static string HpPercent(ICharacter owner)
     {
+        if (owner.MaxHp == 0)
+            return "";
         if (owner.CurrentHp == 0)
             return "0%";
         if (owner.CurrentHp >= owner.MaxHp)

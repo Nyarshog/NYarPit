@@ -14,6 +14,8 @@ public enum NameplateType
     HostilePlayer = 2,
     FriendlyPlayer = 3,
     Companion = 4,
+    Minion = 5,
+    Object = 6, // no character: coffers, gathering points, furniture, things to click on
 }
 
 // How a kind of nameplate is shown. Saved in the settings file (like the enums below): never reorder, only add at the end.
@@ -335,23 +337,26 @@ public static class NameplateTypes
 {
     // Fighting NPCs: the game's own label on the plate: enemy, or a companion (pets, chocobos, duty NPCs on our side).
     // NPCs that do not fight (quest NPCs, vendors) and summoned retainers: friendly NPC.
-    // Null: not ours (minions, objects...), the game's nameplate stays.
+    // Null: not ours, the game's nameplate stays.
     // Players: the plate's "use the attack cursor" mark. Dumps: PvP enemy True, ordinary player False. The character's own
     // Hostile status mark is NOT set on PvP enemies (dump 2026-12-15); kept only as a second chance.
-    public static NameplateType? Of(UIObjectKind plateKind, bool attackCursor, ICharacter owner)
+    public static NameplateType? Of(UIObjectKind plateKind, bool attackCursor, IGameObject owner)
     {
-        if (owner is IPlayerCharacter)
-            return owner.MaxHp == 0 ? null : attackCursor || owner.StatusFlags.HasFlag(StatusFlags.Hostile) ? NameplateType.HostilePlayer : NameplateType.FriendlyPlayer;
+        if (owner is IPlayerCharacter player)
+            return attackCursor || player.StatusFlags.HasFlag(StatusFlags.Hostile) ? NameplateType.HostilePlayer : NameplateType.FriendlyPlayer;
 
         if (owner is IBattleChara)
-        {
-            if (owner.MaxHp == 0)
-                return null;
             return plateKind == UIObjectKind.BattleNpcEnemy ? NameplateType.HostileNpc : NameplateType.Companion;
-        }
 
-        return owner.ObjectKind is ObjectKind.EventNpc or ObjectKind.Retainer ? NameplateType.FriendlyNpc : null;
+        if (owner.ObjectKind == ObjectKind.Companion)
+            return NameplateType.Minion;
+        if (owner.ObjectKind is ObjectKind.EventNpc or ObjectKind.Retainer)
+            return NameplateType.FriendlyNpc;
+        return owner is ICharacter ? null : NameplateType.Object;
     }
+
+    // No HP, level, debuffs or casts: only a name, and their tab has no other choice.
+    public static bool IsTextOnly(NameplateType type) => type is NameplateType.FriendlyNpc or NameplateType.Minion or NameplateType.Object;
 
     public static string Label(NameplateType type) => type switch
     {
@@ -359,6 +364,8 @@ public static class NameplateTypes
         NameplateType.FriendlyNpc => "Friendly NPC",
         NameplateType.HostilePlayer => "Hostile Player",
         NameplateType.Companion => "Companions",
+        NameplateType.Minion => "Minions",
+        NameplateType.Object => "Objects",
         _ => "Friendly Player",
     };
 }

@@ -34,6 +34,8 @@ public partial class MainWindow
                 changed |= DrawNameplateType(NameplateType.HostilePlayer, "Players you can fight (PvP).");
                 changed |= DrawNameplateType(NameplateType.FriendlyPlayer, "You, your party and every other player.");
                 changed |= DrawNameplateType(NameplateType.Companion, "Pets, chocobos, and NPCs fighting on your side.");
+                changed |= DrawNameplateType(NameplateType.Minion, "Minions, yours and other players'. Text only.");
+                changed |= DrawNameplateType(NameplateType.Object, "Treasure coffers, gathering points, furniture, and things you can click on. Text only.");
                 if (ImGui.BeginTabItem("Targeted/Hovered"))
                 {
                     changed |= DrawTargetedHovered();
@@ -86,9 +88,9 @@ public partial class MainWindow
 
         using (ImRaii.Disabled(!style.Enabled))
         {
-            // Friendly NPCs have no HP or level: only the text choice.
-            changed |= type == NameplateType.FriendlyNpc
-                ? DrawTextOnlyMode(style.TextOnly, false, true)
+            // Friendly NPCs, minions and objects have no HP or level: only the text choice.
+            changed |= NameplateTypes.IsTextOnly(type)
+                ? DrawTextOnlyMode(style.TextOnly, false, type == NameplateType.FriendlyNpc)
                 : DrawNameplateStyle(type, style, type is NameplateType.HostilePlayer or NameplateType.FriendlyPlayer);
         }
 
