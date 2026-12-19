@@ -15,14 +15,14 @@ public partial class MainWindow
         var changed = false;
         var labels = new (GlowImageMode Mode, string Label)[]
         {
-            (GlowImageMode.GameAnts, "Game ants (recolor the game's ants)"),
-            (GlowImageMode.BuiltInAnts, "Built-in ants (drawn by the plugin, game ants off)"),
-            (GlowImageMode.MyImage, "My image (own picture, game ants off)"),
+            (GlowImageMode.GameAnts, "The game's own dashes, in your color"),
+            (GlowImageMode.BuiltInAnts, "Our glow, with your own shape and speed"),
+            (GlowImageMode.MyImage, "My own picture"),
         };
 
         var current = Array.Find(labels, l => l.Mode == preset.ImageMode).Label ?? labels[0].Label;
         ImGui.SetNextItemWidth(320 * ImGuiHelpers.GlobalScale);
-        using (var combo = ImRaii.Combo("Glow image", current))
+        using (var combo = ImRaii.Combo("Glow", current))
         {
             if (combo.Success)
             {
@@ -49,7 +49,7 @@ public partial class MainWindow
         {
             var style = (int)preset.AntStyle;
             ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-            if (ImGui.Combo("Style", ref style, "Dashes\0Dots\0Soft glow\0"))
+            if (ImGui.Combo("Shape", ref style, "Dashes\0Dots\0Soft glow\0"))
             {
                 preset.ApplyStyleDefaults((AntStyle)style);
                 changed = true;
@@ -59,7 +59,7 @@ public partial class MainWindow
             {
                 AntStyle.Dots => ("Dot size", "Number of dots", ""),
                 AntStyle.Glow => ("Glow width", "Number of sparks", "Spark tail length"),
-                _ => ("Thickness", "Segments (dashes around)", "Dash length"),
+                _ => ("Thickness", "Number of dashes", "Dash length"),
             };
 
             var thickness = preset.AntThickness;
@@ -87,7 +87,7 @@ public partial class MainWindow
             {
                 var glowBase = preset.AntGlowBase * 100f;
                 ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-                if (ImGui.SliderFloat("Glow base strength (%)", ref glowBase, 0f, 100f, "%.0f"))
+                if (ImGui.SliderFloat("Strength of the glow below (%)", ref glowBase, 0f, 100f, "%.0f"))
                 {
                     preset.AntGlowBase = glowBase / 100f;
                     changed = true;
@@ -96,7 +96,7 @@ public partial class MainWindow
 
             var corner = preset.AntCornerRadius;
             ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-            if (ImGui.SliderFloat("Corner roundness (0 = square)", ref corner, 0f, 22f, "%.1f"))
+            if (ImGui.SliderFloat("Round corners (0 = square)", ref corner, 0f, 22f, "%.1f"))
             {
                 preset.AntCornerRadius = corner;
                 changed = true;
@@ -104,7 +104,7 @@ public partial class MainWindow
 
             var direction = preset.AntClockwise ? 1 : 0;
             ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-            if (ImGui.Combo("Direction", ref direction, "Counter-clockwise (like the game)\0Clockwise\0"))
+            if (ImGui.Combo("Direction", ref direction, "Counter-clockwise, like the game's\0Clockwise\0"))
             {
                 preset.AntClockwise = direction == 1;
                 changed = true;
@@ -118,26 +118,26 @@ public partial class MainWindow
                 changed = true;
             }
 
-            ImGui.TextDisabled("Style, size, thickness, count, length, corners and glow strength redraw a moment after you stop moving the slider.");
+            ImGui.TextDisabled("Most changes show a moment after you let go of the slider.");
         }
         else
         {
             var path = preset.ImagePath;
             ImGui.SetNextItemWidth(420 * ImGuiHelpers.GlobalScale);
-            if (ImGui.InputText("Image (PNG path or game path)", ref path, 512))
+            if (ImGui.InputText("Picture (path of a PNG file, or of a file in the game)", ref path, 512))
             {
                 preset.ImagePath = path;
                 changed = true;
             }
 
             if (GlowPieces.ImageExists(preset.ImagePath))
-                ImGui.TextColored(new Vector4(0.4f, 1f, 0.4f, 1f), "Image found.");
+                ImGui.TextColored(new Vector4(0.4f, 1f, 0.4f, 1f), "Picture found.");
             else
-                ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), "Image not found: nothing will show.");
+                ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), "There is no picture here, so nothing will show.");
 
             if (!System.IO.Path.IsPathRooted(preset.ImagePath.Trim()))
             {
-                ImGui.TextDisabled("Picture inside the game file (normal-size units):");
+                ImGui.TextDisabled("Size of the picture in the game's file (its normal size, not the high resolution one):");
                 changed |= IntField("U", preset.U, v => preset.U = v);
                 changed |= IntField("V", preset.V, v => preset.V = v);
                 changed |= IntField("Picture width", preset.TexWidth, v => preset.TexWidth = v);
@@ -145,11 +145,11 @@ public partial class MainWindow
             }
         }
 
-        ImGui.TextDisabled("On screen (centered on the 48x48 ants box, then nudged):");
-        changed |= SliderField("Width (on screen)", preset.PieceWidth, 8, 96, v => preset.PieceWidth = v);
-        changed |= SliderField("Height (on screen)", preset.PieceHeight, 8, 96, v => preset.PieceHeight = v);
-        changed |= SliderField("Nudge (+ right, - left)", preset.OffsetX, -24, 24, v => preset.OffsetX = v);
-        changed |= SliderField("Nudge (+ down, - up)", preset.OffsetY, -24, 24, v => preset.OffsetY = v);
+        ImGui.TextDisabled("On the button (the game's own glow is 48x48):");
+        changed |= SliderField("Width", preset.PieceWidth, 8, 96, v => preset.PieceWidth = v);
+        changed |= SliderField("Height", preset.PieceHeight, 8, 96, v => preset.PieceHeight = v);
+        changed |= SliderField("Move right (+) or left (-)", preset.OffsetX, -24, 24, v => preset.OffsetX = v);
+        changed |= SliderField("Move down (+) or up (-)", preset.OffsetY, -24, 24, v => preset.OffsetY = v);
 
         return changed;
     }
@@ -177,7 +177,7 @@ public partial class MainWindow
         var config = plugin.Configuration;
 
         ImGui.Spacing();
-        ImGui.TextWrapped("Appearance presets. A rule in Game highlight mode picks one. Glow image: recolor the game's ants, or show your own image instead. Slots that don't belong to a rule are never changed.");
+        ImGui.TextWrapped("How a glow looks. Each glow rule and each tracker picks one of these styles. Change a style, and everything that uses it changes along.");
         ImGui.Separator();
 
         var removeIndex = -1;
@@ -209,7 +209,7 @@ public partial class MainWindow
 
             var intensity = preset.Intensity;
             ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-            if (ImGui.SliderFloat("Intensity", ref intensity, 0.1f, 1f, "%.2f"))
+            if (ImGui.SliderFloat("Strength", ref intensity, 0.1f, 1f, "%.2f"))
             {
                 preset.Intensity = intensity;
                 changed = true;
@@ -218,7 +218,7 @@ public partial class MainWindow
             if (DrawPresetImage(preset))
                 changed = true;
 
-            if (RemoveButton("Delete preset"))
+            if (RemoveButton("Delete style"))
                 removeIndex = i;
 
             if (changed)
@@ -239,11 +239,11 @@ public partial class MainWindow
             config.Save();
         }
 
-        if (AddButton("Add preset"))
+        if (AddButton("Add style"))
         {
             config.Presets.Add(new AppearancePreset());
             config.Save();
         }
-        DeleteUnused("presets", config.Presets, Share.UnusedPresets(), p => p.Name);
+        DeleteUnused("styles", config.Presets, Share.UnusedPresets(), p => p.Name);
     }
 }

@@ -265,10 +265,10 @@ public partial class MainWindow
         if (ImGui.BeginTabItem("Cooldowns and texts"))
         {
             ImGui.Spacing();
-            changed |= Checkbox("Hide resource cost", () => config.HideResourceCost, v => config.HideResourceCost = v);
-            Tip("The cost number in the bottom left of the buttons (e.g. 50 Soul on Blood Stalk).");
-            changed |= Checkbox("Hide shortcut text", () => config.HideShortcutText, v => config.HideShortcutText = v);
-            Tip("The key in the top left of the buttons. The keys keep working.");
+            changed |= Checkbox("Hide the cost", () => config.HideResourceCost, v => config.HideResourceCost = v);
+            Tip("The number in the bottom left of a button: what the action costs, such as 50 Soul for Blood Stalk.");
+            changed |= Checkbox("Hide the key", () => config.HideShortcutText, v => config.HideShortcutText = v);
+            Tip("The key in the top left of a button. Your keys keep working.");
             DrawCooldownOptions();
             ImGui.EndTabItem();
         }
@@ -286,7 +286,7 @@ public partial class MainWindow
     {
         ImGui.Spacing();
         var changed = Checkbox("Show action ID in tooltips", () => config.ShowActionIdInTooltip, v => config.ShowActionIdInTooltip = v);
-        Tip("Adds the ID after the action's name, e.g. \"Gluttony [ID:24'393]\".");
+        Tip("Adds its number to the action's name, such as \"Gluttony [ID:24'393]\". Useful if you write rules or macros.");
         return changed | DrawTooltipLook(config.ReskinWindows.Tooltips);
     }
 
@@ -295,8 +295,8 @@ public partial class MainWindow
         ImGui.Spacing();
         var look = config.ReskinWindows;
         var changed = ElementFold("Duty loot", () => config.MiscLoot.Enabled, v => config.MiscLoot.Enabled = v, () => DrawLoot(config.MiscLoot));
-        changed |= Checkbox("Duty Finder: settings inside the window", () => look.DutyBarInside, v => look.DutyBarInside = v);
-        Tip("Our own buttons between your job and the tabs, instead of the game's bar above the window (its cog moves into the title). The window gets a little taller. Needs Window Style > Frame and background.");
+        changed |= Checkbox("Duty Finder settings inside its window", () => look.DutyBarInside, v => look.DutyBarInside = v);
+        Tip("The buttons for unrestricted party, level sync and so on move from above the window into it, and the cog into the title. The window gets a little taller. Needs Window Style > Frame and background.");
         if (look.DutyBarInside && !(look.Enabled && look.Frame))
             ImGui.TextColored(Orange, "Window Style > Frame and background is off, so this does nothing.");
         return changed;
@@ -307,7 +307,7 @@ public partial class MainWindow
         ImGui.Spacing();
         var changed = ElementFold("Button on the minimap", () => config.MiscMinimapButton.Enabled, v => config.MiscMinimapButton.Enabled = v, () => DrawMinimapButton(config.MiscMinimapButton));
         changed |= Checkbox("N'yar'pit Settings in the System menu", () => config.MiscSystemMenuLine, v => config.MiscSystemMenuLine = v);
-        Tip("A line in the game's own System menu that opens this window, below those of Dalamud.");
+        Tip("A line in the game's System menu that opens this window, below those of Dalamud.");
         return changed;
     }
 }

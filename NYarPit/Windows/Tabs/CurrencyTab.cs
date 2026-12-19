@@ -33,12 +33,12 @@ public partial class MainWindow
         if (plugin.OverlayWindows.Failed)
             ImGui.TextColored(Orange, "The currency display could not start, see /xllog.");
         var changed = false;
-        ImGui.TextDisabled("Switch off \"Expanded Currency Display\" in Simple Tweaks, or its currencies show too.");
+        ImGui.TextDisabled("Using the plugin Simple Tweaks? Switch off its \"Expanded Currency Display\", or you see both.");
         changed |= Checkbox("Hide the game's currency", () => look.HideGame, v => look.HideGame = v);
-        changed |= Checkbox("Mouse over and click", () => look.Clickable, v => look.Clickable = v);
-        Tip("Mouse over a currency: amount/maximum, and (this week/weekly cap) if it has one.\nClick: the game's Currency window, on the right tab.");
+        changed |= Checkbox("Tooltip and click", () => look.Clickable, v => look.Clickable = v);
+        Tip("Point at a currency to see its maximum and weekly cap. Click it to open the game's Currency window.\nOff: the mouse goes through it.");
         Checkbox("Unlock position", () => display.Unlocked, v => display.Unlocked = v);
-        Tip("Drag it with the mouse. Locked again when this window closes.");
+        Tip("Drag it with the mouse. It locks again when you close this window.");
         ImGui.Spacing();
 
         changed |= ElementFold("Currencies", null, null, () => DrawCurrencyList(look));
@@ -46,9 +46,9 @@ public partial class MainWindow
         {
             var c = SliderInt("X", () => look.X, v => (look.X, look.PlaceFilled) = (v, true), -2000, 2000, scale);
             c |= SliderInt("Y", () => look.Y, v => (look.Y, look.PlaceFilled) = (v, true), -1200, 1200, scale);
-            Tip("The middle of the first currency's icon, from the middle of the screen. It stays there, everything else grows from it.");
+            Tip("Where the first icon is, counted from the middle of the screen. The other currencies are added from there.");
             c |= SliderInt("Scale (%)", () => look.Scale, v => look.Scale = Math.Clamp(v, 20, 400), 50, 300, scale);
-            if (ImGui.Button("Use the game's place"))
+            if (ImGui.Button("Copy the position from the game"))
             {
                 look.PlaceFilled = false;
                 c = true;
@@ -57,21 +57,21 @@ public partial class MainWindow
         });
         changed |= ElementFold("Columns", null, null, () =>
         {
-            var c = SliderInt("Most currencies in a column", () => look.PerColumn, v => look.PerColumn = Math.Clamp(v, 1, 100), 1, 20, scale);
-            Tip("With more than this, the next column starts. 1 = all side by side.");
-            c |= Dropdown("Currencies grow", CurrencyRowNames, () => look.Rows, v => look.Rows = v, scale);
-            c |= Dropdown("New columns", CurrencyColumnNames, () => look.Columns, v => look.Columns = v, scale);
+            var c = SliderInt("Currencies per column", () => look.PerColumn, v => look.PerColumn = Math.Clamp(v, 1, 100), 1, 20, scale);
+            Tip("After this many, a new column starts. 1: all side by side.");
+            c |= Dropdown("Add currencies", CurrencyRowNames, () => look.Rows, v => look.Rows = v, scale);
+            c |= Dropdown("Add columns", CurrencyColumnNames, () => look.Columns, v => look.Columns = v, scale);
             c |= SliderInt("Space between columns", () => look.ColumnSpacing, v => look.ColumnSpacing = Math.Clamp(v, -200, 1000), 0, 100, scale);
             c |= SliderInt("Space between currencies", () => look.RowSpacing, v => look.RowSpacing = Math.Clamp(v, -100, 1000), -10, 40, scale);
-            c |= SliderInt("Least text width", () => look.TextWidth, v => look.TextWidth = Math.Clamp(v, 0, 1000), 0, 200, scale);
-            Tip("0 = each column is as wide as its longest number. Higher = columns of the same width.");
+            c |= SliderInt("Minimum text width", () => look.TextWidth, v => look.TextWidth = Math.Clamp(v, 0, 1000), 0, 200, scale);
+            Tip("0: each column is as wide as its longest number. Higher: columns of the same width.");
             return c;
         });
         changed |= ElementFold("Icon", null, null, () =>
         {
             var c = Dropdown("Icon side", SideNames, () => look.IconSide, v => look.IconSide = v, scale);
             c |= SliderInt("Icon size", () => look.IconSize, v => look.IconSize = Math.Clamp(v, 4, 200), 10, 64, scale);
-            return c | SliderInt("Gap to the text", () => look.Gap, v => look.Gap = Math.Clamp(v, -100, 200), -10, 40, scale);
+            return c | SliderInt("Space to the text", () => look.Gap, v => look.Gap = Math.Clamp(v, -100, 200), -10, 40, scale);
         });
         return changed | ElementFold("Text", () => look.Text.Show, v => look.Text.Show = v, () =>
         {
@@ -82,14 +82,14 @@ public partial class MainWindow
             c |= Color("Text", () => text.Color, v => text.Color = v);
             ImGui.SameLine();
             c |= Color("Text outline", () => text.OutlineColor, v => text.OutlineColor = v);
-            c |= Color("Text, maximum reached", () => look.FullColor, v => look.FullColor = v);
+            c |= Color("Text at the maximum", () => look.FullColor, v => look.FullColor = v);
             c |= Checkbox("Show weekly cap", () => look.ShowWeek, v => look.ShowWeek = v);
-            Tip("Only for currencies that have one: amount (this week/weekly cap). The maximum shows under the mouse.");
+            Tip("For currencies that have one, as: amount (this week/weekly cap).");
             using (ImRaii.Disabled(!look.ShowWeek))
             {
-                c |= Color("Week, cap not reached", () => look.WeekColor, v => look.WeekColor = v);
+                c |= Color("Weekly cap not reached", () => look.WeekColor, v => look.WeekColor = v);
                 ImGui.SameLine();
-                c |= Color("Week, cap reached", () => look.WeekDoneColor, v => look.WeekDoneColor = v);
+                c |= Color("Weekly cap reached", () => look.WeekDoneColor, v => look.WeekDoneColor = v);
             }
             return c | Dropdown("Separator", SeparatorNames, () => look.Separator, v => look.Separator = v, scale);
         });

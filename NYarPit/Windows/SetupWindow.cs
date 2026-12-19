@@ -96,8 +96,8 @@ public sealed class SetupWindow : Window
     {
         Title("Welcome to N'yar'pit");
         ImGui.TextWrapped(Config.SetupWanted
-            ? "N'yar'pit gives the game's interface a new look and adds to it. Nothing is switched on yet. Pick the parts you want, one by one: you see each one in the game as soon as you tick it."
-            : "Go through the parts of N'yar'pit one by one. Each one starts as you have it now.");
+            ? "N'yar'pit gives the game's interface a flat, dark look and adds new things to it. Nothing is switched on yet. Tick what you want: you see it in the game right away."
+            : "Go through all features again. Nothing changes until you change it.");
         ImGui.Spacing();
         if (MainWindow.AddButton("Choose step by step"))
             at = 1;
@@ -167,7 +167,7 @@ public sealed class SetupWindow : Window
     private void DrawCombat()
     {
         using var off = ImRaii.Disabled(!Config.HotbarsEnabled);
-        Option("Hotbar Rules: switch off the game's own marching ants", () => Config.DisableGameAnts, v => Config.DisableGameAnts = v);
+        Option("Hotbar Rules: switch off the game's own button glow (the moving dashes)", () => Config.DisableGameAnts, v => Config.DisableGameAnts = v);
     }
 
     private void DrawHud()
@@ -182,7 +182,7 @@ public sealed class SetupWindow : Window
         Title("All set");
         if (message != "")
             ImGui.TextWrapped(message);
-        ImGui.TextWrapped("Everything can be changed later: /nyp opens N'yar'pit, with a card for each feature. Tick a card to switch it on or off, click it for its settings, and \"Unlock positions\" lets you drag its pieces.");
+        ImGui.TextWrapped("Everything can be changed later: /nyp opens N'yar'pit, with a card for each feature. Tick a card to switch it on or off, click it for its settings, and \"Unlock position\" on its page lets you drag it on the screen.");
         ImGui.Spacing();
         ImGui.Text("On now:");
         var any = false;

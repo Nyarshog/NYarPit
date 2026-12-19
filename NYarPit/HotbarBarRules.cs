@@ -37,7 +37,7 @@ public class BarRule : IHotbarRule
 public class BarPreset
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
-    public string Name { get; set; } = "New bar look";
+    public string Name { get; set; } = "New bar style";
     public int Width { get; set; } = 40;
     public int Height { get; set; } = 10;
     public int Padding { get; set; } = 1;
@@ -63,7 +63,7 @@ public class BarPreset
 public class TextPreset
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
-    public string Name { get; set; } = "New text look";
+    public string Name { get; set; } = "New number style";
     public BarAnchor Anchor { get; set; } = BarAnchor.Middle;
     public BarTextPlace Place { get; set; } = BarTextPlace.Center;
     public int X { get; set; } = 0;

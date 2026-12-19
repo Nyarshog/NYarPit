@@ -16,7 +16,7 @@ public partial class MainWindow
     private bool DrawCharacters(CharacterListLook look)
     {
         ImGui.TextDisabled("A list of your characters in the game's System menu. Click one to log out and log in with it.");
-        ImGui.TextDisabled("The game asks first whether you want to log out. After that, Escape stops it.");
+        ImGui.TextDisabled("The game first asks if you want to log out. After that, you can stop it with Escape.");
         var list = plugin.CharacterList;
         var changed = Dropdown("Sort by", CharacterSortNames, () => look.Sort, v =>
         {
@@ -25,7 +25,7 @@ public partial class MainWindow
             look.Sort = v;
         }, ImGuiHelpers.GlobalScale);
         changed |= SliderInt("Text size", () => look.TextSize, v => look.TextSize = Math.Clamp(v, CharacterMenu.MinSize, CharacterMenu.MaxSize), CharacterMenu.MinSize, CharacterMenu.MaxSize, ImGuiHelpers.GlobalScale);
-        Tip("Of the characters in the list. The game's own lines are 14.");
+        Tip("Of your characters in the System menu. The game's own lines are 14.");
         ImGui.Spacing();
 
         var characters = list.InOrder(look.Sort);
@@ -57,15 +57,15 @@ public partial class MainWindow
             }
         }
         ImGui.Spacing();
-        ImGui.TextDisabled("Someone missing? Characters are added when you are on the character selection screen of their data center, or play them.");
-        ImGui.TextDisabled("More than one service account? Its number is learned on that screen too. Until then the game asks which one, and you pick it.");
+        ImGui.TextDisabled("Is a character missing? Log in with it once, or open the character selection of its data center.");
+        ImGui.TextDisabled("Do you have more than one service account? The first time, the game asks you which one. After that it is remembered.");
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.TextUnformatted("Title screen");
-        changed |= Checkbox("Cards of these characters on the title screen", () => look.TitleCards, v => look.TitleCards = v);
-        Tip("With the portrait of their adventurer plate. Click one to log in with it. Five at once, arrows or the mouse wheel for more.");
+        changed |= Checkbox("Show these characters as cards on the title screen", () => look.TitleCards, v => look.TitleCards = v);
+        Tip("With the portrait of their adventurer plate. Click a card to log in. With more than five characters, use the arrows or the mouse wheel.");
         using (ImRaii.Disabled(!look.TitleCards))
-            changed |= SliderInt("Card size in %", () => look.CardPercent, v => look.CardPercent = Math.Clamp(v, TitleCards.MinPercent, TitleCards.MaxPercent), TitleCards.MinPercent, TitleCards.MaxPercent, ImGuiHelpers.GlobalScale);
+            changed |= SliderInt("Card size (%)", () => look.CardPercent, v => look.CardPercent = Math.Clamp(v, TitleCards.MinPercent, TitleCards.MaxPercent), TitleCards.MinPercent, TitleCards.MaxPercent, ImGuiHelpers.GlobalScale);
         ImGui.Spacing();
         changed |= DrawPlate(look);
         return changed;
@@ -84,9 +84,9 @@ public partial class MainWindow
         var plates = plugin.PlatePictures;
         ImGui.Separator();
         ImGui.TextUnformatted("Portrait of your adventurer plate");
-        ImGui.TextDisabled("For the cards on the title screen. Open your own plate and choose Update plate in its menu, or click the button.");
-        var changed = Checkbox("Ask for it on characters that have none", () => look.AskForPlate, v => look.AskForPlate = v);
-        Tip("In the upper middle of the screen, after logging in. Right click it: not now.");
+        ImGui.TextDisabled("For the cards on the title screen. Open your own adventurer plate, then click the button here or choose Update plate in the plate's menu.");
+        var changed = Checkbox("Remind me on characters without a portrait", () => look.AskForPlate, v => look.AskForPlate = v);
+        Tip("Shows a message at the top of the screen after logging in. Right click the message to close it.");
         using (ImRaii.Disabled(!plates.CanCopy))
             if (ImGui.Button("Save my portrait"))
                 plates.Copy();

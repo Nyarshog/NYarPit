@@ -31,7 +31,7 @@ public partial class MainWindow
     private void DrawConditions(List<RuleCondition> conditions, List<RuleCondition>? parent, string job, bool showLive, ref bool changed)
     {
         if (conditions.Count > 1)
-            ImGui.TextDisabled("Reads as: " + ReadsAs(conditions));
+            ImGui.TextDisabled("In short: " + ReadsAs(conditions));
 
         var edit = ConditionEdit.None;
         var target = -1;
@@ -126,7 +126,7 @@ public partial class MainWindow
         {
             var join = (int)condition.Join;
             ImGui.SetNextItemWidth(80 * scale);
-            if (ImGui.Combo("###join", ref join, "AND\0OR\0"))
+            if (ImGui.Combo("###join", ref join, "AND (both)\0OR (one of them)\0"))
             {
                 condition.Join = (ConditionJoin)join;
                 changed = true;
@@ -139,7 +139,7 @@ public partial class MainWindow
         if (showLive)
         {
             result = plugin.RuleEngine.EvaluateCondition(condition);
-            live = result.Value.ShouldGlow ? "  [true]" : "  [false]";
+            live = result.Value.ShouldGlow ? "  [yes]" : "  [no]";
         }
 
         if (!ImGui.CollapsingHeader($"{RuleEngine.LabelOf(conditions, index)}. {ConditionSummary(condition, job)}{live}###header", ImGuiTreeNodeFlags.DefaultOpen))
@@ -165,7 +165,7 @@ public partial class MainWindow
 
         var type = Array.IndexOf(PickableTypes, condition.Type);
         ImGui.SetNextItemWidth(160 * scale);
-        if (ImGui.Combo("Type", ref type, "Aura (buff / debuff)\0Cooldown\0Resource (gauge, MP)\0Health (HP)\0Enemies nearby\0Combat\0"))
+        if (ImGui.Combo("Type", ref type, "Buff or debuff\0Cooldown\0Job gauge or MP\0HP\0Enemies nearby\0In or out of combat\0"))
         {
             condition.Type = PickableTypes[type];
             changed = true;
@@ -202,7 +202,7 @@ public partial class MainWindow
         if (result != null)
         {
             var color = result.Value.ShouldGlow ? new Vector4(0.4f, 1f, 0.4f, 1f) : new Vector4(0.7f, 0.7f, 0.7f, 1f);
-            ImGui.TextColored(color, result.Value.ShouldGlow ? "True:" : "False:");
+            ImGui.TextColored(color, result.Value.ShouldGlow ? "Right now, yes:" : "Right now, no:");
             ImGui.SameLine();
             ImGui.TextWrapped(result.Value.Explanation);
         }
@@ -212,12 +212,12 @@ public partial class MainWindow
         ImGui.SameLine();
         if (parent != null)
         {
-            if (ImGui.Button("Take out of the group"))
+            if (ImGui.Button("Move out of the group"))
                 edit = ConditionEdit.TakeOut;
         }
         else
         {
-            if (ImGui.Button("Put in a new group"))
+            if (ImGui.Button("Move into a new group"))
                 edit = ConditionEdit.Wrap;
         }
 
@@ -257,7 +257,7 @@ public partial class MainWindow
         // Name and ID: typing one fills the other.
         var name = c.StatusName;
         ImGui.SetNextItemWidth(200 * scale);
-        if (ImGui.InputText("Status name", ref name, 64))
+        if (ImGui.InputText("Buff or debuff", ref name, 64))
         {
             c.StatusName = name;
             var ids = plugin.RuleEngine.GetStatusIds(name);
@@ -267,14 +267,14 @@ public partial class MainWindow
         ImGui.SameLine();
         var id = (int)c.StatusId;
         ImGui.SetNextItemWidth(100 * scale);
-        if (ImGui.InputInt("Status ID", ref id, 0))
+        if (ImGui.InputInt("ID (not needed)", ref id, 0))
         {
             c.StatusId = (uint)Math.Max(0, id);
             if (c.StatusId > 0)
                 c.StatusName = RuleEngine.StatusNameOf(c.StatusId);
             changed = true;
         }
-        if (DrawIdHint(c.StatusName, c.StatusId, plugin.RuleEngine.GetStatusIds(c.StatusName), "statuses") is { } statusPick)
+        if (DrawIdHint(c.StatusName, c.StatusId, plugin.RuleEngine.GetStatusIds(c.StatusName), "buffs or debuffs") is { } statusPick)
         {
             c.StatusId = statusPick;
             changed = true;
@@ -283,7 +283,7 @@ public partial class MainWindow
         DrawWho(c, ref changed);
 
         var mine = c.OnlyMine;
-        if (ImGui.Checkbox("Only if I applied it", ref mine))
+        if (ImGui.Checkbox("Only if it is mine", ref mine))
         {
             c.OnlyMine = mine;
             changed = true;
@@ -298,7 +298,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         var on = (int)c.AuraOn;
         ImGui.SetNextItemWidth(120 * scale);
-        if (ImGui.Combo("On", ref on, "Target\0Player (me)\0"))
+        if (ImGui.Combo("On", ref on, "Target\0Me\0"))
         {
             c.AuraOn = (AuraOwner)on;
             changed = true;
@@ -308,7 +308,7 @@ public partial class MainWindow
             ImGui.SameLine();
             var kind = (int)c.TargetKind;
             ImGui.SetNextItemWidth(100 * scale);
-            if (ImGui.Combo("Target kind", ref kind, "Hostile\0Friendly\0Any\0"))
+            if (ImGui.Combo("Which target", ref kind, "Enemies\0Allies\0Any\0"))
             {
                 c.TargetKind = (TargetKind)kind;
                 changed = true;
@@ -323,7 +323,7 @@ public partial class MainWindow
         ImGui.SameLine();
         var percent = c.HealthPercent;
         ImGui.SetNextItemWidth(90 * ImGuiHelpers.GlobalScale);
-        if (ImGui.InputFloat("% of maximum HP###healthPercent", ref percent, 0, 0, "%.1f"))
+        if (ImGui.InputFloat("% HP###healthPercent", ref percent, 0, 0, "%.1f"))
         {
             c.HealthPercent = Math.Clamp(percent, 0f, 100f);
             changed = true;
@@ -350,11 +350,11 @@ public partial class MainWindow
             c.EnemyRange = Math.Clamp(range, 0f, 100f);
             changed = true;
         }
-        Tip("Up to the edge of each enemy, like the radius in an action's tooltip.");
+        Tip("Measured like the radius in an action's tooltip: up to the edge of each enemy.");
         ImGui.SameLine();
         var around = (int)c.EnemiesAround;
         ImGui.SetNextItemWidth(120 * scale);
-        if (ImGui.Combo("###enemiesAround", ref around, "Target\0Player (me)\0"))
+        if (ImGui.Combo("###enemiesAround", ref around, "Target\0Me\0"))
         {
             c.EnemiesAround = (AuraOwner)around;
             changed = true;
@@ -375,7 +375,7 @@ public partial class MainWindow
 
         var state = (int)c.AuraState;
         ImGui.SetNextItemWidth(120 * scale);
-        if (ImGui.Combo("State", ref state, "Present\0Missing\0"))
+        if (ImGui.Combo("State", ref state, "Is there\0Is missing\0"))
         {
             c.AuraState = (AuraState)state;
             changed = true;
@@ -403,7 +403,7 @@ public partial class MainWindow
                 }
 
                 var missing = c.MissingCountsAsTrue;
-                if (ImGui.Checkbox("Also true when the aura is missing", ref missing))
+                if (ImGui.Checkbox("Also when it is missing", ref missing))
                 {
                     c.MissingCountsAsTrue = missing;
                     changed = true;
@@ -428,7 +428,7 @@ public partial class MainWindow
         ImGui.SameLine();
         var id = (int)c.ActionId;
         ImGui.SetNextItemWidth(100 * scale);
-        if (ImGui.InputInt("Action ID", ref id, 0))
+        if (ImGui.InputInt("ID (not needed)", ref id, 0))
         {
             c.ActionId = (uint)Math.Max(0, id);
             if (c.ActionId > 0)
@@ -442,7 +442,7 @@ public partial class MainWindow
         }
 
         var follow = c.FollowActionChanges;
-        if (ImGui.Checkbox("Follow the action when it changes form (e.g. Blood Stalk -> Unveiled Gibbet)", ref follow))
+        if (ImGui.Checkbox("Also when it turns into another action (Blood Stalk -> Unveiled Gibbet)", ref follow))
         {
             c.FollowActionChanges = follow;
             changed = true;
@@ -456,7 +456,7 @@ public partial class MainWindow
 
         var state = (int)c.CooldownState;
         ImGui.SetNextItemWidth(120 * scale);
-        if (ImGui.Combo("State", ref state, "Off cooldown\0On cooldown\0"))
+        if (ImGui.Combo("State", ref state, "Ready\0On cooldown\0"))
         {
             c.CooldownState = (CooldownState)state;
             changed = true;
@@ -508,7 +508,7 @@ public partial class MainWindow
         var values = RuleEngine.GaugeValuesFor(job);
         if (values.Count == 0)
         {
-            ImGui.TextDisabled($"No resources found for {job}.");
+            ImGui.TextDisabled($"Nothing found for {job}.");
             return;
         }
 
@@ -520,7 +520,7 @@ public partial class MainWindow
         }
 
         ImGui.SetNextItemWidth(260 * scale);
-        using (var combo = ImRaii.Combo("Resource", RuleEngine.GaugeLabel(job, c.GaugeField)))
+        using (var combo = ImRaii.Combo("Which one", RuleEngine.GaugeLabel(job, c.GaugeField)))
         {
             if (combo.Success)
             {
@@ -558,7 +558,7 @@ public partial class MainWindow
         {
             var names = Enum.GetValues(picked.ValueType).Cast<object>()
                 .Select(e => $"{Convert.ChangeType(e, Enum.GetUnderlyingType(picked.ValueType))} = {e}");
-            ImGui.TextDisabled("Values: " + string.Join(", ", names));
+            ImGui.TextDisabled("Possible values: " + string.Join(", ", names));
         }
     }
 
@@ -583,7 +583,7 @@ public partial class MainWindow
 
         if (idsForName.Count == 0)
         {
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), $"No {what} with this name (check the spelling, or type the ID).");
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), $"There are no {what} with this name. Check the spelling, or type the ID.");
             return null;
         }
 
@@ -609,18 +609,18 @@ public partial class MainWindow
         switch (c.Type)
         {
             case ConditionType.Aura:
-                var status = c.StatusName != "" ? c.StatusName : c.StatusId > 0 ? $"status {c.StatusId}" : "(status?)";
+                var status = c.StatusName != "" ? c.StatusName : c.StatusId > 0 ? $"status {c.StatusId}" : "(which one?)";
                 var on = c.AuraOn == AuraOwner.Player ? "me" : "target";
                 if (c.AuraState == AuraState.Missing)
-                    return join + $"Aura: {status} missing on {on}";
+                    return join + $"{status} is missing on {on}";
                 if (!c.CheckAuraTime)
-                    return join + $"Aura: {status} on {on}";
-                return join + $"Aura: {status} on {on} {RuleEngine.Symbol(c.AuraTimeCompare)} {c.AuraSeconds:0.#}s" +
+                    return join + $"{status} on {on}";
+                return join + $"{status} on {on} {RuleEngine.Symbol(c.AuraTimeCompare)} {c.AuraSeconds:0.#}s" +
                        (c.MissingCountsAsTrue ? " (or missing)" : "");
 
             case ConditionType.Cooldown:
-                var action = c.ActionName != "" ? c.ActionName : c.ActionId > 0 ? $"action {c.ActionId}" : "(action?)";
-                var text = $"Cooldown: {action} {(c.CooldownState == CooldownState.OffCooldown ? "off cooldown" : "on cooldown")}";
+                var action = c.ActionName != "" ? c.ActionName : c.ActionId > 0 ? $"action {c.ActionId}" : "(which action?)";
+                var text = $"Cooldown: {action} {(c.CooldownState == CooldownState.OffCooldown ? "ready" : "on cooldown")}";
                 if (c.CheckRemaining)
                     text += $", time left {RuleEngine.Symbol(c.RemainingCompare)} {c.RemainingSeconds:0.#}s";
                 if (c.CheckCharges)
@@ -628,7 +628,7 @@ public partial class MainWindow
                 return join + text;
 
             case ConditionType.Gauge:
-                return join + $"Resource: {RuleEngine.GaugeLabel(job, c.GaugeField)} {RuleEngine.Symbol(c.GaugeCompare)} {c.GaugeAmount:0.#}";
+                return join + $"{RuleEngine.GaugeLabel(job, c.GaugeField)} {RuleEngine.Symbol(c.GaugeCompare)} {c.GaugeAmount:0.#}";
 
             case ConditionType.Combat:
                 return c.CombatState == CombatState.InCombat ? "In combat" : "Not in combat";

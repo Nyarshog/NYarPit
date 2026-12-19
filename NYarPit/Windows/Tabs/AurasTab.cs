@@ -26,7 +26,7 @@ public partial class MainWindow
             ImGui.TextColored(Orange, "Buffs and debuffs could not start, see /xllog.");
 
         Checkbox("Unlock positions", () => plugin.UnitAuraRows.Unlocked, v => plugin.UnitAuraRows.Unlocked = v);
-        Tip("Shows all rows with test icons, to drag with the mouse (green = buffs, cyan = debuffs). Locked again when this window closes.");
+        Tip("Shows all rows with test icons, so you can drag them with the mouse (green: buffs, cyan: debuffs). They lock again when you close this window.");
         ImGui.Separator();
 
         if (!ImGui.BeginTabBar("AuraTabs"))
@@ -49,7 +49,7 @@ public partial class MainWindow
         if (hideGame != "")
         {
             changed |= Checkbox(hideGame, () => auras.HideGame, v => auras.HideGame = v);
-            Tip("Ours have tooltips too, and a right click on your own buff removes it.");
+            Tip("The new ones have tooltips too, and a right click removes a buff of yours.");
         }
         // Not a setting: off again after a reload.
         var tests = plugin.UnitAuraRows.Tests;
@@ -59,11 +59,11 @@ public partial class MainWindow
         changed |= ElementFold("Buffs", () => auras.Buffs.Show, v => auras.Buffs.Show = v, () => DrawAuraRow(kind, auras.Buffs, auras.Merge));
         changed |= ElementFold("Debuffs", () => auras.Debuffs.Show, v => auras.Debuffs.Show = v, () =>
         {
-            var c = Checkbox("Merge with the buffs", () => auras.Merge, v => auras.Merge = v);
-            Tip("Shows them right after the buffs, in the same row, with the place and look set under Buffs.");
+            var c = Checkbox("In the same row as the buffs", () => auras.Merge, v => auras.Merge = v);
+            Tip("Right after the buffs. Where they are and how they look is then set under Buffs.");
             if (!auras.Merge)
                 return c | DrawAuraRow(kind, auras.Debuffs, true);
-            ImGui.TextDisabled("Place and look: see Buffs. Which ones to show:");
+            ImGui.TextDisabled("Position and look are set under Buffs. Which ones to show:");
             return c | DrawAuraFilter(auras.Debuffs.Active, ImGuiHelpers.GlobalScale);
         });
         return changed;
@@ -72,26 +72,26 @@ public partial class MainWindow
     private bool DrawAuraRow(UnitKind kind, AuraRow row, bool canMark)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        var changed = Checkbox("Attach to unit frame", () => row.Attached, v =>
+        var changed = Checkbox("Attach to the unit frame", () => row.Attached, v =>
         {
             row.Attached = v;
             row.PlaceFree(plugin.Configuration.UnitFrameOf(kind));
         });
-        Tip("On: it moves with the frame. Off: X and Y count from the middle of the screen. Each has its own settings for everything below.");
+        Tip("On: it moves along with the frame. Off: you place it on the screen yourself. Both keep their own settings for everything below.");
 
         var look = row.Active;
         changed |= DrawAuraFilter(look, scale);
         changed |= DrawAuraLook(look, canMark, 64, () =>
         {
             var c = row.Attached && Dropdown("Anchor", DebuffAnchorNames, () => look.Anchor, v => look.Anchor = v, scale);
-            c |= Dropdown("Grow direction", DebuffGrowthNames, () => look.Growth, v => look.Growth = v, scale);
+            c |= Dropdown("Direction", DebuffGrowthNames, () => look.Growth, v => look.Growth = v, scale);
             var column = AuraIcons.IsColumn(look.Growth);
-            c |= Choice(column ? "Next line to the right" : "Next line below", false, () => look.LinesBackward, v => look.LinesBackward = v);
+            c |= Choice(column ? "Next column to the right" : "Next row below", false, () => look.LinesBackward, v => look.LinesBackward = v);
             ImGui.SameLine();
-            c |= Choice(column ? "Next line to the left" : "Next line above", true, () => look.LinesBackward, v => look.LinesBackward = v);
-            c |= SliderInt("Icons per line", () => look.PerLine, v => look.PerLine = Math.Clamp(v, 1, 60), 1, 30, scale);
-            c |= SliderInt("Gap", () => look.Gap, v => look.Gap = v, 0, 20, scale);
-            c |= SliderInt("Gap between lines", () => look.LineGap, v => look.LineGap = v, 0, 40, scale);
+            c |= Choice(column ? "Next column to the left" : "Next row above", true, () => look.LinesBackward, v => look.LinesBackward = v);
+            c |= SliderInt("Icons per row", () => look.PerLine, v => look.PerLine = Math.Clamp(v, 1, 60), 1, 30, scale);
+            c |= SliderInt("Spacing", () => look.Gap, v => look.Gap = v, 0, 20, scale);
+            c |= SliderInt("Space between rows", () => look.LineGap, v => look.LineGap = v, 0, 40, scale);
             c |= SliderInt("X", () => look.X, v => look.X = v, row.Attached ? -300 : -2000, row.Attached ? 300 : 2000, scale);
             c |= SliderInt("Y", () => look.Y, v => look.Y = v, row.Attached ? -300 : -1200, row.Attached ? 300 : 1200, scale);
             if (!row.Attached)
@@ -106,9 +106,9 @@ public partial class MainWindow
     {
         var changed = Checkbox("Only mine", () => look.OnlyMine, v => look.OnlyMine = v);
         ImGui.SameLine();
-        ImGui.TextDisabled("(off = from anyone)");
-        changed |= Checkbox("Hide those without a timer", () => look.HideNoTimer, v => look.HideNoTimer = v);
+        ImGui.TextDisabled("(off: from everyone)");
+        changed |= Checkbox("Hide those without a time limit", () => look.HideNoTimer, v => look.HideNoTimer = v);
         changed |= Dropdown("Order", AuraSortNames, () => look.Sort, v => look.Sort = v, scale);
-        return changed | SliderInt("Most shown", () => look.Max, v => look.Max = Math.Clamp(v, 1, 60), 1, 60, scale);
+        return changed | SliderInt("Maximum shown", () => look.Max, v => look.Max = Math.Clamp(v, 1, 60), 1, 60, scale);
     }
 }

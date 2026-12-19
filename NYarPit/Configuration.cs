@@ -711,7 +711,7 @@ public class Configuration : IPluginConfiguration
 public class AppearancePreset
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
-    public string Name { get; set; } = "New preset";
+    public string Name { get; set; } = "New style";
     public Vector4 Color { get; set; } = new Vector4(1f, 1f, 0f, 1f);
     public float Intensity { get; set; } = 1f;
 

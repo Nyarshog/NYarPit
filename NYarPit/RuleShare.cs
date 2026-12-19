@@ -158,7 +158,7 @@ public sealed class RuleShare(Configuration config, RuleEngine engine)
     public SharedRules? Read(string? text, out string why)
     {
         text = text?.Trim().Trim('`').Trim() ?? "";
-        why = Profiles.IsShared(text) ? "This is a whole profile. Paste it in the Profiles tab." : "There is no code for rules or trackers in the clipboard.";
+        why = Profiles.IsShared(text) ? "This is a whole profile. Paste it under System > Profiles." : "There is no code for rules or trackers in the clipboard.";
         if (!text.StartsWith(Prefix, StringComparison.Ordinal))
             return null;
 
@@ -328,12 +328,12 @@ public sealed class RuleShare(Configuration config, RuleEngine engine)
             .Concat(shared.BarPresets.Select(p => (p.Name, Own: Same(p, config.BarPresets)?.Name)))
             .Concat(shared.TextPresets.Select(p => (p.Name, Own: Same(p, config.TextPresets)?.Name))).ToList();
         foreach (var (name, own) in looks)
-            lines.Add(own != null ? $"Preset \"{name}\": you have the same look, yours is used (\"{own}\")" : $"Preset \"{name}\": new, will be added");
+            lines.Add(own != null ? $"Style \"{name}\": you already have the same one, yours is used (\"{own}\")" : $"Style \"{name}\": new, will be added");
 
         if (shared.LostPicture)
-            lines.Add("A preset used its maker's own picture, which cannot be shared: you get the plugin's ants instead.");
+            lines.Add("One style used its maker's own picture, which cannot be shared: you get our glow instead.");
         if (shared.Glows.Exists(r => r.Mode == GlowMode.Overlay))
-            lines.Add("A glow is for an exact button on its maker's hotbars: pick yours in its Look tab.");
+            lines.Add("A glow is for one exact button on its maker's hotbars: pick yours under \"Look and button\".");
         return lines;
 
         static string JobNote(string job) => job == "" ? "" : $" ({job})";

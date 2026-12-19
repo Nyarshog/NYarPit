@@ -9,7 +9,7 @@ namespace NYarPit.Windows;
 // Unit Frames: one sub-tab per frame (UnitFrames.cs).
 public partial class MainWindow
 {
-    private static readonly string[] UnitTextContentNames = ["Name", "HP % | short amount", "HP %", "HP amount", "HP amount, short", "MP amount", "MP %", "Level"];
+    private static readonly string[] UnitTextContentNames = ["Name", "HP % and amount (short)", "HP %", "HP amount", "HP amount (short)", "MP amount", "MP %", "Level"];
     private static readonly string[] UnitTextPlaceNames = ["Top left", "Top", "Top right", "Left", "Center", "Right", "Bottom left", "Bottom", "Bottom right"];
 
     private static readonly string[] UnitIconPlaceNames =
@@ -36,7 +36,7 @@ public partial class MainWindow
             ImGui.TextColored(Orange, "Unit frames could not start, see /xllog.");
 
         Checkbox("Unlock positions", () => plugin.UnitFrames.Unlocked, v => plugin.UnitFrames.Unlocked = v);
-        Tip("Shows all frames and castbars, to drag with the mouse. Without a target, a frame shows you; party, alliance and enemy list show made-up ones. Locked again when this window closes.");
+        Tip("Shows all frames and castbars, so you can drag them with the mouse. Empty ones show you or test players. They lock again when you close this window.");
         ImGui.Separator();
 
         if (!ImGui.BeginTabBar("UnitFrameTabs"))
@@ -59,7 +59,7 @@ public partial class MainWindow
         using var off = ImRaii.Disabled(!frame.Enabled);
         changed |= Checkbox(hideGame, () => frame.HideGameFrame, v => frame.HideGameFrame = v);
         changed |= Checkbox("Clickable", () => frame.Clickable, v => frame.Clickable = v);
-        Tip("Left click targets, right click opens the game's menu. Off: clicks go through the frame.");
+        Tip("Left click: target. Right click: the game's menu. Off: clicks go through the frame.");
         var group = frame as GroupFrame;
         if (group != null)
         {
@@ -87,14 +87,14 @@ public partial class MainWindow
             c |= SliderInt("Shading (%)", () => frame.ShadePercent, v => frame.ShadePercent = Math.Clamp(v, 0, 100), 0, 100, scale);
             c |= Color("Border color", () => frame.BorderColor, v => frame.BorderColor = v);
             ImGui.SameLine();
-            return c | Color("Missing HP or MP", () => frame.BackColor, v => frame.BackColor = v);
+            return c | Color("Empty part of the bars", () => frame.BackColor, v => frame.BackColor = v);
         });
-        changed |= ElementFold("Health", null, null, () =>
+        changed |= ElementFold("HP bar", null, null, () =>
         {
             if (kind == UnitKind.Enemies)
                 return Color("Enemies", () => frame.HostileColor, v => frame.HostileColor = v);
             var c = DrawJobColor(kind == UnitKind.Player ? "(replaces the color below)" : "(players only)", () => frame.UseJobColor, v => frame.UseJobColor = v, () => frame.JobColorMode, v => frame.JobColorMode = v);
-            c |= Color(kind == UnitKind.Player ? "Health color" : group != null ? "Others" : "Friendly", () => frame.HealthColor, v => frame.HealthColor = v);
+            c |= Color(kind == UnitKind.Player ? "HP color" : group != null ? "Others" : "Friendly", () => frame.HealthColor, v => frame.HealthColor = v);
             if (kind != UnitKind.Player && group == null)
             {
                 ImGui.SameLine();
@@ -103,20 +103,20 @@ public partial class MainWindow
             return c;
         });
         if (group != null && kind == UnitKind.Party)
-            changed |= ElementFold("Absorb (shields)", () => group.ShowShield, v => group.ShowShield = v, () =>
+            changed |= ElementFold("Shields", () => group.ShowShield, v => group.ShowShield = v, () =>
             {
                 ImGui.TextDisabled("\"Show test members\" above shows test shields too.");
                 var c = SliderInt("Height", () => group.ShieldHeight, v => group.ShieldHeight = Math.Clamp(v, 1, 400), 1, 100, scale);
-                Tip("From the top of the health bar down. Higher than the bar: it covers the whole bar.");
-                return c | Color("Absorb color", () => group.ShieldColor, v => group.ShieldColor = v);
+                Tip("Counted from the top of the HP bar. As high as the bar or higher: it covers all of it.");
+                return c | Color("Shield color", () => group.ShieldColor, v => group.ShieldColor = v);
             });
         if (kind != UnitKind.Enemies)
-            changed |= ElementFold("Mana (GP and CP too)", () => frame.ShowMana, v => frame.ShowMana = v, () =>
+            changed |= ElementFold("MP bar (also GP and CP)", () => frame.ShowMana, v => frame.ShowMana = v, () =>
         {
-            var c = SliderInt("Mana height", () => frame.ManaHeight, v => frame.ManaHeight = Math.Clamp(v, 1, 200), 1, 50, scale);
+            var c = SliderInt("Height", () => frame.ManaHeight, v => frame.ManaHeight = Math.Clamp(v, 1, 200), 1, 50, scale);
             if (group != null)
                 c |= Checkbox("Only for healers", () => group.HealerManaOnly, v => group.HealerManaOnly = v);
-            return c | Color("Mana color", () => frame.ManaColor, v => frame.ManaColor = v);
+            return c | Color("MP color", () => frame.ManaColor, v => frame.ManaColor = v);
         });
         if (group != null && kind != UnitKind.Enemies)
         {
@@ -125,11 +125,11 @@ public partial class MainWindow
                 changed |= ElementFold("Alliance letter (A, B, C)", () => group.LetterIcon.Show, v => group.LetterIcon.Show = v, () => DrawUnitIcon(group.LetterIcon, scale));
         }
         if (group != null && kind == UnitKind.Enemies)
-            changed |= ElementFold("Enmity sign", () => group.EnmityIcon.Show, v => group.EnmityIcon.Show = v, () =>
+            changed |= ElementFold("Enmity icon", () => group.EnmityIcon.Show, v => group.EnmityIcon.Show = v, () =>
             {
                 var c = DrawUnitIcon(group.EnmityIcon, scale);
                 c |= SliderInt("Round corners (%)", () => group.EnmityRounding, v => group.EnmityRounding = Math.Clamp(v, 0, 100), 0, 100, scale);
-                c |= SliderInt("Border (black)", () => group.EnmityBorder, v => group.EnmityBorder = Math.Clamp(v, 0, 20), 0, 10, scale);
+                c |= SliderInt("Black border", () => group.EnmityBorder, v => group.EnmityBorder = Math.Clamp(v, 0, 20), 0, 10, scale);
                 for (var i = 0; i < EnmityNames.Length; i++)
                 {
                     var level = i;
@@ -137,7 +137,7 @@ public partial class MainWindow
                         ImGui.SameLine();
                     c |= Color(EnmityNames[i], () => group.EnmityColors[level], v => group.EnmityColors[level] = v);
                 }
-                ImGui.TextDisabled("From the least enmity (Low) to attacking you (You).");
+                ImGui.TextDisabled("Low: hardly any enmity. You: it is attacking you.");
                 return c;
             });
         if (group != null && kind == UnitKind.Enemies)
@@ -148,14 +148,14 @@ public partial class MainWindow
             });
         if (group != null && kind == UnitKind.Enemies)
         {
-            changed |= ElementFold("Brackets on your target (half inside, half outside)", () => group.TargetedCorners.Show, v => group.TargetedCorners.Show = v, () =>
+            changed |= ElementFold("Corner marks on your target", () => group.TargetedCorners.Show, v => group.TargetedCorners.Show = v, () =>
             {
                 ImGui.TextDisabled("\"Show test enemies\" above shows them on the first one.");
                 return DrawCorners(group.TargetedCorners);
             });
-            changed |= ElementFold("Brackets under the mouse (just outside)", () => group.HoveredCorners.Show, v => group.HoveredCorners.Show = v, () =>
+            changed |= ElementFold("Corner marks under the mouse", () => group.HoveredCorners.Show, v => group.HoveredCorners.Show = v, () =>
             {
-                ImGui.TextDisabled("Also while the mouse is on the enemy itself or its nameplate. \"Show test enemies\" above shows them on the second one.");
+                ImGui.TextDisabled("They also show while the mouse is on the enemy itself or its nameplate. \"Show test enemies\" above shows them on the second one.");
                 return DrawCorners(group.HoveredCorners);
             });
         }
@@ -166,8 +166,8 @@ public partial class MainWindow
             var c = kind is not (UnitKind.TargetOfTarget or UnitKind.Enemies) && Checkbox("Hide the game's castbar", () => frame.HideGameCastbar, v => frame.HideGameCastbar = v);
             if (kind == UnitKind.Player)
             {
-                c |= Checkbox("Attach to unit frame", () => frame.CastbarAttached, v => frame.CastbarAttached = v);
-                Tip("On: it moves with the frame. Off: X and Y count from the middle of the screen. Each has its own settings for everything below.");
+                c |= Checkbox("Attach to the unit frame", () => frame.CastbarAttached, v => frame.CastbarAttached = v);
+                Tip("On: it moves along with the frame. Off: you place it on the screen yourself. Both keep their own settings for everything below.");
             }
             // Not a setting: off again after a reload.
             var tests = plugin.UnitFrames.TestCasts;
@@ -175,7 +175,7 @@ public partial class MainWindow
         });
 
         ImGui.Spacing();
-        ImGui.TextDisabled("Texts, placed inside the health bar:");
+        ImGui.TextDisabled("Texts on the HP bar:");
         UnitText? remove = null;
         for (var i = 0; i < frame.Texts.Length; i++)
         {
@@ -184,7 +184,7 @@ public partial class MainWindow
             changed |= ElementFold($"Text {i + 1}", () => text.Look.Show, v => text.Look.Show = v, () =>
             {
                 var c = Dropdown("Shows", UnitTextContentNames, () => text.Content, v => text.Content = v, scale);
-                c |= Dropdown("Place", UnitTextPlaceNames, () => text.Place, v => text.Place = v, scale);
+                c |= Dropdown("Position", UnitTextPlaceNames, () => text.Place, v => text.Place = v, scale);
                 c |= SliderInt("X", () => text.X, v => text.X = v, -200, 200, scale);
                 c |= SliderInt("Y", () => text.Y, v => text.Y = v, -100, 100, scale);
                 c |= DrawTextLook(text.Look);
@@ -218,10 +218,10 @@ public partial class MainWindow
         changed |= Choice("Grow to the right", GroupDirection.Right, () => group.Direction, v => group.Direction = v);
         ImGui.SameLine();
         changed |= Choice("Grow to the left", GroupDirection.Left, () => group.Direction, v => group.Direction = v);
-        Tip("Where the next one goes. The first one stays where it is.");
-        changed |= SliderInt(kind == UnitKind.Enemies ? "Gap between enemies" : "Gap between members", () => group.Gap, v => group.Gap = Math.Clamp(v, -1, 200), -1, 50, scale);
-        changed |= SliderInt("Gap between lines", () => group.LineGap, v => group.LineGap = Math.Clamp(v, -1, 1000), -1, 200, scale);
-        changed |= SliderInt(kind == UnitKind.Enemies ? "Enemies per line" : "Members per line", () => group.PerLine, v => group.PerLine = Math.Clamp(v, 1, 8), 1, 8, scale);
+        Tip("Where the next one is added. The first one stays where it is.");
+        changed |= SliderInt(kind == UnitKind.Enemies ? "Space between enemies" : "Space between members", () => group.Gap, v => group.Gap = Math.Clamp(v, -1, 200), -1, 50, scale);
+        changed |= SliderInt("Space between rows", () => group.LineGap, v => group.LineGap = Math.Clamp(v, -1, 1000), -1, 200, scale);
+        changed |= SliderInt(kind == UnitKind.Enemies ? "Enemies per row" : "Members per row", () => group.PerLine, v => group.PerLine = Math.Clamp(v, 1, 8), 1, 8, scale);
         if (kind != UnitKind.Party)
             return changed;
         changed |= Checkbox("Show yourself", () => group.ShowMe, v => group.ShowMe = v);
@@ -234,7 +234,7 @@ public partial class MainWindow
 
     private static bool DrawUnitIcon(UnitIcon icon, float scale)
     {
-        var changed = Dropdown("Place", UnitIconPlaceNames, () => icon.Place, v => icon.Place = v, scale);
+        var changed = Dropdown("Position", UnitIconPlaceNames, () => icon.Place, v => icon.Place = v, scale);
         changed |= SliderInt("Size", () => icon.Size, v => icon.Size = Math.Clamp(v, 4, 200), 8, 100, scale);
         changed |= SliderInt("X", () => icon.X, v => icon.X = v, -200, 200, scale);
         changed |= SliderInt("Y", () => icon.Y, v => icon.Y = v, -200, 200, scale);

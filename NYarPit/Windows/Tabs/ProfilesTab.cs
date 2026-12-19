@@ -43,7 +43,7 @@ public partial class MainWindow
 
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.Spacing();
-        ImGui.TextDisabled("A profile is a copy of all your settings. Later changes only go into it when you press Update.");
+        ImGui.TextDisabled("A profile is a saved copy of all your settings. If you change settings later, press Update to save them in the profile too.");
 
         ImGui.SetNextItemWidth(220 * scale);
         ImGui.InputTextWithHint("##newProfile", "Name", ref newProfileName, 60);
@@ -61,12 +61,12 @@ public partial class MainWindow
                 ? $"Added \"{profiles.Add(pasted.Name, pasted.Settings).Name}\". Press Load to use it."
                 : "There is no N'yar'pit profile in the clipboard.");
 
-        if (ImGui.Button("Copy changes of the current settings"))
+        if (ImGui.Button("Copy my changes as text"))
             CopyChanges("Current settings", Profiles.Copy(config));
-        Tip("Copies only what differs from the defaults, as readable text.");
+        Tip("Copies a readable list of what is different from the default settings, for example to show someone.");
 
         ImGui.Spacing();
-        ImGui.Text("Load brings back:");
+        ImGui.Text("What Load changes:");
         foreach (var (part, name) in ProfilePartNames)
         {
             var load = loadParts.HasFlag(part);
@@ -84,7 +84,7 @@ public partial class MainWindow
         ImGui.Spacing();
         if (ImGui.CollapsingHeader("Backups"))
         {
-            ImGui.TextDisabled("Your settings from right before each Load, the last 5.");
+            ImGui.TextDisabled("Before each Load, your settings are saved here. The last 5 are kept.");
             foreach (var backup in profiles.Backups.ToList())
                 DrawProfile(backup, false);
         }
@@ -118,7 +118,7 @@ public partial class MainWindow
             ImGui.SameLine();
             if (ImGui.Button("Copy changes"))
                 CopyChanges(profile.Name, profile.Settings);
-            Tip("Copies only what differs from the defaults, as readable text.");
+            Tip("Copies a readable list of what is different from the default settings, for example to show someone.");
             ImGui.SameLine();
             if (ImGui.Button("Share"))
                 Try(() =>
@@ -126,7 +126,7 @@ public partial class MainWindow
                     ImGui.SetClipboardText(Profiles.ToShare(profile));
                     return $"Copied all of \"{profile.Name}\". \"Paste a profile\" reads it.";
                 });
-            Tip("Copies the whole profile as one long code, for \"Paste a profile\".");
+            Tip("Copies the whole profile as one long code. Others add it with \"Paste a profile\".");
 
             var ctrl = ImGui.GetIO().KeyCtrl;
             if (!profile.IsBackup)
@@ -156,7 +156,7 @@ public partial class MainWindow
         ImGui.SameLine();
         ImGui.Text(profile.Name);
         ImGui.SameLine();
-        ImGui.TextDisabled(isDefault ? "(every feature on, in the plugin's own look)" : $"{profile.SavedAt:yyyy-MM-dd HH:mm}");
+        ImGui.TextDisabled(isDefault ? "(the default settings, with every feature on)" : $"{profile.SavedAt:yyyy-MM-dd HH:mm}");
     }
 
     private void CopyChanges(string name, JObject settings) => Try(() =>

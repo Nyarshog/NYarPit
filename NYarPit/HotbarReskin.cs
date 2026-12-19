@@ -23,7 +23,7 @@ namespace NYarPit;
 public class HotbarSkin
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "New slot look";
+    public string Name { get; set; } = "New button style";
     // How much of the icon's 40 units is cut off on each side; the rest fills the same square.
     public int Zoom { get; set; } = 2;
     public bool Slots { get; set; } = true;

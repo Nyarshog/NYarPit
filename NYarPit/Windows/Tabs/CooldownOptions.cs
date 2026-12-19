@@ -19,20 +19,20 @@ public partial class MainWindow
         using (ImRaii.PushId("swipe"))
         {
             var look = config.CooldownSwipe;
-            changed |= ElementFold("Cooldown swipe", () => look.Enabled, v => look.Enabled = v, () =>
+            changed |= ElementFold("Cooldown clock", () => look.Enabled, v => look.Enabled = v, () =>
             {
-                ImGui.TextDisabled("Replaces the game's cooldown swipe and the ring of charges.");
-                var c = Color("Swipe", () => look.Color, v => look.Color = v);
-                c |= Checkbox("Fill up over time (off = clears)", () => look.FillUp, v => look.FillUp = v);
+                ImGui.TextDisabled("The shade that turns around a button until the action is ready. Also replaces the game's ring for charges.");
+                var c = Color("Clock color", () => look.Color, v => look.Color = v);
+                c |= Checkbox("Gets darker over time (off: clears up)", () => look.FillUp, v => look.FillUp = v);
                 c |= Checkbox("Counter-clockwise", () => look.CounterClockwise, v => look.CounterClockwise = v);
-                c |= Checkbox("Edge", () => look.Edge, v => look.Edge = v);
+                c |= Checkbox("Line on the moving edge", () => look.Edge, v => look.Edge = v);
                 using (ImRaii.Disabled(!look.Edge))
                 {
                     ImGui.SameLine();
-                    c |= Color("Edge color", () => look.EdgeColor, v => look.EdgeColor = v);
-                    c |= SliderInt("Edge width", () => look.EdgeWidth, v => look.EdgeWidth = Math.Clamp(v, 1, 8), 1, 8, scale);
+                    c |= Color("Line color", () => look.EdgeColor, v => look.EdgeColor = v);
+                    c |= SliderInt("Line width", () => look.EdgeWidth, v => look.EdgeWidth = Math.Clamp(v, 1, 8), 1, 8, scale);
                 }
-                ImGui.TextDisabled("With charges left, only the edge shows the next charge.");
+                ImGui.TextDisabled("While there are charges left, only the line shows when the next one comes.");
                 return c;
             });
         }
@@ -40,25 +40,25 @@ public partial class MainWindow
         using (ImRaii.PushId("countdown"))
         {
             var look = config.CooldownText;
-            changed |= ElementFold("Cooldown text", () => look.Enabled, v => look.Enabled = v, () => DrawSlotText(look, "Replaces the game's countdown number.", false, scale));
+            changed |= ElementFold("Cooldown number", () => look.Enabled, v => look.Enabled = v, () => DrawSlotText(look, "Replaces the game's countdown number.", false, scale));
         }
 
         using (ImRaii.PushId("charges"))
         {
             var look = config.ChargesText;
-            changed |= ElementFold("Charges text", () => look.Enabled, v => look.Enabled = v, () => DrawSlotText(look, "Replaces the game's number of charges.", true, scale));
+            changed |= ElementFold("Number of charges", () => look.Enabled, v => look.Enabled = v, () => DrawSlotText(look, "Replaces the game's number of charges.", true, scale));
         }
 
         using (ImRaii.PushId("shortcut"))
         {
             var look = config.ShortcutText;
-            changed |= ElementFold("Shortcut text", () => look.Enabled, v => look.Enabled = v, () => DrawSlotText(look, config.HideShortcutText ? "Hidden now: \"Hide shortcut text\" above is on." : "Replaces the game's text for the key.", false, scale));
+            changed |= ElementFold("Key on the button", () => look.Enabled, v => look.Enabled = v, () => DrawSlotText(look, config.HideShortcutText ? "Hidden now, because \"Hide the key\" above is on." : "Replaces the game's text for the key.", false, scale));
         }
 
         using (ImRaii.PushId("range"))
-            changed |= ElementFold("Out of range color", () => config.OutOfRangeOverlay, v => config.OutOfRangeOverlay = v, () =>
+            changed |= ElementFold("Color when out of range", () => config.OutOfRangeOverlay, v => config.OutOfRangeOverlay = v, () =>
             {
-                ImGui.TextDisabled("Covers the icon while your target is too far away for that action.");
+                ImGui.TextDisabled("Over the icon while your target is too far away for that action.");
                 return Color("Color", () => config.OutOfRangeColor, v => config.OutOfRangeColor = v);
             });
 
@@ -69,8 +69,8 @@ public partial class MainWindow
     private bool DrawSlotText(SlotTextLook look, string note, bool isCharges, float scale)
     {
         ImGui.TextDisabled(note);
-        var changed = Dropdown("Position", BarAnchorNames, () => look.Anchor, v => look.Anchor = v, scale);
-        changed |= Dropdown("Place", BarTextPlaceNames, () => look.Place, v => look.Place = v, scale);
+        var changed = Dropdown("Vertical position", BarAnchorNames, () => look.Anchor, v => look.Anchor = v, scale);
+        changed |= Dropdown("Horizontal position", BarTextPlaceNames, () => look.Place, v => look.Place = v, scale);
         changed |= SliderInt("X", () => look.X, v => look.X = v, -50, 50, scale);
         changed |= SliderInt("Y", () => look.Y, v => look.Y = v, -50, 50, scale);
         changed |= SliderInt("Text size", () => look.Size, v => look.Size = v, 6, 64, scale);

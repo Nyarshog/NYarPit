@@ -38,29 +38,29 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.Spacing();
         var changed = false;
-        ImGui.TextDisabled("Switch off \"Minimap Adjustments\" in Simple Tweaks, both change the same things.");
+        ImGui.TextDisabled("Using the plugin Simple Tweaks? Switch off its \"Minimap Adjustments\", both change the same things.");
         ImGui.Spacing();
 
-        changed |= ElementFold("Own position and scale", () => look.OwnPlace, v => look.OwnPlace = v, () =>
+        changed |= ElementFold("Position and scale", () => look.OwnPlace, v => look.OwnPlace = v, () =>
         {
-            ImGui.TextDisabled("Edit HUD no longer moves the minimap; it still shows its frame at the game's place.");
+            ImGui.TextDisabled("While this is on, the game's HUD Layout no longer moves the minimap.");
             ImGui.Checkbox("Unlock position", ref plugin.MinimapSkin.Unlocked);
-            Tip("Drag the minimap with the mouse. Off again when this window closes.");
+            Tip("Drag the minimap with the mouse. It locks again when you close this window.");
             var c = SliderInt("X", () => look.X, v => look.X = v, -2000, 2000, scale);
             c |= SliderInt("Y", () => look.Y, v => look.Y = v, -1200, 1200, scale);
-            Tip("The map's anchor, from the middle of the screen, in pixels.");
+            Tip("Where the anchor below is, counted in pixels from the middle of the screen.");
             c |= Dropdown("Anchor", UnitTextPlaceNames, () => look.Anchor, look.SetAnchor, scale);
-            Tip("This corner or side stays where it is when you change the width or height. Choosing another one does not move the map.");
+            Tip("This corner or side stays in place when you change the width or height. Choosing another one does not move the map.");
             c |= SliderInt("Scale (%)", () => look.Scale, v => look.Scale = Math.Clamp(v, 30, 400), 50, 300, scale);
-            Tip("The symbols around the map and how large the map itself is drawn. A square map keeps its width and height, see below.");
+            Tip("The size of the symbols around the map and of what is drawn on it. A square map keeps its width and height, see below.");
             if (MathF.Round(look.DrawnScale() * 100f) > look.Scale)
-                ImGui.TextDisabled($"Drawn at {look.DrawnScale() * 100f:0}%: this width and height need at least that.");
-            if (ImGui.Button("Use the game's place and size"))
+                ImGui.TextDisabled($"The map is drawn at {look.DrawnScale() * 100f:0}%, because this width and height need it.");
+            if (ImGui.Button("Back to the game's position and size"))
             {
                 look.OwnPlace = look.PlaceFilled = false;
                 c = true;
             }
-            Tip("Switches this off. Switched on again, it starts from the game's place.");
+            Tip("Switches this off. If you switch it on again, it starts from the game's position.");
             return c;
         });
 
@@ -70,9 +70,9 @@ public partial class MainWindow
             var most = look.OwnPlace ? MinimapLook.MostPixels : Math.Max(MinimapLook.LeastPixels, (int)(176f * zoom));
             var c = PixelSlider("Width (pixels)", () => (int)MathF.Round(look.Pixels(zoom).X), v => look.PixelWidth = Math.Clamp(v, MinimapLook.LeastPixels, most), MinimapLook.LeastPixels, most, scale);
             c |= PixelSlider("Height (pixels)", () => (int)MathF.Round(look.Pixels(zoom).Y), v => look.PixelHeight = Math.Clamp(v, MinimapLook.LeastPixels, most), MinimapLook.LeastPixels, most, scale);
-            Tip("The size on your screen, without the border. Ctrl + click on the bar to type a number. Larger than the game's map needs \"Own position and scale\". Which side it grows from: the Anchor above, in \"Own position and scale\".");
+            Tip("The size on your screen, without the border. Ctrl + click the slider to type a number. For a map larger than the game's, switch on \"Position and scale\" above. The anchor there decides which side stays in place.");
             c |= SliderInt("Round corners (%)", () => look.Rounding, v => look.Rounding = Math.Clamp(v, 0, 100), 0, 100, scale);
-            Tip("0 = square corners, 100 = as round as it gets: a circle if width and height are the same.");
+            Tip("0: square corners. 100: as round as possible, a circle if width and height are the same.");
             c |= SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 20), 0, 5, scale);
             return c | Color("Border color", () => look.BorderColor, v => look.BorderColor = v);
         });
@@ -88,24 +88,24 @@ public partial class MainWindow
             changed |= ElementFold(name, () => symbol.Show, v => symbol.Show = v, () =>
             {
                 var c = Dropdown("Anchor", UnitTextPlaceNames, () => symbol.Anchor, v => (symbol.Anchor, symbol.X, symbol.Y) = (v, 0, 0), scale);
-                Tip("Bottom right = its bottom right corner on the bottom right corner of the map. Choosing one puts it exactly there: X and Y become 0.");
+                Tip("Which corner or side of the map it belongs to. Choosing one puts it exactly there, and X and Y become 0.");
                 c |= PixelSlider("X (pixels)", () => symbol.X, v => symbol.X = v, -300, 300, scale);
                 c |= PixelSlider("Y (pixels)", () => symbol.Y, v => symbol.Y = v, -300, 300, scale);
-                Tip("From that corner or side, border included.");
+                Tip("Counted from the anchor, with the border.");
                 c |= SliderInt("Size (%)", () => symbol.Size, v => symbol.Size = Math.Clamp(v, 20, 400), 50, 200, scale);
                 if (symbol == look.Weather)
                 {
-                    c |= Checkbox("Our own round border", () => look.WeatherOwnBorder, v => look.WeatherOwnBorder = v);
+                    c |= Checkbox("Custom round border", () => look.WeatherOwnBorder, v => look.WeatherOwnBorder = v);
                     using var noBorder = ImRaii.Disabled(!look.WeatherOwnBorder);
                     c |= SliderInt("Icon zoom (%)", () => look.WeatherZoom, v => look.WeatherZoom = Math.Clamp(v, 100, 300), 100, 200, scale);
-                    Tip("100 = the whole icon, with its own dark edge.");
+                    Tip("100 shows the whole icon, with its dark edge.");
                     c |= SliderInt("Border (pixels)", () => look.WeatherBorder, v => look.WeatherBorder = Math.Clamp(v, 0, 20), 0, 6, scale);
                     return c | Color("Border color", () => look.WeatherBorderColor, v => look.WeatherBorderColor = v);
                 }
                 if (symbol != look.Coordinates)
                     return c;
-                c |= Checkbox("Our own font", () => look.CoordinatesOwnFont, v => look.CoordinatesOwnFont = v);
-                Tip("Axis is the game's font: with Axis the coordinates stay as the game shows them.");
+                c |= Checkbox("Custom font", () => look.CoordinatesOwnFont, v => look.CoordinatesOwnFont = v);
+                Tip("Axis is the game's own font: with it, the coordinates stay as the game shows them.");
                 using var noFont = ImRaii.Disabled(!look.CoordinatesOwnFont);
                 var text = look.CoordinatesText;
                 c |= SliderInt("Text size", () => text.Size, v => text.Size = Math.Clamp(v, 6, 64), 6, 40, scale);
@@ -115,16 +115,16 @@ public partial class MainWindow
                 return c | Color("Text outline", () => text.OutlineColor, v => text.OutlineColor = v);
             });
         }
-        changed |= ElementFold("Our own icons for zoom and cog", () => look.ButtonsOwnIcons, v => look.ButtonsOwnIcons = v, () =>
+        changed |= ElementFold("Custom zoom buttons and cog", () => look.ButtonsOwnIcons, v => look.ButtonsOwnIcons = v, () =>
         {
-            ImGui.TextDisabled("One look for all three. Place and size are in the folds above.");
+            ImGui.TextDisabled("These three share one look. Their position and size are set above, each on its own.");
             var c = SliderInt("Round corners (%)", () => look.ButtonRounding, v => look.ButtonRounding = Math.Clamp(v, 0, 100), 0, 100, scale);
-            Tip("0 = square, 100 = a circle.");
+            Tip("0: square. 100: a circle.");
             c |= SliderInt("Border (pixels)", () => look.ButtonBorder, v => look.ButtonBorder = Math.Clamp(v, 0, 10), 0, 4, scale);
-            c |= Color("Sign", () => look.ButtonColor, v => look.ButtonColor = v);
+            c |= Color("Symbol", () => look.ButtonColor, v => look.ButtonColor = v);
             ImGui.SameLine();
             c |= Color("Highlight", () => look.ButtonHighlight, v => look.ButtonHighlight = v);
-            Tip("The sign while the mouse is over the button, and the cog while it is switched on.");
+            Tip("The symbol while you point at it, and the cog while it is switched on.");
             c |= Color("Background", () => look.ButtonBack, v => look.ButtonBack = v);
             ImGui.SameLine();
             return c | Color("Border color", () => look.ButtonBorderColor, v => look.ButtonBorderColor = v);
@@ -133,11 +133,11 @@ public partial class MainWindow
         {
             var text = look.CompassText;
             var c = DrawFont(() => text.Font, v => text.Font = v, () => text.Bold, v => text.Bold = v);
-            Tip("Axis is the game's font: with Axis the game's own letters show, and the settings below do nothing.");
+            Tip("Axis is the game's own font: with it, the game's letters show and the settings below do nothing.");
             using var gameLetters = ImRaii.Disabled(text.Font == NameplateFont.Axis);
             c |= SliderInt("Text size", () => text.Size, v => text.Size = Math.Clamp(v, 6, 64), 6, 40, scale);
-            c |= SliderInt("Offset from the border", () => look.CompassOffset, v => look.CompassOffset = Math.Clamp(v, -80, 80), -40, 40, scale);
-            Tip("0 = on the border, above 0 = outside of it, below 0 = inside the map.");
+            c |= SliderInt("Distance from the border", () => look.CompassOffset, v => look.CompassOffset = Math.Clamp(v, -80, 80), -40, 40, scale);
+            Tip("0: on the border. Above 0: outside of it. Below 0: inside the map.");
             c |= Color("Text", () => text.Color, v => text.Color = v);
             ImGui.SameLine();
             c |= Color("Text outline", () => text.OutlineColor, v => text.OutlineColor = v);
@@ -148,12 +148,12 @@ public partial class MainWindow
         });
         changed |= ElementFold("Sun", () => look.Sun.Show, v => look.Sun.Show = v, () =>
         {
-            var c = Checkbox("Follow our border", () => look.SunSnap, v => look.SunSnap = v);
-            Tip("Off = it moves on the game's circle.");
+            var c = Checkbox("Follow the border", () => look.SunSnap, v => look.SunSnap = v);
+            Tip("Off: it moves in the game's circle.");
             using (ImRaii.Disabled(!look.SunSnap))
-                c |= SliderInt("Offset from the border", () => look.SunOffset, v => look.SunOffset = Math.Clamp(v, -80, 80), -40, 40, scale);
-            Tip("0 = on the border, above 0 = outside of it, below 0 = inside the map.");
-            c |= Checkbox("Our own icon", () => look.SunOwnIcon, v => look.SunOwnIcon = v);
+                c |= SliderInt("Distance from the border", () => look.SunOffset, v => look.SunOffset = Math.Clamp(v, -80, 80), -40, 40, scale);
+            Tip("0: on the border. Above 0: outside of it. Below 0: inside the map.");
+            c |= Checkbox("Custom icon", () => look.SunOwnIcon, v => look.SunOwnIcon = v);
             using var gameIcon = ImRaii.Disabled(!look.SunOwnIcon);
             c |= SliderInt("Size (%)", () => look.Sun.Size, v => look.Sun.Size = Math.Clamp(v, 20, 400), 50, 200, scale);
             c |= Color("Sun", () => look.SunColor, v => look.SunColor = v);
@@ -162,16 +162,16 @@ public partial class MainWindow
         });
         ImGui.Spacing();
 
-        return changed | ElementFold("Icons inside the map", null, null, () => DrawMapIcons(look));
+        return changed | ElementFold("Icons on the map", null, null, () => DrawMapIcons(look));
     }
 
     private bool DrawMapIcons(MinimapLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
         var resized = SliderInt("Icon scale (%)", () => look.IconScale, v => look.IconScale = Math.Clamp(v, 30, 300), 50, 200, scale);
-        Tip("All icons at once. Icons with a circle around them (FATE and quest areas) and the arrows at the edge keep their size.");
-        ImGui.TextDisabled("Untick an icon to hide it on the minimap. The large map is not changed.");
-        var hidden = DrawIconFilter(look.HiddenIcons, plugin.MinimapSkin.SeenIcons, "Others your minimap showed so far (quests, FATEs, ...). These have no name in the game:");
+        Tip("All icons at once. Areas of FATEs and quests and the arrows at the edge keep their size.");
+        ImGui.TextDisabled("Untick an icon to hide it on the minimap. The big map has its own list.");
+        var hidden = DrawIconFilter(look.HiddenIcons, plugin.MinimapSkin.SeenIcons, "Other icons your minimap showed so far, such as quests and FATEs. The game has no names for these:");
         if (hidden == look.HiddenIcons)
             return resized;
         look.HiddenIcons = hidden; // a new array each time: that is how MinimapSkin notices

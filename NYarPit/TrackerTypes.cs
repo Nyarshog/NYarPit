@@ -83,7 +83,7 @@ public class TrackerBar
 public class Tracker
 {
     public string Id { get; set; } = Guid.NewGuid().ToString();
-    public string Name { get; set; } = "New aura";
+    public string Name { get; set; } = "New tracker";
     public bool Enabled { get; set; } = true;
     public string GroupId { get; set; } = ""; // "" = not in a group
     public string Job { get; set; } = "";     // "" = every job

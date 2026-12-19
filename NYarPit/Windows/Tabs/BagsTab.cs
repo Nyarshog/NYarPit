@@ -15,19 +15,19 @@ public partial class MainWindow
         var changed = false;
         ImGui.Spacing();
 
-        changed |= ElementFold("Slots", () => look.Slots.Enabled, v => look.Slots.Enabled = v, () => DrawSlotChoice(look.Slots));
+        changed |= ElementFold("Item slots", () => look.Slots.Enabled, v => look.Slots.Enabled = v, () => DrawSlotChoice(look.Slots));
         changed |= ElementFold("Buttons", () => look.Tabs, v => look.Tabs = v, () =>
         {
             var c = SliderInt("Border (pixels)", () => look.TabBorder, v => look.TabBorder = Math.Clamp(v, 0, 6), 0, 4, scale);
             c |= Color("Background", () => look.TabColor, v => look.TabColor = v);
             ImGui.SameLine();
             c |= Color("Border color", () => look.TabBorderColor, v => look.TabBorderColor = v);
-            c |= ElementFold("Brackets on the selected one (half inside, half outside)", () => look.TabSelectedCorners.Show, v => look.TabSelectedCorners.Show = v, () => DrawCorners(look.TabSelectedCorners));
-            return c | ElementFold("Brackets under the mouse (just outside)", () => look.TabHoverCorners.Show, v => look.TabHoverCorners.Show = v, () => DrawCorners(look.TabHoverCorners));
+            c |= ElementFold("Corner marks on the selected one", () => look.TabSelectedCorners.Show, v => look.TabSelectedCorners.Show = v, () => DrawCorners(look.TabSelectedCorners));
+            return c | ElementFold("Corner marks under the mouse", () => look.TabHoverCorners.Show, v => look.TabHoverCorners.Show = v, () => DrawCorners(look.TabHoverCorners));
         });
         changed |= ElementFold("Armoury Chest icons", () => look.Board, v => look.Board = v, () =>
         {
-            ImGui.TextDisabled("Plate and brackets are those of the buttons.");
+            ImGui.TextDisabled("Background, border and corner marks are those of the buttons.");
             return Color("Icon", () => look.BoardColor, v => look.BoardColor = v);
         });
         changed |= ElementFold("Armoury Chest panel", () => look.Panel, v => look.Panel = v, () =>
@@ -35,14 +35,14 @@ public partial class MainWindow
             ImGui.TextDisabled("The panel around the slots. Its border is that of the buttons.");
             return Color("Background", () => look.PanelColor, v => look.PanelColor = v);
         });
-        changed |= ElementFold("Our font for all texts", () => look.Texts, v => look.Texts = v, () =>
+        changed |= ElementFold("Custom font", () => look.Texts, v => look.Texts = v, () =>
         {
             var c = DrawFont(() => look.Font, v => look.Font = v, () => look.Bold, v => look.Bold = v);
             c |= SliderInt("Size (%)", () => look.SizePercent, v => look.SizePercent = Math.Clamp(v, 50, 200), 50, 150, scale);
-            ImGui.TextDisabled("Colors stay the game's, except the orange glow of the slot count. A text with the game's own symbols in it keeps the game's font.");
+            ImGui.TextDisabled("The colors stay the game's, except the orange glow of the slot count. Texts with a symbol in them keep the game's font.");
             return c;
         });
-        ImGui.TextDisabled("The frame and the X are under Window Style.");
+        ImGui.TextDisabled("The frame of the windows and the X are set under Window Style.");
         return changed;
     }
 }

@@ -81,7 +81,7 @@ public unsafe partial class RuleEngine
     {
         HashSet<uint> ids = c.StatusId > 0 ? [c.StatusId] : GetStatusIds(c.StatusName);
         if (ids.Count == 0)
-            return BarValue.No(c.StatusName == "" ? "Type the name of the aura." : $"No status named \"{c.StatusName}\" found.");
+            return BarValue.No(c.StatusName == "" ? "Type the name of the buff or debuff." : $"There is no buff or debuff named \"{c.StatusName}\".");
         var label = c.StatusName != "" ? c.StatusName : $"status {c.StatusId}";
 
         var player = Plugin.ObjectTable.LocalPlayer!;

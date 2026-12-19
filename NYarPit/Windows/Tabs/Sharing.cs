@@ -35,7 +35,7 @@ public partial class MainWindow
             return;
         if (ImGui.MenuItem("Copy code"))
             CopyCode(copy);
-        Tip("Copies a text to send to others. They press Paste.");
+        Tip("Copies a text that you can send to others. They press Paste here to add it.");
         if (ImGui.MenuItem("Duplicate"))
             afterList = duplicate;
         ImGui.Separator();
@@ -64,7 +64,7 @@ public partial class MainWindow
             var shared = copy();
             var code = RuleShare.ToCode(shared);
             ImGui.SetClipboardText(code);
-            SayShared($"Code copied ({code.Length} letters).{(shared.LostPicture ? " Your own picture cannot go along: others get the plugin's ants." : "")}");
+            SayShared($"Code copied ({code.Length} letters).{(shared.LostPicture ? " Your own picture cannot be shared: others get our glow instead." : "")}");
         }
         catch (Exception ex)
         {
@@ -104,7 +104,7 @@ public partial class MainWindow
                 ImGui.OpenPopup("pasteRules");
             }
         }
-        Tip("Adds rules or trackers from a copied code. Shows first what is in it.");
+        Tip("Adds rules or trackers from a code you copied. You see what is in it first.");
 
         ImGui.SetNextWindowSizeConstraints(System.Numerics.Vector2.Zero, new System.Numerics.Vector2(520f * ImGuiHelpers.GlobalScale, float.MaxValue));
         using var popup = ImRaii.Popup("pasteRules");
@@ -115,7 +115,7 @@ public partial class MainWindow
         using (ImRaii.TextWrapPos(500f * ImGuiHelpers.GlobalScale))
             foreach (var line in pastedLines)
                 ImGui.TextUnformatted(line);
-        ImGui.TextDisabled("Nothing of yours is replaced.");
+        ImGui.TextDisabled("It is added to what you have: nothing of yours is replaced.");
         ImGui.Separator();
         if (AddButton("Add"))
         {
@@ -139,14 +139,14 @@ public partial class MainWindow
             // So you see it in the list.
             if (config.TrackerGroups.Find(g => g.Id == id) is { } group ? !InTrackerList(group, currentJob) : config.Trackers.Find(t => t.Id == id) is { } one && !InTrackerList(one, null, currentJob))
                 trackerJob = "";
-            SayShared("Added in the Trackers tab.");
+            SayShared("Added under Trackers.");
         }
         else
         {
             pickedRule = id;
             if (config.HotbarGroups.Find(g => g.Id == id) is { } group ? !InRuleList(group, currentJob) : HotbarRules.All(config).Find(r => r.Id == id) is { } one && !InRuleList(one, currentJob))
                 ruleJob = "";
-            SayShared("Added in the Hotbar Rules tab.");
+            SayShared("Added under Hotbar Rules.");
         }
     }
 

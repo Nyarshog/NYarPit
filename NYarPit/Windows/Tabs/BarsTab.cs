@@ -18,9 +18,9 @@ public partial class MainWindow
     private void DrawValueTest(bool isText)
     {
         if (isText)
-            Checkbox("Test: show every text of your job (a 20 second countdown)", () => plugin.HotbarBars.TestTexts, v => plugin.HotbarBars.TestTexts = v);
+            Checkbox("Show every number of your job as a test (counts down from 20 seconds)", () => plugin.HotbarBars.TestTexts, v => plugin.HotbarBars.TestTexts = v);
         else
-            Checkbox("Test: show every bar of your job (a 20 second countdown)", () => plugin.HotbarBars.Test, v => plugin.HotbarBars.Test = v);
+            Checkbox("Show every bar of your job as a test (counts down from 20 seconds)", () => plugin.HotbarBars.Test, v => plugin.HotbarBars.Test = v);
     }
 
     private List<(string Id, string Name)> LooksOf(bool isText)
@@ -34,7 +34,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
 
         ImGui.Spacing();
-        ImGui.TextDisabled("How bars look. Each bar picks one of these. Sizes are in hotbar units: an icon is 40x40.");
+        ImGui.TextDisabled("How a bar on a button looks. Each bar rule picks one of these styles. Sizes: an icon is 40x40.");
         DrawValueTest(false);
         ImGui.Separator();
 
@@ -48,7 +48,7 @@ public partial class MainWindow
             using (ImRaii.Disabled(!ImGui.GetIO().KeyCtrl || config.BarPresets.Count == 1))
                 if (RemoveButton("Delete###deleteLook"))
                     remove = look;
-            Tip(config.BarPresets.Count == 1 ? "The last look cannot be deleted." : "Hold Ctrl and click to delete this look.");
+            Tip(config.BarPresets.Count == 1 ? "You need at least one style." : "Hold Ctrl and click to delete this style.");
             ImGui.SameLine();
             if (!ImGui.CollapsingHeader($"{look.Name}###lookHeader"))
                 continue;
@@ -63,25 +63,25 @@ public partial class MainWindow
                 changed = true;
             }
 
-            changed |= Dropdown("Position", BarAnchorNames, () => look.Anchor, v => look.Anchor = v, scale);
+            changed |= Dropdown("Vertical position", BarAnchorNames, () => look.Anchor, v => look.Anchor = v, scale);
             changed |= SliderInt("X", () => look.X, v => look.X = v, -50, 50, scale);
             changed |= SliderInt("Y", () => look.Y, v => look.Y = v, -50, 50, scale);
             changed |= SliderInt("Width", () => look.Width, v => look.Width = Math.Clamp(v, 2, 200), 4, 100, scale);
             changed |= SliderInt("Height", () => look.Height, v => look.Height = Math.Clamp(v, 2, 100), 2, 50, scale);
-            changed |= SliderInt("Border (inner gap)", () => look.Padding, v => look.Padding = Math.Max(0, v), 0, 10, scale);
+            changed |= SliderInt("Border width", () => look.Padding, v => look.Padding = Math.Max(0, v), 0, 10, scale);
             changed |= Color("Background", () => look.BackColor, v => look.BackColor = v);
             ImGui.SameLine();
             changed |= Color("Fill", () => look.FillColor, v => look.FillColor = v);
             changed |= Checkbox("Start from the right", () => look.FromRight, v => look.FromRight = v);
-            changed |= Checkbox("Fill up over time (off = empties)", () => look.FillUp, v => look.FillUp = v);
+            changed |= Checkbox("Fills up over time (off: empties)", () => look.FillUp, v => look.FillUp = v);
 
             changed |= ElementFold("Text", () => look.Text.Show, v => look.Text.Show = v, () =>
             {
-                var c = Dropdown("Place", BarTextPlaceNames, () => look.TextPlace, v => look.TextPlace = v, scale);
+                var c = Dropdown("Horizontal position", BarTextPlaceNames, () => look.TextPlace, v => look.TextPlace = v, scale);
                 c |= SliderInt("X", () => look.TextX, v => look.TextX = v, -50, 50, scale);
                 c |= SliderInt("Y", () => look.TextY, v => look.TextY = v, -50, 50, scale);
                 c |= DrawTextLook(look.Text);
-                c |= Checkbox("Tenths under 10 seconds (3.4)", () => look.Tenths, v => look.Tenths = v);
+                c |= Checkbox("One decimal below 10 seconds (3.4)", () => look.Tenths, v => look.Tenths = v);
                 return c;
             });
 
@@ -96,12 +96,12 @@ public partial class MainWindow
         }
 
         ImGui.Spacing();
-        if (AddButton("Add look"))
+        if (AddButton("Add style"))
         {
             config.BarPresets.Add(new BarPreset());
             config.Save();
         }
-        DeleteUnused("looks", config.BarPresets, Share.UnusedBarPresets(), p => p.Name);
+        DeleteUnused("styles", config.BarPresets, Share.UnusedBarPresets(), p => p.Name);
     }
 
     private void DrawTextPresetsTab()
@@ -110,7 +110,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
 
         ImGui.Spacing();
-        ImGui.TextDisabled("How texts look. Each text picks one of these. Positions are in hotbar units: an icon is 40x40.");
+        ImGui.TextDisabled("How a number on a button looks. Each number rule picks one of these styles. Sizes: an icon is 40x40.");
         DrawValueTest(true);
         ImGui.Separator();
 
@@ -124,7 +124,7 @@ public partial class MainWindow
             using (ImRaii.Disabled(!ImGui.GetIO().KeyCtrl || config.TextPresets.Count == 1))
                 if (RemoveButton("Delete###deleteLook"))
                     remove = look;
-            Tip(config.TextPresets.Count == 1 ? "The last look cannot be deleted." : "Hold Ctrl and click to delete this look.");
+            Tip(config.TextPresets.Count == 1 ? "You need at least one style." : "Hold Ctrl and click to delete this style.");
             ImGui.SameLine();
             if (!ImGui.CollapsingHeader($"{look.Name}###lookHeader"))
                 continue;
@@ -139,8 +139,8 @@ public partial class MainWindow
                 changed = true;
             }
 
-            changed |= Dropdown("Position", BarAnchorNames, () => look.Anchor, v => look.Anchor = v, scale);
-            changed |= Dropdown("Place", BarTextPlaceNames, () => look.Place, v => look.Place = v, scale);
+            changed |= Dropdown("Vertical position", BarAnchorNames, () => look.Anchor, v => look.Anchor = v, scale);
+            changed |= Dropdown("Horizontal position", BarTextPlaceNames, () => look.Place, v => look.Place = v, scale);
             changed |= SliderInt("X", () => look.X, v => look.X = v, -50, 50, scale);
             changed |= SliderInt("Y", () => look.Y, v => look.Y = v, -50, 50, scale);
             changed |= SliderInt("Text size", () => look.Size, v => look.Size = v, 6, 64, scale);
@@ -150,7 +150,7 @@ public partial class MainWindow
             ImGui.SameLine();
             changed |= Color("Text outline", () => look.OutlineColor, v => look.OutlineColor = v);
             changed |= DrawJobColor("(your current job, replaces the Text color)", () => look.UseJobColor, v => look.UseJobColor = v, () => look.JobColorMode, v => look.JobColorMode = v);
-            changed |= Checkbox("Tenths under 10 seconds (3.4)", () => look.Tenths, v => look.Tenths = v);
+            changed |= Checkbox("One decimal below 10 seconds (3.4)", () => look.Tenths, v => look.Tenths = v);
 
             if (changed)
                 config.Save();
@@ -163,11 +163,11 @@ public partial class MainWindow
         }
 
         ImGui.Spacing();
-        if (AddButton("Add look"))
+        if (AddButton("Add style"))
         {
             config.TextPresets.Add(new TextPreset());
             config.Save();
         }
-        DeleteUnused("looks", config.TextPresets, Share.UnusedTextPresets(), p => p.Name);
+        DeleteUnused("styles", config.TextPresets, Share.UnusedTextPresets(), p => p.Name);
     }
 }

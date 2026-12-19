@@ -13,15 +13,15 @@ public partial class MainWindow
     private static readonly string[] JobIconColorNames = ["Custom color", "Role color", "Job color"];
     private static readonly (JobIconStyle Style, string Tip)[] JobIconStyles =
     [
-        (JobIconStyle.Sign, "The sign alone"),
-        (JobIconStyle.DarkSquare, "Colored sign on a dark square"),
-        (JobIconStyle.ColorSquare, "Light sign on a colored square"),
+        (JobIconStyle.Sign, "Only the symbol"),
+        (JobIconStyle.DarkSquare, "Colored symbol on a dark square"),
+        (JobIconStyle.ColorSquare, "Light symbol on a colored square"),
     ];
 
     private bool DrawIcons(IconSkins icons)
     {
         ImGui.Spacing();
-        ImGui.TextDisabled("Our own icons instead of the game's. The pictures show your current job.");
+        ImGui.TextDisabled("The game uses several sets of job icons. Pick a look for each of them: the pictures show your current job.");
         ImGui.Spacing();
         // Not in the game yet: any job as an example.
         var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
@@ -30,7 +30,7 @@ public partial class MainWindow
         var character = plugin.JobIconWindows.CharacterSet;
         string With(string places, uint set) => character != set ? places : places.Length == 0 ? "Character window" : places + ", Character window";
 
-        var changed = DrawJobIcon("Unit Frames", "Our own party and alliance frames", icons.Units, job, JobIcons.Framed);
+        var changed = DrawJobIcon("Unit Frames", "The party and alliance frames of Unit Frames, the Damage Meter and the XP Bar", icons.Units, job, JobIcons.Framed);
         changed |= DrawJobIcon("Job 1", With("Search Info, Desynthesis, Crafting Log, Hunting Log, Collectables", JobIcons.Plain), icons.Plain, job, JobIcons.Plain);
         changed |= DrawJobIcon("Job 2", With("Duty Finder", JobIcons.Framed), icons.Framed, job, JobIcons.Framed);
         changed |= DrawJobIcon("Job 3", With("Nameplates", JobIcons.Nameplate), icons.Nameplate, job, JobIcons.Nameplate);
@@ -42,11 +42,11 @@ public partial class MainWindow
         changed |= DrawJobIcon("Tooltips", "The job at the bottom of action tooltips", icons.Tooltip, job, JobIcons.Framed);
         changed |= DrawJobIcon("Text", "The job menu of shops", icons.Text, job, 0);
         changed |= Checkbox("Roles", () => icons.Roles, v => icons.Roles = v);
-        ImGui.TextDisabled("Party Finder: flat squares in our role colors, with the job of those who joined. Also the party bonus.");
+        ImGui.TextDisabled("In the Party Finder: flat squares in the color of the role, with the job of those who joined. Also for the party bonus.");
         ImGui.Spacing();
         if (character == 0)
-            ImGui.TextDisabled("Open Classes/Jobs in the Character window once to see here which set it uses.");
-        ImGui.TextDisabled("Other game windows keep the game's icons until they are added.");
+            ImGui.TextDisabled("Which set does the Character window use? Open Classes/Jobs in it once, and it is added above.");
+        ImGui.TextDisabled("Windows that are not named here keep the game's icons.");
         return changed;
     }
 
@@ -114,7 +114,7 @@ public partial class MainWindow
             }
         }
         ImGui.SetCursorPosY(top + side + ImGui.GetStyle().ItemSpacing.Y);
-        ImGui.TextDisabled(where.Length > 0 ? $"Seen in: {where}" : "Seen in: nothing we replace yet");
+        ImGui.TextDisabled(where.Length > 0 ? $"Used in: {where}" : "Used in: nothing that can be replaced yet");
         ImGui.Spacing();
         return changed;
     }

@@ -16,9 +16,9 @@ public partial class MainWindow
     private static bool DrawMinimapButton(PitButtonLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("Click: opens or closes this window. Right click: reloads the game's UI. Drag: puts it on a hotbar.");
+        ImGui.TextDisabled("Click it to open or close this window, right click it to reload the game's interface. You can drag it onto a hotbar.");
         var changed = Dropdown("Anchor", UnitTextPlaceNames, () => look.Anchor, v => (look.Anchor, look.X, look.Y) = (v, 0, 0), scale);
-        Tip("The corner or side of the map where it sits.");
+        Tip("The corner or side of the minimap where it is.");
         changed |= SliderInt("X", () => look.X, v => look.X = Math.Clamp(v, -2000, 2000), -200, 200, scale);
         changed |= SliderInt("Y", () => look.Y, v => look.Y = Math.Clamp(v, -2000, 2000), -200, 200, scale);
         changed |= SliderInt("Size", () => look.Side, v => look.Side = Math.Clamp(v, 12, 200), 16, 80, scale);
@@ -26,8 +26,8 @@ public partial class MainWindow
         if (look.Style != JobIconStyle.Sign)
         {
             changed |= SliderInt("Border", () => look.Border, v => look.Border = Math.Clamp(v, 0, 20), 0, 5, scale);
-            changed |= SliderInt("Corner rounding (%)", () => look.Rounding, v => look.Rounding = Math.Clamp(v, 0, 100), 0, 100, scale);
-            Tip("0 is a square, 100 a circle.");
+            changed |= SliderInt("Round corners (%)", () => look.Rounding, v => look.Rounding = Math.Clamp(v, 0, 100), 0, 100, scale);
+            Tip("0 is a square, 100 is a circle.");
         }
         changed |= Choice("Green", PitButtonLook.Green, () => look.Color, v => look.Color = v);
         ImGui.SameLine();
@@ -38,34 +38,34 @@ public partial class MainWindow
     // LootWindow.cs
     private bool DrawLoot(LootLook look)
     {
-        ImGui.TextDisabled("A window with what drops in the duty you picked in the Duty Finder, or the one you are in.");
-        ImGui.TextDisabled("Open it with the coffer button: beside the level on the duty's page, and beside Duty Information when you are in one. Or with /nyp loot.");
-        ImGui.TextDisabled("In it: click an item to link it in the chat, right click for more.");
-        if (ImGui.Button("Open or close it"))
+        ImGui.TextDisabled("A window that lists what drops in the duty you are in, or the one you picked in the Duty Finder.");
+        ImGui.TextDisabled("Open it with the coffer button next to the level in the Duty Finder, or next to Duty Information inside a duty. Or type /nyp loot.");
+        ImGui.TextDisabled("Click an item in it to link it in the chat, right click it for more.");
+        if (ImGui.Button("Open or close the window"))
             plugin.LootWindow.Toggle();
         var changed = Checkbox("Open it when entering a duty", () => look.OpenInDuty, v => look.OpenInDuty = v);
-        changed |= Checkbox("Look for newer lists", () => look.Update, v => look.Update = v);
-        Tip("The game itself does not say what drops where: this comes from lists that players keep (LuminaSupplemental on GitHub). Newer ones are downloaded when you open the window, at most once a day. Off: the lists that came with the plugin.");
+        changed |= Checkbox("Keep the lists up to date", () => look.Update, v => look.Update = v);
+        Tip("The game does not say what drops where, so players keep lists of it (LuminaSupplemental on GitHub). Newer lists are downloaded when you open the window, at most once a day. Off: only the lists that came with the plugin.");
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.TextUnformatted("Text sizes");
         changed |= SliderInt("Bosses and coffers", () => look.HeadTextSize, v => look.HeadTextSize = Math.Clamp(v, 8, 24), 8, 24, scale);
         changed |= SliderInt("Items", () => look.ItemTextSize, v => look.ItemTextSize = Math.Clamp(v, 8, 24), 8, 24, scale);
         changed |= SliderInt("Item level and chance", () => look.NumberTextSize, v => look.NumberTextSize = Math.Clamp(v, 8, 24), 8, 24, scale);
-        changed |= SliderInt("Buttons at the top", () => look.ButtonTextSize, v => look.ButtonTextSize = Math.Clamp(v, 8, 24), 8, 24, scale);
-        Tip("The lines get as high as the texts need. The window stays as large as it is.");
+        changed |= SliderInt("Buttons on top", () => look.ButtonTextSize, v => look.ButtonTextSize = Math.Clamp(v, 8, 24), 8, 24, scale);
+        Tip("The lines grow with the texts. The window keeps its size.");
         return changed;
     }
 
-    private static readonly string[] PluginIconLooks = ["Sign alone", "Colored sign on a dark square", "Light sign on a colored square"];
+    private static readonly string[] PluginIconLooks = ["Only the symbol", "Colored symbol on a dark square", "Light symbol on a colored square"];
 
     // GameFramesHider.cs
     private bool DrawHideElements()
     {
         var config = plugin.Configuration;
-        var changed = Checkbox("Inventory Grid", () => config.MiscHideInventoryGrid, v => config.MiscHideInventoryGrid = v);
-        Tip("The small picture of your bags that shows how full they are.");
-        changed |= Checkbox("Job Gauges", () => config.MiscHideJobGauges, v => config.MiscHideJobGauges = v);
-        Tip("The game's own gauges of all jobs. Our bars, trackers and rules that follow a gauge keep working.");
+        var changed = Checkbox("Hide the inventory grid", () => config.MiscHideInventoryGrid, v => config.MiscHideInventoryGrid = v);
+        Tip("The small grid on your screen that shows how full your bags are.");
+        changed |= Checkbox("Hide the job gauges", () => config.MiscHideJobGauges, v => config.MiscHideJobGauges = v);
+        Tip("The game's gauges of all jobs. Your trackers and rules that use a gauge keep working.");
         return changed;
     }
 
@@ -74,14 +74,14 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         var bars = plugin.BossCastbars;
-        ImGui.TextDisabled("One castbar for each boss that is casting. Bosses are the enemies that get a big castbar from the game.");
+        ImGui.TextDisabled("One castbar for each boss that is casting. Bosses here are the enemies that also get a big castbar from the game.");
         ImGui.Checkbox("Unlock position", ref bars.Unlocked);
-        Tip("Shows test casts, and the first one can be dragged with the mouse. Off again when this window closes.");
+        Tip("Shows test casts: drag the first one with the mouse. It locks again when you close this window.");
         var changed = Choice("Grow downward", false, () => look.Upward, v => look.Upward = v);
         ImGui.SameLine();
         changed |= Choice("Grow upward", true, () => look.Upward, v => look.Upward = v);
-        Tip("Where the next one goes. The first one stays where it is.");
-        changed |= SliderInt("Gap", () => look.Gap, v => look.Gap = Math.Clamp(v, -1, 200), -1, 50, scale);
+        Tip("Where the next one is added. The first one stays where it is.");
+        changed |= SliderInt("Spacing", () => look.Gap, v => look.Gap = Math.Clamp(v, -1, 200), -1, 50, scale);
         changed |= SliderInt("Shading (%)", () => look.ShadePercent, v => look.ShadePercent = Math.Clamp(v, 0, 100), 0, 100, scale);
         return changed | DrawCastbar(look.Castbar, () => bars.Test, v => bars.Test = v, "(three at once)", 2000, 1200, 1000);
     }
@@ -89,9 +89,9 @@ public partial class MainWindow
     private void DrawMouseoverNotes()
     {
         var config = plugin.Configuration;
-        ImGui.TextDisabled("Actions go to the character under your mouse: in the party list, on its nameplate, or the character itself.");
-        ImGui.TextDisabled("If the action cannot be used on that one (an attack on a friend, a heal on an enemy), it goes to your target as always.");
-        ImGui.TextDisabled("Macros and actions placed on the ground are left alone.");
+        ImGui.TextDisabled("Point at someone and use an action: it goes to them, and your target stays the same. You can point at the character, its nameplate or its line in the party list.");
+        ImGui.TextDisabled("If the action does not work on them, such as an attack on an ally, it goes to your target as always.");
+        ImGui.TextDisabled("Macros and actions that you place on the ground are not changed.");
 
         var cast = plugin.MouseoverCast;
         if (cast.Failed)
@@ -107,13 +107,13 @@ public partial class MainWindow
         var blocked = reloader.Blocked();
         using (ImRaii.Disabled(blocked != null))
         {
-            if (ImGui.Button("Reload the game's UI"))
+            if (ImGui.Button("Reload the game's interface"))
                 reloader.Start();
         }
         ImGui.SameLine();
         ImGui.TextDisabled("or type /nyprl");
         using var indent = ImRaii.PushIndent();
-        ImGui.TextDisabled("Shows changed Penumbra UI mods, like a visit to the Aesthetician. Only while your character is free.");
+        ImGui.TextDisabled("Loads the whole interface again, so changed Penumbra mods show without logging out. Only works while your character is free, so not in combat or while talking to someone.");
         if (reloader.Busy)
             ImGui.TextColored(Orange, "Reloading...");
         else if (blocked != null)
@@ -129,10 +129,10 @@ public partial class MainWindow
         var picked = config.MiscReloadPlugins;
         var names = picked.Select(id => installed.FirstOrDefault(p => p.Id == id).Name ?? id);
         ImGui.Spacing();
-        ImGui.TextWrapped($"Reloaded with it: {(picked.Length == 0 ? "no plugins" : string.Join(", ", names))}");
-        if (!ImGui.CollapsingHeader("Plugins to reload with the UI"))
+        ImGui.TextWrapped($"Plugins that reload with it: {(picked.Length == 0 ? "none" : string.Join(", ", names))}");
+        if (!ImGui.CollapsingHeader("Choose plugins that reload with it"))
             return;
-        ImGui.TextDisabled("These are switched off during the reload and on again after it.");
+        ImGui.TextDisabled("For plugins that keep showing old pictures. They are switched off during the reload, and on again after it.");
         ImGui.SetNextItemWidth(250);
         ImGui.InputTextWithHint("##reloadPluginSearch", "Search", ref reloadPluginSearch, 60);
 
