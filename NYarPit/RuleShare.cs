@@ -296,6 +296,14 @@ public sealed class RuleShare(Configuration config, RuleEngine engine)
                 found = statuses.Select(RuleEngine.StatusNameOf).FirstOrDefault(n => n != "") ?? "";
             return found != "" ? found : name;
         });
+        // With a chosen ID there is nothing to guess: the rule follows the ID, so the name is the one of that ID.
+        foreach (var condition in Conditions(shared))
+        {
+            if (condition.ActionId > 0 && RuleEngine.ActionNameOf(condition.ActionId) is { Length: > 0 } action)
+                condition.ActionName = action;
+            if (condition.StatusId > 0 && RuleEngine.StatusNameOf(condition.StatusId) is { Length: > 0 } status)
+                condition.StatusName = status;
+        }
     }
 
     // What pasting it will do, in lines for the player.

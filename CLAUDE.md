@@ -72,4 +72,3 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Version 0.69.0.3 is released (custom repository); installing and updating from the link work. The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: every recorded window is done or left apart (owner: windows with artwork, also the gold frame of the details pages, are not touched). New recordings land in `pluginConfigs\NYarPit\windows\`: user data, never commit.
 - To be tested: the arrows beside the title cards (only with more than 5 characters, `notes/misc.md`), a 1920x1080 screen (how: `notes/release.md`).
-- To be tested: sharing hotbar rules and trackers by right click > Copy code, and Paste (`notes/auras-trackers.md`, end).

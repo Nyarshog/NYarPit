@@ -516,7 +516,7 @@ public partial class MainWindow
             return idsForName.First(); // name typed before IDs existed: fill the ID in
         }
 
-        ImGui.TextDisabled($"{idsForName.Count} {what} share this name (all are checked). Pick one:");
+        ImGui.TextDisabled($"{idsForName.Count} {what} share this name ({(what == "actions" ? "only the first is used" : "all are checked")}). Pick one:");
         foreach (var candidate in idsForName.OrderBy(i => i).Take(8))
         {
             ImGui.SameLine();
