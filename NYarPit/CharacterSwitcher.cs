@@ -32,7 +32,8 @@ public sealed unsafe class CharacterSwitcher : IDisposable
     private const int QuietMs = 600;    // a window has to be there this long before we press something
     private const int NotAskedMs = 4000; // no question and no logging out: the player said no, or the game refused
     private const int WorldMs = 2500;   // how long a world gets to show its characters
-    private const int StepMs = 90_000, FailedMs = 12_000;
+    private const int StepMs = 90_000, FailedMs = 12_000, EscapeMs = 4000; // the box with the reason: longer when there is something to read
+    private const string Escaped = "you pressed Escape.";
     private const int MapMs = 10_000; // how long the data center map gets to open
     private const int BackMs = 5000;  // the title screen's menu is there again this long: the game did not connect
     private const int ClickMs = 4000, MostClicks = 5; // how long a click on a character gets to bring up the question
@@ -191,9 +192,10 @@ public sealed unsafe class CharacterSwitcher : IDisposable
 
     private void Stop(string why)
     {
+        var showMs = why == Escaped ? EscapeMs : FailedMs;
         Plugin.Log.Warning($"CharacterSwitcher: stopped in {step}: {why}");
         why = Lang.Of(why);
-        failed = (target?.Name ?? "", char.ToUpperInvariant(why[0]) + why[1..], Environment.TickCount64 + FailedMs);
+        failed = (target?.Name ?? "", char.ToUpperInvariant(why[0]) + why[1..], Environment.TickCount64 + showMs);
         Finish();
     }
 
@@ -236,7 +238,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
                 PickAccount(now);
             }
             else if (Plugin.KeyState[VirtualKey.ESCAPE] || (stopWanted && step == Step.Characters))
-                Stop("you pressed Escape.");
+                Stop(Escaped);
             else if (now - stepAt > StepMs)
                 Stop("the game took too long, or asked something else. Go on from here yourself.");
             else if (step == Step.Title)
@@ -329,7 +331,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             titleAt = now;
         if (now - titleAt > BackMs)
         {
-            Stop(stopWanted ? "you pressed Escape." : "the game went back to the title screen.");
+            Stop(stopWanted ? Escaped : "the game went back to the title screen.");
             return;
         }
         var question = Window("SelectString");
@@ -337,7 +339,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
             return;
         if (stopWanted)
         {
-            Stop("you pressed Escape.");
+            Stop(Escaped);
             return;
         }
         var words = NodeLab.FindNode(&question->UldManager, 2);

@@ -1324,5 +1324,6 @@
   "The plate's menu is in front of the portrait. Move the plate to the left and try again.": "Das Menü des Passes ist vor dem Porträt. Verschiebe den Pass nach links und versuche es noch einmal.",
   "Your plate has been updated, but something was in front of it. If you see it on the picture, choose Update plate again.": "Dein Pass wurde aktualisiert, aber etwas war davor. Wenn du es auf dem Bild siehst, wähle noch einmal „Pass aktualisieren“.",
   "Your plate has been updated.": "Dein Pass wurde aktualisiert.",
-  "Saving the plate did not work, see /xllog.": "Der Pass konnte nicht gespeichert werden, siehe /xllog."
+  "Saving the plate did not work, see /xllog.": "Der Pass konnte nicht gespeichert werden, siehe /xllog.",
+  "Interruptible Test Cast": "Unterbrechbarer Test-Zauber"
 }

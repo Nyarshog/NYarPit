@@ -1324,5 +1324,6 @@
   "The plate's menu is in front of the portrait. Move the plate to the left and try again.": "プレートのメニューがポートレートに重なっています。プレートを左に動かして、もう一度試してください。",
   "Your plate has been updated, but something was in front of it. If you see it on the picture, choose Update plate again.": "プレートを更新しましたが、手前に何かがありました。画像に写っている場合は、もう一度「プレートを更新」を選んでください。",
   "Your plate has been updated.": "プレートを更新しました。",
-  "Saving the plate did not work, see /xllog.": "プレートを保存できませんでした。/xllog を確認してください。"
+  "Saving the plate did not work, see /xllog.": "プレートを保存できませんでした。/xllog を確認してください。",
+  "Interruptible Test Cast": "中断できるテスト詠唱"
 }

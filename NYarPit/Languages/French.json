@@ -1324,5 +1324,6 @@
   "The plate's menu is in front of the portrait. Move the plate to the left and try again.": "Le menu de la carte est devant le portrait. Déplacez la carte vers la gauche et réessayez.",
   "Your plate has been updated, but something was in front of it. If you see it on the picture, choose Update plate again.": "Votre carte a été actualisée, mais quelque chose était devant. Si cela se voit sur l'image, choisissez de nouveau « Actualiser la carte ».",
   "Your plate has been updated.": "Votre carte a été actualisée.",
-  "Saving the plate did not work, see /xllog.": "L'enregistrement de la carte n'a pas fonctionné, voir /xllog."
+  "Saving the plate did not work, see /xllog.": "L'enregistrement de la carte n'a pas fonctionné, voir /xllog.",
+  "Interruptible Test Cast": "Incantation de test interruptible"
 }

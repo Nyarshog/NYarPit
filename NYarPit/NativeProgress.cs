@@ -115,7 +115,7 @@ public sealed unsafe class NativeProgress : IDisposable
         // Owner's colors: the name red, the server green, all the rest white.
         ReadOnlySpan<(string Id, string Words, Vector4 Color)> parts =
         [
-            ("first", progress.Failed ? "Not logged in with" : "Logging in", Vector4.One), ("who", progress.Who, LogInQuestion.NameColor),
+            ("first", progress.Failed ? Lang.Of("Not logged in with") : Lang.Of("Logging in"), Vector4.One), ("who", progress.Who, LogInQuestion.NameColor),
             ("dash", progress.Server == "" ? "" : "-", Vector4.One), ("server", progress.Server, PitButtonLook.Green),
         ];
         // Their widths first: those are only known once they are drawn.

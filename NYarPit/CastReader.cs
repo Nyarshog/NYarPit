@@ -29,7 +29,7 @@ public static class CastReader
         var time = (float)((Environment.TickCount64 / 1000.0 + secondsAhead) % (2 * Total));
         return time < Total
             ? new ShownCast(Lang.Of("Test Cast"), time, Total, false)
-            : new ShownCast("Interruptible Test Cast", time - Total, Total, true);
+            : new ShownCast(Lang.Of("Interruptible Test Cast"), time - Total, Total, true);
     }
 
     private static string NameOf(byte type, uint id)
