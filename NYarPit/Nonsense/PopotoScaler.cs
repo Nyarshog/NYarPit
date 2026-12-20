@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Numerics;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
@@ -36,6 +37,12 @@ public sealed unsafe class PopotoScaler : IDisposable
     public bool Failed { get; private set; }
     public int Count => sized.Count;
 
+    // For Labs/ArrivalSpeed.cs.
+    internal int Writes { get; private set; }
+    internal double TotalMs { get; private set; }
+    internal double SlowestMs { get; private set; }
+    internal void ResetSpeed() => (Writes, TotalMs, SlowestMs) = (0, 0, 0);
+
     public PopotoScaler(Plugin plugin)
     {
         this.plugin = plugin;
@@ -55,6 +62,7 @@ public sealed unsafe class PopotoScaler : IDisposable
         if (!on && sized.Count == 0 && plates.Count == 0)
             return;
         using var measured = SpeedTest.Of("PopotoScaler.OnUpdate");
+        var started = Stopwatch.GetTimestamp();
         try
         {
             Size(on ? Math.Clamp(look.Percent, Smallest, Largest) / 100f : null);
@@ -65,6 +73,9 @@ public sealed unsafe class PopotoScaler : IDisposable
             Plugin.Log.Error(ex, "PopotoScaler: stopped by an error.");
             PutBack();
         }
+        var took = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        TotalMs += took;
+        SlowestMs = Math.Max(SlowestMs, took);
     }
 
     private void PutBack()
@@ -109,6 +120,7 @@ public sealed unsafe class PopotoScaler : IDisposable
             {
                 model->Object.Scale = wanted;
                 model->NotifyTransformChanged();
+                Writes++;
             }
             if (times != null)
                 next[key] = (own, wanted);
