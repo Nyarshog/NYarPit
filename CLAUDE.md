@@ -73,8 +73,8 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
 ## Next (2026-12-20)
-- Next: other game languages (`notes/languages.md`). Part 1 (the plugin works in a German, French or Japanese game) is done and tested. Part 2, our own texts: all translated. Tested in game in French; German and Japanese not read by a player yet.
+- Other game languages (`notes/languages.md`): done and released. Tested in game in French (partly); German and Japanese not read by a player yet, the patch notes say so.
 - Features and our own settings window are done. Controller: much later, the owner has none.
-- 0.69.0.5 is released (custom repository, download checked). The 69 stays forever. Other people may use it: saved settings must survive every update.
+- 0.69.0.6 is released (custom repository, download checked). The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: every recorded window is done. Windows with artwork are not touched (owner). New recordings in `pluginConfigs\NYarPit\windows\` are user data, never commit.
-- To be tested: updating other clients to 0.69.0.5, a 1920x1080 screen (`notes/release.md`).
+- To be tested: updating other clients to 0.69.0.6, a 1920x1080 screen (`notes/release.md`).
