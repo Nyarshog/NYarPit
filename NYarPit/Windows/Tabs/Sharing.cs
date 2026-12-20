@@ -33,20 +33,20 @@ public partial class MainWindow
         using var menu = ImRaii.ContextPopupItem($"menu{id}");
         if (!menu.Success)
             return;
-        if (ImGui.MenuItem("Copy code"))
+        if (ImGui.MenuItem(Lang.Label("Copy code")))
             CopyCode(copy);
         Tip("Copies a text that you can send to others. They press Paste here to add it.");
-        if (ImGui.MenuItem("Duplicate"))
+        if (ImGui.MenuItem(Lang.Label("Duplicate")))
             afterList = duplicate;
         ImGui.Separator();
         var ctrl = ImGui.GetIO().KeyCtrl;
         using var color = ImRaii.PushColor(ImGuiCol.Text, new System.Numerics.Vector4(1f, 0.4f, 0.4f, 1f));
-        if (ImGui.MenuItem(deleteLabel, "", false, ctrl))
+        if (ImGui.MenuItem(Lang.Label(deleteLabel), "", false, ctrl))
             afterList = delete;
         MenuTip();
         if (deleteAll == null)
             return;
-        if (ImGui.MenuItem("Delete group and all in it", "", false, ctrl))
+        if (ImGui.MenuItem(Lang.Label("Delete group and all in it"), "", false, ctrl))
             afterList = deleteAll;
         MenuTip();
 
@@ -64,7 +64,7 @@ public partial class MainWindow
             var shared = copy();
             var code = RuleShare.ToCode(shared);
             ImGui.SetClipboardText(code);
-            SayShared($"Code copied ({code.Length} letters).{(shared.LostPicture ? " Your own picture cannot be shared: others get our glow instead." : "")}");
+            SayShared(Lang.With($"Code copied ({code.Length} letters).{(shared.LostPicture ? Lang.Of(" Your own picture cannot be shared: others get our glow instead.") : "")}"));
         }
         catch (Exception ex)
         {
@@ -110,12 +110,12 @@ public partial class MainWindow
         using var popup = ImRaii.Popup("pasteRules");
         if (!popup.Success || pasted is not { } shared)
             return;
-        ImGui.Text("In this code:");
+        ImGui.Text(Lang.Of("In this code:"));
         ImGui.Separator();
         using (ImRaii.TextWrapPos(500f * ImGuiHelpers.GlobalScale))
             foreach (var line in pastedLines)
                 ImGui.TextUnformatted(line);
-        ImGui.TextDisabled("It is added to what you have: nothing of yours is replaced.");
+        ImGui.TextDisabled(Lang.Of("It is added to what you have: nothing of yours is replaced."));
         ImGui.Separator();
         if (AddButton("Add"))
         {
@@ -123,7 +123,7 @@ public partial class MainWindow
             afterList = () => AddPasted(shared);
         }
         ImGui.SameLine();
-        if (ImGui.Button("Cancel"))
+        if (ImGui.Button(Lang.Label("Cancel")))
             ImGui.CloseCurrentPopup();
     }
 
@@ -156,11 +156,11 @@ public partial class MainWindow
     {
         ImGui.SameLine();
         using (ImRaii.Disabled(!ImGui.GetIO().KeyCtrl || unused.Count == 0))
-            if (RemoveButton($"Delete unused {what}"))
+            if (RemoveButton(Lang.With($"Delete unused {Lang.Of(what)}")))
             {
                 all.RemoveAll(unused.Contains);
                 plugin.Configuration.Save();
             }
-        Tip(unused.Count == 0 ? "All of them are in use." : $"Hold Ctrl and click to delete those that nothing uses:\n{string.Join("\n", unused.Select(name))}");
+        Tip(unused.Count == 0 ? "All of them are in use." : Lang.With($"Hold Ctrl and click to delete those that nothing uses:\n{string.Join("\n", unused.Select(name))}"));
     }
 }

@@ -18,7 +18,7 @@ public partial class MainWindow
     private static bool ColoredButton(string label, Vector4 color)
     {
         using var text = ImRaii.PushColor(ImGuiCol.Text, color);
-        return ImGui.Button(label);
+        return ImGui.Button(Lang.Label(label));
     }
 
     // What the user asked to do with a condition. Done after the list is drawn, not while going through it.
@@ -31,7 +31,7 @@ public partial class MainWindow
     private void DrawConditions(List<RuleCondition> conditions, List<RuleCondition>? parent, string job, bool showLive, ref bool changed)
     {
         if (conditions.Count > 1)
-            ImGui.TextDisabled("In short: " + ReadsAs(conditions));
+            ImGui.TextDisabled(Lang.Of("In short: ") + ReadsAs(conditions));
 
         var edit = ConditionEdit.None;
         var target = -1;
@@ -126,7 +126,7 @@ public partial class MainWindow
         {
             var join = (int)condition.Join;
             ImGui.SetNextItemWidth(80 * scale);
-            if (ImGui.Combo("###join", ref join, "AND (both)\0OR (one of them)\0"))
+            if (ImGui.Combo("###join", ref join, Lang.Choices("AND (both)\0OR (one of them)\0")))
             {
                 condition.Join = (ConditionJoin)join;
                 changed = true;
@@ -153,7 +153,7 @@ public partial class MainWindow
         {
             DrawConditions(condition.Conditions, conditions, job, showLive, ref changed);
             ImGui.SameLine();
-            if (ImGui.Button("Ungroup"))
+            if (ImGui.Button(Lang.Label("Ungroup")))
                 edit = ConditionEdit.Ungroup;
             ImGui.SameLine();
             if (RemoveButton("Remove group"))
@@ -165,7 +165,7 @@ public partial class MainWindow
 
         var type = Array.IndexOf(PickableTypes, condition.Type);
         ImGui.SetNextItemWidth(160 * scale);
-        if (ImGui.Combo("Type", ref type, "Buff or debuff\0Cooldown\0Job gauge or MP\0HP\0Enemies nearby\0In or out of combat\0"))
+        if (ImGui.Combo(Lang.Label("Type"), ref type, Lang.Choices("Buff or debuff\0Cooldown\0Job gauge or MP\0HP\0Enemies nearby\0In or out of combat\0")))
         {
             condition.Type = PickableTypes[type];
             changed = true;
@@ -191,7 +191,7 @@ public partial class MainWindow
             case ConditionType.Combat:
                 var combat = (int)condition.CombatState;
                 ImGui.SetNextItemWidth(160 * scale);
-                if (ImGui.Combo("State", ref combat, "In combat\0Not in combat\0"))
+                if (ImGui.Combo(Lang.Label("State"), ref combat, Lang.Choices("In combat\0Not in combat\0")))
                 {
                     condition.CombatState = (CombatState)combat;
                     changed = true;
@@ -202,7 +202,7 @@ public partial class MainWindow
         if (result != null)
         {
             var color = result.Value.ShouldGlow ? PitButtonLook.Green : new Vector4(0.7f, 0.7f, 0.7f, 1f);
-            ImGui.TextColored(color, result.Value.ShouldGlow ? "Right now, yes:" : "Right now, no:");
+            ImGui.TextColored(color, result.Value.ShouldGlow ? Lang.Of("Right now, yes:") : Lang.Of("Right now, no:"));
             ImGui.SameLine();
             ImGui.TextWrapped(result.Value.Explanation);
         }
@@ -212,12 +212,12 @@ public partial class MainWindow
         ImGui.SameLine();
         if (parent != null)
         {
-            if (ImGui.Button("Move out of the group"))
+            if (ImGui.Button(Lang.Label("Move out of the group")))
                 edit = ConditionEdit.TakeOut;
         }
         else
         {
-            if (ImGui.Button("Move into a new group"))
+            if (ImGui.Button(Lang.Label("Move into a new group")))
                 edit = ConditionEdit.Wrap;
         }
 
@@ -227,7 +227,7 @@ public partial class MainWindow
         {
             ImGui.SameLine();
             ImGui.SetNextItemWidth(160 * scale);
-            using var groups = ImRaii.Combo("###moveToGroup", "Move to group...");
+            using var groups = ImRaii.Combo("###moveToGroup", Lang.Of("Move to group..."));
             if (groups.Success)
             {
                 for (var g = 0; g < ruleList.Count; g++)
@@ -257,7 +257,7 @@ public partial class MainWindow
         // Name and ID: typing one fills the other.
         var name = c.StatusName;
         ImGui.SetNextItemWidth(200 * scale);
-        if (ImGui.InputText("Buff or debuff", ref name, 64))
+        if (ImGui.InputText(Lang.Label("Buff or debuff"), ref name, 64))
         {
             c.StatusName = name;
             var ids = plugin.RuleEngine.GetStatusIds(name);
@@ -267,7 +267,7 @@ public partial class MainWindow
         ImGui.SameLine();
         var id = (int)c.StatusId;
         ImGui.SetNextItemWidth(100 * scale);
-        if (ImGui.InputInt("ID (not needed)", ref id, 0))
+        if (ImGui.InputInt(Lang.Label("ID (not needed)"), ref id, 0))
         {
             c.StatusId = (uint)Math.Max(0, id);
             if (c.StatusId > 0)
@@ -298,7 +298,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         var on = (int)c.AuraOn;
         ImGui.SetNextItemWidth(120 * scale);
-        if (ImGui.Combo("On", ref on, "Target\0Me\0"))
+        if (ImGui.Combo(Lang.Label("On"), ref on, Lang.Choices("Target\0Me\0")))
         {
             c.AuraOn = (AuraOwner)on;
             changed = true;
@@ -308,7 +308,7 @@ public partial class MainWindow
             ImGui.SameLine();
             var kind = (int)c.TargetKind;
             ImGui.SetNextItemWidth(100 * scale);
-            if (ImGui.Combo("Which target", ref kind, "Enemies\0Allies\0Any\0"))
+            if (ImGui.Combo(Lang.Label("Which target"), ref kind, Lang.Choices("Enemies\0Allies\0Any\0")))
             {
                 c.TargetKind = (TargetKind)kind;
                 changed = true;
@@ -323,7 +323,7 @@ public partial class MainWindow
         ImGui.SameLine();
         var percent = c.HealthPercent;
         ImGui.SetNextItemWidth(90 * ImGuiHelpers.GlobalScale);
-        if (ImGui.InputFloat("% HP###healthPercent", ref percent, 0, 0, "%.1f"))
+        if (ImGui.InputFloat(Lang.Label("% HP###healthPercent"), ref percent, 0, 0, "%.1f"))
         {
             c.HealthPercent = Math.Clamp(percent, 0f, 100f);
             changed = true;
@@ -337,7 +337,7 @@ public partial class MainWindow
         ImGui.SameLine();
         var count = c.EnemyCount;
         ImGui.SetNextItemWidth(90 * scale);
-        if (ImGui.InputInt("enemies###enemyCount", ref count, 1))
+        if (ImGui.InputInt(Lang.Label("enemies###enemyCount"), ref count, 1))
         {
             c.EnemyCount = Math.Clamp(count, 0, 100);
             changed = true;
@@ -345,7 +345,7 @@ public partial class MainWindow
 
         var range = c.EnemyRange;
         ImGui.SetNextItemWidth(90 * scale);
-        if (ImGui.InputFloat("yalms around###enemyRange", ref range, 0, 0, "%.1f"))
+        if (ImGui.InputFloat(Lang.Label("yalms around###enemyRange"), ref range, 0, 0, "%.1f"))
         {
             c.EnemyRange = Math.Clamp(range, 0f, 100f);
             changed = true;
@@ -354,7 +354,7 @@ public partial class MainWindow
         ImGui.SameLine();
         var around = (int)c.EnemiesAround;
         ImGui.SetNextItemWidth(120 * scale);
-        if (ImGui.Combo("###enemiesAround", ref around, "Target\0Me\0"))
+        if (ImGui.Combo("###enemiesAround", ref around, Lang.Choices("Target\0Me\0")))
         {
             c.EnemiesAround = (AuraOwner)around;
             changed = true;
@@ -375,7 +375,7 @@ public partial class MainWindow
 
         var state = (int)c.AuraState;
         ImGui.SetNextItemWidth(120 * scale);
-        if (ImGui.Combo("State", ref state, "Is there\0Is missing\0"))
+        if (ImGui.Combo(Lang.Label("State"), ref state, Lang.Choices("Is there\0Is missing\0")))
         {
             c.AuraState = (AuraState)state;
             changed = true;
@@ -396,7 +396,7 @@ public partial class MainWindow
                 ImGui.SameLine();
                 var seconds = c.AuraSeconds;
                 ImGui.SetNextItemWidth(90 * scale);
-                if (ImGui.InputFloat("seconds###auraSeconds", ref seconds, 0, 0, "%.1f"))
+                if (ImGui.InputFloat(Lang.Label("seconds###auraSeconds"), ref seconds, 0, 0, "%.1f"))
                 {
                     c.AuraSeconds = Math.Max(0f, seconds);
                     changed = true;
@@ -418,7 +418,7 @@ public partial class MainWindow
 
         var name = c.ActionName;
         ImGui.SetNextItemWidth(200 * scale);
-        if (ImGui.InputText("Action name", ref name, 64))
+        if (ImGui.InputText(Lang.Label("Action name"), ref name, 64))
         {
             c.ActionName = name;
             var ids = plugin.RuleEngine.GetActionIds(name);
@@ -428,7 +428,7 @@ public partial class MainWindow
         ImGui.SameLine();
         var id = (int)c.ActionId;
         ImGui.SetNextItemWidth(100 * scale);
-        if (ImGui.InputInt("ID (not needed)", ref id, 0))
+        if (ImGui.InputInt(Lang.Label("ID (not needed)"), ref id, 0))
         {
             c.ActionId = (uint)Math.Max(0, id);
             if (c.ActionId > 0)
@@ -456,7 +456,7 @@ public partial class MainWindow
 
         var state = (int)c.CooldownState;
         ImGui.SetNextItemWidth(120 * scale);
-        if (ImGui.Combo("State", ref state, "Ready\0On cooldown\0"))
+        if (ImGui.Combo(Lang.Label("State"), ref state, Lang.Choices("Ready\0On cooldown\0")))
         {
             c.CooldownState = (CooldownState)state;
             changed = true;
@@ -475,7 +475,7 @@ public partial class MainWindow
             ImGui.SameLine();
             var seconds = c.RemainingSeconds;
             ImGui.SetNextItemWidth(90 * scale);
-            if (ImGui.InputFloat("seconds (until the next charge)###remainingSeconds", ref seconds, 0, 0, "%.1f"))
+            if (ImGui.InputFloat(Lang.Label("seconds (until the next charge)###remainingSeconds"), ref seconds, 0, 0, "%.1f"))
             {
                 c.RemainingSeconds = Math.Max(0f, seconds);
                 changed = true;
@@ -495,7 +495,7 @@ public partial class MainWindow
             ImGui.SameLine();
             var charges = c.Charges;
             ImGui.SetNextItemWidth(90 * scale);
-            if (ImGui.InputFloat("charges (0.5 = half a charge)###charges", ref charges, 0, 0, "%.2f"))
+            if (ImGui.InputFloat(Lang.Label("charges (0.5 = half a charge)###charges"), ref charges, 0, 0, "%.2f"))
             {
                 c.Charges = Math.Max(0f, charges);
                 changed = true;
@@ -508,7 +508,7 @@ public partial class MainWindow
         var values = RuleEngine.GaugeValuesFor(job);
         if (values.Count == 0)
         {
-            ImGui.TextDisabled($"Nothing found for {job}.");
+            ImGui.TextDisabled(Lang.With($"Nothing found for {job}."));
             return;
         }
 
@@ -520,7 +520,7 @@ public partial class MainWindow
         }
 
         ImGui.SetNextItemWidth(260 * scale);
-        using (var combo = ImRaii.Combo("Which one", RuleEngine.GaugeLabel(job, c.GaugeField)))
+        using (var combo = ImRaii.Combo(Lang.Label("Which one"), RuleEngine.GaugeLabel(job, c.GaugeField)))
         {
             if (combo.Success)
             {
@@ -546,7 +546,7 @@ public partial class MainWindow
         ImGui.SameLine();
         var amount = c.GaugeAmount;
         ImGui.SetNextItemWidth(90 * scale);
-        if (ImGui.InputFloat("Amount", ref amount, 0, 0, "%.1f"))
+        if (ImGui.InputFloat(Lang.Label("Amount"), ref amount, 0, 0, "%.1f"))
         {
             c.GaugeAmount = amount;
             changed = true;
@@ -558,7 +558,7 @@ public partial class MainWindow
         {
             var names = Enum.GetValues(picked.ValueType).Cast<object>()
                 .Select(e => $"{Convert.ChangeType(e, Enum.GetUnderlyingType(picked.ValueType))} = {e}");
-            ImGui.TextDisabled("Possible values: " + string.Join(", ", names));
+            ImGui.TextDisabled(Lang.Of("Possible values: ") + string.Join(", ", names));
         }
     }
 
@@ -583,7 +583,7 @@ public partial class MainWindow
 
         if (idsForName.Count == 0)
         {
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), $"There are no {what} with this name. Check the spelling, or type the ID.");
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), Lang.With($"There are no {what} with this name. Check the spelling, or type the ID."));
             return null;
         }
 
@@ -592,7 +592,7 @@ public partial class MainWindow
             return idsForName.First(); // name typed before IDs existed: fill the ID in
         }
 
-        ImGui.TextDisabled($"{idsForName.Count} {what} share this name ({(what == "actions" ? "only the first is used" : "all are checked")}). Pick one:");
+        ImGui.TextDisabled(Lang.With($"{idsForName.Count} {what} share this name ({(what == "actions" ? "only the first is used" : "all are checked")}). Pick one:"));
         foreach (var candidate in idsForName.OrderBy(i => i).Take(8))
         {
             ImGui.SameLine();

@@ -15,8 +15,8 @@ public partial class MainWindow
 
     private bool DrawCharacters(CharacterListLook look)
     {
-        ImGui.TextDisabled("These characters are in the game's System menu. Click one there to log out and log in with it.");
-        ImGui.TextDisabled("The game first asks if you want to log out. After that, you can stop it with Escape.");
+        ImGui.TextDisabled(Lang.Of("These characters are in the game's System menu. Click one there to log out and log in with it."));
+        ImGui.TextDisabled(Lang.Of("The game first asks if you want to log out. After that, you can stop it with Escape."));
         var list = plugin.CharacterList;
         var changed = Dropdown("Sort by", CharacterSortNames, () => look.Sort, v =>
         {
@@ -53,15 +53,15 @@ public partial class MainWindow
             if (list.ManyAccounts)
             {
                 ImGui.SameLine();
-                ImGui.TextDisabled(character.Account < 0 ? "(account not known yet)" : $"(account {character.Account + 1})");
+                ImGui.TextDisabled(character.Account < 0 ? Lang.Of("(account not known yet)") : Lang.With($"(account {character.Account + 1})"));
             }
         }
         ImGui.Spacing();
-        ImGui.TextDisabled("Is a character missing? Log in with it once, or open the character selection of its data center.");
-        ImGui.TextDisabled("Do you have more than one service account? The first time, the game asks you which one. After that it is remembered.");
+        ImGui.TextDisabled(Lang.Of("Is a character missing? Log in with it once, or open the character selection of its data center."));
+        ImGui.TextDisabled(Lang.Of("Do you have more than one service account? The first time, the game asks you which one. After that it is remembered."));
         ImGui.Spacing();
         ImGui.Separator();
-        ImGui.TextUnformatted("Title screen");
+        ImGui.TextUnformatted(Lang.Of("Title screen"));
         changed |= Checkbox("Show these characters as cards on the title screen", () => look.TitleCards, v => look.TitleCards = v);
         Tip("With the portrait of their adventurer plate. Click a card to log in. With more than five characters, use the arrows or the mouse wheel.");
         using (ImRaii.Disabled(!look.TitleCards))
@@ -83,15 +83,15 @@ public partial class MainWindow
     {
         var plates = plugin.PlatePictures;
         ImGui.Separator();
-        ImGui.TextUnformatted("Portrait of your adventurer plate");
-        ImGui.TextDisabled("For the cards on the title screen. Open your own adventurer plate, then click the button here or choose Update plate in the plate's menu.");
+        ImGui.TextUnformatted(Lang.Of("Portrait of your adventurer plate"));
+        ImGui.TextDisabled(Lang.Of("For the cards on the title screen. Open your own adventurer plate, then click the button here or choose Update plate in the plate's menu."));
         var changed = Checkbox("Remind me on characters without a portrait", () => look.AskForPlate, v => look.AskForPlate = v);
         Tip("Shows a message at the top of the screen after logging in. Right click the message to close it.");
         using (ImRaii.Disabled(!plates.CanCopy))
-            if (ImGui.Button("Save my portrait"))
+            if (ImGui.Button(Lang.Label("Save my portrait")))
                 plates.Copy();
         ImGui.SameLine();
-        ImGui.TextDisabled(plates.Said != "" ? plates.Said : PlatePictures.OwnPlateOpen ? "Your plate is open." : "Your plate is not open.");
+        ImGui.TextDisabled(plates.Said != "" ? plates.Said : PlatePictures.OwnPlateOpen ? Lang.Of("Your plate is open.") : Lang.Of("Your plate is not open."));
         if (CharacterList.Current == 0 || plates.Of(CharacterList.Current) is not { } picture)
             return changed;
         var wide = Math.Min(picture.Width, ImGui.GetContentRegionAvail().X);

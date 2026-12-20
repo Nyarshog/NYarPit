@@ -19,7 +19,7 @@ public partial class MainWindow
         var bars = plugin.LimitBreakBars;
         ImGui.Spacing();
         if (plugin.OverlayWindows.Failed)
-            ImGui.TextColored(Orange, "The limit break bars could not start, see /xllog.");
+            ImGui.TextColored(Orange, Lang.Of("The limit break bars could not start, see /xllog."));
         var changed = Checkbox("Hide the game's limit break", () => look.HideGameBars, v => look.HideGameBars = v);
         // Not settings: off again after a reload.
         Checkbox("Show a test limit break", () => bars.Test, v => bars.Test = v);
@@ -67,20 +67,20 @@ public partial class MainWindow
     private bool DrawQolBar()
     {
         var qolBar = plugin.QolBarSkin;
-        ImGui.TextDisabled("For the buttons of the plugin QoL Bar. The zoom of its icons is set in QoL Bar itself.");
+        ImGui.TextDisabled(Lang.Of("For the buttons of the plugin QoL Bar. The zoom of its icons is set in QoL Bar itself."));
         var changed = DrawSlotChoice(plugin.Configuration.ReskinQolBar);
         if (qolBar.Busy)
-            ImGui.TextDisabled("Restarting QoL Bar...");
+            ImGui.TextDisabled(Lang.Of("Restarting QoL Bar..."));
         else if (!qolBar.Found)
-            ImGui.TextDisabled("QoL Bar is not running.");
+            ImGui.TextDisabled(Lang.Of("QoL Bar is not running."));
         else
         {
             using (ImRaii.Disabled(!qolBar.Outdated))
-                if (ImGui.Button("Update QoL Bar"))
+                if (ImGui.Button(Lang.Label("Update QoL Bar")))
                     qolBar.Refresh();
             Tip("QoL Bar only takes a new style when it starts, so this restarts it. It waits until you are out of combat.");
             ImGui.SameLine();
-            ImGui.TextDisabled(qolBar.Outdated ? "QoL Bar still shows the previous style." : "QoL Bar shows this style.");
+            ImGui.TextDisabled(qolBar.Outdated ? Lang.Of("QoL Bar still shows the previous style.") : Lang.Of("QoL Bar shows this style."));
         }
         return changed;
     }
@@ -89,13 +89,13 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.Spacing();
-        ImGui.TextDisabled("Tick a hotbar to place it here instead of in the game's HUD Layout. Unticked, the game decides where it is.");
+        ImGui.TextDisabled(Lang.Of("Tick a hotbar to place it here instead of in the game's HUD Layout. Unticked, the game decides where it is."));
         var changed = false;
         for (var i = 0; i < places.Length; i++)
         {
             var hotbar = i + 1;
             var place = places[i];
-            changed |= ElementFold($"Hotbar {hotbar}", () => place.Enabled, v =>
+            changed |= ElementFold(Lang.With($"Hotbar {hotbar}"), () => place.Enabled, v =>
             {
                 place.Enabled = v;
                 if (v && !place.Filled)
@@ -105,7 +105,7 @@ public partial class MainWindow
                 var edited = false;
                 if (!place.Filled)
                 {
-                    ImGui.TextDisabled("The hotbar has to be on your screen once, so its position in the game can be copied.");
+                    ImGui.TextDisabled(Lang.Of("The hotbar has to be on your screen once, so its position in the game can be copied."));
                     return false;
                 }
                 edited |= PixelField("X", () => place.X, v => place.X = v);
@@ -118,7 +118,7 @@ public partial class MainWindow
                 edited |= SliderInt("Icon height", () => place.IconHeight, v => place.IconHeight = Math.Clamp(v, 10, 200), 20, 80, scale);
                 edited |= SliderInt("Space between columns", () => place.SpacingX, v => place.SpacingX = Math.Clamp(v, -20, 400), 0, 40, scale);
                 edited |= SliderInt("Space between rows", () => place.SpacingY, v => place.SpacingY = Math.Clamp(v, -20, 400), 0, 40, scale);
-                if (ImGui.Button("Copy from the game"))
+                if (ImGui.Button(Lang.Label("Copy from the game")))
                     edited |= plugin.HotbarLayout.CopyFromGame(hotbar, place);
                 Tip("Sets everything here to the hotbar's position and size in the game's HUD Layout.");
                 return edited;
@@ -139,7 +139,7 @@ public partial class MainWindow
     // From the middle of the screen, in pixels.
     private static void DrawEdges(float left, float right)
     {
-        ImGui.TextDisabled($"Distance from the middle of the screen: left edge {left:0}, right edge {right:0}.");
+        ImGui.TextDisabled(Lang.With($"Distance from the middle of the screen: left edge {left:0}, right edge {right:0}."));
         Tip("The hotbar is exactly in the middle if both numbers are the same, apart from the minus. That only works if its width is an even number.");
     }
 
@@ -147,7 +147,7 @@ public partial class MainWindow
     {
         var value = get();
         ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-        if (!ImGui.InputInt(label, ref value))
+        if (!ImGui.InputInt(Lang.Label(label), ref value))
             return false;
         set(Math.Clamp(value, -8000, 8000));
         return true;
@@ -158,7 +158,7 @@ public partial class MainWindow
         var presets = plugin.Configuration.ReskinSlotPresets;
         var current = presets.Find(p => p.Id == choice.PresetId) ?? presets.FirstOrDefault();
         ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-        using var combo = ImRaii.Combo("Style (see the Styles tab)", current?.Name ?? "");
+        using var combo = ImRaii.Combo(Lang.Label("Style (see the Styles tab)"), current?.Name ?? "");
         if (!combo.Success)
             return false;
         foreach (var preset in presets)
@@ -176,7 +176,7 @@ public partial class MainWindow
         var config = plugin.Configuration;
         var presets = config.ReskinSlotPresets;
         ImGui.Spacing();
-        ImGui.TextDisabled("How a hotbar button looks. Hotbars, cross hotbars, QoL Bar and Bags each pick one of these styles.");
+        ImGui.TextDisabled(Lang.Of("How a hotbar button looks. Hotbars, cross hotbars, QoL Bar and Bags each pick one of these styles."));
         ImGui.Separator();
 
         HotbarSkin? remove = null, copy = null;
@@ -222,7 +222,7 @@ public partial class MainWindow
         // Whole steps of the picture, shown as how much larger the icon gets.
         var zoom = skin.Zoom;
         ImGui.SetNextItemWidth(220 * scale);
-        if (ImGui.SliderInt("Icon zoom", ref zoom, 0, 8, $"{40f / (40 - 2 * Math.Clamp(zoom, 0, 12)) * 100 - 100:0}%%", ImGuiSliderFlags.AlwaysClamp))
+        if (ImGui.SliderInt(Lang.Label("Icon zoom"), ref zoom, 0, 8, $"{40f / (40 - 2 * Math.Clamp(zoom, 0, 12)) * 100 - 100:0}%%", ImGuiSliderFlags.AlwaysClamp))
         {
             skin.Zoom = zoom;
             changed = true;
@@ -230,7 +230,7 @@ public partial class MainWindow
         Tip("Cuts off the edge of the icons, so their round corners disappear.");
         changed |= ElementFold("Border and background", () => skin.Slots, v => skin.Slots = v, () =>
         {
-            ImGui.TextDisabled("The same on every button, also on empty ones.");
+            ImGui.TextDisabled(Lang.Of("The same on every button, also on empty ones."));
             var edited = SliderInt("Border width (pixels)", () => skin.BorderWidth, v => skin.BorderWidth = v, 1, 4, scale);
             edited |= Color("Border color", () => skin.BorderColor, v => skin.BorderColor = v);
             edited |= Color("Background color", () => skin.BackColor, v => skin.BackColor = v);
@@ -238,12 +238,12 @@ public partial class MainWindow
         });
         changed |= ElementFold("Corner Brackets", () => skin.Brackets, v => skin.Brackets = v, () =>
         {
-            ImGui.TextDisabled("Around a button when you point at it or press its key.");
+            ImGui.TextDisabled(Lang.Of("Around a button when you point at it or press its key."));
             return Color("Color", () => skin.BracketsColor, v => skin.BracketsColor = v);
         });
         changed |= ElementFold("Glow", () => skin.Glow, v => skin.Glow = v, () =>
         {
-            ImGui.TextDisabled("Flat dashes instead of the game's own glow. The colors of your Hotbar Rules still count.");
+            ImGui.TextDisabled(Lang.Of("Flat dashes instead of the game's own glow. The colors of your Hotbar Rules still count."));
             return false;
         });
         return changed;

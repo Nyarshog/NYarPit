@@ -26,7 +26,7 @@ public partial class MainWindow
             Tip("The whole chat window in pixels. The bottom left corner stays where it is.");
             var now = plugin.ChatSkin.BoxesSize;
             if (look.SizeFilled && ((int)now.X != look.Width || (int)now.Y != look.Height))
-                ImGui.TextDisabled($"It is now {now.X:0} x {now.Y:0}: the game does not allow smaller or larger.");
+                ImGui.TextDisabled(Lang.With($"It is now {now.X:0} x {now.Y:0}: the game does not allow smaller or larger."));
             return c;
         });
         changed |= ElementFold("Colors and lines", null, null, () =>
@@ -51,7 +51,7 @@ public partial class MainWindow
         changed |= ElementFold("Show the channel before what you type", () => look.Channel, v => look.Channel = v, () =>
         {
             var c = Checkbox("In the color of the channel", () => look.ChannelColor, v => look.ChannelColor = v);
-            ImGui.TextDisabled("The color you picked in the game under Log Text Color.");
+            ImGui.TextDisabled(Lang.Of("The color you picked in the game under Log Text Color."));
             return c;
         });
         changed |= ElementFold("Font of tabs and channel", null, null, () =>

@@ -34,7 +34,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
 
         ImGui.Spacing();
-        ImGui.TextDisabled("How a bar on a button looks. Each bar rule picks one of these styles. Sizes: an icon is 40x40.");
+        ImGui.TextDisabled(Lang.Of("How a bar on a button looks. Each bar rule picks one of these styles. Sizes: an icon is 40x40."));
         DrawValueTest(false);
         ImGui.Separator();
 
@@ -57,7 +57,7 @@ public partial class MainWindow
             var changed = false;
             var name = look.Name;
             ImGui.SetNextItemWidth(220 * scale);
-            if (ImGui.InputText("Name", ref name, 64))
+            if (ImGui.InputText(Lang.Label("Name"), ref name, 64))
             {
                 look.Name = name;
                 changed = true;
@@ -110,7 +110,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
 
         ImGui.Spacing();
-        ImGui.TextDisabled("How a number on a button looks. Each number rule picks one of these styles. Sizes: an icon is 40x40.");
+        ImGui.TextDisabled(Lang.Of("How a number on a button looks. Each number rule picks one of these styles. Sizes: an icon is 40x40."));
         DrawValueTest(true);
         ImGui.Separator();
 
@@ -133,7 +133,7 @@ public partial class MainWindow
             var changed = false;
             var name = look.Name;
             ImGui.SetNextItemWidth(220 * scale);
-            if (ImGui.InputText("Name", ref name, 64))
+            if (ImGui.InputText(Lang.Label("Name"), ref name, 64))
             {
                 look.Name = name;
                 changed = true;

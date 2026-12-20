@@ -21,7 +21,7 @@ public partial class MainWindow
     private bool DrawIcons(IconSkins icons)
     {
         ImGui.Spacing();
-        ImGui.TextDisabled("The game uses several sets of job icons. Pick a look for each of them: the pictures show your current job.");
+        ImGui.TextDisabled(Lang.Of("The game uses several sets of job icons. Pick a look for each of them: the pictures show your current job."));
         ImGui.Spacing();
         // Not in the game yet: any job as an example.
         var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
@@ -42,11 +42,11 @@ public partial class MainWindow
         changed |= DrawJobIcon("Tooltips", "The job at the bottom of action tooltips", icons.Tooltip, job, JobIcons.Framed);
         changed |= DrawJobIcon("Text", "The job menu of shops", icons.Text, job, 0);
         changed |= Checkbox("Roles", () => icons.Roles, v => icons.Roles = v);
-        ImGui.TextDisabled("In the Party Finder: flat squares in the color of the role, with the job of those who joined. Also for the party bonus.");
+        ImGui.TextDisabled(Lang.Of("In the Party Finder: flat squares in the color of the role, with the job of those who joined. Also for the party bonus."));
         ImGui.Spacing();
         if (character == 0)
-            ImGui.TextDisabled("Which set does the Character window use? Open Classes/Jobs in it once, and it is added above.");
-        ImGui.TextDisabled("Windows that are not named here keep the game's icons.");
+            ImGui.TextDisabled(Lang.Of("Which set does the Character window use? Open Classes/Jobs in it once, and it is added above."));
+        ImGui.TextDisabled(Lang.Of("Windows that are not named here keep the game's icons."));
         return changed;
     }
 
@@ -114,7 +114,7 @@ public partial class MainWindow
             }
         }
         ImGui.SetCursorPosY(top + side + ImGui.GetStyle().ItemSpacing.Y);
-        ImGui.TextDisabled(where.Length > 0 ? $"Used in: {where}" : "Used in: nothing that can be replaced yet");
+        ImGui.TextDisabled(where.Length > 0 ? Lang.With($"Used in: {where}") : Lang.Of("Used in: nothing that can be replaced yet"));
         ImGui.Spacing();
         return changed;
     }

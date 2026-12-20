@@ -12,7 +12,7 @@ public enum FeatureId
     UnitFrames, Auras, Nameplates,
     Hotbars, Minimap, Chat, DutyList, MainScenario, MainMenu, XpBar, LimitBreak, Currency, HideElements,
     WindowStyle, Tooltips, CharacterWindow, Bags, Map, Duties, Teleport, ClickMenus, Popups, JobIcons,
-    Profiles, Setup, Characters, PitButtons, ReloadUi,
+    Profiles, Setup, Characters, PitButtons, ReloadUi, Language,
 }
 
 // One page of the settings window and one card on its Home page. Get and Set null: nothing to switch on or off.
@@ -22,7 +22,8 @@ public sealed record Feature(FeatureId Id, FeatureCategory Category, string Name
     string Words = "", bool Parts = false, bool Extra = false, Func<Configuration, string?>? Needs = null)
 {
     public bool Matches(string search) => search.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-        .All(word => Name.Contains(word, StringComparison.OrdinalIgnoreCase) || Text.Contains(word, StringComparison.OrdinalIgnoreCase) || Words.Contains(word, StringComparison.OrdinalIgnoreCase));
+        .All(word => Lang.Of(Name).Contains(word, StringComparison.OrdinalIgnoreCase) || Lang.Of(Text).Contains(word, StringComparison.OrdinalIgnoreCase)
+            || Name.Contains(word, StringComparison.OrdinalIgnoreCase) || Text.Contains(word, StringComparison.OrdinalIgnoreCase) || Words.Contains(word, StringComparison.OrdinalIgnoreCase));
 }
 
 // All features in the order of the window: the only list of them. The settings window (Pages.cs) and the first-time setup are made from it.
@@ -97,6 +98,7 @@ public static class Features
 
         new(FeatureId.Profiles, FeatureCategory.System, "Profiles", "Save your settings, load them again, or share them with others.", Words: "backup export import"),
         new(FeatureId.Setup, FeatureCategory.System, "Setup", "Goes through all features step by step, like after installing N'yar'pit.", Words: "first welcome"),
+        new(FeatureId.Language, FeatureCategory.System, "Language", "The language of N'yar'pit's own texts.", Words: "sprache langue 言語 german deutsch french français japanese 日本語 translation"),
         new(FeatureId.Characters, FeatureCategory.System, "Character Switcher", "Log in with another character in one click, from the System menu or the title screen.",
             c => c.MiscCharacters.Enabled, (c, v) => c.MiscCharacters.Enabled = v, "login account adventurer plate portrait"),
         new(FeatureId.PitButtons, FeatureCategory.System, "N'yar'pit Buttons", "Ways to open this window: a button on the minimap and a line in the System menu.",

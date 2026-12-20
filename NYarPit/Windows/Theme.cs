@@ -40,6 +40,8 @@ public sealed class Theme : IDisposable
     ];
 
     private readonly IFontHandle? font, titleFont;
+    // Overpass has no Japanese letters: for our texts, and for the names of jobs and statuses in a Japanese game, Dalamud's own font.
+    private static bool NoJapanese => Lang.Now != ClientLanguage.Japanese && Plugin.ClientState.ClientLanguage != ClientLanguage.Japanese;
     private IDisposable? pushedFont;
     private bool pushed;
     private IDalamudTextureWrap? logo;
@@ -48,8 +50,8 @@ public sealed class Theme : IDisposable
     public Theme()
     {
         var path = Path.Combine(Plugin.PluginInterface.AssemblyLocation.DirectoryName ?? "", "Fonts", "Overpass-Bold.ttf");
-        // Overpass has no Japanese letters: there the names of jobs and statuses need Dalamud's own font.
-        if (!File.Exists(path) || Plugin.ClientState.ClientLanguage == ClientLanguage.Japanese)
+        // Without the file: Dalamud's own font.
+        if (!File.Exists(path))
             return;
         try
         {
@@ -89,7 +91,7 @@ public sealed class Theme : IDisposable
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
         foreach (var rounding in Roundings)
             ImGui.PushStyleVar(rounding, 0f);
-        pushedFont = font?.Push();
+        pushedFont = NoJapanese ? font?.Push() : null;
     }
 
     private static readonly ImGuiStyleVar[] Roundings =
@@ -117,8 +119,8 @@ public sealed class Theme : IDisposable
 
     public void Title(string text, Vector4 color)
     {
-        using var large = titleFont?.Push();
-        ImGui.TextColored(color, text);
+        using var large = NoJapanese ? titleFont?.Push() : null;
+        ImGui.TextColored(color, Lang.Of(text));
     }
 
     // The pit, drawn for exactly this size.
@@ -192,7 +194,7 @@ public sealed class Theme : IDisposable
             ImGui.GetWindowDrawList().AddText(Snap(from + (to - from - size) / 2f + new Vector2(0.5f)), ImGui.GetColorU32(hovered ? over : picked ? Bright : Text), text);
         }
         if (hovered)
-            ImGui.SetTooltip(tip);
+            ImGui.SetTooltip(Lang.Of(tip));
         return clicked;
     }
 
@@ -223,6 +225,7 @@ public sealed class Theme : IDisposable
     // A switch with its words behind it, as high as any other line: for what switches a whole part on or off.
     public static bool SwitchLine(string label, bool on)
     {
+        label = Lang.Label(label);
         var from = ImGui.GetCursorScreenPos();
         var high = ImGui.GetFrameHeight();
         var (words, width) = WordsOf(label);
@@ -238,6 +241,7 @@ public sealed class Theme : IDisposable
     // ImGui's check box is as high as a text field. Ours is smaller, in the middle of the same height, so that nothing else moves.
     public static bool Check(string label, ref bool value)
     {
+        label = Lang.Label(label);
         var from = ImGui.GetCursorScreenPos();
         var high = ImGui.GetFrameHeight();
         var (words, width) = WordsOf(label);
@@ -275,13 +279,13 @@ public sealed class Theme : IDisposable
     {
         var margin = ImGui.GetWindowContentRegionMin().X + ImGui.GetScrollX();
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Floor(margin * 0.5f - 1f));
-        return ImGui.CollapsingHeader(label, flags);
+        return ImGui.CollapsingHeader(Lang.Label(label), flags);
     }
 
     // A tab inside a page: ImGui's, with our line on top of the open one.
     public static bool Tab(string label)
     {
-        if (!ImGui.BeginTabItem(label))
+        if (!ImGui.BeginTabItem(Lang.Label(label)))
             return false;
         var from = ImGui.GetItemRectMin();
         ImGui.GetWindowDrawList().AddRectFilled(from, new Vector2(ImGui.GetItemRectMax().X, from.Y + MathF.Round(2 * ImGuiHelpers.GlobalScale)), ImGui.GetColorU32(Accent));
@@ -332,6 +336,7 @@ public sealed class Theme : IDisposable
         FeatureId.JobIcons => FontAwesomeIcon.Shapes,
         FeatureId.Profiles => FontAwesomeIcon.Save,
         FeatureId.Setup => FontAwesomeIcon.ClipboardList,
+        FeatureId.Language => FontAwesomeIcon.Language,
         FeatureId.Characters => FontAwesomeIcon.UserFriends,
         FeatureId.PitButtons => FontAwesomeIcon.Eye,
         FeatureId.ReloadUi => FontAwesomeIcon.SyncAlt,

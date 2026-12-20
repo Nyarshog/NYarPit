@@ -37,16 +37,16 @@ public partial class MainWindow
         }
         catch (Exception e)
         {
-            ImGui.TextWrapped($"The profiles folder cannot be opened: {e.Message}");
+            ImGui.TextWrapped(Lang.With($"The profiles folder cannot be opened: {e.Message}"));
             return;
         }
 
         var scale = ImGuiHelpers.GlobalScale;
         ImGui.Spacing();
-        ImGui.TextDisabled("A profile is a saved copy of all your settings. If you change settings later, press Update to save them in the profile too.");
+        ImGui.TextDisabled(Lang.Of("A profile is a saved copy of all your settings. If you change settings later, press Update to save them in the profile too."));
 
         ImGui.SetNextItemWidth(220 * scale);
-        ImGui.InputTextWithHint("##newProfile", "Name", ref newProfileName, 60);
+        ImGui.InputTextWithHint("##newProfile", Lang.Of("Name"), ref newProfileName, 60);
         ImGui.SameLine();
         if (AddButton("Save current settings"))
             Try(() =>
@@ -61,12 +61,12 @@ public partial class MainWindow
                 ? $"Added \"{profiles.Add(pasted.Name, pasted.Settings).Name}\". Press Load to use it."
                 : "There is no N'yar'pit profile in the clipboard.");
 
-        if (ImGui.Button("Copy my changes as text"))
+        if (ImGui.Button(Lang.Label("Copy my changes as text")))
             CopyChanges("Current settings", Profiles.Copy(config));
         Tip("Copies a readable list of what is different from the default settings, for example to show someone.");
 
         ImGui.Spacing();
-        ImGui.Text("What Load changes:");
+        ImGui.Text(Lang.Of("What Load changes:"));
         foreach (var (part, name) in ProfilePartNames)
         {
             var load = loadParts.HasFlag(part);
@@ -84,7 +84,7 @@ public partial class MainWindow
         ImGui.Spacing();
         if (Theme.Fold("Backups"))
         {
-            ImGui.TextDisabled("Before each Load, your settings are saved here. The last 5 are kept.");
+            ImGui.TextDisabled(Lang.Of("Before each Load, your settings are saved here. The last 5 are kept."));
             foreach (var backup in profiles.Backups.ToList())
                 DrawProfile(backup, false);
         }
@@ -106,7 +106,7 @@ public partial class MainWindow
         using var id = ImRaii.PushId(isDefault ? "default" : profile.File);
 
         using (ImRaii.Disabled(loadParts == 0))
-            if (ImGui.Button("Load"))
+            if (ImGui.Button(Lang.Label("Load")))
                 Try(() =>
                 {
                     profiles!.Load(profile, plugin.Configuration, loadParts);
@@ -116,11 +116,11 @@ public partial class MainWindow
         if (!isDefault)
         {
             ImGui.SameLine();
-            if (ImGui.Button("Copy changes"))
+            if (ImGui.Button(Lang.Label("Copy changes")))
                 CopyChanges(profile.Name, profile.Settings);
             Tip("Copies a readable list of what is different from the default settings, for example to show someone.");
             ImGui.SameLine();
-            if (ImGui.Button("Share"))
+            if (ImGui.Button(Lang.Label("Share")))
                 Try(() =>
                 {
                     ImGui.SetClipboardText(Profiles.ToShare(profile));
@@ -133,7 +133,7 @@ public partial class MainWindow
             {
                 ImGui.SameLine();
                 using (ImRaii.Disabled(!ctrl))
-                    if (ImGui.Button("Update"))
+                    if (ImGui.Button(Lang.Label("Update")))
                         Try(() =>
                         {
                             profiles!.Overwrite(profile, Profiles.Copy(plugin.Configuration));
@@ -156,7 +156,7 @@ public partial class MainWindow
         ImGui.SameLine();
         ImGui.Text(profile.Name);
         ImGui.SameLine();
-        ImGui.TextDisabled(isDefault ? "(the default settings, with every feature on)" : $"{profile.SavedAt:yyyy-MM-dd HH:mm}");
+        ImGui.TextDisabled(isDefault ? Lang.Of("(the default settings, with every feature on)") : $"{profile.SavedAt:yyyy-MM-dd HH:mm}");
     }
 
     private void CopyChanges(string name, JObject settings) => Try(() =>
@@ -184,7 +184,7 @@ public partial class MainWindow
             return;
         ImGui.BeginTooltip();
         using (ImRaii.TextWrapPos(380 * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale))
-            ImGui.TextUnformatted(text);
+            ImGui.TextUnformatted(Lang.Of(text));
         ImGui.EndTooltip();
     }
 }

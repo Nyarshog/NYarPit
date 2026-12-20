@@ -13,6 +13,7 @@ Owner's plan (2026-12-19): 1. structure, 2. wording (clear for people who do not
 - Checking without the game: build to another folder with `-p:OutputPath=` (the game does not load that one) and use `dotnet fsi` with the DLL. `neverSave` must be set by reflection, or Save fails.
 
 ## 2. Wording (2026-12-19, not yet read by the owner in game)
+Other languages: `notes/languages.md`.
 Use these words for every new text. Only what the player reads changed: names in the code and in the settings are still the old ones.
 
 | In the code | What the player reads |

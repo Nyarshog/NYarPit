@@ -25,7 +25,7 @@ public partial class MainWindow
         var trackers = plugin.Trackers;
         var scale = ImGuiHelpers.GlobalScale;
         if (trackers.Failed)
-            ImGui.TextColored(Orange, "Trackers could not start, see /xllog.");
+            ImGui.TextColored(Orange, Lang.Of("Trackers could not start, see /xllog."));
 
         Checkbox("Unlock positions", () => trackers.Unlocked, v => trackers.Unlocked = v);
         Tip("Shows all trackers, so you can drag them with the mouse. Drag a group by its name. They lock again when you close this window.");
@@ -53,7 +53,7 @@ public partial class MainWindow
             else if (tracker != null)
                 DrawTracker(tracker, currentJob);
             else
-                ImGui.TextWrapped(config.Trackers.Count == 0 ? "A tracker is an icon or a bar that you can put anywhere on the screen. It shows how long a buff, a debuff or a cooldown still runs, or how full a job gauge is.\n\nPress \"Add tracker\" to make your first one." : "Pick a tracker or a group on the left to change it, or press \"Add tracker\".");
+                ImGui.TextWrapped(config.Trackers.Count == 0 ? Lang.Of("A tracker is an icon or a bar that you can put anywhere on the screen. It shows how long a buff, a debuff or a cooldown still runs, or how full a job gauge is.\n\nPress \"Add tracker\" to make your first one.") : Lang.Of("Pick a tracker or a group on the left to change it, or press \"Add tracker\"."));
         }
         ImGui.EndChild();
 
@@ -230,11 +230,11 @@ public partial class MainWindow
         {
             changed |= Dropdown("Direction", DebuffGrowthNames, () => group.Growth, v => group.Growth = v, scale);
             changed |= SliderInt("Spacing", () => group.Gap, v => group.Gap = v, 0, 40, scale);
-            ImGui.TextDisabled("In the order of the list on the left.");
+            ImGui.TextDisabled(Lang.Of("In the order of the list on the left."));
         }
         else
         {
-            ImGui.TextDisabled("The X and Y of each tracker are counted from the group's position.");
+            ImGui.TextDisabled(Lang.Of("The X and Y of each tracker are counted from the group's position."));
         }
 
         if (changed)
@@ -256,11 +256,11 @@ public partial class MainWindow
 
         var group = config.TrackerGroups.Find(g => g.Id == tracker.GroupId);
         ImGui.SetNextItemWidth(220 * scale);
-        using (var combo = ImRaii.Combo("Group", group?.Name ?? "(none)"))
+        using (var combo = ImRaii.Combo(Lang.Label("Group"), group?.Name ?? Lang.Of("(none)")))
         {
             if (combo.Success)
             {
-                if (ImGui.Selectable("(none)", group == null))
+                if (ImGui.Selectable(Lang.Label("(none)"), group == null))
                 {
                     PutInGroup(tracker, group, "");
                     changed = true;
@@ -345,7 +345,7 @@ public partial class MainWindow
                 (shows, why) = (result.ShouldGlow, result.Explanation);
             }
         }
-        ImGui.TextColored(shows ? Green : Grey, shows ? "Showing now" : "Not showing now (you see an example)");
+        ImGui.TextColored(shows ? Green : Grey, shows ? Lang.Of("Showing now") : Lang.Of("Not showing now (you see an example)"));
         ImGui.SameLine();
         ImGui.TextWrapped(why);
     }
@@ -357,7 +357,7 @@ public partial class MainWindow
         var changed = false;
 
         if (group is { Layout: TrackerLayout.Row })
-            ImGui.TextDisabled("Its group decides where it is.");
+            ImGui.TextDisabled(Lang.Of("Its group decides where it is."));
         else
             changed |= ScreenPlace(() => tracker.X, v => tracker.X = v, () => tracker.Y, v => tracker.Y = v);
 
@@ -374,7 +374,7 @@ public partial class MainWindow
             changed |= Percent("Opacity while there is nothing to show", () => tracker.InactiveOpacity, v => tracker.InactiveOpacity = v, scale);
         changed |= Checkbox("Clicks go through it", () => tracker.ClickThrough, v => tracker.ClickThrough = v);
         ImGui.SameLine();
-        ImGui.TextDisabled("(off: you can point at it to see its name)");
+        ImGui.TextDisabled(Lang.Of("(off: you can point at it to see its name)"));
         return changed | DrawTrackerLayers(tracker);
     }
 
@@ -407,14 +407,14 @@ public partial class MainWindow
         var changed = false;
         var picture = tracker.Picture;
         ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-        if (ImGui.InputTextWithHint("Picture", "automatic", ref picture, 64))
+        if (ImGui.InputTextWithHint(Lang.Label("Picture"), Lang.Of("automatic"), ref picture, 64))
         {
             tracker.Picture = picture;
             changed = true;
         }
         Tip("Empty: the picture of what it shows. Or type the name of an action, buff or debuff, or the number of an icon.");
         if (plugin.Trackers.PictureOf(tracker) == 0)
-            ImGui.TextColored(Orange, picture.Trim() != "" ? "There is no action, buff or debuff with this name." : "No picture yet: choose what it shows under \"When\", or type a name here.");
+            ImGui.TextColored(Orange, picture.Trim() != "" ? Lang.Of("There is no action, buff or debuff with this name.") : Lang.Of("No picture yet: choose what it shows under \"When\", or type a name here."));
 
         return changed;
     }
@@ -424,9 +424,9 @@ public partial class MainWindow
     {
         ImGui.Spacing();
         ImGui.Separator();
-        ImGui.Text("Layers");
+        ImGui.Text(Lang.Of("Layers"));
         ImGui.SameLine();
-        ImGui.TextDisabled("(the top one is in front)");
+        ImGui.TextDisabled(Lang.Of("(the top one is in front)"));
 
         var (moved, step) = ((TrackerPart?)null, 0);
         foreach (var part in tracker.LayerOrder().Reverse())
@@ -458,19 +458,19 @@ public partial class MainWindow
         if (fromGroup)
         {
             ImGui.SameLine();
-            ImGui.TextDisabled("(from its group)");
+            ImGui.TextDisabled(Lang.Of("(from its group)"));
         }
         // Resources differ per job.
         var job = Trackers.JobOf(tracker, group) is { Length: > 0 } own ? own : currentJob;
 
         ImGui.Spacing();
-        ImGui.Text("Shows:");
+        ImGui.Text(Lang.Of("Shows:"));
         using (ImRaii.PushIndent())
         using (ImRaii.PushId("source"))
         {
             var type = (int)source.Type;
             ImGui.SetNextItemWidth(220 * scale);
-            if (ImGui.Combo("What", ref type, "Buff or debuff\0Cooldown\0Job gauge or MP\0"))
+            if (ImGui.Combo(Lang.Label("What"), ref type, Lang.Choices("Buff or debuff\0Cooldown\0Job gauge or MP\0")))
             {
                 source.Type = (ConditionType)type;
                 ShowEmptyAmounts(tracker);
@@ -502,11 +502,11 @@ public partial class MainWindow
             Tip("Always: whether it is there or not. For something on your target, only while you have a living target of the chosen kind.");
 
         ImGui.Spacing();
-        ImGui.Text("And only when:");
+        ImGui.Text(Lang.Of("And only when:"));
         if (tracker.Conditions.Count == 0)
         {
             ImGui.SameLine();
-            ImGui.TextDisabled("(no conditions)");
+            ImGui.TextDisabled(Lang.Of("(no conditions)"));
         }
         using (ImRaii.PushId("conditions"))
             DrawConditions(tracker.Conditions, null, job, Trackers.JobFits(tracker, group, currentJob), ref changed);
@@ -535,7 +535,7 @@ public partial class MainWindow
         changed |= Checkbox("One decimal below 10 seconds (3.4)", () => tracker.Tenths, v => tracker.Tenths = v);
         ImGui.Spacing();
         changed |= StackLook(tracker.Look, ImGuiHelpers.GlobalScale);
-        ImGui.TextDisabled(tracker.Kind == TrackerKind.Bar ? "Stacks: how many stacks a buff has, or how many charges an action has." : "Stacks: how many stacks a buff has, how many charges an action has, or how full a gauge is.");
+        ImGui.TextDisabled(tracker.Kind == TrackerKind.Bar ? Lang.Of("Stacks: how many stacks a buff has, or how many charges an action has.") : Lang.Of("Stacks: how many stacks a buff has, how many charges an action has, or how full a gauge is."));
         return changed;
     }
 
@@ -554,7 +554,7 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         if (tracker.Kind == TrackerKind.Bar)
-            ImGui.TextDisabled(tracker.Bar.ShowIcon ? "The swipe is on the bar's icon." : "The swipe is on the bar's icon, which is switched off under \"Look\".");
+            ImGui.TextDisabled(tracker.Bar.ShowIcon ? Lang.Of("The swipe is on the bar's icon.") : Lang.Of("The swipe is on the bar's icon, which is switched off under \"Look\"."));
         var changed = SwipeLook(tracker.Look);
         var look = tracker.Look;
         changed |= Checkbox("Line on the moving edge", () => look.Edge, v => look.Edge = v);
@@ -568,13 +568,13 @@ public partial class MainWindow
         var full = tracker.Full;
         ImGui.Spacing();
         ImGui.SetNextItemWidth(90 * scale);
-        if (ImGui.InputFloat(isAmount ? "Full at (amount)" : "Full at (seconds)", ref full, 0, 0, "%.1f"))
+        if (ImGui.InputFloat(isAmount ? Lang.Label("Full at (amount)") : Lang.Label("Full at (seconds)"), ref full, 0, 0, "%.1f"))
         {
             tracker.Full = Math.Max(0f, full);
             changed = true;
         }
         ImGui.SameLine();
-        ImGui.TextDisabled(isAmount ? "(0 = automatic: 100, or your maximum MP)" : "(0 = automatic)");
+        ImGui.TextDisabled(isAmount ? Lang.Of("(0 = automatic: 100, or your maximum MP)") : Lang.Of("(0 = automatic)"));
         return changed;
     }
 
@@ -584,21 +584,21 @@ public partial class MainWindow
         var isAmount = tracker.Source.Type == ConditionType.Gauge;
         var ticks = tracker.Bar.Ticks;
         var changed = false;
-        ImGui.TextDisabled(isAmount ? "Lines on the bar that mark an amount, such as what an action costs." : "Lines on the bar that mark a moment, such as when to renew a buff.");
+        ImGui.TextDisabled(isAmount ? Lang.Of("Lines on the bar that mark an amount, such as what an action costs.") : Lang.Of("Lines on the bar that mark a moment, such as when to renew a buff."));
 
         TrackerTick? remove = null;
         for (var i = 0; i < ticks.Count; i++)
         {
             var tick = ticks[i];
             using var id = ImRaii.PushId(i);
-            changed |= ElementFold($"Mark {i + 1}", () => tick.Show, v => tick.Show = v, () =>
+            changed |= ElementFold(Lang.With($"Mark {i + 1}"), () => tick.Show, v => tick.Show = v, () =>
             {
                 var c = Choice(isAmount ? "Amount" : "Seconds left", TickUnit.Value, () => tick.Unit, v => tick.Unit = v);
                 ImGui.SameLine();
                 c |= Choice("% of the bar", TickUnit.Percent, () => tick.Unit, v => tick.Unit = v);
                 var at = tick.At;
                 ImGui.SetNextItemWidth(90 * scale);
-                if (ImGui.InputFloat("At", ref at, 0, 0, "%.1f"))
+                if (ImGui.InputFloat(Lang.Label("At"), ref at, 0, 0, "%.1f"))
                 {
                     tick.At = Math.Max(0f, at);
                     c = true;
@@ -623,7 +623,7 @@ public partial class MainWindow
             ticks.Add(new TrackerTick { At = isAmount ? 50f : 5f });
             changed = true;
         }
-        ImGui.TextDisabled("A mark beyond the end of the bar does not show.");
+        ImGui.TextDisabled(Lang.Of("A mark beyond the end of the bar does not show."));
         return changed;
     }
 
@@ -637,7 +637,7 @@ public partial class MainWindow
         var presets = plugin.Configuration.Presets.Where(Trackers.CanGlow).ToList();
         var preset = presets.Find(p => p.Id == tracker.GlowPresetId) ?? presets.FirstOrDefault();
         ImGui.SetNextItemWidth(220 * scale);
-        using (var combo = ImRaii.Combo("Style", preset?.Name ?? "(none)"))
+        using (var combo = ImRaii.Combo(Lang.Label("Style"), preset?.Name ?? Lang.Of("(none)")))
         {
             if (combo.Success)
                 foreach (var p in presets)
@@ -648,16 +648,16 @@ public partial class MainWindow
                     changed = true;
                 }
         }
-        ImGui.TextDisabled("These are the styles of Hotbar Rules > Styles > Glows, except those with the game's own dashes.");
+        ImGui.TextDisabled(Lang.Of("These are the styles of Hotbar Rules > Styles > Glows, except those with the game's own dashes."));
         if (preset == null)
-            ImGui.TextColored(Orange, "There is none you can use: make one there with \"Our glow\" or \"My own picture\".");
+            ImGui.TextColored(Orange, Lang.Of("There is none you can use: make one there with \"Our glow\" or \"My own picture\"."));
 
         ImGui.Spacing();
-        ImGui.Text("Glow when:");
+        ImGui.Text(Lang.Of("Glow when:"));
         if (tracker.GlowConditions.Count == 0)
         {
             ImGui.SameLine();
-            ImGui.TextDisabled("(no conditions yet: it glows the whole time it shows)");
+            ImGui.TextDisabled(Lang.Of("(no conditions yet: it glows the whole time it shows)"));
         }
         var job = Trackers.JobOf(tracker, group) is { Length: > 0 } own ? own : currentJob;
         using (ImRaii.PushId("glowConditions"))
@@ -671,7 +671,7 @@ public partial class MainWindow
     {
         var name = get();
         ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-        if (!ImGui.InputText("Name", ref name, 64))
+        if (!ImGui.InputText(Lang.Label("Name"), ref name, 64))
             return false;
         set(name);
         return true;
@@ -685,11 +685,11 @@ public partial class MainWindow
         var after = index < 0 ? -1 : list.FindIndex(index + 1, t => sameList(t));
         var target = -1;
         using (ImRaii.Disabled(before < 0))
-            if (ImGui.Button("Up"))
+            if (ImGui.Button(Lang.Label("Up")))
                 target = before;
         ImGui.SameLine();
         using (ImRaii.Disabled(after < 0))
-            if (ImGui.Button("Down"))
+            if (ImGui.Button(Lang.Label("Down")))
                 target = after;
         if (target < 0)
             return false;
@@ -714,7 +714,7 @@ public partial class MainWindow
         var changed = false;
         ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
         var jobs = Roles().SelectMany(r => r.Jobs).ToList();
-        using var combo = ImRaii.Combo("Job", get() == "" ? none : jobs.Find(j => j.Abbreviation == get()).Name ?? get());
+        using var combo = ImRaii.Combo(Lang.Label("Job"), get() == "" ? Lang.Of(none) : jobs.Find(j => j.Abbreviation == get()).Name ?? get());
         if (!combo.Success)
             return false;
         if (ImGui.Selectable(none, get() == ""))

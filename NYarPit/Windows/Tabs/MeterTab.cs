@@ -17,9 +17,9 @@ public partial class MainWindow
 
         ImGui.Spacing();
         if (plugin.MeterReader.Failed)
-            ImGui.TextColored(Orange, "The meter cannot count right now. If reloading the plugin does not help, restart the game. Details are in /xllog.");
-        ImGui.TextDisabled("Starts from 0 when you enter combat. The last fight stays until then.");
-        ImGui.TextDisabled("Damage over time is an estimate if several players have it on the same enemy. Healing includes overhealing.");
+            ImGui.TextColored(Orange, Lang.Of("The meter cannot count right now. If reloading the plugin does not help, restart the game. Details are in /xllog."));
+        ImGui.TextDisabled(Lang.Of("Starts from 0 when you enter combat. The last fight stays until then."));
+        ImGui.TextDisabled(Lang.Of("Damage over time is an estimate if several players have it on the same enemy. Healing includes overhealing."));
         ImGui.Spacing();
 
         // Not settings: off again after a reload.
@@ -53,18 +53,18 @@ public partial class MainWindow
                 ImGui.SameLine();
             }
             c |= Color("Background", () => look.BackColor, v => look.BackColor = v);
-            ImGui.TextDisabled("The job icons are those of Job Icons > Unit Frames.");
+            ImGui.TextDisabled(Lang.Of("The job icons are those of Job Icons > Unit Frames."));
             return c;
         });
         changed |= ElementFold("Name", () => look.Name.Show, v => look.Name.Show = v, () => DrawTextLook(look.Name));
         changed |= ElementFold("Numbers", () => look.Numbers.Show, v => look.Numbers.Show = v, () =>
         {
-            ImGui.TextDisabled("Shows the total, then the amount per second. The font Axis costs the least FPS here.");
+            ImGui.TextDisabled(Lang.Of("Shows the total, then the amount per second. The font Axis costs the least FPS here."));
             return DrawTextLook(look.Numbers);
         });
         changed |= ElementFold("Combat timer", () => look.ShowTimer, v => look.ShowTimer = v, () =>
         {
-            ImGui.TextDisabled("A bar above the others with how long the fight takes. It stops when the fight ends.");
+            ImGui.TextDisabled(Lang.Of("A bar above the others with how long the fight takes. It stops when the fight ends."));
             var c = SliderInt("Height", () => look.TimerHeight, v => look.TimerHeight = Math.Clamp(v, 8, 100), 10, 50, scale);
             c |= Color("Background", () => look.TimerColor, v => look.TimerColor = v);
             return c | DrawTextLook(look.Timer);

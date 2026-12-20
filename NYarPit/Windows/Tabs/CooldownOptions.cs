@@ -21,7 +21,7 @@ public partial class MainWindow
             var look = config.CooldownSwipe;
             changed |= ElementFold("Cooldown Swipe", () => look.Enabled, v => look.Enabled = v, () =>
             {
-                ImGui.TextDisabled("The shade that turns around a button until the action is ready. Also replaces the game's ring for charges.");
+                ImGui.TextDisabled(Lang.Of("The shade that turns around a button until the action is ready. Also replaces the game's ring for charges."));
                 var c = Color("Swipe color", () => look.Color, v => look.Color = v);
                 c |= Checkbox("Gets darker over time (off: clears up)", () => look.FillUp, v => look.FillUp = v);
                 c |= Checkbox("Counter-clockwise", () => look.CounterClockwise, v => look.CounterClockwise = v);
@@ -32,7 +32,7 @@ public partial class MainWindow
                     c |= Color("Line color", () => look.EdgeColor, v => look.EdgeColor = v);
                     c |= SliderInt("Line width", () => look.EdgeWidth, v => look.EdgeWidth = Math.Clamp(v, 1, 8), 1, 8, scale);
                 }
-                ImGui.TextDisabled("While there are charges left, only the line shows when the next one comes.");
+                ImGui.TextDisabled(Lang.Of("While there are charges left, only the line shows when the next one comes."));
                 return c;
             });
         }
@@ -58,7 +58,7 @@ public partial class MainWindow
         using (ImRaii.PushId("range"))
             changed |= ElementFold("Color when out of range", () => config.OutOfRangeOverlay, v => config.OutOfRangeOverlay = v, () =>
             {
-                ImGui.TextDisabled("Over the icon while your target is too far away for that action.");
+                ImGui.TextDisabled(Lang.Of("Over the icon while your target is too far away for that action."));
                 return Color("Color", () => config.OutOfRangeColor, v => config.OutOfRangeColor = v);
             });
 
@@ -68,7 +68,7 @@ public partial class MainWindow
 
     private bool DrawSlotText(SlotTextLook look, string note, bool isCharges, float scale)
     {
-        ImGui.TextDisabled(note);
+        ImGui.TextDisabled(Lang.Of(note));
         var changed = Dropdown("Vertical position", BarAnchorNames, () => look.Anchor, v => look.Anchor = v, scale);
         changed |= Dropdown("Horizontal position", BarTextPlaceNames, () => look.Place, v => look.Place = v, scale);
         changed |= SliderInt("X", () => look.X, v => look.X = v, -50, 50, scale);

@@ -19,7 +19,7 @@ public partial class MainWindow
         var config = plugin.Configuration;
         var changed = false;
 
-        ImGui.TextDisabled("While this is on, the game's \"Display Name\" settings are set to Always. Your own choices come back when you switch it off.");
+        ImGui.TextDisabled(Lang.Of("While this is on, the game's \"Display Name\" settings are set to Always. Your own choices come back when you switch it off."));
         ImGui.Separator();
 
         using (ImRaii.Disabled(!config.NameplateSimple))
@@ -51,8 +51,8 @@ public partial class MainWindow
     {
         var config = plugin.Configuration;
         ImGui.Spacing();
-        ImGui.TextDisabled("Brackets around the corners of a nameplate, so you see at once which one is your target. Only on nameplates that are switched on here.");
-        ImGui.TextDisabled("While your target has Corner Brackets, the game's arrow above it is hidden.");
+        ImGui.TextDisabled(Lang.Of("Brackets around the corners of a nameplate, so you see at once which one is your target. Only on nameplates that are switched on here."));
+        ImGui.TextDisabled(Lang.Of("While your target has Corner Brackets, the game's arrow above it is hidden."));
         var changed = ElementFold("Corner Brackets on your target", () => config.NameplateTargeted.Show, v => config.NameplateTargeted.Show = v, () => DrawCorners(config.NameplateTargeted));
         changed |= ElementFold("Corner Brackets under the mouse", () => config.NameplateHovered.Show, v => config.NameplateHovered.Show = v, () => DrawCorners(config.NameplateHovered));
         return changed;
@@ -77,10 +77,10 @@ public partial class MainWindow
         // The ID keeps each sub-tab's sliders and folds separate.
         ImGui.PushID($"np{type}");
         var style = plugin.Configuration.NameplateStyleOf(type);
-        var changed = SwitchLine($"Enable {label} nameplates", () => style.Enabled, v => style.Enabled = v);
+        var changed = SwitchLine(Lang.With($"Enable {label} nameplates"), () => style.Enabled, v => style.Enabled = v);
         ImGui.SameLine();
-        ImGui.TextDisabled("(off: these keep the game's nameplate)");
-        ImGui.TextDisabled(description);
+        ImGui.TextDisabled(Lang.Of("(off: these keep the game's nameplate)"));
+        ImGui.TextDisabled(Lang.Of(description));
         ImGui.Separator();
 
         using (ImRaii.Disabled(!style.Enabled))
@@ -108,14 +108,14 @@ public partial class MainWindow
         {
             changed |= Checkbox("Color by whether it attacks first", () => style.UseAggroColor, v => style.UseAggroColor = v);
             ImGui.SameLine();
-            ImGui.TextDisabled("(instead of the color below)");
+            ImGui.TextDisabled(Lang.Of("(instead of the color below)"));
             using (ImRaii.Disabled(!style.UseAggroColor))
             using (ImRaii.PushIndent())
             {
                 changed |= Color("Attacks first", () => style.AggroColor, v => style.AggroColor = v);
                 ImGui.SameLine();
                 changed |= Color("Does not attack first", () => style.PassiveColor, v => style.PassiveColor = v);
-                ImGui.TextDisabled("The game marks these with an icon. Enemies without that icon keep the usual color.");
+                ImGui.TextDisabled(Lang.Of("The game marks these with an icon. Enemies without that icon keep the usual color."));
             }
             ImGui.Spacing();
         }
@@ -138,7 +138,7 @@ public partial class MainWindow
         }
 
         ImGui.Spacing();
-        ImGui.TextDisabled("Tip: Ctrl + click a slider to type an exact number.");
+        ImGui.TextDisabled(Lang.Of("Tip: Ctrl + click a slider to type an exact number."));
         return changed;
     }
 
@@ -148,7 +148,7 @@ public partial class MainWindow
 
         Checkbox("Show test castbar", getTest, setTest);
         ImGui.SameLine();
-        ImGui.TextDisabled(testNote);
+        ImGui.TextDisabled(Lang.Of(testNote));
 
         var changed = SliderInt("X", () => bar.X, v => bar.X = v, -farX, farX, scale);
         changed |= SliderInt("Y", () => bar.Y, v => bar.Y = v, -farY, farY, scale);
@@ -195,7 +195,7 @@ public partial class MainWindow
     {
         var value = Convert.ToInt32(get());
         ImGui.SetNextItemWidth(220 * scale);
-        if (!ImGui.Combo(label, ref value, names, names.Length))
+        if (!ImGui.Combo(Lang.Label(label), ref value, Lang.List(names), names.Length))
             return false;
         set((T)Enum.ToObject(typeof(T), value));
         return true;
@@ -207,7 +207,7 @@ public partial class MainWindow
         var tests = plugin.NameplateBars.TestDebuffs;
         Checkbox("Show test debuffs", () => tests.Contains(type), v => { if (v) tests.Add(type); else tests.Remove(type); });
         ImGui.SameLine();
-        ImGui.TextDisabled("(on every nameplate of this tab, as many as \"Maximum shown\")");
+        ImGui.TextDisabled(Lang.Of("(on every nameplate of this tab, as many as \"Maximum shown\")"));
 
         return DrawDebuffOptions(debuffs, type is not (NameplateType.HostileNpc or NameplateType.HostilePlayer));
     }
@@ -218,7 +218,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         var changed = Checkbox("Only mine", () => debuffs.OnlyMine, v => debuffs.OnlyMine = v);
         ImGui.SameLine();
-        ImGui.TextDisabled("(off: from everyone)");
+        ImGui.TextDisabled(Lang.Of("(off: from everyone)"));
         changed |= SliderInt("Maximum shown", () => debuffs.Max, v => debuffs.Max = Math.Clamp(v, 1, 20), 1, 20, scale);
         changed |= DrawAuraLook(debuffs, canMark, 64, () =>
         {
@@ -239,7 +239,7 @@ public partial class MainWindow
         var changed = SliderInt("Icon size", () => debuffs.Size, v => debuffs.Size = Math.Clamp(v, 4, 128), 12, mostSize, scale);
         changed |= Checkbox("Square icons", () => debuffs.Square, v => debuffs.Square = v);
         ImGui.SameLine();
-        ImGui.TextDisabled("(off: the game's shape)");
+        ImGui.TextDisabled(Lang.Of("(off: the game's shape)"));
         using (ImRaii.Disabled(!debuffs.Square))
         using (ImRaii.PushIndent())
         {
@@ -384,13 +384,13 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         var changed = DrawDistanceOptions(() => style.FixedSize, v => style.FixedSize = v, () => style.AlwaysInFront, v => style.AlwaysInFront = v);
-        ImGui.TextDisabled("Size and position, in the game's units: a whole nameplate is 288x112.");
+        ImGui.TextDisabled(Lang.Of("Size and position, in the game's units: a whole nameplate is 288x112."));
         changed |= SliderInt("X", () => style.X, v => style.X = v, -100, 300, scale);
         changed |= SliderInt("Y", () => style.Y, v => style.Y = v, -50, 200, scale);
         changed |= SliderInt("Width", () => style.Width, v => style.Width = v, 4, 400, scale);
         changed |= SliderInt("Height", () => style.Height, v => style.Height = v, 2, 100, scale);
         changed |= SliderInt("Border width", () => style.Padding, v => style.Padding = v, 0, 20, scale);
-        if (ImGui.Button("Back to the default size and position"))
+        if (ImGui.Button(Lang.Label("Back to the default size and position")))
         {
             style.X = 44;
             style.Y = 80;
@@ -442,19 +442,19 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         var changed = false;
 
-        ImGui.Text("HP bar:");
+        ImGui.Text(Lang.Of("HP bar:"));
         ImGui.SameLine(100 * scale + ImGui.GetCursorPosX());
         changed |= Choice("Left##bar", NameplateIconAnchor.BarLeft, () => icon.Anchor, v => icon.Anchor = v);
         ImGui.SameLine();
         changed |= Choice("Right##bar", NameplateIconAnchor.BarRight, () => icon.Anchor, v => icon.Anchor = v);
 
-        ImGui.Text("Left text:");
+        ImGui.Text(Lang.Of("Left text:"));
         ImGui.SameLine(100 * scale + ImGui.GetCursorPosX());
         changed |= Choice("Left##lt", NameplateIconAnchor.LeftTextLeft, () => icon.Anchor, v => icon.Anchor = v);
         ImGui.SameLine();
         changed |= Choice("Right##lt", NameplateIconAnchor.LeftTextRight, () => icon.Anchor, v => icon.Anchor = v);
 
-        ImGui.Text("Right text:");
+        ImGui.Text(Lang.Of("Right text:"));
         ImGui.SameLine(100 * scale + ImGui.GetCursorPosX());
         changed |= Choice("Left##rt", NameplateIconAnchor.RightTextLeft, () => icon.Anchor, v => icon.Anchor = v);
         ImGui.SameLine();
@@ -463,7 +463,7 @@ public partial class MainWindow
         changed |= SliderInt("Scale (%)", () => icon.ScalePercent, v => icon.ScalePercent = Math.Max(1, v), 10, 400, scale);
         changed |= SliderInt("X", () => icon.X, v => icon.X = v, -200, 200, scale);
         changed |= SliderInt("Y", () => icon.Y, v => icon.Y = v, -100, 100, scale);
-        ImGui.TextDisabled("100% is as tall as the HP bar. X and Y move it away from its place.");
+        ImGui.TextDisabled(Lang.Of("100% is as tall as the HP bar. X and Y move it away from its place."));
         return changed;
     }
 
@@ -475,7 +475,7 @@ public partial class MainWindow
         changed |= ElementFold("Name", null, null, () => DrawTextOnlyName(style, isPlayer));
         changed |= Checkbox("Title", () => style.ShowTitle, v => style.ShowTitle = v);
         if (isFriendlyNpc)
-            ImGui.TextDisabled("What the NPC is there for, such as \"Tomestone Exchange\". Most NPCs have none.");
+            ImGui.TextDisabled(Lang.Of("What the NPC is there for, such as \"Tomestone Exchange\". Most NPCs have none."));
         changed |= ElementFold(isFriendlyNpc ? "Quest icon" : "Icon", () => style.ShowIcon, v => style.ShowIcon = v, () =>
         {
             var c = Choice("Before the name", false, () => style.IconAfter, v => style.IconAfter = v);
@@ -485,7 +485,7 @@ public partial class MainWindow
             c |= SliderInt("Scale (%)", () => style.IconScalePercent, v => style.IconScalePercent = Math.Max(1, v), 10, 400, scale);
             c |= SliderInt("X", () => style.IconX, v => style.IconX = v, -200, 200, scale);
             c |= SliderInt("Y", () => style.IconY, v => style.IconY = v, -100, 100, scale);
-            ImGui.TextDisabled("100% is as tall as the name. X and Y move it away from its place.");
+            ImGui.TextDisabled(Lang.Of("100% is as tall as the name. X and Y move it away from its place."));
             return c;
         });
         if (isPlayer)
@@ -511,7 +511,7 @@ public partial class MainWindow
                 c |= SliderInt("Scale (%)", () => style.ServiceScalePercent, v => style.ServiceScalePercent = Math.Max(1, v), 10, 400, scale);
                 c |= SliderInt("X", () => style.ServiceX, v => style.ServiceX = v, -200, 200, scale);
                 c |= SliderInt("Y", () => style.ServiceY, v => style.ServiceY = v, -100, 100, scale);
-                ImGui.TextDisabled("An icon for what the NPC does: shop, repairs, materia and so on. It is next to the quest icon.");
+                ImGui.TextDisabled(Lang.Of("An icon for what the NPC does: shop, repairs, materia and so on. It is next to the quest icon."));
                 return c;
             });
         return changed;
@@ -521,7 +521,7 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         var changed = DrawDistanceOptions(() => style.FixedSize, v => style.FixedSize = v, () => style.AlwaysInFront, v => style.AlwaysInFront = v);
-        ImGui.TextDisabled("Where the middle of the name is, in the game's units: a whole nameplate is 288x112.");
+        ImGui.TextDisabled(Lang.Of("Where the middle of the name is, in the game's units: a whole nameplate is 288x112."));
         changed |= SliderInt("X", () => style.X, v => style.X = v, -100, 400, scale);
         changed |= SliderInt("Y", () => style.Y, v => style.Y = v, -50, 200, scale);
         changed |= SliderInt("Text size", () => style.Size, v => style.Size = v, 6, 64, scale);
@@ -552,10 +552,10 @@ public partial class MainWindow
     {
         var changed = Checkbox("Same size at any distance", getFixed, setFixed);
         ImGui.SameLine();
-        ImGui.TextDisabled("(off: smaller when far away, like the game's)");
+        ImGui.TextDisabled(Lang.Of("(off: smaller when far away, like the game's)"));
         changed |= Checkbox("Show through walls", getFront, setFront);
         ImGui.SameLine();
-        ImGui.TextDisabled("(off: walls and objects hide them, except your target's, like the game's)");
+        ImGui.TextDisabled(Lang.Of("(off: walls and objects hide them, except your target's, like the game's)"));
         return changed;
     }
 
@@ -563,7 +563,7 @@ public partial class MainWindow
     {
         var changed = Checkbox("Color by role or job", getOn, setOn);
         ImGui.SameLine();
-        ImGui.TextDisabled(note);
+        ImGui.TextDisabled(Lang.Of(note));
         using var off = ImRaii.Disabled(!getOn());
         using var indent = ImRaii.PushIndent();
         changed |= Choice("Role", JobColorMode.Role, getMode, setMode);
@@ -587,7 +587,7 @@ public partial class MainWindow
     {
         var changed = false;
         ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-        if (ImGui.BeginCombo("Font", FontName(getFont())))
+        if (ImGui.BeginCombo(Lang.Label("Font"), FontName(getFont())))
         {
             foreach (var font in Enum.GetValues<NameplateFont>())
             {
@@ -609,7 +609,7 @@ public partial class MainWindow
     {
         var changed = Checkbox("Shorten long names", getOn, setOn);
         ImGui.SameLine();
-        ImGui.TextDisabled("(\"Molten Phoebad\" -> \"Molten P.\")");
+        ImGui.TextDisabled(Lang.Of("(\"Molten Phoebad\" -> \"Molten P.\")"));
         if (getOn())
             changed |= SliderInt("From how many letters", getOver, setOver, 1, 40, ImGuiHelpers.GlobalScale);
         return changed;
@@ -619,7 +619,7 @@ public partial class MainWindow
     private static bool Choice<T>(string label, T value, Func<T> get, Action<T> set) where T : struct
     {
         var isOn = get().Equals(value);
-        if (!ImGui.RadioButton(label, isOn) || isOn)
+        if (!ImGui.RadioButton(Lang.Label(label), isOn) || isOn)
             return false;
         set(value);
         return true;
@@ -645,7 +645,7 @@ public partial class MainWindow
     private static bool Color(string label, Func<Vector4> get, Action<Vector4> set)
     {
         var value = get();
-        if (!ImGui.ColorEdit4(label, ref value, NpColorFlags))
+        if (!ImGui.ColorEdit4(Lang.Label(label), ref value, NpColorFlags))
             return false;
         set(value);
         return true;
@@ -655,7 +655,7 @@ public partial class MainWindow
     {
         var value = get();
         ImGui.SetNextItemWidth(220 * scale);
-        if (!ImGui.SliderInt(label, ref value, min, max))
+        if (!ImGui.SliderInt(Lang.Label(label), ref value, min, max))
             return false;
         set(value);
         return true;

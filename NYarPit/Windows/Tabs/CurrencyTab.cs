@@ -31,9 +31,9 @@ public partial class MainWindow
         var display = plugin.CurrencyDisplay;
         ImGui.Spacing();
         if (plugin.OverlayWindows.Failed)
-            ImGui.TextColored(Orange, "The currency display could not start, see /xllog.");
+            ImGui.TextColored(Orange, Lang.Of("The currency display could not start, see /xllog."));
         var changed = false;
-        ImGui.TextDisabled("Using the plugin Simple Tweaks? Switch off its \"Expanded Currency Display\", or you see both.");
+        ImGui.TextDisabled(Lang.Of("Using the plugin Simple Tweaks? Switch off its \"Expanded Currency Display\", or you see both."));
         changed |= Checkbox("Hide the game's currency", () => look.HideGame, v => look.HideGame = v);
         changed |= Checkbox("Tooltip and click", () => look.Clickable, v => look.Clickable = v);
         Tip("Point at a currency to see its maximum and weekly cap. Click it to open the game's Currency window.\nOff: the mouse goes through it.");
@@ -48,7 +48,7 @@ public partial class MainWindow
             c |= SliderInt("Y", () => look.Y, v => (look.Y, look.PlaceFilled) = (v, true), -1200, 1200, scale);
             Tip("Where the first icon is, counted from the middle of the screen. The other currencies are added from there.");
             c |= SliderInt("Scale (%)", () => look.Scale, v => look.Scale = Math.Clamp(v, 20, 400), 50, 300, scale);
-            if (ImGui.Button("Copy the position from the game"))
+            if (ImGui.Button(Lang.Label("Copy the position from the game")))
             {
                 look.PlaceFilled = false;
                 c = true;
@@ -133,10 +133,10 @@ public partial class MainWindow
 
         ImGui.Spacing();
         ImGui.SetNextItemWidth(260 * ImGuiHelpers.GlobalScale);
-        if (ImGui.InputTextWithHint("##itemSearch", "Search any item to add", ref itemSearch, 60))
+        if (ImGui.InputTextWithHint("##itemSearch", Lang.Of("Search any item to add"), ref itemSearch, 60))
             foundItems = FindItems(itemSearch);
         var searching = itemSearch.Trim().Length >= 2;
-        ImGui.TextDisabled(searching ? (foundItems.Count >= MostFoundItems ? $"The first {MostFoundItems}, type more to find others:" : "Found:") : "Currencies you have now:");
+        ImGui.TextDisabled(searching ? (foundItems.Count >= MostFoundItems ? Lang.With($"The first {MostFoundItems}, type more to find others:") : Lang.Of("Found:")) : Lang.Of("Currencies you have now:"));
 
         var list = searching ? foundItems : CurrencyDisplay.Held().Select(i => (i, ItemName(i))).ToList();
         using var child = ImRaii.Child("foundItems", new Vector2(0f, 220 * ImGuiHelpers.GlobalScale), true);

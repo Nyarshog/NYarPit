@@ -152,6 +152,7 @@ public sealed class Plugin : IDalamudPlugin
         try
         {
             Configuration = LoadSettings();
+            Lang.Use(Configuration.TextLanguage); // before the first window
             GameLanguage.KeepCopy(PluginInterface.ConfigFile.FullName, Configuration.NamesLanguage, PluginInterface.GetPluginConfigDirectory());
             Configuration.EnsureDefaults();
             if (GameLanguage.Update(Configuration))

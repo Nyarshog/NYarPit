@@ -26,23 +26,25 @@ namespace NYarPit;
 public sealed unsafe class NativeCards : IDisposable
 {
     private const string Name = "_ScreenText";
-    private const int LeftArrow = TitleCards.Most, RightArrow = TitleCards.Most + 1, Places = TitleCards.Most + 2, None = -1;
+    private const int CardIds = TitleCards.Most + 2; // more than can be seen at once, so that a card keeps its pieces while it slides
 
     private readonly Plugin plugin;
     private readonly OwnTexts texts = new();
-    private readonly SkinBoxes boxes;
+    private readonly SkinBoxes boxes, cards; // arrows and scrollbar; the cards, inside view
+    private readonly CardSlide slide = new();
+    private OwnHolder? view; // the game cuts off what is outside of it
 
-    private readonly PixelBox[] places = new PixelBox[Places]; // on screen; empty: nothing to click there
     private readonly Dictionary<(ulong Id, int W, int H), Task<byte[]?>> portraits = [];
     private readonly Dictionary<(string Words, int Size), int> fitting = []; // the size at which a text that is too wide fits
     private nint window; // the one ours are in
-    private int scene = -1, first, pressed = None;
-    private bool held = true, hand, failed;
+    private int scene = -1;
+    private bool hand, failed;
 
     public NativeCards(Plugin plugin)
     {
         this.plugin = plugin;
         boxes = new SkinBoxes(texts);
+        cards = new SkinBoxes(texts);
         Plugin.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, Name, OnClosing);
         Plugin.Framework.Update += OnUpdate;
     }
@@ -81,7 +83,7 @@ public sealed unsafe class NativeCards : IDisposable
             if (characters.Length == 0)
             {
                 Remove("not on the title screen");
-                first = 0;
+                slide.Reset();
                 if (Plugin.ClientState.IsLoggedIn)
                     portraits.Clear(); // a plate may be saved again
                 return;
@@ -123,64 +125,39 @@ public sealed unsafe class NativeCards : IDisposable
     // The character whose card was clicked.
     private KnownCharacter? Draw(AtkResNode* root, PixelSpace at, TitleCards.Row row, KnownCharacter[] characters)
     {
-        var last = characters.Length - row.Count;
-        first = Math.Clamp(first, 0, last);
-
-        // ---------- Where everything is, and the mouse ----------
-        Array.Clear(places);
-        var (left, top, wide, high) = ((int)row.Place.X, (int)row.Place.Y, (int)row.Card.X, (int)row.Card.Y);
-        for (var i = 0; i < row.Count; i++)
-        {
-            var x = left + (int)row.Arrow + i * (wide + (int)row.Gap);
-            places[i] = new PixelBox(x, top, x + wide, top + high);
-        }
-        if (last > 0)
-        {
-            var (w, h) = ((int)MathF.Round(TitleCards.ArrowWide * row.K), (int)MathF.Round(TitleCards.ArrowHigh * row.K));
-            var y = top + (high - h) / 2;
-            var right = left + (int)row.Arrow + row.Count * (wide + (int)row.Gap);
-            places[LeftArrow] = new PixelBox(left, y, left + w, y + h);
-            places[RightArrow] = new PixelBox(right, y, right + w, y + h);
-        }
-
         ref var cursor = ref UIInputData.Instance()->CursorInputs;
         // Not through a window of Dalamud that lies over the cards.
-        var over = ImGui.GetIO().WantCaptureMouse ? None : PlaceAt(cursor.PositionX, cursor.PositionY);
-        if ((over == LeftArrow && first == 0) || (over == RightArrow && first >= last))
-            over = None;
-        var down = (cursor.MouseButtonHeldFlags & MouseButtonFlags.LBUTTON) != 0;
-        KnownCharacter? clicked = null;
-        if (down && !held)
-            pressed = over;
-        else if (!down && held)
-        {
-            if (pressed != None && pressed == over)
-            {
-                if (over < row.Count)
-                    clicked = characters[first + over];
-                else
-                    first += over == LeftArrow ? -1 : 1;
-            }
-            pressed = None;
-        }
-        held = down;
-        Hand(over != None);
-        if (last > 0 && cursor.MouseWheel != 0 && over != None)
-            first += cursor.MouseWheel > 0 ? -1 : 1;
-        first = Math.Clamp(first, 0, last);
+        var clicked = slide.Update(row, characters.Length, new Vector2(cursor.PositionX, cursor.PositionY), !ImGui.GetIO().WantCaptureMouse,
+            (cursor.MouseButtonHeldFlags & MouseButtonFlags.LBUTTON) != 0, cursor.MouseWheel);
+        Hand(slide.IsBusy);
 
-        // ---------- The pieces ----------
         var look = plugin.Configuration.ReskinWindows;
-        boxes.Begin(root, NodePosition.AsLastChild);
-        for (var i = 0; i < row.Count; i++)
-            Card(at, row, i, characters[first + i], i == over, look);
-        if (last > 0)
+        if (view is null or { Gone: true })
         {
-            Arrow(at, row.K, LeftArrow, -1, first > 0, over == LeftArrow, look);
-            Arrow(at, row.K, RightArrow, 1, first < last, over == RightArrow, look);
+            view = new OwnHolder { IsVisible = true }; // first, so it is cleaned up if attaching fails
+            view.AddNodeFlags(NodeFlags.Clip);
+            view.AttachNode(root, NodePosition.AsLastChild);
+        }
+        // As OwnPieces.Fit: one unit inside it is one pixel of the screen.
+        view.Position = at.In(row.View.Left, row.View.Top);
+        view.Size = new Vector2(row.View.W, row.View.H);
+        view.Scale = Vector2.One / at.Scale;
+        var inside = new PixelSpace(new Vector2(row.View.Left, row.View.Top), Vector2.One);
+        cards.Begin((AtkResNode*)view.Node, true);
+        for (var i = (int)slide.Position; i < characters.Length && i <= (int)slide.Position + row.Count; i++)
+            Card(inside, row, i % CardIds, row.CardOf(i, slide.Position), characters[i], i == slide.Over, look);
+        cards.End();
+
+        boxes.Begin(root, NodePosition.AsLastChild);
+        if (characters.Length > row.Count)
+        {
+            Arrow(at, row, -1, slide.Can(-1, row, characters.Length), slide.Over == CardSlide.Left, look);
+            Arrow(at, row, 1, slide.Can(1, row, characters.Length), slide.Over == CardSlide.Right, look);
+            boxes.Box(at, "bar", row.Bar, 1, look.Inside.Color with { W = 1f }, look.BorderColor);
+            boxes.Box(at, "knob", row.Knob(slide.Position, characters.Length), 1, slide.Over == CardSlide.Bar ? look.Inside.SignColor : look.Inside.LineColor, look.BorderColor);
         }
         boxes.End();
-        return clicked;
+        return clicked == CardSlide.None ? null : characters[clicked];
     }
 
     // Dalamud keeps the cursor like this until told otherwise.
@@ -195,23 +172,15 @@ public sealed unsafe class NativeCards : IDisposable
             Plugin.AddonEventManager.ResetCursor();
     }
 
-    private int PlaceAt(int x, int y)
+    private void Card(PixelSpace at, TitleCards.Row row, int index, PixelBox box, KnownCharacter character, bool over, WindowLook look)
     {
-        for (var i = 0; i < Places; i++)
-            if (places[i].W > 0 && x >= places[i].Left && x < places[i].Right && y >= places[i].Top && y < places[i].Bottom)
-                return i;
-        return None;
-    }
-
-    private void Card(PixelSpace at, TitleCards.Row row, int index, KnownCharacter character, bool over, WindowLook look)
-    {
-        var (box, k) = (places[index], row.K);
+        var k = row.K;
         var (w, h) = (box.W, box.H);
         var border = (int)MathF.Round(Math.Max(1f, over ? 2f * k : k));
         var strip = (int)MathF.Round(TitleCards.StripHigh * k);
         var (line, back) = (over ? look.Inside.SignColor : look.BorderColor, look.BackColor with { W = 1f });
         var portrait = PortraitOf(character.Id, w, h);
-        boxes.Picture(at, "card" + index, box, (character.Id, portrait != null, new Vector4(w, h, border, strip), line, back),
+        cards.Picture(at, "card" + index, box, (character.Id, portrait != null, new Vector4(w, h, border, strip), line, back),
             () => DrawCard(portrait, w, h, border, strip, line, back), PixelTint.None, false);
 
         // The number of the service account, only with more than one, like in the System menu. "?": not known yet, then the game asks.
@@ -219,8 +188,8 @@ public sealed unsafe class NativeCards : IDisposable
         {
             var (side, away) = ((int)MathF.Round(TitleCards.AccountSide * k), (int)MathF.Round(TitleCards.AccountAway * k));
             var badge = new PixelBox(box.Left + away, box.Top + away, box.Left + away + side, box.Top + away + side);
-            boxes.Box(at, "account box" + index, badge, 1, look.Inside.Color with { W = 1f }, look.Inside.BorderColor);
-            boxes.Label(at, "account" + index, TitleCards.AccountOf(character), badge, (int)MathF.Round(TitleCards.AccountSize * k), look.Inside.Font, true, Vector4.One,
+            cards.Box(at, "account box" + index, badge, 1, look.Inside.Color with { W = 1f }, look.Inside.BorderColor);
+            cards.Label(at, "account" + index, TitleCards.AccountOf(character), badge, (int)MathF.Round(TitleCards.AccountSize * k), look.Inside.Font, true, Vector4.One,
                 PixelTint.None, 0f, AlignmentType.Center);
         }
 
@@ -238,7 +207,7 @@ public sealed unsafe class NativeCards : IDisposable
             var size = fitting.GetValueOrDefault((words, normal), normal);
             var half = (int)MathF.Round(points * 1.5f * k) + 4;
             // A box far wider than the card: SkinBoxes would cut the text off with dots.
-            var width = boxes.Label(at, id + index, words, new PixelBox(middle - 2000, y - half, middle + 2000, y + half), size, look.Inside.Font, look.Inside.Bold, color,
+            var width = cards.Label(at, id + index, words, new PixelBox(middle - 2000, y - half, middle + 2000, y + half), size, look.Inside.Font, look.Inside.Bold, color,
                 PixelTint.None, 0f, AlignmentType.Center) * at.Scale.X;
             var most = w - 12f * k;
             if (width > most && size > 6)
@@ -246,12 +215,12 @@ public sealed unsafe class NativeCards : IDisposable
         }
     }
 
-    private void Arrow(PixelSpace at, float k, int index, int by, bool can, bool over, WindowLook look)
+    private void Arrow(PixelSpace at, TitleCards.Row row, int by, bool can, bool over, WindowLook look)
     {
-        var box = places[index];
+        var (box, k) = (row.Arrow(by), row.K);
         var (w, h) = (box.W, box.H);
         var (line, back, sign) = (over ? look.Inside.SignColor : look.BorderColor, look.BackColor with { W = 1f }, look.Inside.SignColor with { W = can ? 1f : 0.25f });
-        boxes.Picture(at, "arrow" + index, box, (w, h, k, line, back, sign), () => DrawArrow(w, h, k, by, line, back, sign), PixelTint.None, false);
+        boxes.Picture(at, "arrow" + by, box, (w, h, k, line, back, sign), () => DrawArrow(w, h, k, by, line, back, sign), PixelTint.None, false);
     }
 
     private void Remove(string why)
@@ -259,7 +228,7 @@ public sealed unsafe class NativeCards : IDisposable
         if (window == 0)
             return;
         window = 0;
-        (pressed, held) = (None, true); // a button still held does not count as a click on new cards
+        slide.LetGo();
         Plugin.Log.Information($"NativeCards: removed, {why}.");
         try
         {
@@ -273,6 +242,10 @@ public sealed unsafe class NativeCards : IDisposable
         try
         {
             boxes.PutBack(null); // hides no game pieces
+            cards.PutBack(null);
+            if (view is { Gone: false })
+                view.Dispose();
+            view = null;
         }
         catch (Exception ex)
         {

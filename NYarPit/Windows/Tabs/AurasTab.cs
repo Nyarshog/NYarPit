@@ -23,7 +23,7 @@ public partial class MainWindow
     {
         var config = plugin.Configuration;
         if (plugin.OverlayWindows.Failed)
-            ImGui.TextColored(Orange, "Buffs and debuffs could not start, see /xllog.");
+            ImGui.TextColored(Orange, Lang.Of("Buffs and debuffs could not start, see /xllog."));
 
         Checkbox("Unlock positions", () => plugin.UnitAuraRows.Unlocked, v => plugin.UnitAuraRows.Unlocked = v);
         Tip("Shows all rows with test icons, so you can drag them with the mouse (green: buffs, cyan: debuffs). They lock again when you close this window.");
@@ -63,7 +63,7 @@ public partial class MainWindow
             Tip("Right after the buffs. Where they are and how they look is then set under Buffs.");
             if (!auras.Merge)
                 return c | DrawAuraRow(kind, auras.Debuffs, true);
-            ImGui.TextDisabled("Position and look are set under Buffs. Which ones to show:");
+            ImGui.TextDisabled(Lang.Of("Position and look are set under Buffs. Which ones to show:"));
             return c | DrawAuraFilter(auras.Debuffs.Active, ImGuiHelpers.GlobalScale);
         });
         return changed;
@@ -106,7 +106,7 @@ public partial class MainWindow
     {
         var changed = Checkbox("Only mine", () => look.OnlyMine, v => look.OnlyMine = v);
         ImGui.SameLine();
-        ImGui.TextDisabled("(off: from everyone)");
+        ImGui.TextDisabled(Lang.Of("(off: from everyone)"));
         changed |= Checkbox("Hide those without a time limit", () => look.HideNoTimer, v => look.HideNoTimer = v);
         changed |= Dropdown("Order", AuraSortNames, () => look.Sort, v => look.Sort = v, scale);
         return changed | SliderInt("Maximum shown", () => look.Max, v => look.Max = Math.Clamp(v, 1, 60), 1, 60, scale);

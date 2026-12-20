@@ -27,22 +27,22 @@ public partial class MainWindow
         });
         changed |= ElementFold("Armoury Chest icons", () => look.Board, v => look.Board = v, () =>
         {
-            ImGui.TextDisabled("Background, border and Corner Brackets are those of the buttons.");
+            ImGui.TextDisabled(Lang.Of("Background, border and Corner Brackets are those of the buttons."));
             return Color("Icon", () => look.BoardColor, v => look.BoardColor = v);
         });
         changed |= ElementFold("Armoury Chest panel", () => look.Panel, v => look.Panel = v, () =>
         {
-            ImGui.TextDisabled("The panel around the item slots. It has the same border as the buttons.");
+            ImGui.TextDisabled(Lang.Of("The panel around the item slots. It has the same border as the buttons."));
             return Color("Background", () => look.PanelColor, v => look.PanelColor = v);
         });
         changed |= ElementFold("Custom font", () => look.Texts, v => look.Texts = v, () =>
         {
             var c = DrawFont(() => look.Font, v => look.Font = v, () => look.Bold, v => look.Bold = v);
             c |= SliderInt("Size (%)", () => look.SizePercent, v => look.SizePercent = Math.Clamp(v, 50, 200), 50, 150, scale);
-            ImGui.TextDisabled("The colors stay the game's, except the orange glow of the slot count. Texts with a symbol in them keep the game's font.");
+            ImGui.TextDisabled(Lang.Of("The colors stay the game's, except the orange glow of the slot count. Texts with a symbol in them keep the game's font."));
             return c;
         });
-        ImGui.TextDisabled("The frame of the windows and the X are set under Window Style.");
+        ImGui.TextDisabled(Lang.Of("The frame of the windows and the X are set under Window Style."));
         return changed;
     }
 }

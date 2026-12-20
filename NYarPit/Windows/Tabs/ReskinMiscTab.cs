@@ -13,8 +13,8 @@ public partial class MainWindow
     private static bool DrawTeleport(WindowLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("You only see shortcuts for what you have, such as your own houses and the tickets in your bags.");
-        ImGui.TextUnformatted("Number of tickets on the button");
+        ImGui.TextDisabled(Lang.Of("You only see shortcuts for what you have, such as your own houses and the tickets in your bags."));
+        ImGui.TextUnformatted(Lang.Of("Number of tickets on the button"));
         var changed = SliderInt("Text size", () => look.TicketTextSize, v => look.TicketTextSize = Math.Clamp(v, 6, 24), 6, 24, scale);
         changed |= Dropdown("Position", DebuffTextAnchorNames, () => look.TicketTextAnchor, v => look.TicketTextAnchor = v, scale);
         changed |= SliderInt("Move left or right", () => look.TicketTextX, v => look.TicketTextX = Math.Clamp(v, -30, 30), -30, 30, scale);
@@ -25,16 +25,16 @@ public partial class MainWindow
     private bool DrawDutyList(DutyListLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("Colors that are not listed here stay the game's.");
+        ImGui.TextDisabled(Lang.Of("Colors that are not listed here stay the game's."));
         ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted("Write the text:");
+        ImGui.TextUnformatted(Lang.Of("Write the text:"));
         ImGui.SameLine();
         var toRight = look.ToRight;
-        if (ImGui.RadioButton("From the right edge", !look.ToRight))
+        if (ImGui.RadioButton(Lang.Label("From the right edge"), !look.ToRight))
             toRight = false;
         Tip("The icons are on the right.");
         ImGui.SameLine();
-        if (ImGui.RadioButton("From the left edge", look.ToRight))
+        if (ImGui.RadioButton(Lang.Label("From the left edge"), look.ToRight))
             toRight = true;
         Tip("The icons are on the left.");
         var changed = toRight != look.ToRight;
@@ -53,7 +53,7 @@ public partial class MainWindow
         changed |= Color("Quest names and headings", () => look.QuestColor, v => look.QuestColor = v);
 
         ImGui.Spacing();
-        ImGui.TextUnformatted("Level Sync button and progress bars");
+        ImGui.TextUnformatted(Lang.Of("Level Sync button and progress bars"));
         changed |= SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 4), 0, 4, scale);
         changed |= Color("Background", () => look.BackColor, v => look.BackColor = v);
         ImGui.SameLine();
@@ -80,7 +80,7 @@ public partial class MainWindow
     {
         var scale = ImGuiHelpers.GlobalScale;
         var bar = plugin.XpBar;
-        ImGui.TextDisabled("Replaces the game's bar. You move it here and not in the HUD Layout.");
+        ImGui.TextDisabled(Lang.Of("Replaces the game's bar. You move it here and not in the HUD Layout."));
         // Not settings: off again after a reload.
         Theme.Check("Show test XP", ref bar.Test);
         Tip("So you can set it up at the highest level too.");
@@ -89,7 +89,7 @@ public partial class MainWindow
         Tip("Shows test XP, so you can drag the bar with the mouse. It locks again when you close this window.");
         ImGui.SameLine();
         var changed = false;
-        if (ImGui.Button("Copy the position from the HUD Layout"))
+        if (ImGui.Button(Lang.Label("Copy the position from the HUD Layout")))
         {
             look.PlaceFilled = false;
             changed = true;
@@ -152,15 +152,15 @@ public partial class MainWindow
         Tip("Drag it with the mouse. It locks again when you close this window.");
         ImGui.SameLine();
         var changed = false;
-        if (ImGui.Button($"Copy the position from {source}"))
+        if (ImGui.Button(Lang.With($"Copy the position from {source}")))
         {
             place.Filled = false;
             changed = true;
         }
-        Tip(withScale ? $"While this feature is on, you move it here and not in {source}. This button puts it where it is in the game, with the same size." : $"While this feature is on, you move it here and not in {source}. This button puts it where it is in the game.");
+        Tip(withScale ? Lang.With($"While this feature is on, you move it here and not in {source}. This button puts it where it is in the game, with the same size.") : Lang.With($"While this feature is on, you move it here and not in {source}. This button puts it where it is in the game."));
         changed |= SliderInt("X", () => place.X, v => place.X = v, -2000, 2000, scale);
         changed |= SliderInt("Y", () => place.Y, v => place.Y = v, -1200, 1200, scale);
-        Tip($"{corner}, counted in pixels from the middle of the screen.");
+        Tip(Lang.With($"{corner}, counted in pixels from the middle of the screen."));
         if (withScale)
             changed |= SliderInt("Scale (%)", () => place.Scale, v => place.Scale = Math.Clamp(v, 30, 400), 50, 300, scale);
         return changed;
@@ -170,7 +170,7 @@ public partial class MainWindow
     private bool DrawMainMenu(MenuLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("For the buttons Character, Duty, Logs, Travel, Party, Social and System.");
+        ImGui.TextDisabled(Lang.Of("For the buttons Character, Duty, Logs, Travel, Party, Social and System."));
         var changed = DrawPlace(look.Place, ref plugin.MenuSkin.Unlocked, "The menu's anchor");
         changed |= Dropdown("Anchor", UnitTextPlaceNames, () => look.Anchor, v => look.SetAnchor(v, plugin.MenuSkin.Boxes().Size), scale);
         Tip("This corner or side stays in place when the menu gets larger or smaller. Choosing another one does not move the menu.");
@@ -195,26 +195,26 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         var changed = false;
         ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted("Show as:");
+        ImGui.TextUnformatted(Lang.Of("Show as:"));
         ImGui.SameLine();
-        if (ImGui.RadioButton("The game's guide", !look.InMenu) && look.InMenu)
+        if (ImGui.RadioButton(Lang.Label("The game's guide"), !look.InMenu) && look.InMenu)
             (look.InMenu, changed) = (false, true);
         Tip("The Main Scenario Guide on your screen, with the quests below it.");
         ImGui.SameLine();
-        if (ImGui.RadioButton("A button on the Main Menu", look.InMenu) && !look.InMenu)
+        if (ImGui.RadioButton(Lang.Label("A button on the Main Menu"), look.InMenu) && !look.InMenu)
             (look.InMenu, changed) = (true, true);
         Tip("Hides the guide. A new button on the Main Menu opens a window with your progress in each expansion.");
         if (look.InMenu)
         {
             if (!plugin.Configuration.ReskinMainMenu.Enabled)
-                ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), "Switch on the feature Main Menu too: the button is part of it.");
+                ImGui.TextColored(new Vector4(1f, 0.6f, 0.3f, 1f), Lang.Of("Switch on the feature Main Menu too: the button is part of it."));
             ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted("Where on the menu:");
+            ImGui.TextUnformatted(Lang.Of("Where on the menu:"));
             ImGui.SameLine();
-            if (ImGui.RadioButton("Left", look.MenuLeft) && !look.MenuLeft)
+            if (ImGui.RadioButton(Lang.Label("Left"), look.MenuLeft) && !look.MenuLeft)
                 (look.MenuLeft, changed) = (true, true);
             ImGui.SameLine();
-            if (ImGui.RadioButton("Right", !look.MenuLeft) && look.MenuLeft)
+            if (ImGui.RadioButton(Lang.Label("Right"), !look.MenuLeft) && look.MenuLeft)
                 (look.MenuLeft, changed) = (false, true);
             var window = plugin.ScenarioWindow;
             Theme.Check("Show test progress", ref window.ShowTest);
@@ -258,7 +258,7 @@ public partial class MainWindow
     private bool DrawPopups(PopupLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("Also for achievements and portraits. Each kind keeps the game's own color.");
+        ImGui.TextDisabled(Lang.Of("Also for achievements and portraits. Each kind keeps the game's own color."));
         var changed = SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 4), 0, 4, scale);
         changed |= Color("Border color", () => look.LineColor, v => look.LineColor = v);
         changed |= DrawFont(() => look.Font, v => look.Font = v, () => look.Bold, v => look.Bold = v);
@@ -270,7 +270,7 @@ public partial class MainWindow
     private bool DrawClickMenus(ClickMenuLook look)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextDisabled("Also the menus of the Main Menu and of the chat channels. Lines with colors or symbols keep the game's font.");
+        ImGui.TextDisabled(Lang.Of("Also the menus of the Main Menu and of the chat channels. Lines with colors or symbols keep the game's font."));
         var changed = SliderInt("Border (pixels)", () => look.Border, v => look.Border = Math.Clamp(v, 0, 4), 0, 4, scale);
         changed |= Color("Background", () => look.BackColor, v => look.BackColor = v);
         ImGui.SameLine();

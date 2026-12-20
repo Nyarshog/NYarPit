@@ -33,7 +33,7 @@ public partial class MainWindow
     {
         var config = plugin.Configuration;
         if (plugin.OverlayWindows.Failed)
-            ImGui.TextColored(Orange, "Unit frames could not start, see /xllog.");
+            ImGui.TextColored(Orange, Lang.Of("Unit frames could not start, see /xllog."));
 
         Checkbox("Unlock positions", () => plugin.UnitFrames.Unlocked, v => plugin.UnitFrames.Unlocked = v);
         Tip("Shows all frames and castbars, so you can drag them with the mouse. Empty ones show you or test players. They lock again when you close this window.");
@@ -107,7 +107,7 @@ public partial class MainWindow
         if (group != null && kind == UnitKind.Party)
             changed |= ElementFold("Shields", () => group.ShowShield, v => group.ShowShield = v, () =>
             {
-                ImGui.TextDisabled("\"Show test members\" above shows test shields too.");
+                ImGui.TextDisabled(Lang.Of("\"Show test members\" above shows test shields too."));
                 var c = SliderInt("Height", () => group.ShieldHeight, v => group.ShieldHeight = Math.Clamp(v, 1, 400), 1, 100, scale);
                 Tip("Counted from the top of the HP bar. As high as the bar or higher: it covers all of it.");
                 return c | Color("Shield color", () => group.ShieldColor, v => group.ShieldColor = v);
@@ -139,25 +139,25 @@ public partial class MainWindow
                         ImGui.SameLine();
                     c |= Color(EnmityNames[i], () => group.EnmityColors[level], v => group.EnmityColors[level] = v);
                 }
-                ImGui.TextDisabled("Low: hardly any enmity. You: it is attacking you.");
+                ImGui.TextDisabled(Lang.Of("Low: hardly any enmity. You: it is attacking you."));
                 return c;
             });
         if (group != null && kind == UnitKind.Enemies)
             changed |= ElementFold("Debuffs", () => group.Debuffs.Show, v => group.Debuffs.Show = v, () =>
             {
-                ImGui.TextDisabled("\"Show test enemies\" above shows test debuffs too.");
+                ImGui.TextDisabled(Lang.Of("\"Show test enemies\" above shows test debuffs too."));
                 return DrawDebuffOptions(group.Debuffs, false);
             });
         if (group != null && kind == UnitKind.Enemies)
         {
             changed |= ElementFold("Corner Brackets on your target", () => group.TargetedCorners.Show, v => group.TargetedCorners.Show = v, () =>
             {
-                ImGui.TextDisabled("\"Show test enemies\" above shows them on the first one.");
+                ImGui.TextDisabled(Lang.Of("\"Show test enemies\" above shows them on the first one."));
                 return DrawCorners(group.TargetedCorners);
             });
             changed |= ElementFold("Corner Brackets under the mouse", () => group.HoveredCorners.Show, v => group.HoveredCorners.Show = v, () =>
             {
-                ImGui.TextDisabled("They also show while the mouse is on the enemy itself or its nameplate. \"Show test enemies\" above shows them on the second one.");
+                ImGui.TextDisabled(Lang.Of("They also show while the mouse is on the enemy itself or its nameplate. \"Show test enemies\" above shows them on the second one."));
                 return DrawCorners(group.HoveredCorners);
             });
         }
@@ -177,13 +177,13 @@ public partial class MainWindow
         });
 
         ImGui.Spacing();
-        ImGui.TextDisabled("Texts on the HP bar:");
+        ImGui.TextDisabled(Lang.Of("Texts on the HP bar:"));
         UnitText? remove = null;
         for (var i = 0; i < frame.Texts.Length; i++)
         {
             var text = frame.Texts[i];
             using var id = ImRaii.PushId(i);
-            changed |= ElementFold($"Text {i + 1}", () => text.Look.Show, v => text.Look.Show = v, () =>
+            changed |= ElementFold(Lang.With($"Text {i + 1}"), () => text.Look.Show, v => text.Look.Show = v, () =>
             {
                 var c = Dropdown("Shows", UnitTextContentNames, () => text.Content, v => text.Content = v, scale);
                 c |= Dropdown("Position", UnitTextPlaceNames, () => text.Place, v => text.Place = v, scale);

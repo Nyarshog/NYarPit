@@ -17,7 +17,7 @@ public partial class MainWindow
         Tip("Off: the map is the game's again, also its position and size.");
         using var off = ImRaii.Disabled(!map.Enabled);
         if (windows.Skip.Contains(MapSkin.Name))
-            ImGui.TextColored(Orange, "AreaMap is ticked under Window Style > Windows to leave alone, so nothing here works.");
+            ImGui.TextColored(Orange, Lang.Of("AreaMap is ticked under Window Style > Windows to leave alone, so nothing here works."));
         ImGui.Spacing();
 
         changed |= ElementFold("Position and size", () => map.OwnPlace, v => map.OwnPlace = v, () =>
@@ -43,8 +43,8 @@ public partial class MainWindow
                 Tip("In pixels, with the top bar and without the border.");
             }
             if (!place.Filled || !map.SizeFilled)
-                ImGui.TextDisabled("Open the map once, so its position and size in the game can be copied.");
-            if (ImGui.Button("Copy position and size from the game"))
+                ImGui.TextDisabled(Lang.Of("Open the map once, so its position and size in the game can be copied."));
+            if (ImGui.Button(Lang.Label("Copy position and size from the game")))
             {
                 // MapWindow puts the game's back while these are not filled, and then reads them.
                 plugin.MapWindow.CopyFromGame();
@@ -54,9 +54,9 @@ public partial class MainWindow
         });
         changed |= ElementFold("Look", null, null, () =>
         {
-            ImGui.TextDisabled("Colors, border and font are those of Window Style.");
+            ImGui.TextDisabled(Lang.Of("Colors, border and font are those of Window Style."));
             if (!windows.Enabled)
-                ImGui.TextColored(Orange, "Window Style is off, so these three do nothing.");
+                ImGui.TextColored(Orange, Lang.Of("Window Style is off, so these three do nothing."));
             var c = Checkbox("Frame, background and X", () => map.Frame, v => map.Frame = v);
             c |= Checkbox("Buttons and zoom", () => map.Buttons, v => map.Buttons = v);
             c |= Checkbox("Texts and menus", () => map.Texts, v => map.Texts = v);
@@ -86,7 +86,7 @@ public partial class MainWindow
         {
             var currents = Checkbox("Aether currents you don't have yet", () => map.AetherCurrents, v => map.AetherCurrents = v);
             Tip("Those you find in the zone. Currents you get from quests are not on the map.");
-            ImGui.TextDisabled("Untick an icon to hide it on the big map. The minimap has its own list.");
+            ImGui.TextDisabled(Lang.Of("Untick an icon to hide it on the big map. The minimap has its own list."));
             var hidden = DrawIconFilter(map.HiddenIcons, plugin.MapWindow.SeenIcons, "Other icons your map showed so far, such as quests and FATEs. The game has no names for these:");
             if (hidden == map.HiddenIcons)
                 return currents;
@@ -114,11 +114,11 @@ public partial class MainWindow
         return ElementFold("Aethernet window", () => town.Enabled, v => town.Enabled = v, () =>
         {
             using var off = ImRaii.Disabled(!town.Enabled);
-            ImGui.TextDisabled("The window that opens at an aethernet shard. Colors, border and font are those of Window Style.");
+            ImGui.TextDisabled(Lang.Of("The window that opens at an aethernet shard. Colors, border and font are those of Window Style."));
             if (!windows.Enabled)
-                ImGui.TextColored(Orange, "Window Style is off, so the first two do nothing.");
+                ImGui.TextColored(Orange, Lang.Of("Window Style is off, so the first two do nothing."));
             if (windows.Skip.Contains(TownSkin.Name))
-                ImGui.TextColored(Orange, "TelepotTown is ticked under Window Style > Windows to leave alone, so nothing here works.");
+                ImGui.TextColored(Orange, Lang.Of("TelepotTown is ticked under Window Style > Windows to leave alone, so nothing here works."));
             var c = Checkbox("Frame around its map, and both X", () => town.Frame, v => town.Frame = v);
             using (ImRaii.Disabled(!town.Frame))
             {
@@ -150,11 +150,11 @@ public partial class MainWindow
             }
             c |= SliderInt("Icon scale (%)", () => town.IconScale, v => town.IconScale = Math.Clamp(v, 20, 400), 50, 200, ImGuiHelpers.GlobalScale);
             Tip("All icons on its map. Areas and circles keep their size, so they still show the right place.");
-            using (var icons = ImRaii.TreeNode("Icons on its map"))
+            using (var icons = ImRaii.TreeNode(Lang.Label("Icons on its map")))
             {
                 if (icons.Success)
                 {
-                    ImGui.TextDisabled("Untick an icon to hide it in this window. The big map and the minimap have their own lists.");
+                    ImGui.TextDisabled(Lang.Of("Untick an icon to hide it in this window. The big map and the minimap have their own lists."));
                     var hidden = DrawIconFilter(town.HiddenIcons, plugin.TownSkin.SeenIcons, "Other icons this map showed so far, such as quests and FATEs. The game has no names for these:");
                     c |= hidden != town.HiddenIcons;
                     town.HiddenIcons = hidden;

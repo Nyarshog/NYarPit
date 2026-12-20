@@ -29,7 +29,7 @@ public partial class MainWindow
         Tip("For duties that lower your level (level sync): actions you cannot use there never glow.");
 
         ImGui.AlignTextToFramePadding();
-        ImGui.Text("Show as a test:");
+        ImGui.Text(Lang.Of("Show as a test:"));
         ImGui.SameLine();
         Checkbox("Glows", () => plugin.HotbarGlow.ForceGlowTest, v => plugin.HotbarGlow.ForceGlowTest = v);
         Tip("Shows every glow you made for your job.");
@@ -57,7 +57,7 @@ public partial class MainWindow
             else if (HotbarRules.All(config).Find(r => r.Id == pickedRule) is { } rule)
                 DrawRule(rule, currentJob);
             else
-                ImGui.TextWrapped("A rule makes one of your buttons glow, or puts a bar or a number on it, when something happens that you choose. For example: glow when a buff is about to run out.\n\nPress \"Add rule\" to make one, or pick one on the left to change it.");
+                ImGui.TextWrapped(Lang.Of("A rule makes one of your buttons glow, or puts a bar or a number on it, when something happens that you choose. For example: glow when a buff is about to run out.\n\nPress \"Add rule\" to make one, or pick one on the left to change it."));
         }
         ImGui.EndChild();
     }
@@ -87,11 +87,11 @@ public partial class MainWindow
         {
             if (popup.Success)
             {
-                if (ImGui.Selectable("Glow on a button"))
+                if (ImGui.Selectable(Lang.Label("Glow on a button")))
                     AddRule(HotbarRuleKind.Glow, currentJob);
-                if (ImGui.Selectable("Progress bar on a button"))
+                if (ImGui.Selectable(Lang.Label("Progress bar on a button")))
                     AddRule(HotbarRuleKind.Bar, currentJob);
-                if (ImGui.Selectable("Number on a button"))
+                if (ImGui.Selectable(Lang.Label("Number on a button")))
                     AddRule(HotbarRuleKind.Text, currentJob);
             }
         }
@@ -139,7 +139,7 @@ public partial class MainWindow
         foreach (var rule in rules.Where(r => HotbarRules.GroupOf(r, config) == null))
             DrawRuleRow(rule, null);
         if (!any)
-            ImGui.TextDisabled("(nothing yet)");
+            ImGui.TextDisabled(Lang.Of("(nothing yet)"));
         DoAfterList();
     }
 
@@ -159,7 +159,7 @@ public partial class MainWindow
     {
         var style = ImGui.GetStyle();
         var right = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
-        if (ImGui.GetItemRectMax().X + style.ItemSpacing.X + ImGui.CalcTextSize(label).X + style.FramePadding.X * 2 <= right)
+        if (ImGui.GetItemRectMax().X + style.ItemSpacing.X + ImGui.CalcTextSize(Lang.Of(label)).X + style.FramePadding.X * 2 <= right)
             ImGui.SameLine();
     }
 
@@ -203,7 +203,7 @@ public partial class MainWindow
             return;
         if (ImGui.Selectable(current, filter == null))
             filter = null;
-        if (ImGui.Selectable("All jobs", filter == ""))
+        if (ImGui.Selectable(Lang.Label("All jobs"), filter == ""))
             filter = "";
         foreach (var (_, abbreviation, name) in jobs)
         {
@@ -254,7 +254,7 @@ public partial class MainWindow
         ImGui.Separator();
 
         changed |= JobPick(() => group.Job, v => group.Job = v, "Set in each rule");
-        ImGui.TextDisabled("With a job here, every rule in the group is for that job.");
+        ImGui.TextDisabled(Lang.Of("With a job here, every rule in the group is for that job."));
 
         if (changed)
             config.Save();
@@ -286,11 +286,11 @@ public partial class MainWindow
 
         var group = HotbarRules.GroupOf(rule, config);
         ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-        using (var combo = ImRaii.Combo("Group", group?.Name ?? "(none)"))
+        using (var combo = ImRaii.Combo(Lang.Label("Group"), group?.Name ?? Lang.Of("(none)")))
         {
             if (combo.Success)
             {
-                if (ImGui.Selectable("(none)", group == null))
+                if (ImGui.Selectable(Lang.Label("(none)"), group == null))
                 {
                     PutInGroup(rule, group, "");
                     changed = true;
@@ -343,11 +343,11 @@ public partial class MainWindow
         var index = near.IndexOf(rule);
         IHotbarRule? other = null;
         using (ImRaii.Disabled(index <= 0))
-            if (ImGui.Button("Up"))
+            if (ImGui.Button(Lang.Label("Up")))
                 other = near[index - 1];
         ImGui.SameLine();
         using (ImRaii.Disabled(index < 0 || index >= near.Count - 1))
-            if (ImGui.Button("Down"))
+            if (ImGui.Button(Lang.Label("Down")))
                 other = near[index + 1];
         if (other == null)
             return false;
@@ -375,7 +375,7 @@ public partial class MainWindow
             var value = plugin.RuleEngine.Measure((BarRule)rule);
             (shows, why) = (value.Show && (kind != HotbarRuleKind.Text || HotbarBars.TextOf(value, false) != ""), value.Explanation);
         }
-        ImGui.TextColored(shows ? Green : Grey, shows ? "Showing now" : "Not showing now");
+        ImGui.TextColored(shows ? Green : Grey, shows ? Lang.Of("Showing now") : Lang.Of("Not showing now"));
         ImGui.SameLine();
         ImGui.TextWrapped(why);
     }
@@ -389,7 +389,7 @@ public partial class MainWindow
         if (fromGroup)
         {
             ImGui.SameLine();
-            ImGui.TextDisabled("(from its group)");
+            ImGui.TextDisabled(Lang.Of("(from its group)"));
         }
         // Resources differ per job.
         var job = HotbarRules.JobOf(rule, group) is { Length: > 0 } own ? own : currentJob;
@@ -399,9 +399,9 @@ public partial class MainWindow
             if (glow.Mode == GlowMode.GameHighlight)
                 changed |= ActionsField(() => glow.HighlightActionName, v => glow.HighlightActionName = v, false);
             else
-                ImGui.TextDisabled("Which button glows is set under \"Look and button\".");
+                ImGui.TextDisabled(Lang.Of("Which button glows is set under \"Look and button\"."));
             ImGui.Spacing();
-            ImGui.Text("Glow when:");
+            ImGui.Text(Lang.Of("Glow when:"));
         }
         else
         {
@@ -409,11 +409,11 @@ public partial class MainWindow
             changed |= ActionsField(() => bar.Actions, v => bar.Actions = v, true);
             changed |= DrawBarSource(bar, kind, job);
             ImGui.Spacing();
-            ImGui.Text("Only show when:");
+            ImGui.Text(Lang.Of("Only show when:"));
             if (bar.Conditions.Count == 0)
             {
                 ImGui.SameLine();
-                ImGui.TextDisabled("(no conditions yet: it shows whenever there is something to show)");
+                ImGui.TextDisabled(Lang.Of("(no conditions yet: it shows whenever there is something to show)"));
             }
         }
         using (ImRaii.PushId("conditions"))
@@ -427,7 +427,7 @@ public partial class MainWindow
         var changed = false;
         var actions = get();
         ImGui.SetNextItemWidth(300 * ImGuiHelpers.GlobalScale);
-        if (ImGui.InputText("Actions", ref actions, 256))
+        if (ImGui.InputText(Lang.Label("Actions"), ref actions, 256))
         {
             set(actions);
             changed = true;
@@ -436,12 +436,12 @@ public partial class MainWindow
 
         var ids = plugin.RuleEngine.ActionIdsOf(actions);
         if (actions.Trim() == "")
-            ImGui.TextColored(Orange, "Type the name of an action: it shows on that action's button.");
+            ImGui.TextColored(Orange, Lang.Of("Type the name of an action: it shows on that action's button."));
         else if (ids.Count == 0)
-            ImGui.TextColored(Orange, "There is no action with this name. Check the spelling.");
+            ImGui.TextColored(Orange, Lang.Of("There is no action with this name. Check the spelling."));
         else
         {
-            ImGui.TextDisabled($"Buttons found on your hotbars: {plugin.SlotLocator.Find(ids, alsoReplaced).Count}");
+            ImGui.TextDisabled(Lang.With($"Buttons found on your hotbars: {plugin.SlotLocator.Find(ids, alsoReplaced).Count}"));
             if (alsoReplaced)
                 Tip("Some actions turn into another one for a while. Such a button counts while it shows the action you typed.");
         }
@@ -455,14 +455,14 @@ public partial class MainWindow
         var isText = kind == HotbarRuleKind.Text;
         var changed = false;
         ImGui.Spacing();
-        ImGui.Text(isText ? "The number shows:" : "The bar shows:");
+        ImGui.Text(isText ? Lang.Of("The number shows:") : Lang.Of("The bar shows:"));
         using var indent = ImRaii.PushIndent();
         using var id = ImRaii.PushId("source");
 
         var source = bar.Source;
         var type = (int)source.Type;
         ImGui.SetNextItemWidth(220 * scale);
-        if (ImGui.Combo("What", ref type, "Time left of a buff or debuff\0Time left of a cooldown\0Job gauge or MP\0"))
+        if (ImGui.Combo(Lang.Label("What"), ref type, Lang.Choices("Time left of a buff or debuff\0Time left of a cooldown\0Job gauge or MP\0")))
         {
             source.Type = (ConditionType)type;
             changed = true;
@@ -486,13 +486,13 @@ public partial class MainWindow
         {
             var full = bar.Full;
             ImGui.SetNextItemWidth(90 * scale);
-            if (ImGui.InputFloat(source.Type == ConditionType.Gauge ? "Bar is full at (amount)" : "Bar is full at (seconds)", ref full, 0, 0, "%.1f"))
+            if (ImGui.InputFloat(source.Type == ConditionType.Gauge ? Lang.Label("Bar is full at (amount)") : Lang.Label("Bar is full at (seconds)"), ref full, 0, 0, "%.1f"))
             {
                 bar.Full = Math.Max(0f, full);
                 changed = true;
             }
             ImGui.SameLine();
-            ImGui.TextDisabled(source.Type == ConditionType.Gauge ? "(0 = automatic: 100, or your maximum MP)" : "(0 = automatic: the full time)");
+            ImGui.TextDisabled(source.Type == ConditionType.Gauge ? Lang.Of("(0 = automatic: 100, or your maximum MP)") : Lang.Of("(0 = automatic: the full time)"));
         }
         return changed;
     }
@@ -505,7 +505,7 @@ public partial class MainWindow
         if (preset.Id == null)
             preset = looks.FirstOrDefault();
         ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
-        using (var combo = ImRaii.Combo("Style", preset.Name ?? ""))
+        using (var combo = ImRaii.Combo(Lang.Label("Style"), preset.Name ?? ""))
         {
             if (combo.Success)
                 foreach (var p in looks)
@@ -516,7 +516,7 @@ public partial class MainWindow
                     changed = true;
                 }
         }
-        ImGui.TextDisabled($"To change colors and sizes: Styles > {(kind == HotbarRuleKind.Text ? "Numbers" : "Bars")}.");
+        ImGui.TextDisabled(Lang.With($"To change colors and sizes: Styles > {(kind == HotbarRuleKind.Text ? Lang.Of("Numbers") : Lang.Of("Bars"))}."));
         return changed;
     }
 
@@ -533,11 +533,11 @@ public partial class MainWindow
         {
             var preset = config.Presets.Find(p => p.Id == rule.PresetId);
             ImGui.SetNextItemWidth(220 * scale);
-            using (var combo = ImRaii.Combo("Style", preset?.Name ?? "None (as the game does it)"))
+            using (var combo = ImRaii.Combo(Lang.Label("Style"), preset?.Name ?? Lang.Of("None (as the game does it)")))
             {
                 if (combo.Success)
                 {
-                    if (ImGui.Selectable("None (as the game does it)", preset == null))
+                    if (ImGui.Selectable(Lang.Label("None (as the game does it)"), preset == null))
                     {
                         rule.PresetId = "";
                         changed = true;
@@ -551,41 +551,41 @@ public partial class MainWindow
                     }
                 }
             }
-            ImGui.TextDisabled("To change colors and shapes: Styles > Glows.");
+            ImGui.TextDisabled(Lang.Of("To change colors and shapes: Styles > Glows."));
 
             changed |= Checkbox("Instead of the game's own glow on these buttons", () => rule.ReplaceGameHighlight, v => rule.ReplaceGameHighlight = v);
             var priority = rule.Priority;
             ImGui.SetNextItemWidth(100 * scale);
-            if (ImGui.InputInt("Priority (the highest wins if two rules share a button)", ref priority))
+            if (ImGui.InputInt(Lang.Label("Priority (the highest wins if two rules share a button)"), ref priority))
             {
                 rule.Priority = priority;
                 changed = true;
             }
             changed |= Checkbox("Find the button automatically", () => rule.AutoFindSlot, v => rule.AutoFindSlot = v);
             if (rule.PresetId != "" && !rule.AutoFindSlot && rule.SlotNodeId <= 0)
-                ImGui.TextColored(Orange, "The style needs to know the button: fill in the slot ID below.");
+                ImGui.TextColored(Orange, Lang.Of("The style needs to know the button: fill in the slot ID below."));
         }
         if (autoSlot)
             return changed;
 
         ImGui.Spacing();
-        ImGui.Text("Which button glows:");
+        ImGui.Text(Lang.Of("Which button glows:"));
         var hotbar = rule.Hotbar;
         ImGui.SetNextItemWidth(100 * scale);
-        if (ImGui.InputInt("Hotbar (1-10)", ref hotbar))
+        if (ImGui.InputInt(Lang.Label("Hotbar (1-10)"), ref hotbar))
         {
             rule.Hotbar = Math.Clamp(hotbar, 1, 10);
             changed = true;
         }
         var nodeId = rule.SlotNodeId;
         ImGui.SetNextItemWidth(100 * scale);
-        if (ImGui.InputInt("Slot ID", ref nodeId))
+        if (ImGui.InputInt(Lang.Label("Slot ID"), ref nodeId))
         {
             rule.SlotNodeId = Math.Max(0, nodeId);
             changed = true;
         }
         var showing = plugin.HotbarGlow.CalibrationHotbar == rule.Hotbar;
-        if (ImGui.Button(showing ? "Hide the slot IDs" : "Show the slot IDs on this hotbar"))
+        if (ImGui.Button(showing ? Lang.Label("Hide the slot IDs") : Lang.Label("Show the slot IDs on this hotbar")))
             plugin.HotbarGlow.CalibrationHotbar = showing ? 0 : rule.Hotbar;
         return changed;
     }

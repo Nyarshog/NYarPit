@@ -138,6 +138,7 @@ public class Configuration : IPluginConfiguration
     public int Version { get; set; } = 0;
 
     public string NamesLanguage { get; set; } = ""; // the language of the names in rules and trackers (GameLanguage), "" = from before 0.69.0.6
+    public string TextLanguage { get; set; } = ""; // of our own texts (Lang), "" = the language of the game
 
     public List<GlowRule> Rules { get; set; } = new();
     public List<AppearancePreset> Presets { get; set; } = new();

@@ -65,6 +65,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Anything a class uses every frame must be created before it in `Plugin.cs`: the game keeps running during loading.
 
 ## Conventions in the code
+- Every text a player reads goes through `Lang` (`notes/languages.md`), and into the three files in `NYarPit\Languages`.
 - Our own window: `Theme.Check`, `Theme.Fold`, `Theme.Tab` and `Theme.Switch`, not ImGui's. Main color dark red, green only for single things (`notes/settings-window.md`).
 - A piece drawn for exact screen pixels uses `OwnPieces.Fit`, never `Size = pixels / scale`. For a simple new reskin, use `SkinBoxes` (example: `ClickMenuSkin.cs`, `CharacterSkin.cs`).
 - Reskinning one more normal window: its name in `ButtonSkin.Names` (pages in `PageOf`), new kinds of parts in `Kind`. Frames are `WindowSkin`'s. Look at its recording first.
@@ -72,8 +73,8 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
 ## Next (2026-12-20)
-- Next: other game languages (`notes/languages.md`). Part 1 (the plugin works in a German, French or Japanese game) is built, to be tested in game. Then part 2, our own texts.
+- Next: other game languages (`notes/languages.md`). Part 1 (the plugin works in a German, French or Japanese game) is done and tested. Part 2, our own texts: the system and the first 121 texts are built, the pages come next.
 - Features and our own settings window are done. Controller: much later, the owner has none.
 - 0.69.0.5 is released (custom repository, download checked). The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: every recorded window is done. Windows with artwork are not touched (owner). New recordings in `pluginConfigs\NYarPit\windows\` are user data, never commit.
-- To be tested: updating other clients to 0.69.0.5, the arrows beside the title cards (more than 5 characters, `notes/misc.md`), a 1920x1080 screen (`notes/release.md`).
+- To be tested: updating other clients to 0.69.0.5, dragging the title cards and their scrollbar (`notes/misc.md`), a 1920x1080 screen (`notes/release.md`).

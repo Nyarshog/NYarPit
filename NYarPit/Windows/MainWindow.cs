@@ -63,7 +63,7 @@ public partial class MainWindow : Window, IDisposable
         DrawTop(currentJob != "");
         if (currentJob == "")
         {
-            ImGui.Text("Log in to use this plugin.");
+            ImGui.Text(Lang.Of("Log in to use this plugin."));
             return;
         }
 

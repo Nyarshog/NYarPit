@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
@@ -57,7 +58,7 @@ public partial class MainWindow
         {
             ImGui.SetNextItemWidth(searchWide);
             using (ImRaii.PushColor(ImGuiCol.FrameBg, Theme.Back))
-                ImGui.InputTextWithHint("##search", "Search", ref search, 60);
+                ImGui.InputTextWithHint("##search", Lang.Of("Search"), ref search, 60);
             ImGui.SetCursorPos(new Vector2(wide - pad.X - line * 2 - gap, top.Y));
             if (Theme.IconButton("cog", FontAwesomeIcon.Cog, "Profiles, setup, character switcher and other things of N'yar'pit itself", Theme.Bright, category == FeatureCategory.System && search == ""))
                 (category, search) = (FeatureCategory.System, "");
@@ -96,9 +97,10 @@ public partial class MainWindow
 
     private void DrawCategory(FeatureCategory? one, string name, float high)
     {
+        var shown = Lang.Of(name);
         var scale = ImGuiHelpers.GlobalScale;
         var picked = category == one && search == "";
-        var words = ImGui.CalcTextSize(name);
+        var words = ImGui.CalcTextSize(shown);
         var size = new Vector2(MathF.Round(words.X + 24 * scale), high);
         var from = Theme.Snap(ImGui.GetCursorScreenPos());
         if (ImGui.InvisibleButton($"category{name}", size))
@@ -109,7 +111,7 @@ public partial class MainWindow
             list.AddRectFilled(from, from + size, ImGui.GetColorU32(Theme.Back));
         if (picked || hovered)
             list.AddRectFilled(from, new Vector2(from.X + size.X, from.Y + MathF.Round(2 * scale)), ImGui.GetColorU32(picked ? Theme.Accent : Theme.Off));
-        list.AddText(Theme.Snap(from + (size - words) / 2f), ImGui.GetColorU32(picked ? Theme.Bright : hovered ? Theme.Text : Theme.Dim), name);
+        list.AddText(Theme.Snap(from + (size - words) / 2f), ImGui.GetColorU32(picked ? Theme.Bright : hovered ? Theme.Text : Theme.Dim), shown);
     }
 
     private void DrawPages(string currentJob)
@@ -149,10 +151,11 @@ public partial class MainWindow
     // A feature in the rows below the categories, with a dot that says whether it is on. Goes to the next row when there is no room.
     private static bool DrawChip(string name, bool? on, bool picked, ref bool first)
     {
+        var shown = Lang.Of(name);
         var scale = ImGuiHelpers.GlobalScale;
         var gap = MathF.Round(6 * scale);
         var dot = MathF.Round(6 * scale);
-        var words = ImGui.CalcTextSize(name);
+        var words = ImGui.CalcTextSize(shown);
         var size = Theme.Snap(new Vector2(words.X + 20 * scale + (on == null ? 0f : dot + 7 * scale), ImGui.GetFrameHeight()));
         if (!first)
         {
@@ -174,7 +177,7 @@ public partial class MainWindow
             ImGui.GetWindowDrawList().AddRectFilled(at, at + new Vector2(dot), ImGui.GetColorU32(works ? Theme.Bright : Theme.Off));
             x += dot + 7 * scale;
         }
-        ImGui.GetWindowDrawList().AddText(Theme.Snap(new Vector2(x, from.Y + (size.Y - words.Y) / 2f)), ImGui.GetColorU32(picked || hovered ? Theme.Text : Theme.Dim), name);
+        ImGui.GetWindowDrawList().AddText(Theme.Snap(new Vector2(x, from.Y + (size.Y - words.Y) / 2f)), ImGui.GetColorU32(picked || hovered ? Theme.Text : Theme.Dim), shown);
         return clicked;
     }
 
@@ -203,9 +206,9 @@ public partial class MainWindow
                 var switches = shown.Where(f => f.Get != null).ToArray();
                 ImGui.SameLine();
                 ImGui.AlignTextToFramePadding();
-                ImGui.TextDisabled($"{switches.Count(f => f.Get!(config))} of {switches.Length} on");
+                ImGui.TextDisabled(Lang.With($"{switches.Count(f => f.Get!(config))} of {switches.Length} on"));
                 var style = ImGui.GetStyle();
-                var wide = ImGui.CalcTextSize("All on").X + ImGui.CalcTextSize("All off").X + style.FramePadding.X * 4 + style.ItemSpacing.X;
+                var wide = ImGui.CalcTextSize(Lang.Of("All on")).X + ImGui.CalcTextSize(Lang.Of("All off")).X + style.FramePadding.X * 4 + style.ItemSpacing.X;
                 ImGui.SameLine(ImGui.GetContentRegionMax().X - wide);
                 DrawAllSwitch(one, true, "All on");
                 ImGui.SameLine();
@@ -214,20 +217,21 @@ public partial class MainWindow
             DrawCards(shown, config);
         }
         if (!any)
-            ImGui.TextDisabled("Nothing found.");
+            ImGui.TextDisabled(Lang.Of("Nothing found."));
     }
 
     // With Ctrl: a wrong click would take a while to undo.
     private void DrawAllSwitch(FeatureCategory one, bool on, string label)
     {
         using (ImRaii.Disabled(!ImGui.GetIO().KeyCtrl))
-            if (ImGui.Button(label))
+            if (ImGui.Button(Lang.Label(label)))
             {
                 Features.Switch(plugin.Configuration, on, one);
                 plugin.Configuration.Save();
             }
-        var extras = on ? Features.Of(one).Where(f => f.Extra).Select(f => f.Name).ToArray() : [];
-        Tip($"Hold Ctrl and click to switch {(on ? "on" : "off")} everything here{(extras.Length > 0 ? $", except {string.Join(" and ", extras)}" : "")}.");
+        var extras = on ? Features.Of(one).Where(f => f.Extra).Select(f => Lang.Of(f.Name)).ToArray() : [];
+        Tip(!on ? Lang.Of("Hold Ctrl and click to switch everything here off.") : extras.Length == 0 ? Lang.Of("Hold Ctrl and click to switch everything here on.")
+            : Lang.With($"Hold Ctrl and click to switch everything here on, except {string.Join(", ", extras)}."));
     }
 
     // As many side by side as fit. All of a category are as high as the longest text needs.
@@ -240,7 +244,7 @@ public partial class MainWindow
         var columns = Math.Max(1, (int)((room + gap) / (250 * scale + gap)));
         var wide = MathF.Floor((room - gap * (columns - 1)) / columns);
         var head = MathF.Round(ImGui.GetTextLineHeight() + 6 * scale);
-        var texts = shown.Select(f => f.Get?.Invoke(config) == true && f.Needs?.Invoke(config) is { } needs ? needs : f.Text).ToArray();
+        var texts = shown.Select(f => f.Get?.Invoke(config) == true && f.Needs?.Invoke(config) is { } needs ? Lang.Of(needs) : Lang.Of(f.Text)).ToArray();
         var size = new Vector2(wide, MathF.Ceiling(pad * 2 + head + texts.Max(t => ImGui.CalcTextSize(t, false, wide - pad * 2).Y)));
         for (var i = 0; i < shown.Length; i++)
         {
@@ -268,7 +272,7 @@ public partial class MainWindow
         var icon = MathF.Round(20 * scale);
         ImGui.SetCursorScreenPos(from + new Vector2(pad));
         Theme.Icon(Theme.IconOf(feature.Id), on == false ? Theme.Off : Theme.Bright, icon);
-        ImGui.GetWindowDrawList().AddText(from + new Vector2(pad + icon + MathF.Round(7 * scale), pad), ImGui.GetColorU32(on == false ? Theme.Dim : Theme.Text), feature.Name);
+        ImGui.GetWindowDrawList().AddText(from + new Vector2(pad + icon + MathF.Round(7 * scale), pad), ImGui.GetColorU32(on == false ? Theme.Dim : Theme.Text), Lang.Of(feature.Name));
 
         var overSwitch = false;
         if (feature is { Get: not null, Set: { } set })
@@ -285,7 +289,7 @@ public partial class MainWindow
 
         ImGui.SetCursorScreenPos(from + new Vector2(pad, pad + head));
         using (ImRaii.TextWrapPos(ImGui.GetCursorPosX() + size.X - pad * 2))
-        using (ImRaii.PushColor(ImGuiCol.Text, text != feature.Text ? Orange : on == false ? Theme.Off : Theme.Dim))
+        using (ImRaii.PushColor(ImGuiCol.Text, text != Lang.Of(feature.Text) ? Orange : on == false ? Theme.Off : Theme.Dim))
             ImGui.TextUnformatted(text);
 
         if (!hovered || overSwitch)
@@ -323,13 +327,13 @@ public partial class MainWindow
             }
             ImGui.SameLine();
             ImGui.SetCursorPosY(start.Y + MathF.Round((high - ImGui.GetTextLineHeight()) / 2f));
-            ImGui.TextColored(on ? Theme.Bright : Theme.Off, on ? "On" : "Off");
+            ImGui.TextColored(on ? Theme.Bright : Theme.Off, on ? Lang.Of("On") : Lang.Of("Off"));
             ImGui.SetCursorPosY(start.Y + high + ImGui.GetStyle().ItemSpacing.Y);
         }
         using (ImRaii.PushColor(ImGuiCol.Text, Theme.Dim))
-            ImGui.TextWrapped(feature.Text);
+            ImGui.TextWrapped(Lang.Of(feature.Text));
         if (on && feature.Needs?.Invoke(config) is { } needs)
-            ImGui.TextColored(Orange, needs);
+            ImGui.TextColored(Orange, Lang.Of(needs));
         ImGui.Separator();
         ImGui.Spacing();
         // Parts have a switch of their own: each can be ticked while the others are off.
@@ -379,10 +383,11 @@ public partial class MainWindow
 
             case FeatureId.Profiles: DrawProfiles(); return false;
             case FeatureId.Setup:
-                if (ImGui.Button("Run the setup again"))
+                if (ImGui.Button(Lang.Label("Run the setup again")))
                     plugin.SetupWindow.Start();
-                ImGui.TextDisabled("Nothing changes until you change it there.");
+                ImGui.TextDisabled(Lang.Of("Nothing changes until you change it there."));
                 return false;
+            case FeatureId.Language: DrawLanguage(config); return false;
             case FeatureId.Characters: return DrawCharacters(config.MiscCharacters);
             case FeatureId.PitButtons: return DrawPitButtons(config);
             case FeatureId.ReloadUi: DrawUiReload(); return false;
@@ -391,6 +396,25 @@ public partial class MainWindow
     }
 
     // ---------- Pages made of several parts ----------
+
+    private static void DrawLanguage(Configuration config)
+    {
+        Pick("", Lang.Of("The language of the game"));
+        foreach (var language in Lang.All)
+            Pick(language.ToString(), language switch { ClientLanguage.German => "Deutsch", ClientLanguage.French => "Français", ClientLanguage.Japanese => "Japanese", _ => "English" });
+        ImGui.Spacing();
+        ImGui.TextDisabled(Lang.Of("What is not translated yet is in English. Names in your rules and trackers are always in the language of the game."));
+
+        void Pick(string name, string words)
+        {
+            var picked = config.TextLanguage == name;
+            if (!ImGui.RadioButton($"{words}###language{name}", picked) || picked)
+                return;
+            config.TextLanguage = name;
+            Lang.Use(name);
+            config.Save();
+        }
+    }
 
     private void DrawHotbarRulesPage(string currentJob)
     {
@@ -463,7 +487,7 @@ public partial class MainWindow
         changed |= Checkbox("Duty Finder settings inside its window", () => look.DutyBarInside, v => look.DutyBarInside = v);
         Tip("The buttons for unrestricted party, level sync and so on move from above the window into it, and the cog into the title. The window gets a little taller. Needs Window Style > Frame and background.");
         if (look.DutyBarInside && !(look.Enabled && look.Frame))
-            ImGui.TextColored(Orange, "Window Style > Frame and background is off, so this does nothing.");
+            ImGui.TextColored(Orange, Lang.Of("Window Style > Frame and background is off, so this does nothing."));
         return changed;
     }
 

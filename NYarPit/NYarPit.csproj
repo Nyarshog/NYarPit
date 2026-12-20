@@ -65,6 +65,7 @@ Your settings are kept, and what was off stays off.
 
   <ItemGroup>
     <EmbeddedResource Include="DefaultSettings.json" LogicalName="DefaultSettings.json" />
+    <EmbeddedResource Include="Languages\*.json" LogicalName="%(Filename)%(Extension)" />
 
   </ItemGroup>
 

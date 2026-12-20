@@ -31,7 +31,7 @@ public partial class MainWindow
 
         changed |= ElementFold("Windows to leave alone", null, null, () =>
         {
-            ImGui.TextDisabled("Open a window in the game, and it appears here. Tick it to keep the game's look for that window.");
+            ImGui.TextDisabled(Lang.Of("Open a window in the game, and it appears here. Tick it to keep the game's look for that window."));
             var c = false;
             foreach (var name in plugin.WindowSkin.OnScreen.Concat(plugin.DutyReadySkin.Shown ? [DutyReadySkin.Name] : []).Concat(plugin.DutyDetailFit.Active ? [DutyDetailFit.Name] : []).Append(TalkSkin.Name).Concat(look.Skip).Distinct().OrderBy(n => n, StringComparer.Ordinal).ToList())
                 c |= Checkbox(name, () => look.Skip.Contains(name), v => look.Skip = v ? [.. look.Skip, name] : look.Skip.Where(n => n != name).ToArray());
@@ -45,7 +45,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         return ElementFold("New look for tooltips", () => tips.Enabled, v => tips.Enabled = v, () =>
         {
-            ImGui.TextDisabled("For items and actions. Their font is set under Window Style > Buttons > Font of texts and lists, and their position in the game's HUD Layout.");
+            ImGui.TextDisabled(Lang.Of("For items and actions. Their font is set under Window Style > Buttons > Font of texts and lists, and their position in the game's HUD Layout."));
             var c = Checkbox("Also the small ones, such as names of buttons", () => tips.Small, v => tips.Small = v);
             c |= SliderInt("Border (pixels)", () => tips.Border, v => tips.Border = Math.Clamp(v, 0, 10), 0, 5, scale);
             c |= Color("Background", () => tips.BackColor, v => tips.BackColor = v);
@@ -99,7 +99,7 @@ public partial class MainWindow
             return c | Color("Border color", () => look.CloseBorderColor, v => look.CloseBorderColor = v);
         });
         ImGui.Spacing();
-        ImGui.TextDisabled("The X changes on every window. The rest works in these so far: vendors, Repair, Materia Melding, Desynthesis, titles, Character, Free Company, Journal, Duty Finder, Party Finder, logs (crafting, gathering, hunting), Collectables, Market Board, retainers, glamours, housing signs, Character Configuration, Item Comparison, Item Search List, amounts and Yes/No questions.");
+        ImGui.TextDisabled(Lang.Of("The X changes on every window. The rest works in these so far: vendors, Repair, Materia Melding, Desynthesis, titles, Character, Free Company, Journal, Duty Finder, Party Finder, logs (crafting, gathering, hunting), Collectables, Market Board, retainers, glamours, housing signs, Character Configuration, Item Comparison, Item Search List, amounts and Yes/No questions."));
         changed |= Checkbox("Tabs", () => inside.Tabs, v => inside.Tabs = v);
         ImGui.SameLine();
         changed |= Checkbox("Buttons##inside", () => inside.Buttons, v => inside.Buttons = v);
@@ -131,7 +131,7 @@ public partial class MainWindow
         {
             var c = DrawFont(() => inside.Font, v => inside.Font = v, () => inside.Bold, v => inside.Bold = v);
             c |= SliderInt("Size (%)", () => inside.SizePercent, v => inside.SizePercent = Math.Clamp(v, 50, 200), 50, 150, scale);
-            ImGui.TextDisabled("The colors stay the game's. Texts with a symbol in them keep the game's font.");
+            ImGui.TextDisabled(Lang.Of("The colors stay the game's. Texts with a symbol in them keep the game's font."));
             return c;
         });
         return changed;

@@ -17,7 +17,7 @@ public sealed class TitleCards : IDisposable
     private const float PortraitWide = 256f, PortraitHigh = 420f;
     private const float ScreenHigh = 1440f;         // the sizes below are for a screen this high
     private const float Gap = 8f;
-    public const float StripHigh = 46f, ArrowWide = 30f, ArrowHigh = 64f;
+    public const float StripHigh = 46f, ArrowWide = 30f, BarHigh = 12f;
     public const int NameSize = 12, ServerSize = 9, QuestionSize = 60; // points
     public const float AccountSide = 24f, AccountAway = 7f; // the box with the account number, from the card's top left corner
     public const int AccountSize = 12;
@@ -26,7 +26,7 @@ public sealed class TitleCards : IDisposable
 
     private readonly Plugin plugin;
     private readonly ScreenTexts texts;
-    private int first;
+    private readonly CardSlide slide = new();
     private long since;
     private bool shown, logged;
 
@@ -54,21 +54,55 @@ public sealed class TitleCards : IDisposable
             ? plugin.CharacterList.InOrder(look.Sort).Where(c => c.Show).ToArray() : [];
     }
 
-    // Where the cards are, in whole screen pixels. K: how large everything else is. Arrow: the room for one, with its gap.
-    public readonly record struct Row(Vector2 Place, Vector2 Size, Vector2 Card, int Count, float Gap, float Arrow, float K)
+    // Where everything is, in whole screen pixels. View: the room for the cards, between the arrows; those that slide are cut off at its edges.
+    // Step: from one card to the next. K: how large everything else is.
+    public readonly record struct Row(PixelBox View, Vector2 Card, int Count, int Gap, int ArrowWide, int BarHigh, float K)
     {
+        public float Step => Card.X + Gap;
+        private bool Slides => ArrowWide > 0;
+        public Vector2 Place => new(View.Left - (Slides ? ArrowWide + Gap : 0), View.Top);
+        public Vector2 Size => new(View.W + (Slides ? 2 * (ArrowWide + Gap) : 0), View.H + (Slides ? Gap + BarHigh : 0));
+
+        // The scrollbar, as wide as the cards. Only with more characters than places.
+        public PixelBox Bar => new(View.Left, View.Bottom + Gap, View.Right, View.Bottom + Gap + BarHigh);
+
         public static Row Of(Vector2 screen, int characters, int percent)
         {
             var part = Math.Clamp(percent, MinPercent, MaxPercent) / 100f;
             var k = Math.Max(0.5f, screen.Y / ScreenHigh) * part;
             var count = Math.Min(Most, characters);
-            var high = MathF.Round(screen.Y * High * part);
-            var wide = MathF.Round(high * PortraitWide / PortraitHigh);
-            var gap = MathF.Round(TitleCards.Gap * k);
-            var arrow = characters > Most ? MathF.Round(ArrowWide * k) + gap : 0f;
-            var size = new Vector2(count * wide + (count - 1) * gap + 2f * arrow, high);
-            return new Row(new Vector2(MathF.Round((screen.X - size.X) / 2f), MathF.Round(screen.Y * Top)), size, new Vector2(wide, high), count, gap, arrow, k);
+            var high = (int)MathF.Round(screen.Y * High * part);
+            var wide = (int)MathF.Round(high * PortraitWide / PortraitHigh);
+            var gap = (int)MathF.Round(TitleCards.Gap * k);
+            var all = count * wide + (count - 1) * gap;
+            var slides = characters > Most;
+            var (left, top) = ((int)MathF.Round((screen.X - all) / 2f), (int)MathF.Round(screen.Y * Top));
+            return new Row(new PixelBox(left, top, left + all, top + high), new Vector2(wide, high), count, gap,
+                slides ? (int)MathF.Round(TitleCards.ArrowWide * k) : 0, slides ? Math.Max(6, (int)MathF.Round(TitleCards.BarHigh * k)) : 0, k);
         }
+
+        public PixelBox CardOf(int character, float position)
+        {
+            var left = View.Left + (int)MathF.Round((character - position) * Step);
+            return new PixelBox(left, View.Top, left + (int)Card.X, View.Bottom);
+        }
+
+        // by: -1 left, 1 right. As high as the cards (owner).
+        public PixelBox Arrow(int by)
+        {
+            var left = by < 0 ? View.Left - Gap - ArrowWide : View.Right + Gap;
+            return new PixelBox(left, View.Top, left + ArrowWide, View.Bottom);
+        }
+
+        public PixelBox Knob(float position, int characters)
+        {
+            var bar = Bar;
+            var wide = Math.Max(2 * bar.H, bar.W * Count / Math.Max(1, characters));
+            var left = bar.Left + (int)MathF.Round((bar.W - wide) * position / Math.Max(1, characters - Count));
+            return new PixelBox(left, bar.Top, left + wide, bar.Bottom);
+        }
+
+        public bool Contains(Vector2 at) => at.X >= Place.X && at.X < Place.X + Size.X && at.Y >= Place.Y && at.Y < Place.Y + Size.Y;
 
         // By a window of the game.
         public bool IsCovered
@@ -108,7 +142,7 @@ public sealed class TitleCards : IDisposable
         if (shown)
             texts.Forget();
         shown = false;
-        first = 0;
+        slide.Reset();
     }
 
     // False: a game window is there (its settings), then we are not.
@@ -132,7 +166,7 @@ public sealed class TitleCards : IDisposable
         try
         {
             if (open)
-                DrawRow(characters, row.Count, corner, row.Card, row.Gap, row.Arrow, row.K);
+                DrawRow(characters, row, view.Pos);
         }
         finally
         {
@@ -141,32 +175,43 @@ public sealed class TitleCards : IDisposable
         return true;
     }
 
-    private void DrawRow(KnownCharacter[] characters, int count, Vector2 corner, Vector2 card, float gap, float arrow, float k)
+    private void DrawRow(KnownCharacter[] characters, Row row, Vector2 screen)
     {
         var look = plugin.Configuration.ReskinWindows;
         var list = ImGui.GetWindowDrawList();
-        var last = characters.Length - count;
-        if (last > 0 && ImGui.IsWindowHovered() && ImGui.GetIO().MouseWheel is not 0f and var wheel)
-            first += wheel > 0f ? -1 : 1;
-        first = Math.Clamp(first, 0, last);
+        var (card, k) = (row.Card, row.K);
+        ImGui.SetCursorScreenPos(screen + row.Place);
+        ImGui.InvisibleButton("##row", row.Size); // a click here is not one for the game
+        var io = ImGui.GetIO();
+        var clicked = slide.Update(row, characters.Length, io.MousePos - screen, ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem), ImGui.IsMouseDown(ImGuiMouseButton.Left), io.MouseWheel);
+        if (slide.IsBusy)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
-        for (var i = 0; i < count; i++)
-            Card(characters[first + i], corner + new Vector2(arrow + i * (card.X + gap), 0f));
-        if (last > 0)
+        list.PushClipRect(screen + new Vector2(row.View.Left, row.View.Top), screen + new Vector2(row.View.Right, row.View.Bottom), true);
+        for (var i = (int)slide.Position; i < characters.Length && i <= (int)slide.Position + row.Count; i++)
+            Card(characters[i], screen + Corner(row.CardOf(i, slide.Position)), i == slide.Over);
+        list.PopClipRect();
+        if (characters.Length > row.Count)
         {
-            Arrow("left", corner.X, -1, first > 0);
-            Arrow("right", corner.X + arrow + count * (card.X + gap), 1, first < last);
+            Arrow(CardSlide.Left, -1);
+            Arrow(CardSlide.Right, 1);
+            Box(row.Bar, look.Inside.Color with { W = 1f }, look.BorderColor);
+            Box(row.Knob(slide.Position, characters.Length), slide.Over == CardSlide.Bar ? look.Inside.SignColor : look.Inside.LineColor, look.BorderColor);
+        }
+        if (clicked != CardSlide.None)
+            plugin.CharacterSwitcher.StartFromTitle(characters[clicked]);
+
+        static Vector2 Corner(PixelBox box) => new(box.Left, box.Top);
+
+        void Box(PixelBox box, Vector4 back, Vector4 line)
+        {
+            var (from, to) = (screen + Corner(box), screen + new Vector2(box.Right, box.Bottom));
+            list.AddRectFilled(from, to, Color(line));
+            list.AddRectFilled(from + Vector2.One, to - Vector2.One, Color(back));
         }
 
-        void Card(KnownCharacter character, Vector2 at)
+        void Card(KnownCharacter character, Vector2 at, bool over)
         {
-            ImGui.SetCursorScreenPos(at);
-            if (ImGui.InvisibleButton($"##{character.Id}", card))
-                plugin.CharacterSwitcher.StartFromTitle(character);
-            var over = ImGui.IsItemHovered();
-            if (over)
-                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-
             var border = MathF.Round(Math.Max(1f, over ? 2f * k : k));
             var (from, to) = (at + new Vector2(border), at + card - new Vector2(border));
             list.AddRectFilled(at, at + card, Color(over ? look.Inside.SignColor : look.BorderColor));
@@ -202,19 +247,11 @@ public sealed class TitleCards : IDisposable
             }
         }
 
-        void Arrow(string id, float x, int by, bool can)
+        void Arrow(int id, int by)
         {
-            var size = new Vector2(MathF.Round(ArrowWide * k), MathF.Round(ArrowHigh * k));
-            var at = new Vector2(x, MathF.Round(corner.Y + (card.Y - size.Y) / 2f));
-            ImGui.SetCursorScreenPos(at);
-            if (ImGui.InvisibleButton("##" + id, size) && can)
-                first += by; // kept inside the list in the next frame
-            var over = can && ImGui.IsItemHovered();
-            if (over)
-                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            list.AddRectFilled(at, at + size, Color(over ? look.Inside.SignColor : look.BorderColor));
-            list.AddRectFilled(at + Vector2.One, at + size - Vector2.One, Color(look.BackColor with { W = 1f }));
-            var (middle, half) = (at + size / 2f, new Vector2(5f, 9f) * k);
+            var (box, can) = (row.Arrow(by), slide.Can(by, row, characters.Length));
+            Box(box, look.BackColor with { W = 1f }, slide.Over == id ? look.Inside.SignColor : look.BorderColor);
+            var (middle, half) = (screen + Corner(box) + new Vector2(box.W, box.H) / 2f, new Vector2(5f, 9f) * k);
             var color = Color(look.Inside.SignColor with { W = can ? 1f : 0.25f });
             list.AddTriangleFilled(middle + new Vector2(by * half.X, 0f), middle + new Vector2(-by * half.X, -by * half.Y), middle + new Vector2(-by * half.X, by * half.Y), color);
         }

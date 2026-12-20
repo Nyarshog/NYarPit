@@ -102,8 +102,8 @@ public sealed class SetupWindow : Window
     {
         Title("Welcome to N'yar'pit");
         ImGui.TextWrapped(Config.SetupWanted
-            ? "N'yar'pit gives the game's interface a flat, dark look and adds new things to it. Nothing is switched on yet. Tick what you want: you see it in the game right away."
-            : "Go through all features again. Nothing changes until you change it.");
+            ? Lang.Of("N'yar'pit gives the game's interface a flat, dark look and adds new things to it. Nothing is switched on yet. Tick what you want: you see it in the game right away.")
+            : Lang.Of("Go through all features again. Nothing changes until you change it."));
         ImGui.Spacing();
         if (MainWindow.AddButton("Choose step by step"))
             at = 1;
@@ -118,7 +118,7 @@ public sealed class SetupWindow : Window
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.Spacing();
-        ImGui.TextWrapped("Already using N'yar'pit in another game client, or got a profile from someone? Copy its code there (System > Profiles, Share), then press:");
+        ImGui.TextWrapped(Lang.Of("Already using N'yar'pit in another game client, or got a profile from someone? Copy its code there (System > Profiles, Share), then press:"));
         if (MainWindow.AddButton("Paste a profile"))
             PasteProfile();
         if (message != "")
@@ -131,18 +131,18 @@ public sealed class SetupWindow : Window
         {
             if (Profiles.FromShare(ImGui.GetClipboardText()) is not { } pasted)
             {
-                message = "There is no N'yar'pit profile in the clipboard.";
+                message = Lang.Of("There is no N'yar'pit profile in the clipboard.");
                 return;
             }
             var profiles = plugin.MainWindow.ProfileList;
             var added = profiles.Add(pasted.Name, pasted.Settings);
             profiles.Load(added, Config, ProfileParts.All);
-            message = $"Loaded \"{added.Name}\".";
+            message = Lang.With($"Loaded \"{added.Name}\".");
             at = pages.Length + 1;
         }
         catch (Exception ex)
         {
-            message = $"That did not work: {ex.Message}";
+            message = Lang.With($"That did not work: {ex.Message}");
             Plugin.Log.Error(ex, "Setup: pasting a profile failed.");
         }
     }
@@ -150,7 +150,7 @@ public sealed class SetupWindow : Window
     private void DrawPage(Page page)
     {
         Title(page.Title);
-        ImGui.TextWrapped(page.Text);
+        ImGui.TextWrapped(Lang.Of(page.Text));
         ImGui.Spacing();
         foreach (var feature in Features.Of(page.Category))
         {
@@ -160,7 +160,7 @@ public sealed class SetupWindow : Window
             Option(feature.Name, () => get(Config), v => set(Config, v));
             using (ImRaii.PushIndent())
             using (ImRaii.PushColor(ImGuiCol.Text, ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]))
-                ImGui.TextWrapped(get(Config) && feature.Needs?.Invoke(Config) is { } needs ? $"{feature.Text} {needs}" : feature.Text);
+                ImGui.TextWrapped(get(Config) && feature.Needs?.Invoke(Config) is { } needs ? $"{Lang.Of(feature.Text)} {Lang.Of(needs)}" : Lang.Of(feature.Text));
         }
         if (page.More == null)
             return;
@@ -188,30 +188,30 @@ public sealed class SetupWindow : Window
         Title("All set");
         if (message != "")
             ImGui.TextWrapped(message);
-        ImGui.TextWrapped("Everything can be changed later: /nyp opens N'yar'pit, with a card for each feature. Tick a card to switch it on or off, click it for its settings, and \"Unlock position\" on its page lets you drag it on the screen.");
+        ImGui.TextWrapped(Lang.Of("Everything can be changed later: /nyp opens N'yar'pit, with a card for each feature. Tick a card to switch it on or off, click it for its settings, and \"Unlock position\" on its page lets you drag it on the screen."));
         ImGui.Spacing();
-        ImGui.Text("On now:");
+        ImGui.Text(Lang.Of("On now:"));
         var any = false;
         foreach (var page in pages)
         {
-            var on = string.Join(", ", Features.Of(page.Category).Where(f => f.Get?.Invoke(Config) == true).Select(f => f.Name));
+            var on = string.Join(", ", Features.Of(page.Category).Where(f => f.Get?.Invoke(Config) == true).Select(f => Lang.Of(f.Name)));
             if (on == "")
                 continue;
             any = true;
             ImGui.Bullet();
-            ImGui.TextWrapped($"{page.Title}: {on}");
+            ImGui.TextWrapped($"{Lang.Of(page.Title)}: {on}");
         }
         if (!any)
-            ImGui.TextDisabled("Nothing: the game looks as it always did.");
+            ImGui.TextDisabled(Lang.Of("Nothing: the game looks as it always did."));
         ImGui.Spacing();
-        ImGui.TextDisabled("/nyp setup opens this window again.");
+        ImGui.TextDisabled(Lang.Of("/nyp setup opens this window again."));
     }
 
     private void DrawFooter()
     {
         var last = pages.Length + 1;
         using (ImRaii.Disabled(at == 0))
-            if (ImGui.Button("Back"))
+            if (ImGui.Button(Lang.Label("Back")))
                 at--;
         ImGui.SameLine();
         if (at == last)
@@ -219,11 +219,11 @@ public sealed class SetupWindow : Window
             if (MainWindow.AddButton("Finish"))
                 Finish();
         }
-        else if (at > 0 && ImGui.Button("Next"))
+        else if (at > 0 && ImGui.Button(Lang.Label("Next")))
             at++;
 
-        var skip = Config.SetupWanted ? "Skip the setup" : "Close";
-        var step = at > 0 && at < last ? $"{at} of {pages.Length}" : "";
+        var skip = Config.SetupWanted ? Lang.Of("Skip the setup") : Lang.Of("Close");
+        var step = at > 0 && at < last ? Lang.With($"{at} of {pages.Length}") : "";
         var style = ImGui.GetStyle();
         var width = ImGui.CalcTextSize(skip).X + style.FramePadding.X * 2f;
         ImGui.SameLine();
@@ -251,7 +251,7 @@ public sealed class SetupWindow : Window
     private static void Title(string text)
     {
         ImGui.Spacing();
-        ImGui.TextColored(MainWindow.Cyan, text);
+        ImGui.TextColored(MainWindow.Cyan, Lang.Of(text));
         ImGui.Separator();
         ImGui.Spacing();
     }
