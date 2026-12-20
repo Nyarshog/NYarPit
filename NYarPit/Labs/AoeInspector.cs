@@ -50,6 +50,7 @@ public sealed unsafe class AoeInspector : IDisposable
         public string Cast = "";
         public ulong Caster;
         public Fill? Fill;
+        public bool CastOver; // finished or broken off, the marker itself can be there a little longer
         public bool Round, Long; // how it can grow: to all sides, or only its length
         public float Filled;
         public DateTime Last;
@@ -269,6 +270,13 @@ public sealed unsafe class AoeInspector : IDisposable
         matrix[2] *= part;
         marker.Filled = part;
         moveEffect(fill.Instance, (nint)matrix);
+
+        // At the end of the cast the game's marker fades at once, but stays alive 0.1 s more. Ours would be left alone on the ground.
+        if (marker.CastOver)
+        {
+            marker.Fill = null;
+            EndFill(fill);
+        }
     }
 
     private void EndAllFills()
@@ -314,7 +322,10 @@ public sealed unsafe class AoeInspector : IDisposable
             nearest = caster;
         }
         if (nearest == null)
+        {
+            marker.CastOver = marker.Caster != 0;
             return;
+        }
 
         if (marker.CastAtStart < 0)
         {
@@ -328,6 +339,7 @@ public sealed unsafe class AoeInspector : IDisposable
         }
         marker.CastAtEnd = nearest.CurrentCastTime;
         marker.CastTotal = nearest.TotalCastTime;
+        marker.CastOver = marker.CastTotal > 0 && marker.CastAtEnd >= marker.CastTotal;
     }
 
     private static IEnumerable<string> OmensOf(uint action)
