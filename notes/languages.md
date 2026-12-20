@@ -25,7 +25,7 @@ Test in German (launcher setting), then back to English:
 6. Back in English: the rules have their English names again.
 
 ## 2. The plugin's own texts
-**Built 2026-12-20, languages switch fine in game (owner): the system, and all texts of the settings window (1176 per language). The pages are not yet seen in German, French or Japanese. Texts outside the window are still English.**
+**Built 2026-12-20, languages switch fine in game (owner): the system, and all texts of the settings window (1176 per language). The owner looked at the pages: nothing cut off or overlapping, French reads well (the owner speaks it). German and Japanese: no player of those languages has read them. Texts outside the window are still English.**
 
 - `Lang.cs`; the translations are in `NYarPit\Languages\German.json`, `French.json`, `Japanese.json` ("English text": "translation", built into the DLL). The English text in the code is the key: change it there, and change it in all three files too.
 - Language: System > Language (`Configuration.TextLanguage`, "" = that of the game). Works at once, not part of profiles.
@@ -38,9 +38,8 @@ Test in German (launcher setting), then back to English:
 - Words: German "du", French "vous". Terms from the game's files: Kommandomenü / barre de raccourcis, Minikarte / boussole, Aufgabenliste / liste des objectifs / 目的リスト, Limitrausch / Transcendance, Job-Balken / interface de job / ジョブHUD, Arsenal, Gehilfe / servant, Inhaltssuche / outil de mission, Fokusziel / cible focalisée, HUD-Layout / ATH.
 
 Still to do, in this order:
-1. Look at the pages in each language: texts too long for their place, sentences put together from pieces (what a rule does in words, `ConditionSummary`).
-2. Texts outside the window: loot window, character switcher and its progress box, plate popup, tooltip of the button, chat messages, why a rule shows or not (`RuleEngine`, `BarValues`), what is in a code (`RuleShare`). Never Inspector and Lab.
-3. A player of each language reads them.
+1. Texts outside the window: loot window, character switcher and its progress box, plate popup, tooltip of the button, chat messages, why a rule shows or not (`RuleEngine`, `BarValues`), what is in a code (`RuleShare`). Never Inspector and Lab.
+2. A player reads German and Japanese, above all the sentences put together from pieces (`ConditionSummary`).
 
 The plan was:
 All texts in one list per language, English for what is missing. Claude writes the translations, a player of that language should read them: game terms as the game has them. The words to start from: glossary in `notes/settings-window.md`.
