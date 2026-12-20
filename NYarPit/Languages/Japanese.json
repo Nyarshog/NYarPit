@@ -78,6 +78,8 @@
   "Search": "検索",
   "Nothing found.": "見つかりませんでした。",
   "Profiles, setup, character switcher and other things of N'yar'pit itself": "プロファイル、初期設定、キャラクター切り替えなど、N'yar'pit自体の設定",
+  "Minimize: only this icon stays. Click it to open the window again.": "最小化：このアイコンだけが残ります。クリックするとウィンドウが再び開きます。",
+  "Click: open the window. Drag: move it.": "クリック：ウィンドウを開く。ドラッグ：移動。",
   "Close": "閉じる",
   "Log in to use this plugin.": "このプラグインを使うにはログインしてください。",
   "{0} of {1} on": "{1}個中{0}個がオン",

@@ -1,8 +1,29 @@
 # Makes the download of a release and writes repo.json, the file that the plugin installer reads.
 # First change Version (and Changelog) in NYarPit\NYarPit.csproj. Then see notes\release.md.
 # -Testing: only offered to who asked for testing versions of this plugin. Everybody else keeps the version that is in repo.json now.
-param([switch]$Testing)
+# -Tested: the testing version in repo.json becomes the one for everybody. The same download, nothing is built or uploaded.
+param([switch]$Testing, [switch]$Tested)
 $ErrorActionPreference = 'Stop'
+if ($Tested) {
+    Add-Type -AssemblyName System.Net.Http
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $list = [IO.File]::ReadAllText("$PSScriptRoot\repo.json") | ConvertFrom-Json
+    $entry = @($list)[0]
+    if (-not $entry.TestingAssemblyVersion) { throw 'There is no testing version in repo.json.' }
+    $link = $entry.DownloadLinkTesting
+    # It must be there, and be the version that repo.json says.
+    $bytes = (New-Object Net.Http.HttpClient).GetByteArrayAsync($link).Result
+    Add-Type -AssemblyName System.IO.Compression
+    $zip = New-Object IO.Compression.ZipArchive((New-Object IO.MemoryStream(,$bytes)))
+    $inside = (New-Object IO.StreamReader($zip.GetEntry('NYarPit.json').Open())).ReadToEnd() | ConvertFrom-Json
+    if ($inside.AssemblyVersion -ne $entry.TestingAssemblyVersion) { throw "The download is $($inside.AssemblyVersion), not $($entry.TestingAssemblyVersion)." }
+    $new = $inside
+    foreach ($name in 'DownloadLinkInstall', 'DownloadLinkUpdate', 'DownloadLinkTesting') { $new | Add-Member $name $link -Force }
+    $new | Add-Member LastUpdate ([string][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) -Force
+    [IO.File]::WriteAllText("$PSScriptRoot\repo.json", (ConvertTo-Json @($new) -Depth 5) + "`n")
+    "Version $($new.AssemblyVersion) is now the one for everybody: $link"
+    return
+}
 dotnet build "$PSScriptRoot\NYarPit\NYarPit.csproj" -c Release -p:Platform=x64 --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
 

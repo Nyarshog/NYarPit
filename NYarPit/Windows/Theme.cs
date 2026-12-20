@@ -137,6 +137,35 @@ public sealed class Theme : IDisposable
         ImGui.Image(logo.Handle, new Vector2(side));
     }
 
+    private Vector2 grabbedMouse, grabbedWindow;
+    private bool moved;
+
+    // The pit in the middle of this place. True: clicked. Dragging it moves the window it is in.
+    public bool LogoButton(string id, int side, Vector2 from, Vector2 size, string tip)
+    {
+        ImGui.SetCursorScreenPos(from);
+        var clicked = ImGui.InvisibleButton(id, size);
+        var hovered = ImGui.IsItemHovered();
+        var mouse = ImGui.GetMousePos();
+        if (ImGui.IsItemActivated())
+            (grabbedMouse, grabbedWindow, moved) = (mouse, ImGui.GetWindowPos(), false);
+        if (ImGui.IsItemActive())
+        {
+            moved |= Vector2.Distance(mouse, grabbedMouse) > 4f * ImGuiHelpers.GlobalScale;
+            if (moved)
+                ImGui.SetWindowPos(Snap(grabbedWindow + mouse - grabbedMouse));
+        }
+        if (hovered)
+        {
+            ImGui.GetWindowDrawList().AddRectFilled(from + Vector2.One, from + size - Vector2.One, ImGui.GetColorU32(FieldOver));
+            if (!ImGui.IsItemActive())
+                ImGui.SetTooltip(Lang.Of(tip));
+        }
+        ImGui.SetCursorScreenPos(from + (size - new Vector2(side)) / 2f);
+        Logo(side);
+        return clicked && !moved;
+    }
+
     public static void Box(Vector2 from, Vector2 to, Vector4 back, Vector4 border)
     {
         var list = ImGui.GetWindowDrawList();

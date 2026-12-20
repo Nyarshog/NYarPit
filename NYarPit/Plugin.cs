@@ -56,6 +56,7 @@ public sealed class Plugin : IDalamudPlugin
 
     internal Theme Theme { get; init; }
     internal MainWindow MainWindow { get; init; }
+    internal MiniWindow MiniWindow { get; init; }
     internal SetupWindow SetupWindow { get; init; }
     private TrackerMover TrackerMover { get; init; }
 
@@ -276,11 +277,13 @@ public sealed class Plugin : IDalamudPlugin
 
             Theme = new Theme();
             MainWindow = new MainWindow(this);
+            MiniWindow = new MiniWindow(this);
             SetupWindow = new SetupWindow(this);
             TrackerMover = new TrackerMover(this);
 
 
             WindowSystem.AddWindow(MainWindow);
+            WindowSystem.AddWindow(MiniWindow);
             WindowSystem.AddWindow(SetupWindow);
 
             CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
@@ -572,9 +575,15 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (Configuration.SetupWanted)
             SetupWindow.Start();
+        else if (MainWindow is { IsOpen: true, Minimized: true })
+            MainWindow.Minimized = false;
         else
             MainWindow.Toggle();
     }
 
-    public void OpenMainUi() => MainWindow.IsOpen = true;
+    public void OpenMainUi()
+    {
+        MainWindow.IsOpen = true;
+        MainWindow.Minimized = false;
+    }
 }

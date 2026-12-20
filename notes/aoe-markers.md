@@ -8,7 +8,7 @@ Owner's wish (2026-12-20): another look and color, never another shape or size; 
 
 ## `AoeInspector.cs` (Inspector > "AoE markers", read-only, development copy only)
 - Walks the game's scene once per frame while switched on: `World.Instance()`, children and their siblings (a ring). Effects = `Scene.VfxObject`: `Scale`, `Position`, `Color`, `Speed`; file name = `VfxResourceInstance` > `VfxResourceObject` > `ApricotResourceHandle`.`FileName`. Memory is read with `ReadProcessMemory`: "no" instead of a crash for freed memory.
-- Works in game (2026-12-20, by log): 7405 objects, 87 effects, all with name, size and color, with the switch "All effects". Real AoE markers: not yet verified.
+- Works in game (2026-12-20, by log): 7405 objects, 87 effects, all with name, size and color, with the switch "All effects". But real AoE markers are NOT there: the owner ran a whole Holminster Switch with it (2026-12-20) and not one line came. So the game keeps them outside the scene (assumed: as `Graphics.Vfx.VfxData`, 480 bytes, with its `VfxResourceInstance` at +0x1B8, as Pictomancy does). Next idea: a hook that only listens on the function that makes them (Pictomancy: `E8 ?? ?? ?? ?? 48 8B D8 48 8D 95`, found once in today's game, 394BD0: path, place, size, angle, duration).
 - "inner" color = `VfxResourceInstance` +0xA0, not in ClientStructs, from the library Pictomancy (inside Splatoon and BossMod), which writes it with a function of the game.
 - Each marker that is gone = one line in the log ("AoeInspector:"), with the cast it belongs to (nearest caster whose action has that marker) and how far the cast was when it appeared and disappeared: needed for filling in time.
 

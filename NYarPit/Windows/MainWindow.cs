@@ -52,13 +52,42 @@ public partial class MainWindow : Window, IDisposable
 
     public override void OnClose() => plugin.Trackers.Unlocked = plugin.BossCastbars.Unlocked = plugin.UnitFrames.Unlocked = plugin.UnitAuraRows.Unlocked = plugin.LimitBreakBars.Unlocked = plugin.XpBar.Unlocked = plugin.CurrencyDisplay.Unlocked = plugin.MeterBars.Unlocked = plugin.MinimapSkin.Unlocked = plugin.MenuSkin.Unlocked = plugin.ScenarioSkin.Unlocked = plugin.ToDoSkin.Unlocked = plugin.ChatSkin.Unlocked = false;
 
-    public override void PreDraw() => theme.Push();
+    private bool minimized;
+    private Vector2? openAt;
+    private Vector2 place, size = new(560, 420);
+
+    // Only the pit in a square (MiniWindow). This window stays open for Dalamud, but is not drawn.
+    public bool Minimized
+    {
+        get => minimized;
+        set
+        {
+            if (minimized == value)
+                return;
+            minimized = value;
+            if (value)
+                plugin.MiniWindow.Show(place);
+            else
+                openAt = plugin.MiniWindow.Leave(size);
+        }
+    }
+
+    public override bool DrawConditions() => !minimized;
+
+    public override void PreDraw()
+    {
+        theme.Push();
+        if (openAt is { } at)
+            ImGui.SetNextWindowPos(at);
+        openAt = null;
+    }
 
     public override void PostDraw() => theme.Pop();
 
     public override void Draw()
     {
         using var measured = SpeedTest.Of("MainWindow.Draw");
+        (place, size) = (ImGui.GetWindowPos(), ImGui.GetWindowSize());
         var currentJob = RuleEngine.CurrentJob();
         DrawTop(currentJob != "");
         if (currentJob == "")

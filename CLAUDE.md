@@ -77,8 +77,8 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
 ## Next (2026-12-20)
-- Released: 0.69.0.6 for everybody, 0.69.0.7 as a testing version (`notes/release.md`). The 69 stays forever. Other people use it: saved settings must survive every update.
-- Long running clients (2026-12-20, after 3 h 50 min): plugin off and on in one, update from .6 to .7 in the other, both without errors, but there was room, so no signpost was needed. Next: 0.69.0.7 for everybody, if the owner agrees.
+- Released: 0.69.0.7 for everybody (`notes/release.md`). The 69 stays forever. Other people use it: saved settings must survive every update.
+- The hook signposts never had to help in a real long session yet: a log line "made with a signpost" in a release would be the first.
 - Being looked at: another look for AoE markers (`notes/aoe-markers.md`).
 - Then, in this order (owner): the "patch check" button (`notes/patch-day.md`, proposed, not decided), and more features like those of SimpleTweaks and VanillaPlus.
 - Still open: German and Japanese texts not read by a player, a 1920x1080 screen (`notes/release.md`). Controller: much later, the owner has none.

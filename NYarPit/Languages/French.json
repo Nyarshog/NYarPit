@@ -78,6 +78,8 @@
   "Search": "Rechercher",
   "Nothing found.": "Aucun résultat.",
   "Profiles, setup, character switcher and other things of N'yar'pit itself": "Profils, configuration, changement de personnage et autres réglages de N'yar'pit lui-même",
+  "Minimize: only this icon stays. Click it to open the window again.": "Réduire : seule cette icône reste. Cliquez dessus pour rouvrir la fenêtre.",
+  "Click: open the window. Drag: move it.": "Clic : ouvrir la fenêtre. Glisser : la déplacer.",
   "Close": "Fermer",
   "Log in to use this plugin.": "Connectez-vous pour utiliser ce plugin.",
   "{0} of {1} on": "{0} sur {1} activés",

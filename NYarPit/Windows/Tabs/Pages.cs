@@ -45,10 +45,11 @@ public partial class MainWindow
 
         var top = ImGui.GetCursorPos();
         var logo = (int)MathF.Round(line * 1.15f);
-        ImGui.SetCursorPosY(top.Y - MathF.Round((logo - line) / 2f));
-        theme.Logo(logo);
-        ImGui.SameLine();
-        ImGui.SetCursorPosY(top.Y - MathF.Round(1 * scale));
+        var around = MathF.Round(3 * scale);
+        var logoAt = Theme.Snap(ImGui.GetCursorScreenPos() - new Vector2(around, MathF.Round((logo - line) / 2f) + around));
+        if (theme.LogoButton("minimize", logo, logoAt, new Vector2(logo + 2 * around), "Minimize: only this icon stays. Click it to open the window again."))
+            Minimized = true;
+        ImGui.SetCursorPos(new Vector2(top.X + logo + style.ItemSpacing.X, top.Y - MathF.Round(1 * scale)));
         theme.Title("N'yar'pit", Theme.Text);
 
         var gap = MathF.Round(6 * scale);
