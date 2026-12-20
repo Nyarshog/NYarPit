@@ -25,21 +25,22 @@ Test in German (launcher setting), then back to English:
 6. Back in English: the rules have their English names again.
 
 ## 2. The plugin's own texts
-**Built 2026-12-20, not yet seen in game: the system, and the texts of Home, all features, the setup and the page System > Language (121 texts). Everything else is still English.**
+**Built 2026-12-20, languages switch fine in game (owner): the system, and all texts of the settings window (1176 per language). The pages are not yet seen in German, French or Japanese. Texts outside the window are still English.**
 
 - `Lang.cs`; the translations are in `NYarPit\Languages\German.json`, `French.json`, `Japanese.json` ("English text": "translation", built into the DLL). The English text in the code is the key: change it there, and change it in all three files too.
 - Language: System > Language (`Configuration.TextLanguage`, "" = that of the game). Works at once, not part of profiles.
 - In code: `Lang.Of("...")` for a text, `Lang.With($"... {x} ...")` for one with names or numbers (key: `... {0} ...`), `Lang.Label("...")` for what ImGui knows by its text (keeps the English one as its id), `Lang.List` for a list of choices, `Lang.Choices` for one with \0.
 - The shared helpers translate by themselves: `Checkbox`, `SliderInt`, `Color`, `Choice`, `Dropdown`, `ElementFold`, `SwitchLine`, `PixelField`, `AddButton`, `RemoveButton`, `Tip` and all of `Theme`. Give them the plain English text. Only a text with {x} in it needs `Lang.With` around it.
 - After every change of texts: `dotnet run --project tools/CheckTexts -- NYarPit`.
+- Not translated on purpose: Inspector, Lab, job letters, names of fonts and other plugins, window names such as AreaMap. A style or copy gets the ending " (copy)" in English.
+- Corner Brackets = Eckklammern / crochets d'angle / コーナーブラケット; Cooldown Swipe = Abkling-Schatten / ombre de recharge / リキャストの影; glow = Leuchten / lueur / 光; a button on a hotbar = Kommando / raccourci / アイコン.
 - Japanese: the whole window takes Dalamud's font (`Theme.NoJapanese`).
 - Words: German "du", French "vous". Terms from the game's files: Kommandomenü / barre de raccourcis, Minikarte / boussole, Aufgabenliste / liste des objectifs / 目的リスト, Limitrausch / Transcendance, Job-Balken / interface de job / ジョブHUD, Arsenal, Gehilfe / servant, Inhaltssuche / outil de mission, Fokusziel / cible focalisée, HUD-Layout / ATH.
 
 Still to do, in this order:
-1. Translate the pages. Some translated texts name parts that are still English ("Unlock position", "Share", "Frame and background"): change those along.
-2. Sentences put together from pieces (what a rule does in words: `ReadsAs` in `ConditionEditor.cs`, messages in `ProfilesTab.cs`) and lists with a text in a tuple (`UnitFramesTab`, `AurasTab`, `MinimapTab`) do not go through `Lang` yet.
-3. Texts outside the window: loot window, character switcher and its progress box, plate popup, tooltip of the button, chat messages, why a rule shows or not (`RuleEngine`, `BarValues`), what is in a code (`RuleShare`). Never Inspector and Lab.
-4. A player of each language reads them.
+1. Look at the pages in each language: texts too long for their place, sentences put together from pieces (what a rule does in words, `ConditionSummary`).
+2. Texts outside the window: loot window, character switcher and its progress box, plate popup, tooltip of the button, chat messages, why a rule shows or not (`RuleEngine`, `BarValues`), what is in a code (`RuleShare`). Never Inspector and Lab.
+3. A player of each language reads them.
 
 The plan was:
 All texts in one list per language, English for what is missing. Claude writes the translations, a player of that language should read them: game terms as the game has them. The words to start from: glossary in `notes/settings-window.md`.

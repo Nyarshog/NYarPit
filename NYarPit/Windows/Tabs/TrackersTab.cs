@@ -189,7 +189,7 @@ public partial class MainWindow
         ImGui.SameLine();
         using var color = ImRaii.PushColor(ImGuiCol.Text, !get() || groupOff ? Grey : JobColors.TextOf(job) ?? (isGroup ? Cyan : Vector4.One));
         // A space before it: room for the line of the picked one. Too long: cut, the whole name in a tip.
-        var full = name == "" ? "(no name)" : name;
+        var full = name == "" ? Lang.Of("(no name)") : name;
         var (shown, room) = ($" {full}", ImGui.GetContentRegionAvail().X);
         while (shown.Length > 5 && ImGui.CalcTextSize(shown).X > room)
             shown = shown.TrimEnd('.')[..^1].TrimEnd() + "...";
@@ -347,7 +347,7 @@ public partial class MainWindow
         }
         ImGui.TextColored(shows ? Green : Grey, shows ? Lang.Of("Showing now") : Lang.Of("Not showing now (you see an example)"));
         ImGui.SameLine();
-        ImGui.TextWrapped(why);
+        ImGui.TextWrapped(Lang.Of(why));
     }
 
     private bool DrawTrackerDisplay(Tracker tracker, TrackerGroup? group)

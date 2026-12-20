@@ -78,7 +78,7 @@ public partial class MainWindow
     {
         if (shareSaid != "" && Environment.TickCount64 - shareSaidAt < SaidMs)
             using (ImRaii.PushColor(ImGuiCol.Text, Cyan))
-                ImGui.TextWrapped(shareSaid);
+                ImGui.TextWrapped(Lang.Of(shareSaid));
     }
 
     // After the list is drawn.

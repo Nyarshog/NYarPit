@@ -77,7 +77,7 @@ public partial class MainWindow
         // The ID keeps each sub-tab's sliders and folds separate.
         ImGui.PushID($"np{type}");
         var style = plugin.Configuration.NameplateStyleOf(type);
-        var changed = SwitchLine(Lang.With($"Enable {label} nameplates"), () => style.Enabled, v => style.Enabled = v);
+        var changed = SwitchLine(Lang.With($"Enable nameplates: {Lang.Of(label)}"), () => style.Enabled, v => style.Enabled = v);
         ImGui.SameLine();
         ImGui.TextDisabled(Lang.Of("(off: these keep the game's nameplate)"));
         ImGui.TextDisabled(Lang.Of(description));
@@ -578,9 +578,9 @@ public partial class MainWindow
         {
             NameplateFont.Overpass => "Overpass",
             NameplateFont.RobotoCondensed => "Roboto Condensed",
-            _ => "Axis (the game's)",
+            _ => Lang.Of("Axis (the game's)"),
         };
-        return plugin.NameplateBars.IsFontInstalled(font) ? name : name + " (not installed, shows Axis)";
+        return plugin.NameplateBars.IsFontInstalled(font) ? name : name + Lang.Of(" (not installed, shows Axis)");
     }
 
     private bool DrawFont(Func<NameplateFont> getFont, Action<NameplateFont> setFont, Func<bool> getBold, Action<bool> setBold)

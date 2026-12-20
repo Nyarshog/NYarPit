@@ -198,11 +198,11 @@ public partial class MainWindow
 
         // Quests, FATEs, flags...: the game has no names for these pictures.
         var named = mapIcons.Select(i => i.Icon).ToHashSet();
-        var others = seen.Union(before).Where(i => !named.Contains(i)).Order().Select(i => (i, $"Icon {i}")).ToList();
+        var others = seen.Union(before).Where(i => !named.Contains(i)).Order().Select(i => (i, Lang.With($"Icon {i}"))).ToList();
         if (others.Count > 0)
         {
             ImGui.Spacing();
-            ImGui.TextDisabled(othersText);
+            ImGui.TextDisabled(Lang.Of(othersText));
             hidden = DrawMapIconList("others", others, hidden, scale);
         }
         return hidden;

@@ -223,7 +223,7 @@ public partial class MainWindow
             {
                 ImGui.SameLine();
                 ImGui.SetNextItemWidth(200f * scale);
-                ImGui.SliderInt("##msqTest", ref window.TestPercent, 0, 100, "about %d%%");
+                ImGui.SliderInt("##msqTest", ref window.TestPercent, 0, 100, Lang.Of("about %d%%"));
             }
         }
         else

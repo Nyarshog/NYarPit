@@ -50,18 +50,15 @@ public sealed class CardSlide
             }
             else
                 grabbedAt = mouse.X;
+            if (pressed is Left or Right)
+                Step(pressed == Left ? -1 : 1); // at once: not waiting for the button to come up
         }
         else if (!down && held)
         {
             if (dragging)
                 target = Math.Clamp(MathF.Round(Position + speed * ThrowSeconds), 0f, most);
-            else if (pressed != None && pressed == under)
-            {
-                if (pressed >= 0)
-                    clicked = pressed;
-                else
-                    Step(pressed == Left ? -1 : 1);
-            }
+            else if (pressed >= 0 && pressed == under)
+                clicked = pressed;
             (pressed, dragging) = (None, false);
         }
         held = down;
@@ -92,6 +89,9 @@ public sealed class CardSlide
 
     // Whether the arrow on this side has something to show. by: -1 left, 1 right.
     public bool Can(int by, TitleCards.Row row, int characters) => by < 0 ? target > 0f : target < characters - row.Count;
+
+    // For the log.
+    public override string ToString() => $"over {Over}, pressed {pressed}{(dragging ? ", dragging" : "")}, position {Position:0.00}, going to {target:0.00}";
 
     // The mouse is on something to click or drag.
     public bool IsBusy => Over != None || dragging;

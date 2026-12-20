@@ -180,7 +180,7 @@ public partial class MainWindow
         ImGui.TextDisabled(CurrencyDisplay.TextOf(CurrencyDisplay.AmountOf(item), plugin.Configuration.ReskinCurrency.Separator));
     }
 
-    private static string ItemName(uint item) => Plugin.DataManager.GetExcelSheet<LuminaItem>().GetRowOrDefault(item)?.Name.ExtractText() ?? $"Item {item}";
+    private static string ItemName(uint item) => Plugin.DataManager.GetExcelSheet<LuminaItem>().GetRowOrDefault(item)?.Name.ExtractText() ?? Lang.With($"Item {item}");
 
     // Names that start with it first.
     private List<(uint Id, string Name)> FindItems(string search)

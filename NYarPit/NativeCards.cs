@@ -125,10 +125,12 @@ public sealed unsafe class NativeCards : IDisposable
     // The character whose card was clicked.
     private KnownCharacter? Draw(AtkResNode* root, PixelSpace at, TitleCards.Row row, KnownCharacter[] characters)
     {
-        ref var cursor = ref UIInputData.Instance()->CursorInputs;
+        var (mouse, down, wheel) = Mouse();
         // Not through a window of Dalamud that lies over the cards.
-        var clicked = slide.Update(row, characters.Length, new Vector2(cursor.PositionX, cursor.PositionY), !ImGui.GetIO().WantCaptureMouse,
-            (cursor.MouseButtonHeldFlags & MouseButtonFlags.LBUTTON) != 0, cursor.MouseWheel);
+        var clicked = slide.Update(row, characters.Length, mouse, !ImGui.GetIO().WantCaptureMouse, down, wheel);
+        if (down != wasDown)
+            Plugin.Log.Information($"NativeCards: mouse {(down ? "down" : "up")} at {mouse.X:0},{mouse.Y:0}, {slide}{(down ? "" : $", moved {moved}, pushed {pushed}")}.");
+        wasDown = down;
         Hand(slide.IsBusy);
 
         var look = plugin.Configuration.ReskinWindows;
@@ -158,6 +160,22 @@ public sealed unsafe class NativeCards : IDisposable
         }
         boxes.End();
         return clicked == CardSlide.None ? null : characters[clicked];
+    }
+
+    private bool wasDown;
+    private int lastX, moved, pushed; // while the button is down: how far the cursor went, and how far the mouse itself
+
+    // While the button is down next to its own pieces, the game may hold the cursor in its place (as when turning the camera). Then how far the mouse was pushed counts.
+    private (Vector2 At, bool Down, float Wheel) Mouse()
+    {
+        ref var cursor = ref UIInputData.Instance()->CursorInputs;
+        var down = (cursor.MouseButtonHeldFlags & MouseButtonFlags.LBUTTON) != 0 || ImGui.IsMouseDown(ImGuiMouseButton.Left);
+        if (down && wasDown)
+            (moved, pushed) = (moved + cursor.PositionX - lastX, pushed + cursor.DeltaX);
+        else if (down)
+            (moved, pushed) = (0, 0);
+        lastX = cursor.PositionX;
+        return (new Vector2(cursor.PositionX + (down && moved == 0 ? pushed : 0), cursor.PositionY), down, cursor.MouseWheel);
     }
 
     // Dalamud keeps the cursor like this until told otherwise.

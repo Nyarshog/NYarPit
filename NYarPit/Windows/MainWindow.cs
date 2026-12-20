@@ -110,7 +110,7 @@ public partial class MainWindow : Window, IDisposable
     private static bool BeginPresetsTab(string id)
     {
         using var color = Dalamud.Interface.Utility.Raii.ImRaii.PushColor(ImGuiCol.Text, Cyan);
-        return Theme.Tab($"Styles###{id}Presets");
+        return Theme.Tab("Styles" + $"###{id}Presets");
     }
 
     private List<(string Role, List<(uint Id, string Abbreviation, string Name)> Jobs)> Roles()

@@ -145,7 +145,7 @@ public partial class MainWindow
 
     private void DrawRuleRow(IHotbarRule rule, HotbarRuleGroup? group)
     {
-        var name = $"{(HotbarRules.KindOf(rule, plugin.Configuration) is var what && what == HotbarRuleKind.Text ? "Number" : what)}: {(rule.Name == "" ? "(no name)" : rule.Name)}";
+        var name = $"{(HotbarRules.KindOf(rule, plugin.Configuration) switch { HotbarRuleKind.Text => Lang.Of("Number"), HotbarRuleKind.Glow => Lang.Of("Glow"), _ => Lang.Of("Bar") })}: {(rule.Name == "" ? Lang.Of("(no name)") : rule.Name)}";
         if (ListRow(rule.Id, name, () => rule.Enabled, v => rule.Enabled = v, false, group is { Enabled: false }, HotbarRules.JobOf(rule, group), pickedRule == rule.Id))
             pickedRule = rule.Id;
         RowMenu(rule.Id, () => Share.Of(rule), () => pickedRule = HotbarRules.Duplicate(rule, plugin.Configuration).Id, "Delete", () => HotbarRules.Remove(rule, plugin.Configuration));
@@ -195,10 +195,10 @@ public partial class MainWindow
     {
         var jobs = Roles().SelectMany(r => r.Jobs).ToList();
         string NameOf(string job) => jobs.Find(j => j.Abbreviation == job).Name ?? job;
-        var current = $"Your job ({NameOf(currentJob)})";
+        var current = Lang.With($"Your job ({NameOf(currentJob)})");
 
         ImGui.SetNextItemWidth(-1);
-        using var combo = ImRaii.Combo("##jobFilter", filter switch { null => current, "" => "All jobs", _ => NameOf(filter) }, ImGuiComboFlags.HeightLarge);
+        using var combo = ImRaii.Combo("##jobFilter", filter switch { null => current, "" => Lang.Of("All jobs"), _ => NameOf(filter) }, ImGuiComboFlags.HeightLarge);
         if (!combo.Success)
             return;
         if (ImGui.Selectable(current, filter == null))
@@ -224,8 +224,8 @@ public partial class MainWindow
 
         var job = group is { Job: not "" } ? group.Job : string.IsNullOrEmpty(ruleJob) ? currentJob : ruleJob;
         IHotbarRule made = kind == HotbarRuleKind.Glow
-            ? new GlowRule { Name = "New glow", Mode = GlowMode.GameHighlight, OldConditionMoved = true, Conditions = { RuleCondition.New() } }
-            : new BarRule { Name = kind == HotbarRuleKind.Text ? "New number" : "New bar", PresetId = LooksOf(kind == HotbarRuleKind.Text).FirstOrDefault().Id ?? "" };
+            ? new GlowRule { Name = Lang.Of("New glow"), Mode = GlowMode.GameHighlight, OldConditionMoved = true, Conditions = { RuleCondition.New() } }
+            : new BarRule { Name = kind == HotbarRuleKind.Text ? Lang.Of("New number") : Lang.Of("New bar"), PresetId = LooksOf(kind == HotbarRuleKind.Text).FirstOrDefault().Id ?? "" };
         made.Job = job;
         made.GroupId = group?.Id ?? "";
         HotbarRules.Add(made, kind, config);
@@ -377,7 +377,7 @@ public partial class MainWindow
         }
         ImGui.TextColored(shows ? Green : Grey, shows ? Lang.Of("Showing now") : Lang.Of("Not showing now"));
         ImGui.SameLine();
-        ImGui.TextWrapped(why);
+        ImGui.TextWrapped(Lang.Of(why));
     }
 
     private bool DrawRuleWhen(IHotbarRule rule, HotbarRuleKind kind, HotbarRuleGroup? group, string currentJob)

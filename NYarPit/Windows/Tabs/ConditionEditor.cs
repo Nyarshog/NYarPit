@@ -112,7 +112,7 @@ public partial class MainWindow
             parts[^1].Add(RuleEngine.LabelOf(conditions, i));
         }
 
-        return string.Join(" OR ", parts.Select(p => p.Count > 1 && parts.Count > 1 ? $"({string.Join(" AND ", p)})" : string.Join(" AND ", p)));
+        return string.Join(Lang.Of(" OR "), parts.Select(p => p.Count > 1 && parts.Count > 1 ? $"({string.Join(Lang.Of(" AND "), p)})" : string.Join(Lang.Of(" AND "), p)));
     }
 
     // One condition or group, in its own foldable header.
@@ -139,7 +139,7 @@ public partial class MainWindow
         if (showLive)
         {
             result = plugin.RuleEngine.EvaluateCondition(condition);
-            live = result.Value.ShouldGlow ? "  [yes]" : "  [no]";
+            live = result.Value.ShouldGlow ? Lang.Of("  [yes]") : Lang.Of("  [no]");
         }
 
         if (!Theme.Fold($"{RuleEngine.LabelOf(conditions, index)}. {ConditionSummary(condition, job)}{live}###header", ImGuiTreeNodeFlags.DefaultOpen))
@@ -298,7 +298,7 @@ public partial class MainWindow
         var scale = ImGuiHelpers.GlobalScale;
         var on = (int)c.AuraOn;
         ImGui.SetNextItemWidth(120 * scale);
-        if (ImGui.Combo(Lang.Label("On"), ref on, Lang.Choices("Target\0Me\0")))
+        if (ImGui.Combo(Lang.Label("On whom"), ref on, Lang.Choices("Target\0Me\0")))
         {
             c.AuraOn = (AuraOwner)on;
             changed = true;
@@ -583,7 +583,7 @@ public partial class MainWindow
 
         if (idsForName.Count == 0)
         {
-            ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), Lang.With($"There are no {what} with this name. Check the spelling, or type the ID."));
+            ImGui.TextColored(new Vector4(1f, 0.6f, 0.15f, 1f), Lang.With($"There are no {Lang.Of(what)} with this name. Check the spelling, or type the ID."));
             return null;
         }
 
@@ -592,7 +592,7 @@ public partial class MainWindow
             return idsForName.First(); // name typed before IDs existed: fill the ID in
         }
 
-        ImGui.TextDisabled(Lang.With($"{idsForName.Count} {what} share this name ({(what == "actions" ? "only the first is used" : "all are checked")}). Pick one:"));
+        ImGui.TextDisabled(Lang.With($"{idsForName.Count} {Lang.Of(what)} share this name ({(what == "actions" ? Lang.Of("only the first is used") : Lang.Of("all are checked"))}). Pick one:"));
         foreach (var candidate in idsForName.OrderBy(i => i).Take(8))
         {
             ImGui.SameLine();
@@ -605,44 +605,43 @@ public partial class MainWindow
 
     private static string ConditionSummary(RuleCondition c, string job)
     {
-        var join = "";
         switch (c.Type)
         {
             case ConditionType.Aura:
-                var status = c.StatusName != "" ? c.StatusName : c.StatusId > 0 ? $"status {c.StatusId}" : "(which one?)";
-                var on = c.AuraOn == AuraOwner.Player ? "me" : "target";
+                var status = c.StatusName != "" ? c.StatusName : c.StatusId > 0 ? $"{Lang.Of("status")} {c.StatusId}" : Lang.Of("(which one?)");
+                var on = c.AuraOn == AuraOwner.Player ? Lang.Of("me") : Lang.Of("target");
                 if (c.AuraState == AuraState.Missing)
-                    return join + $"{status} is missing on {on}";
+                    return Lang.With($"{status} is missing on {on}");
                 if (!c.CheckAuraTime)
-                    return join + $"{status} on {on}";
-                return join + $"{status} on {on} {RuleEngine.Symbol(c.AuraTimeCompare)} {c.AuraSeconds:0.#}s" +
-                       (c.MissingCountsAsTrue ? " (or missing)" : "");
+                    return Lang.With($"{status} on {on}");
+                return Lang.With($"{status} on {on} {RuleEngine.Symbol(c.AuraTimeCompare)} {c.AuraSeconds:0.#}s") +
+                       (c.MissingCountsAsTrue ? Lang.Of(" (or missing)") : "");
 
             case ConditionType.Cooldown:
-                var action = c.ActionName != "" ? c.ActionName : c.ActionId > 0 ? $"action {c.ActionId}" : "(which action?)";
-                var text = $"Cooldown: {action} {(c.CooldownState == CooldownState.OffCooldown ? "ready" : "on cooldown")}";
+                var action = c.ActionName != "" ? c.ActionName : c.ActionId > 0 ? $"{Lang.Of("action")} {c.ActionId}" : Lang.Of("(which action?)");
+                var text = Lang.With($"Cooldown: {action} {(c.CooldownState == CooldownState.OffCooldown ? Lang.Of("ready") : Lang.Of("on cooldown"))}");
                 if (c.CheckRemaining)
-                    text += $", time left {RuleEngine.Symbol(c.RemainingCompare)} {c.RemainingSeconds:0.#}s";
+                    text += Lang.With($", time left {RuleEngine.Symbol(c.RemainingCompare)} {c.RemainingSeconds:0.#}s");
                 if (c.CheckCharges)
-                    text += $", charges {RuleEngine.Symbol(c.ChargesCompare)} {c.Charges:0.##}";
-                return join + text;
+                    text += Lang.With($", charges {RuleEngine.Symbol(c.ChargesCompare)} {c.Charges:0.##}");
+                return text;
 
             case ConditionType.Gauge:
-                return join + $"{RuleEngine.GaugeLabel(job, c.GaugeField)} {RuleEngine.Symbol(c.GaugeCompare)} {c.GaugeAmount:0.#}";
+                return $"{RuleEngine.GaugeLabel(job, c.GaugeField)} {RuleEngine.Symbol(c.GaugeCompare)} {c.GaugeAmount:0.#}";
 
             case ConditionType.Combat:
-                return c.CombatState == CombatState.InCombat ? "In combat" : "Not in combat";
+                return c.CombatState == CombatState.InCombat ? Lang.Of("In combat") : Lang.Of("Not in combat");
 
             case ConditionType.Enemies:
-                return $"Enemies: {RuleEngine.Symbol(c.EnemyCompare)} {c.EnemyCount} within {c.EnemyRange:0.#} yalms of {(c.EnemiesAround == AuraOwner.Player ? "me" : "target")}{(c.OnlyFighting ? ", in combat" : "")}";
+                return Lang.With($"Enemies: {RuleEngine.Symbol(c.EnemyCompare)} {c.EnemyCount} within {c.EnemyRange:0.#} yalms of {(c.EnemiesAround == AuraOwner.Player ? Lang.Of("me") : Lang.Of("target"))}{(c.OnlyFighting ? Lang.Of(", in combat") : "")}");
 
             case ConditionType.Health:
-                return $"Health: {(c.AuraOn == AuraOwner.Player ? "my" : "target's")} HP {RuleEngine.Symbol(c.HealthCompare)} {c.HealthPercent:0.#}%";
+                return $"{(c.AuraOn == AuraOwner.Player ? Lang.Of("My HP") : Lang.Of("HP of the target"))} {RuleEngine.Symbol(c.HealthCompare)} {c.HealthPercent:0.#}%";
 
             case ConditionType.Group:
                 return c.Conditions.Count == 0
-                    ? "Group (empty)"
-                    : "Group: " + string.Join("", c.Conditions.Select((inner, i) => (i == 0 ? "" : inner.Join == ConditionJoin.Or ? " OR " : " AND ") + ConditionSummary(inner, job)));
+                    ? Lang.Of("Group (empty)")
+                    : Lang.Of("Group: ") + string.Join("", c.Conditions.Select((inner, i) => (i == 0 ? "" : inner.Join == ConditionJoin.Or ? Lang.Of(" OR ") : Lang.Of(" AND ")) + ConditionSummary(inner, job)));
         }
 
         return c.Type.ToString();

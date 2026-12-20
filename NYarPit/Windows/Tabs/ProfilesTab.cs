@@ -53,16 +53,16 @@ public partial class MainWindow
             {
                 var added = profiles.Add(newProfileName, Profiles.Copy(config));
                 newProfileName = "";
-                return $"Saved \"{added.Name}\".";
+                return Lang.With($"Saved \"{added.Name}\".");
             });
         ImGui.SameLine();
         if (AddButton("Paste a profile"))
             Try(() => Profiles.FromShare(ImGui.GetClipboardText()) is { } pasted
-                ? $"Added \"{profiles.Add(pasted.Name, pasted.Settings).Name}\". Press Load to use it."
-                : "There is no N'yar'pit profile in the clipboard.");
+                ? Lang.With($"Added \"{profiles.Add(pasted.Name, pasted.Settings).Name}\". Press Load to use it.")
+                : Lang.Of("There is no N'yar'pit profile in the clipboard."));
 
         if (ImGui.Button(Lang.Label("Copy my changes as text")))
-            CopyChanges("Current settings", Profiles.Copy(config));
+            CopyChanges(Lang.Of("Current settings"), Profiles.Copy(config));
         Tip("Copies a readable list of what is different from the default settings, for example to show someone.");
 
         ImGui.Spacing();
@@ -110,7 +110,7 @@ public partial class MainWindow
                 Try(() =>
                 {
                     profiles!.Load(profile, plugin.Configuration, loadParts);
-                    return $"Loaded \"{profile.Name}\". Your settings from before are in Backups.";
+                    return Lang.With($"Loaded \"{profile.Name}\". Your settings from before are in Backups.");
                 });
 
         if (!isDefault)
@@ -124,7 +124,7 @@ public partial class MainWindow
                 Try(() =>
                 {
                     ImGui.SetClipboardText(Profiles.ToShare(profile));
-                    return $"Copied all of \"{profile.Name}\". \"Paste a profile\" reads it.";
+                    return Lang.With($"Copied all of \"{profile.Name}\". \"Paste a profile\" reads it.");
                 });
             Tip("Copies the whole profile as one long code. Others add it with \"Paste a profile\".");
 
@@ -137,7 +137,7 @@ public partial class MainWindow
                         Try(() =>
                         {
                             profiles!.Overwrite(profile, Profiles.Copy(plugin.Configuration));
-                            return $"\"{profile.Name}\" now holds your current settings.";
+                            return Lang.With($"\"{profile.Name}\" now holds your current settings.");
                         });
                 Tip("Hold Ctrl and click to replace this profile with your current settings.");
             }
@@ -148,7 +148,7 @@ public partial class MainWindow
                     Try(() =>
                     {
                         profiles!.Delete(profile);
-                        return $"Deleted \"{profile.Name}\".";
+                        return Lang.With($"Deleted \"{profile.Name}\".");
                     });
             Tip("Hold Ctrl and click to delete this profile.");
         }
@@ -162,7 +162,7 @@ public partial class MainWindow
     private void CopyChanges(string name, JObject settings) => Try(() =>
     {
         ImGui.SetClipboardText(profiles!.Changes(name, settings));
-        return $"Copied what \"{name}\" changes from the defaults.";
+        return Lang.With($"Copied what \"{name}\" changes from the defaults.");
     });
 
     private void Try(Func<string> action)
@@ -173,7 +173,7 @@ public partial class MainWindow
         }
         catch (Exception e)
         {
-            profileMessage = $"That did not work: {e.Message}";
+            profileMessage = Lang.With($"That did not work: {e.Message}");
             Plugin.Log.Error(e, "Profiles: action failed.");
         }
     }

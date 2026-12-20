@@ -19,5 +19,5 @@ foreach (var (l, t) in all)
     Console.WriteLine($"{l}: {t.Count}");
     foreach (var (k, v) in t) { if (!code.Contains(k)) Console.WriteLine("  not in code: " + k); if (P(k) != P(v)) Console.WriteLine("  places: " + k); }
     foreach (var k in all.Values.SelectMany(x => x.Keys).Distinct().Where(k => !t.ContainsKey(k))) Console.WriteLine("  missing: " + k);
-    if (l != "Japanese") foreach (var c in t.Values.SelectMany(v => v).Where(c => !(c >= 0x20 && c <= 0x24F || c >= 0x2010 && c <= 0x2044)).Distinct()) Console.WriteLine($"  letter not in font: {c}");
+    if (l != "Japanese") foreach (var c in t.Values.SelectMany(v => v).Where(c => c != '\n' && !(c >= 0x20 && c <= 0x24F || c >= 0x2010 && c <= 0x2044)).Distinct()) Console.WriteLine($"  letter not in font: {c}");
 }

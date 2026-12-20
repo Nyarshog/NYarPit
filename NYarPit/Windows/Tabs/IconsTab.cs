@@ -28,7 +28,7 @@ public partial class MainWindow
         if (job == 0)
             job = 19;
         var character = plugin.JobIconWindows.CharacterSet;
-        string With(string places, uint set) => character != set ? places : places.Length == 0 ? "Character window" : places + ", Character window";
+        string With(string places, uint set) => character != set ? places : places.Length == 0 ? Lang.Of("Character window") : Lang.With($"{Lang.Of(places)}, Character window");
 
         var changed = DrawJobIcon("Unit Frames", "The party and alliance frames of Unit Frames, the Damage Meter and the XP Bar", icons.Units, job, JobIcons.Framed);
         changed |= DrawJobIcon("Job 1", With("Search Info, Desynthesis, Crafting Log, Hunting Log, Collectables", JobIcons.Plain), icons.Plain, job, JobIcons.Plain);
@@ -91,7 +91,7 @@ public partial class MainWindow
                     ImGui.Dummy(new Vector2(side));
                 pick |= look.Enabled && ImGui.IsItemClicked();
                 if (over || ImGui.IsItemHovered())
-                    ImGui.SetTooltip(tip);
+                    ImGui.SetTooltip(Lang.Of(tip));
                 if (!pick || look.Style == style)
                     continue;
                 look.Style = style;
@@ -101,7 +101,7 @@ public partial class MainWindow
             ImGui.SetCursorPosY(middle);
             var mode = (int)look.ColorMode;
             ImGui.SetNextItemWidth(130 * scale);
-            if (ImGui.Combo("##color", ref mode, JobIconColorNames, JobIconColorNames.Length))
+            if (ImGui.Combo("##color", ref mode, Lang.List(JobIconColorNames), JobIconColorNames.Length))
             {
                 look.ColorMode = (JobIconColor)mode;
                 changed = true;
@@ -114,7 +114,7 @@ public partial class MainWindow
             }
         }
         ImGui.SetCursorPosY(top + side + ImGui.GetStyle().ItemSpacing.Y);
-        ImGui.TextDisabled(where.Length > 0 ? Lang.With($"Used in: {where}") : Lang.Of("Used in: nothing that can be replaced yet"));
+        ImGui.TextDisabled(where.Length > 0 ? Lang.With($"Used in: {Lang.Of(where)}") : Lang.Of("Used in: nothing that can be replaced yet"));
         ImGui.Spacing();
         return changed;
     }

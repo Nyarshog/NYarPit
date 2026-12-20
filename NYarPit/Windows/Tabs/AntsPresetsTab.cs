@@ -22,13 +22,13 @@ public partial class MainWindow
 
         var current = Array.Find(labels, l => l.Mode == preset.ImageMode).Label ?? labels[0].Label;
         ImGui.SetNextItemWidth(320 * ImGuiHelpers.GlobalScale);
-        using (var combo = ImRaii.Combo(Lang.Label("Glow"), current))
+        using (var combo = ImRaii.Combo(Lang.Label("Glow"), Lang.Of(current)))
         {
             if (combo.Success)
             {
                 foreach (var (mode, label) in labels)
                 {
-                    if (ImGui.Selectable(label, preset.ImageMode == mode))
+                    if (ImGui.Selectable(Lang.Label(label), preset.ImageMode == mode))
                     {
                         // Picking built-in ants starts from the chosen style's default values.
                         if (mode == GlowImageMode.BuiltInAnts && preset.ImageMode != mode)
