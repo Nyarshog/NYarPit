@@ -145,6 +145,7 @@ public sealed class Plugin : IDalamudPlugin
     public AoeMarkers AoeMarkers { get; init; }
     public PopotoScaler PopotoScaler { get; init; }
     public PatchCheck? PatchCheck { get; init; } // only in the development copy
+    public TimesLeftLog? TimesLeftLog { get; init; } // only in the development copy
     public ArrivalSpeed? ArrivalSpeed { get; init; } // only in the development copy
     public AoeInspector? AoeInspector { get; init; } // only in the development copy
     public HotbarLayout HotbarLayout { get; init; }
@@ -245,6 +246,7 @@ public sealed class Plugin : IDalamudPlugin
                 WindowCollector = new WindowCollector(Configuration);
                 AoeInspector = new AoeInspector(AoeMarkers, Configuration);
                 ArrivalSpeed = new ArrivalSpeed(this);
+                TimesLeftLog = new TimesLeftLog();
             }
             BagSpeedTest = new BagSpeedTest();
             SpeedTest = new SpeedTest();
@@ -435,6 +437,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(AoeInspector, "AoeInspector");
         Clean(AoeMarkers, "AoE markers");
         Clean(ArrivalSpeed, "ArrivalSpeed");
+        Clean(TimesLeftLog, "TimesLeftLog");
         Clean(PopotoScaler, "Popoto Scaler");
         Clean(MouseoverCast, "MouseoverCast");
         Clean(MeterReader, "MeterReader");

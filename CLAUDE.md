@@ -82,6 +82,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - The hook signposts never had to help in a real long session yet: a log line "made with a signpost" in a release would be the first.
 - Experimental > AoE Markers (color, filling in time with the cast): built, to be tested in more places (`notes/aoe-markers.md`).
 - Patch check (Inspector): built 2026-12-20, waits for the first real game update (`notes/patch-day.md`).
-- Then (owner): more features like those of SimpleTweaks and VanillaPlus.
+- Time left of company buffs and chocobo, with a reminder, in a new tab Misc.: wanted, waits for the test's log (`notes/auras-trackers.md`).
+- Then (owner), in that same tab: more features like those of SimpleTweaks and VanillaPlus.
 - Still open: German and Japanese texts not read by a player, a 1920x1080 screen (`notes/release.md`). Controller: much later, the owner has none.
 - Reskin is done. Windows with artwork are not touched (owner). Window recordings are user data, never commit.
