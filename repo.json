@@ -32,7 +32,10 @@
         "AcceptsFeedback":  false,
         "DownloadLinkInstall":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.6/latest.zip",
         "DownloadLinkUpdate":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.6/latest.zip",
-        "DownloadLinkTesting":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.6/latest.zip",
-        "LastUpdate":  "1797769128"
+        "TestingAssemblyVersion":  "0.69.0.7",
+        "TestingDalamudApiLevel":  15,
+        "TestingChangelog":  "Fixed: updating the plugin while the game had been running for a while could fail, with a message to restart the game. When there is no room near our code, the plugin now finds another place by itself.\n\nIf you still see that message after an update, please tell me in Issues on GitHub.\n\nYour settings are kept.\n",
+        "DownloadLinkTesting":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.7/latest.zip",
+        "LastUpdate":  "1797773132"
     }
 ]

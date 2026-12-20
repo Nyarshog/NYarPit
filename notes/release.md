@@ -8,9 +8,13 @@ Own repository (owner, 2026-12-18), not Dalamud's official list: that one allows
 3. Commit, but first upload: on GitHub a new release with the tag `v<version>` (as in `repo.json`) and `NYarPit\bin\x64\Release\NYarPit\latest.zip`. Push `repo.json` last, or the installer offers a download that is not there yet.
    - The zip goes in the box "Attach binaries" BELOW the description, not in the text (went wrong the first time). The link can say "Not Found" for a few minutes after that.
    - Check: the DownloadLinkInstall in `repo.json` on GitHub gives a file with the same checksum as the one built here.
+- A testing version: `release.ps1 -Testing`. `repo.json` then keeps the version for everybody and gets a second one beside it (`TestingAssemblyVersion`, `TestingDalamudApiLevel`, `TestingChangelog`, `DownloadLinkTesting`). On GitHub tick "Set as a pre-release". Who gets it: /xlsettings > Experimental > "Get plugin testing builds", and right click the plugin > "Receive plugin testing versions". For everybody later: `release.ps1` without `-Testing` makes a NEW zip: upload that one over the old, or the next number.
 - Punchline, exactly as the owner wrote it: "This is where I keep all my stuff ! :>".
 - Inspector, Lab, and the "loaded" line in chat only show in a development copy (`IsDev`).
 - `AcceptsFeedback` is off: the feedback button would go to the Dalamud team.
+
+## 0.69.0.7, made 2026-12-20 as a testing version
+Hooks get a signpost when there is no room (`notes/speed.md`). To see in the log of a client that ran for hours: "Hooks: no room for ..., trying again with a signpost", then "made with a signpost". An update without those lines proves nothing. No saved setting changed.
 
 ## 0.69.0.6, released 2026-12-20 (download checked: the same file)
 Other game languages and our own texts in German, French and Japanese (the patch notes say: German and Japanese unchecked, French partly), title cards. No saved setting was renamed or removed since 0.69.0.5 (checked), two are new: `NamesLanguage`, `TextLanguage`.

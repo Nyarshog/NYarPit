@@ -2,7 +2,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
     <PropertyGroup>
         <!-- The 69 stays forever (owner), only the rest changes. -->
-        <Version>0.69.0.6</Version>
+        <Version>0.69.0.7</Version>
         <!-- Manifest fields (see https://github.com/goatcorp/DalamudPackager/blob/827d88dc/DalamudPackager/DalamudPackager.cs#L420) -->
         <Author>N'yar'shog</Author>
         <Name>N'yar'pit</Name>
@@ -24,18 +24,9 @@ PS : The 69 stays, forever.</Description>
         <!-- At most 5, at most 730x380. -->
         <ImageUrls>https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/maps.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/nameplates.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/hotbars.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/npcs.png</ImageUrls>
         <AcceptsFeedback>false</AcceptsFeedback>
-        <Changelog>Please restart the game once after this update: updating while it runs can fail to load the plugin.
+        <Changelog>Fixed: updating the plugin while the game had been running for a while could fail, with a message to restart the game. When there is no room near our code, the plugin now finds another place by itself.
 
-Other languages
-- N'yar'pit now works in German, French and Japanese games: jobs, rules and trackers no longer depend on English names.
-- Its own texts are translated too. It follows the language of your game, or pick another one under System > Language.
-- I only play in English, so please read this first: nobody who speaks German or Japanese has checked those texts yet, and the French ones are only partly checked. If something reads wrong, tell me in Issues on GitHub, or switch back to English.
-
-Cards on the title screen
-- With more characters than fit: a scrollbar, larger arrows, and you can drag the cards.
-
-Character switcher
-- The message after pressing Escape goes away sooner.
+If you still see that message after an update, please tell me in Issues on GitHub.
 
 Your settings are kept.
 </Changelog>

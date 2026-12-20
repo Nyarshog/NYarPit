@@ -78,5 +78,5 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Features and our own settings window are done. Controller: much later, the owner has none.
 - 0.69.0.6 is released (custom repository, download checked). The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: every recorded window is done. Windows with artwork are not touched (owner). New recordings in `pluginConfigs\NYarPit\windows\` are user data, never commit.
-- Hook signposts (`HookSignposts.cs`, `KamiHooks.cs`, `notes/speed.md`): our 15 hooks tested by the owner, KamiToolKit's one to be tested. A Debug build gives every hook one (stays so), a release only when there is no room. Next: 0.69.0.7 as a TESTING version first (`TestingAssemblyVersion`, `TestingDalamudApiLevel`, `DownloadLinkTesting` in `repo.json`; `release.ps1` cannot do that yet), tried on clients that ran for hours.
+- Hook signposts (`HookSignposts.cs`, `KamiHooks.cs`, `notes/speed.md`): our 15 hooks tested by the owner, KamiToolKit's one to be tested. A Debug build gives every hook one (stays so), a release only when there is no room. 0.69.0.7 is made as a TESTING version (`notes/release.md`): to be tried on clients that ran for hours, then for everybody.
 - To be tested: updating other clients to 0.69.0.6, a 1920x1080 screen (`notes/release.md`).
