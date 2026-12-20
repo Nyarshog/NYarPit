@@ -43,6 +43,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/speed.md` | Speed test, speed findings, safety checks |
 | `notes/release.md` | Making a release (`release.ps1`, `repo.json`), what was never tested |
 | `notes/languages.md` | Other game languages: the plan, what is known |
+| `notes/patch-day.md` | After a game or Dalamud update: what can break, checklist, KamiToolKit or our own |
 
 ## Owner's standing wishes
 - Every feature has a page whose FIRST option switches it on or off, and a card with the same switch on Home; off = greyed out and the game left alone. A new feature = a line in `Features.cs` and a case in `Pages.cs` (`notes/settings-window.md`).
