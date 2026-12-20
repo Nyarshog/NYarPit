@@ -6,7 +6,7 @@ var root = args[0];
 CSharpSyntaxTree Read(string f) => (CSharpSyntaxTree)CSharpSyntaxTree.ParseText(File.ReadAllText(f), new CSharpParseOptions(LanguageVersion.Preview));
 string Key(InterpolatedStringExpressionSyntax i) { var k = 0; return string.Concat(i.Contents.Select(c => c is InterpolatedStringTextSyntax t ? t.TextToken.ValueText : "{" + k++ + (c as InterpolationSyntax)?.FormatClause + "}")); }
 var code = new HashSet<string>();
-foreach (var f in Directory.GetFiles(root, "*.cs").Concat(Directory.GetFiles(root + "/Windows", "*.cs", SearchOption.AllDirectories)))
+foreach (var f in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories).Where(f => !Regex.IsMatch(Path.GetRelativePath(root, f), @"^(bin|obj)[\\/]")))
     foreach (var n in Read(f).GetRoot().DescendantNodes())
     {
         if (n is LiteralExpressionSyntax { Token.Value: string s }) { code.Add(s); code.Add(Regex.Replace(s, "##.*", "")); foreach (var part in s.Split('\0')) code.Add(part); }

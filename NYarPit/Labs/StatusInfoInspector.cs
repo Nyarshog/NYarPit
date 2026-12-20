@@ -6,7 +6,7 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace NYarPit;
 
-// READ-ONLY (Inspector tab): the game's status info (your own buffs and debuffs). Made for a reskin that was removed again (CLAUDE.md, Auras).
+// READ-ONLY (Inspector tab): the game's status info (your own buffs and debuffs). Made for a reskin that was removed again (notes/auras-trackers.md).
 // Known from the game's layout files (StatusCustom.uld): each status is a component with #3 = icon 24x32, #2 = time text,
 // #4 = "release" mark. NOT known: which status each one shows, and the order. So this dump puts side by side:
 // the pieces on screen, the game's own list of displayed statuses (HudStatus), and your character's real statuses.

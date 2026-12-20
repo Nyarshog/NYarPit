@@ -1,11 +1,30 @@
-# Files and what they do (older ones; newer files are described in their topic's notes)
+# Files and what they do
 
-Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an earlier one.
+## Folders of the code (since 2026-12-20)
+Everything keeps the namespace `NYarPit`, whatever its folder: the settings file holds the full names. The notes name files without their folder; find them with Glob (`**/Name.cs`). A new file goes in the folder of its topic.
 
-## Files and what they do
+| Folder in `NYarPit\` | What |
+|---|---|
+| (top) | `Plugin.cs` (start and stop of everything), `Configuration.cs` (saved settings) |
+| `Core` | Hooks, languages, profiles, the list of features, first start, reload of the UI |
+| `Drawing` | Shared by many: own pieces, fonts, texts, borders, signs, job icons and colors |
+| `Hotbars` | Look, place, cooldowns, glows, own button, mouseover cast, QoL Bar |
+| `Rules` | Conditions and rules of hotbars and trackers, share codes |
+| `Trackers`, `Meter`, `Nameplates` | Those features |
+| `UnitFrames` | Frames, castbars, auras, boss castbars, limit break, hiding the game's own |
+| `Map` | Big map, minimap and its button, Aethernet window |
+| `GameWindows` | Frames and insides of the game's windows, bags, tooltips, duty loot |
+| `Hud` | Chat, main menu, System menu line, click menus, scenario, duty list, XP bar, currency |
+| `Characters` | Character list and switcher, title cards, plate portraits |
+| `Labs` | Inspectors, recorders, speed tests: only for development |
+| `Windows` | Our OWN settings window (`Tabs` = its pages) |
+| `Fonts`, `Languages`, `Loot` | Data, no code |
+
+## Older files, one by one
+Newer ones are described in their topic's notes. Oldest first: a later line can correct an earlier one.
 - `Plugin.cs`: entry point, Dalamud services, creates and disposes everything. Dispose order matters (hooks first).
 - `Configuration.cs`: saved settings. `GlowRule` (`Conditions` list, all must be true = AND; the old single-condition fields are moved into the list once by `MoveOldConditions`, flag `OldConditionMoved`; `RuleCondition` = Aura (status name/ID, target or player, hostile/friendly/any, only mine, present/missing, time compare) | Cooldown (action name/ID, follow form changes, off/on cooldown, time-left and fractional charges compares) | Gauge (`GaugeField` = property name of Dalamud's `{JOB}Gauge`, read by reflection for every job; ms timers shown in seconds; old `GaugeType` moved once by `FillGaugeFields`). Each has a Join (AND/OR, AND binds first). Old conditions are upgraded once by `UpgradeConditions` (flag `Upgraded`); enum numbers are saved, never reorder; glow mode, action names, preset, priority, slot), `AppearancePreset` (color, intensity, glow image mode + image path, picture, on-screen size and nudge), `ConditionType`, `GlowMode`.
-- `RuleEngine.cs`: evaluates a rule's conditions (groups split at OR). Charges come from the recast timer: GetRecastTime is for all charges together (not yet verified in game). Looks up status/action IDs BY NAME from Lumina (no hard-coded IDs; assumes an English client).
+- `RuleEngine.cs`: evaluates a rule's conditions (groups split at OR). Charges come from the recast timer: GetRecastTime is for all charges together (not yet verified in game). Looks up status/action IDs BY NAME from Lumina (no hard-coded IDs; other game languages: `languages.md`).
 - `HotbarGlow.cs`: Overlay mode. Draws a pulsing outline with ImGui over a hotbar slot node.
 - `NativeHighlight.cs`: hooks the game's `ActionManager.IsActionHighlighted`. Rules in "Game highlight" mode force the game's marching ants on, or (with "Replace") force them off. Also builds tint requests.
 - `NativeTint.cs`: recolors the game's own ants on slots requested by rules. Only touches slots from rules; restores originals on release and on Dispose.
@@ -19,5 +38,4 @@ Moved out of CLAUDE.md on 2026-12-17. Oldest first: a later line can correct an 
 - `NameplateBars.cs`: Nameplates tab (`Windows\Tabs\NameplatesTab.cs`). Tab: first option "Replace the game's nameplates" (`NameplateSimple`, the whole module; old `NameplateBarEnabled`/`NameplateHideGameBar` are no longer used), then folds Rectangle, Text and icon (incl. "Shorten long names": first word kept, others become initials, "Molten P.Z.", over N letters), (the click-zone test switches were removed: hiding the game name/icon and fitting the zone are always part of Replace; owner had left them saved OFF, which showed the game name behind ours). Own HP bar (background + fill KamiToolKit pieces) on every plate whose game HP bar background is visible, attached AfterAllSiblings of Collision #11; HP of the plate owner (NameplateInspector.OwnerOf + ObjectTable.SearchById). Option "Hide the game's HP bar" (independent of our bar) writes ONLY the color alpha of #8/#6/#7 in NamePlate PreDraw, on every plate; originals remembered and restored on untick and in Dispose (main thread, before KamiToolKit shuts down). "Simple nameplate" (verified in game 2026-12-14): also own TextNodes (name left, "Lv" + level right, inside the rectangle) and an IconImageNode (icon id from INamePlateUpdateHandler.NameIconId, left of the rectangle, square), hides game name text #3 and icon #4 (color alpha), and sets Collision #11 position/size to the rectangle in PreDraw (game values remembered, restored on untick/Dispose only if the zone still has ours). KamiToolKit `IsDisposed` is protected: OwnText/OwnIcon/OwnPiece expose it as `Gone`.
 - `GlowPieceLab.cs`: Lab tab "Own glow piece": add/remove one test piece by hand (size, nudge, color).
 - `NodeLab.cs`: Lab tab "old lab" (tint existing pieces; Force show removed because it broke slots). Its node-path helpers are reused.
-- `Windows\MainWindow.cs`: the tab structure. Top: Hotbars | Unit Frames | Auras | Nameplates (placeholders) ... Inspector | Lab (right side). Hotbars: Ants & Glows | Texts | Bars | Misc. Ants & Glows (and Texts/Bars, placeholders): role tabs Tank | Healer | Melee | Ranged | Caster | Limited Job | Presets, each with its jobs in the owner's order (`RoleOrder`; names from the ClassJob sheet, any other JobIndex > 0 job goes to Limited Job). Inspector | Lab are pushed to the right edge by an invisible spacer tab (ImGui has no right-align for tabs). Misc.: "Disable the game's own ants" (`DisableGameAnts`, the highlight hook returns 0 for anything our rules did not force). Tab contents in `Windows\Tabs\AntsJobTab.cs` (rules) and `Windows\Tabs\AntsPresetsTab.cs` (presets), as partial MainWindow. `Windows\ConfigWindow.cs` is unused template leftover.
 

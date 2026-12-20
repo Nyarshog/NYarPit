@@ -21,11 +21,11 @@ The owner is NOT a programmer. Explain changes in plain language, work in small 
 - If unsure about a game structure, say so and add a read-only debug view first (like the Inspector) instead of guessing.
 
 ## Notes: read only what the task needs
-Everything learned so far is in `notes/`, one file per topic. Before working on a topic, read its file (or search it with Grep): it holds node numbers, traps and decisions that are not in the code. New facts go into the topic's file, not here. Keep this file short.
+Everything learned so far is in `notes/`, one file per topic. Before working on a topic, read its file (or search it with Grep): it holds node numbers, traps and decisions that are not in the code. New facts go into the topic's file, not here. Keep this file short. "Not yet verified" there = nobody has seen it work. Features in daily use no longer carry that mark (removed 2026-12-20, not checked one by one).
 
 | File | About |
 |---|---|
-| `notes/files.md` | What the older code files do |
+| `notes/files.md` | Which folder holds what, what the older code files do |
 | `notes/hotbars.md` | Hotbar Rules tab and groups, hotbar slots, bars, texts, cooldown options |
 | `notes/glow-and-lab.md` | Glow images, own ants, first use of KamiToolKit, pieces inside a slot, the Lab |
 | `notes/nameplates.md` | Nameplates, debuffs, castbars, corners, fonts, positions on screen |
@@ -38,7 +38,9 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/ui-reload.md` | `/nyprl`, other plugins that keep old pictures |
 | `notes/reskin.md` | Hotbars (look, position, clicks, Edit HUD), QoL Bar, limit break, minimap, currency, job icons |
 | `notes/bags.md` | Bags, Armoury Chest, saddlebags, retainers, speed |
-| `notes/windows.md` | Window frames, what is inside windows, tooltips, Character window, map, Aethernet window, window recorder, which windows are done, left apart or still to do |
+| `notes/windows.md` | Game windows in general: frames, what is inside, tooltips, window recorder, plugins that count pieces, left apart or still to do |
+| `notes/window-list.md` | Each game window by itself (Character, social, company, Duty Finder, Teleport...): search its name |
+| `notes/map.md` | Big map and Aethernet window (minimap: `reskin.md`) |
 | `notes/reskin-misc.md` | Main menu, main scenario, click menus, duty list, XP bar, chat |
 | `notes/speed.md` | Speed test, speed findings, safety checks |
 | `notes/release.md` | Making a release (`release.ps1`, `repo.json`), what was never tested |

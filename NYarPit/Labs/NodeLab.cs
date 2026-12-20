@@ -298,7 +298,7 @@ public unsafe class NodeLab : IDisposable
 
         ImGui.Indent();
 
-        // Force show is switched off: hiding/showing pieces left slots broken (see CLAUDE.md).
+        // Force show is switched off: hiding/showing pieces left slots broken (notes/glow-and-lab.md).
         choice.Show = false;
         ImGui.Checkbox("Tint", ref choice.Tint);
 
