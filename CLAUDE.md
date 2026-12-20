@@ -62,7 +62,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Never use `NodePosition.BeforeTarget` on a group (Res): its neighbour link may be its own child, then the pieces form a circle and the game crashes. Use `ButtonSkin.FindBehind` and `AfterTarget`.
 - Other plugins count the game's pieces (`NodeList[n]`: AutoRetainer, Lifestream). Ours go after them, at the end of a group, never in between: "Plugins that count" in `notes/windows.md`.
 - Never place a game window far off the screen without checking `WindowPlacer.EditingHud`: the game saves it.
-- Make every hook with `Hooks.At` or `Hooks.Find`, never with `GameInterop` directly: Dalamud switches a new hook on for a moment while making it, and the game crashes if it calls it then.
+- Make every hook with `Hooks.At` or `Hooks.Find`, never with `GameInterop` directly: they keep the game from calling a half-made hook (crash), and help when there is no room for one (`HookSignposts.cs`).
 - Anything a class uses every frame must be created before it in `Plugin.cs`: the game keeps running during loading.
 
 ## Conventions in the code
@@ -74,9 +74,8 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
 ## Next (2026-12-20)
-- Other game languages (`notes/languages.md`): done and released. Tested in game in French (partly); German and Japanese not read by a player yet, the patch notes say so.
-- Features and our own settings window are done. Controller: much later, the owner has none.
-- 0.69.0.6 is released (custom repository, download checked). The 69 stays forever. Other people may use it: saved settings must survive every update.
-- Reskin: every recorded window is done. Windows with artwork are not touched (owner). New recordings in `pluginConfigs\NYarPit\windows\` are user data, never commit.
-- Hook signposts (`HookSignposts.cs`, `KamiHooks.cs`, `notes/speed.md`): our 15 hooks tested by the owner, KamiToolKit's one to be tested. A Debug build gives every hook one (stays so), a release only when there is no room. 0.69.0.7 is made as a TESTING version (`notes/release.md`): to be tried on clients that ran for hours, then for everybody.
-- To be tested: updating other clients to 0.69.0.6, a 1920x1080 screen (`notes/release.md`).
+- Released: 0.69.0.6 for everybody, 0.69.0.7 as a testing version (`notes/release.md`). The 69 stays forever. Other people use it: saved settings must survive every update.
+- Waiting: the owner lets two clients run for hours, then updates or switches the plugin off and on there. Look in their logs (`%APPDATA%\XIVLauncher2` and `3`) for "no room" and "made with a signpost" (`notes/speed.md`). Seen working: 0.69.0.7 for everybody.
+- Then, in this order (owner): the "patch check" button (`notes/patch-day.md`, proposed, not decided), and more features like those of SimpleTweaks and VanillaPlus.
+- Still open: German and Japanese texts not read by a player, a 1920x1080 screen (`notes/release.md`). Controller: much later, the owner has none.
+- Reskin is done. Windows with artwork are not touched (owner). Window recordings are user data, never commit.
