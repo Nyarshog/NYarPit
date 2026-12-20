@@ -66,7 +66,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Never use `NodePosition.BeforeTarget` on a group (Res): its neighbour link may be its own child, then the pieces form a circle and the game crashes. Use `ButtonSkin.FindBehind` and `AfterTarget`.
 - Other plugins count the game's pieces (`NodeList[n]`: AutoRetainer, Lifestream). Ours go after them, at the end of a group, never in between: "Plugins that count" in `notes/windows.md`.
 - Never place a game window far off the screen without checking `WindowPlacer.EditingHud`: the game saves it.
-- Make every hook with `Hooks.At` or `Hooks.Find`, never with `GameInterop` directly: they keep the game from calling a half-made hook (crash), and help when there is no room for one (`HookSignposts.cs`).
+- Make every hook with `Hooks.At` or `Hooks.Find`, never with `GameInterop` directly (and find functions with `Dependencies.Find`, for the patch check): they keep the game from calling a half-made hook (crash), and help when there is no room for one (`HookSignposts.cs`).
 - Anything a class uses every frame must be created before it in `Plugin.cs`: the game keeps running during loading.
 
 ## Conventions in the code
@@ -81,6 +81,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Released: 0.69.0.7 for everybody (`notes/release.md`). The 69 stays forever. Other people use it: saved settings must survive every update.
 - The hook signposts never had to help in a real long session yet: a log line "made with a signpost" in a release would be the first.
 - Experimental > AoE Markers (color, filling in time with the cast): built, to be tested in more places (`notes/aoe-markers.md`).
-- Then, in this order (owner): the "patch check" button (`notes/patch-day.md`, proposed, not decided), and more features like those of SimpleTweaks and VanillaPlus.
+- Patch check (Inspector): built 2026-12-20, waits for the first real game update (`notes/patch-day.md`).
+- Then (owner): more features like those of SimpleTweaks and VanillaPlus.
 - Still open: German and Japanese texts not read by a player, a 1920x1080 screen (`notes/release.md`). Controller: much later, the owner has none.
 - Reskin is done. Windows with artwork are not touched (owner). Window recordings are user data, never commit.

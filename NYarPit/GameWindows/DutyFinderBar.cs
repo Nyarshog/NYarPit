@@ -51,6 +51,9 @@ public sealed unsafe class DutyFinderBar : IDisposable
         (Setting.LimitedLeveling, 60640, "", 13030), (Setting.Loot, 60645, "", 10022),
         (Setting.Japanese, 0, "J", 10), (Setting.English, 0, "E", 11), (Setting.German, 0, "D", 12), (Setting.French, 0, "F", 13),
     ];
+    // For the patch check.
+    internal static uint[] Texts => Array.ConvertAll(Buttons, b => b.Text);
+    internal static uint[] Icons => [LootmasterIcon, .. Array.ConvertAll(Array.FindAll(Buttons, b => b.Icon != 0), b => b.Icon)];
     private const int Languages = 4; // the last ones, on the right
     private const uint LootmasterIcon = 60646;
 
@@ -90,8 +93,8 @@ public sealed unsafe class DutyFinderBar : IDisposable
         {
             // Not in ClientStructs. Read in the game's own code (2026-12-19): it takes a list of 27 bytes, the 12 new settings, the 12 old
             // ones (for the lines in the chat) and whether anything changed (the 80 79 1A 00 in this pattern looks at that one).
-            change = (delegate* unmanaged<byte*, UIModule*, void>)Plugin.SigScanner.ScanText(
-                "4C 8B DC 55 57 41 56 49 8D 6B A1 48 81 EC D0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 27 80 79 1A 00 4C 8B F2 48 8B F9");
+            change = (delegate* unmanaged<byte*, UIModule*, void>)Dependencies.Find(
+                "4C 8B DC 55 57 41 56 49 8D 6B A1 48 81 EC D0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 27 80 79 1A 00 4C 8B F2 48 8B F9", "change the settings");
         }
         catch (Exception ex)
         {

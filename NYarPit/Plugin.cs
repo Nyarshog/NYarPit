@@ -144,6 +144,7 @@ public sealed class Plugin : IDalamudPlugin
     public WindowCollector? WindowCollector { get; init; } // only in the development copy
     public AoeMarkers AoeMarkers { get; init; }
     public PopotoScaler PopotoScaler { get; init; }
+    public PatchCheck? PatchCheck { get; init; } // only in the development copy
     public ArrivalSpeed? ArrivalSpeed { get; init; } // only in the development copy
     public AoeInspector? AoeInspector { get; init; } // only in the development copy
     public HotbarLayout HotbarLayout { get; init; }
@@ -156,6 +157,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         try
         {
+            AddonLifecycle = new NotedWindows(AddonLifecycle); // before anything listens to a window
             Configuration = LoadSettings();
             Lang.Use(Configuration.TextLanguage); // before the first window
             GameLanguage.KeepCopy(PluginInterface.ConfigFile.FullName, Configuration.NamesLanguage, PluginInterface.GetPluginConfigDirectory());
@@ -309,6 +311,8 @@ public sealed class Plugin : IDalamudPlugin
             PluginInterface.UiBuilder.OpenConfigUi += ToggleMainUi;
             PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
             Log.Information($"N'yar'pit {PluginInterface.Manifest.AssemblyVersion}{(PluginInterface.IsDev ? ", development copy" : "")}.");
+            if (PluginInterface.IsDev)
+                PatchCheck = new PatchCheck(); // last: it looks at what all the others asked the game for
 
             // A line in the game chat (system messages) so the owner sees the plugin is loaded. Not for others.
             try
@@ -516,6 +520,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(TooltipInspector, "TooltipInspector");
         Clean(UiSceneRecorder, "UiSceneRecorder");
         Clean(WindowCollector, "WindowCollector");
+        Clean(PatchCheck, "PatchCheck");
         Clean(BagSpeedTest, "BagSpeedTest");
         Clean(SpeedTest, "SpeedTest");
         Clean(NameplateInspector, "NameplateInspector");

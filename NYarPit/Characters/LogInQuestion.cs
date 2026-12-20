@@ -22,7 +22,7 @@ public sealed unsafe class LogInQuestion : IDisposable
     public static readonly Vector4 NameColor = Windows.Theme.Bright; // the plugin's red, light enough to read
 
     private const string Name = "SelectYesno";
-    private const uint LogOutQuestion = 115; // sheet Addon
+    internal const uint LogOutQuestion = 115; // sheet Addon
     private const float Space = 8f; // on both sides of the name (owner)
 
     private readonly Plugin plugin;

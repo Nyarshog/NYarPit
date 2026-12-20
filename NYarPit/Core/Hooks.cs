@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Dalamud.Hooking;
 
@@ -31,7 +32,24 @@ public static class Hooks
         return false;
     }
 
-    public static Hook<T> At<T>(nint address, T detour) where T : Delegate
+    // file: filled in by itself, for the patch check.
+    public static Hook<T> At<T>(nint address, T detour, [CallerFilePath] string file = "") where T : Delegate
+    {
+        var name = Dependencies.Name(file, typeof(T).Name);
+        try
+        {
+            var hook = MakeSoon(address, detour);
+            Dependencies.Add(name, null, null);
+            return hook;
+        }
+        catch (Exception ex)
+        {
+            Dependencies.Add(name, null, ex.Message);
+            throw;
+        }
+    }
+
+    private static Hook<T> MakeSoon<T>(nint address, T detour) where T : Delegate
     {
         if (address == 0)
             throw new InvalidOperationException($"No address for {typeof(T).Name}.");
@@ -71,5 +89,6 @@ public static class Hooks
     }
 
     // Looking for the function takes longest, and can be done beside the game.
-    public static Hook<T> Find<T>(string signature, T detour) where T : Delegate => At(Plugin.SigScanner.ScanText(signature), detour);
+    public static Hook<T> Find<T>(string signature, T detour, [CallerFilePath] string file = "") where T : Delegate
+        => At(Dependencies.Find(signature, typeof(T).Name + " by its bytes", file), detour, file);
 }

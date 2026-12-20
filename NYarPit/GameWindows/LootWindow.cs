@@ -102,6 +102,7 @@ public sealed unsafe class LootWindow : IDisposable
 
     // Texts of the game (sheet Addon), as the chat's menu has them.
     private const uint CompareText = 2150, TryOnText = 2426, SearchText = 4379, LinkText = 4697, RecipesText = 13439, CopyText = 159;
+    internal static uint[] MenuTexts => [CompareText, TryOnText, SearchText, LinkText, RecipesText, CopyText]; // for the patch check
 
     // As large as the texts need; the window stays as it is.
     private int ButtonText => Math.Clamp(Look.ButtonTextSize, LeastText, MostText);

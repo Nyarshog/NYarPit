@@ -103,6 +103,8 @@ public partial class MainWindow : Window, IDisposable
     {
         if (tool == "Inspector")
         {
+            if (plugin.PatchCheck != null && Theme.Fold("Patch check"))
+                plugin.PatchCheck.Draw();
             if (Theme.Fold("Hotbar slots (read-only)"))
                 plugin.HotbarInspector.Draw();
             if (Theme.Fold("Slot map"))

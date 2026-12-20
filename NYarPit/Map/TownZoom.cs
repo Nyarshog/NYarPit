@@ -38,7 +38,7 @@ public sealed unsafe class TownZoom : IDisposable
         try
         {
             // Not in ClientStructs: read from the game's own code (2026-12-18). Puts every icon in its place for the zoom.
-            return (delegate* unmanaged<Atk2DAreaMap*, void>)Plugin.SigScanner.ScanText("48 8B C4 48 89 58 18 56 48 81 EC 80 00 00 00 0F 29 70 E8 33 F6 48 8B D9 0F 29");
+            return (delegate* unmanaged<Atk2DAreaMap*, void>)Dependencies.Find("48 8B C4 48 89 58 18 56 48 81 EC 80 00 00 00 0F 29 70 E8 33 F6 48 8B D9 0F 29", "place the icons");
         }
         catch (Exception ex)
         {

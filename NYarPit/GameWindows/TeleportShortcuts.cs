@@ -34,8 +34,9 @@ public sealed unsafe class TeleportShortcuts : IDisposable
 
     // Read in the game's own sheets (2026-12-19). The places of the two kinds of estate, the same in every district; apartments are
     // marked by the game. Tickets to one place all have this kind of item action (the general aetheryte ticket has none).
-    private const uint CompanyEstate = 1145, PrivateEstate = 1160, ReturnAction = 8, TicketKind = 9994;
-    private const uint ApartmentText = 8518; // sheet Addon
+    private const uint CompanyEstate = 1145, PrivateEstate = 1160, TicketKind = 9994;
+    internal const uint ReturnAction = 8;
+    internal const uint ApartmentText = 8518; // sheet Addon
     private const uint ItemFromBags = 65535;
 
     private const int ReadEveryMs = 1000;

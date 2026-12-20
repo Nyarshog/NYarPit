@@ -25,7 +25,7 @@ public sealed unsafe class LootButtons : IDisposable
     private const uint Level = 8;
     private const float PageX = 58f, PageY = 6f, PageSide = 28f;
 
-    private const uint HeadingText = 10057; // sheet Addon: "Duty Information"
+    internal const uint HeadingText = 10057; // sheet Addon: "Duty Information"
     private const float ListGap = 6f;
 
     private readonly Plugin plugin;

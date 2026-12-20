@@ -109,8 +109,8 @@ public sealed unsafe partial class AoeMarkers : IDisposable
         this.plugin = plugin;
         try
         {
-            endEffect = (delegate* unmanaged<nint, void>)Plugin.SigScanner.ScanText(EndSignature);
-            moveEffect = (delegate* unmanaged<nint, nint, void>)Plugin.SigScanner.ScanText(MoveSignature);
+            endEffect = (delegate* unmanaged<nint, void>)Dependencies.Find(EndSignature, "end an effect");
+            moveEffect = (delegate* unmanaged<nint, nint, void>)Dependencies.Find(MoveSignature, "move an effect");
             hook = Hooks.Find<MakeEffect>(MakeSignature, OnMake); // switched on in OnUpdate
         }
         catch (Exception ex)

@@ -25,8 +25,8 @@ public sealed unsafe class CharacterSwitcher : IDisposable
     // For SwitchProgress. Step: 1 to Steps.
     public readonly record struct State(string Who, string Server, int Step, int Steps, string Words, bool Failed);
 
-    private const uint LogOutCommand = 23; // sheet MainCommand, "Log Out"
-    private const uint AccountQuestion = 11; // sheet Lobby, "Select a service account."
+    internal const uint LogOutCommand = 23; // sheet MainCommand, "Log Out"
+    internal const uint AccountQuestion = 11; // sheet Lobby, "Select a service account."
     private const int CenterEvent = 17, WorldEvent = 25, FirstCharacterEvent = 5;
     private const uint CentersButton = 5; // "Data Center" on the title screen
     private const int QuietMs = 600;    // a window has to be there this long before we press something
