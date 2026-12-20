@@ -1338,5 +1338,9 @@
   "Replaces the game's orange. The result can look a little different from the color you pick here.": "Ersetzt das Orange des Spiels. Das Ergebnis kann etwas anders aussehen als die Farbe, die du hier wählst.",
   "The marker fills up from the enemy outwards, and is full when the cast ends. Not for crosses and rings, and not for attacks without a castbar.": "Die Markierung füllt sich vom Gegner nach außen und ist voll, wenn der Zauber endet. Nicht für Kreuze und Ringe und nicht für Angriffe ohne Zauberbalken.",
   "The markers on the ground where an attack will hit fill up in time with the cast, and can have another color.": "Die Markierungen am Boden, wo ein Angriff treffen wird, füllen sich passend zur Zauberzeit und können eine andere Farbe haben.",
-  "Work in progress: these features are not finished. They can look wrong, change with an update or crash the game.": "In Arbeit: Diese Funktionen sind nicht fertig. Sie können falsch aussehen, sich mit einem Update ändern oder das Spiel abstürzen lassen."
+  "Work in progress: these features are not finished. They can look wrong, change with an update or crash the game.": "In Arbeit: Diese Funktionen sind nicht fertig. Sie können falsch aussehen, sich mit einem Update ändern oder das Spiel abstürzen lassen.",
+  "Makes every Lalafell bigger. Or smaller, if that is possible.": "Macht jeden Lalafell größer. Oder kleiner, falls das möglich ist.",
+  "Nonsense": "Unsinn",
+  "Players and NPCs, also yourself. Only you see it. Does nothing in PvP.": "Spieler und NPCs, auch du selbst. Nur du siehst es. Im PvP ohne Wirkung.",
+  "Popoto Scaler": "Popoto Scaler"
 }

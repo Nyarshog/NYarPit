@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
+using GameObject = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
+
+namespace NYarPit;
+
+// Nonsense > Popoto Scaler.
+[Serializable]
+public class PopotoLook
+{
+    public bool Enabled { get; set; } = false;
+    public int Percent { get; set; } = 200;
+}
+
+// Makes every Lalafell bigger or smaller, players and NPCs (owner, 2026-12-20). Only the size of the drawn model on this PC: where somebody stands,
+// the hitbox and everything the server knows stay the same.
+// Written: DrawObject.Scale, only when it is not what we want. Put back when off and in Dispose, only on models that are still in the game's list:
+// a pointer from an earlier frame is never used for anything but comparing.
+public sealed unsafe class PopotoScaler : IDisposable
+{
+    private const byte Lalafell = 3;    // row in the sheet Race, checked in the game's files
+    private const int FirstPreview = 440; // from here: the models in windows (character, try on, portraits). From memory of Penumbra's list, not verified.
+    public const int Smallest = 50, Largest = 400;
+
+    private readonly Plugin plugin;
+    private Dictionary<nint, (Vector3 Own, Vector3 Ours)> sized = []; // by model
+    private Dictionary<nint, (Vector3 Own, Vector3 Ours)> next = [];
+    private int fought; // how often the game wrote its own size back
+
+    public bool Failed { get; private set; }
+    public int Count => sized.Count;
+
+    public PopotoScaler(Plugin plugin)
+    {
+        this.plugin = plugin;
+        Plugin.Framework.Update += OnUpdate;
+    }
+
+    public void Dispose()
+    {
+        Plugin.Framework.Update -= OnUpdate;
+        PutBack();
+    }
+
+    private void OnUpdate(IFramework framework)
+    {
+        var look = plugin.Configuration.PopotoScaler;
+        var on = look.Enabled && !Failed && !Plugin.ClientState.IsPvP;
+        if (!on && sized.Count == 0)
+            return;
+        using var measured = SpeedTest.Of("PopotoScaler.OnUpdate");
+        try
+        {
+            Size(on ? Math.Clamp(look.Percent, Smallest, Largest) / 100f : null);
+        }
+        catch (Exception ex)
+        {
+            Failed = true;
+            Plugin.Log.Error(ex, "PopotoScaler: stopped by an error.");
+            PutBack();
+        }
+    }
+
+    private void PutBack()
+    {
+        try
+        {
+            if (sized.Count > 0)
+                Size(null);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Error(ex, "PopotoScaler: could not put all sizes back.");
+        }
+        sized.Clear();
+    }
+
+    // null: back to their own size.
+    private void Size(float? times)
+    {
+        next.Clear();
+        foreach (var one in Plugin.ObjectTable)
+        {
+            if (one.ObjectIndex >= FirstPreview || one.Address == 0)
+                continue;
+            var model = ((GameObject*)one.Address)->DrawObject;
+            if (model == null || !IsLalafell(model))
+                continue;
+
+            var key = (nint)model;
+            Vector3 now = model->Object.Scale;
+            var known = sized.TryGetValue(key, out var was);
+            // Not what we wrote: a new model in the same memory, or the game gave it its own size again.
+            var own = known && now == was.Ours ? was.Own : now;
+            if (known && now != was.Ours && ++fought is 1 or 1000)
+                Plugin.Log.Information($"PopotoScaler: the game changed a size itself, {fought}x so far: {was.Ours.X:0.00} > {now.X:0.00}.");
+            var wanted = own * (times ?? 1f);
+            if (now != wanted)
+            {
+                model->Object.Scale = wanted;
+                model->NotifyTransformChanged();
+            }
+            if (times != null)
+                next[key] = (own, wanted);
+        }
+        (sized, next) = (next, sized);
+    }
+
+    // The model that is drawn, not the character: with a glamour plugin that can be another race.
+    private static bool IsLalafell(DrawObject* model)
+        => model->Object.GetObjectType() == ObjectType.CharacterBase && ((CharacterBase*)model)->GetModelType() == CharacterBase.ModelType.Human && ((Human*)model)->Customize.Race == Lalafell;
+}

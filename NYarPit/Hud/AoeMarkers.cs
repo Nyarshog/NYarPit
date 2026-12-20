@@ -99,6 +99,7 @@ public sealed unsafe partial class AoeMarkers : IDisposable
     // For the inspector: everything is followed, also without a filling.
     internal bool Watched;
     internal Action<Marker>? Ended;
+    internal Action<string>? Problem; // Dalamud's log only goes back a few hours
     internal int Calls => calls;
     internal ConcurrentDictionary<string, int> Others { get; } = []; // effects made by the same function that are no AoE markers
     internal IReadOnlyDictionary<nint, Marker> Now => now;
@@ -147,6 +148,7 @@ public sealed unsafe partial class AoeMarkers : IDisposable
         catch (Exception ex)
         {
             Plugin.Log.Error(ex, "AoeMarkers: our own markers could not be taken away.");
+            Problem?.Invoke(ex.ToString());
         }
         now.Clear();
     }
@@ -239,6 +241,7 @@ public sealed unsafe partial class AoeMarkers : IDisposable
         {
             Failed = true;
             Plugin.Log.Error(ex, "AoeMarkers: stopped by an error. AoE markers keep the game's look.");
+            Problem?.Invoke(ex.ToString());
             Stop();
         }
     }

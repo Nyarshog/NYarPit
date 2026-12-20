@@ -129,6 +129,11 @@ public partial class MainWindow
         var tools = open == FeatureCategory.System && Plugin.PluginInterface.IsDev;
         if (!tools)
             tool = "";
+        if (open == FeatureCategory.Experimental) // for the whole category, so above its pages
+        {
+            DrawExperimentalWarning();
+            ImGui.Spacing();
+        }
         var first = true;
         foreach (var one in features)
             if (DrawChip(one.Name, one.Get?.Invoke(plugin.Configuration), tool == "" && one == feature, ref first))
@@ -211,7 +216,7 @@ public partial class MainWindow
                 var style = ImGui.GetStyle();
                 var wide = ImGui.CalcTextSize(Lang.Of("All on")).X + ImGui.CalcTextSize(Lang.Of("All off")).X + style.FramePadding.X * 4 + style.ItemSpacing.X;
                 ImGui.SameLine(ImGui.GetContentRegionMax().X - wide);
-                if (switches.Any(f => !f.Extra)) // not for Experimental: there is nothing that "All on" may switch on
+                if (switches.Any(f => !f.Extra)) // not for Experimental and Nonsense: there is nothing that "All on" may switch on
                 {
                     DrawAllSwitch(one, true, "All on");
                     ImGui.SameLine();
@@ -340,8 +345,6 @@ public partial class MainWindow
         }
         using (ImRaii.PushColor(ImGuiCol.Text, Theme.Dim))
             ImGui.TextWrapped(Lang.Of(feature.Text));
-        if (feature.Category == FeatureCategory.Experimental)
-            DrawExperimentalWarning();
         if (on && feature.Needs?.Invoke(config) is { } needs)
             ImGui.TextColored(Orange, Lang.Of(needs));
         ImGui.Separator();
@@ -392,6 +395,8 @@ public partial class MainWindow
             case FeatureId.JobIcons: return DrawIcons(config.ReskinIcons);
 
             case FeatureId.AoeMarkers: return DrawAoeMarkers(config.AoeMarkers);
+
+            case FeatureId.PopotoScaler: return DrawPopotoScaler(config.PopotoScaler);
 
             case FeatureId.Profiles: DrawProfiles(); return false;
             case FeatureId.Setup:

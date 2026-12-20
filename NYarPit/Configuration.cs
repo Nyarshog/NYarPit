@@ -271,6 +271,8 @@ public class Configuration : IPluginConfiguration
     public bool MiscSystemMenuLine { get; set; } = true; // SystemMenuLine
     public CharacterListLook MiscCharacters { get; set; } = new(); // CharacterMenu
     public AoeMarkerLook AoeMarkers { get; set; } = new(); // Experimental: AoeMarkers
+    public bool AoeInspectorOn { get; set; } = false; // development copy only: goes on after a reload
+    public PopotoLook PopotoScaler { get; set; } = new(); // Nonsense: PopotoScaler
     public bool MiscHideInventoryGrid { get; set; } = false; // GameFramesHider
     public bool MiscHideJobGauges { get; set; } = false;
 

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace NYarPit;
 
-public enum FeatureCategory { Combat, Frames, Hud, Windows, System, Experimental }
+public enum FeatureCategory { Combat, Frames, Hud, Windows, System, Experimental, Nonsense }
 
 public enum FeatureId
 {
@@ -14,6 +14,7 @@ public enum FeatureId
     WindowStyle, Tooltips, CharacterWindow, Bags, Map, Duties, Teleport, ClickMenus, Popups, JobIcons,
     Profiles, Setup, Characters, PitButtons, ReloadUi, Language,
     AoeMarkers,
+    PopotoScaler,
 }
 
 // One page of the settings window and one card on its Home page. Get and Set null: nothing to switch on or off.
@@ -32,7 +33,7 @@ public static class Features
 {
     public static readonly (FeatureCategory Category, string Name)[] Categories =
     [
-        (FeatureCategory.Combat, "Combat"), (FeatureCategory.Frames, "Frames"), (FeatureCategory.Hud, "HUD"), (FeatureCategory.Windows, "Windows"), (FeatureCategory.Experimental, "Experimental"),
+        (FeatureCategory.Combat, "Combat"), (FeatureCategory.Frames, "Frames"), (FeatureCategory.Hud, "HUD"), (FeatureCategory.Windows, "Windows"), (FeatureCategory.Experimental, "Experimental"), (FeatureCategory.Nonsense, "Nonsense"),
         (FeatureCategory.System, "System"),
     ];
 
@@ -99,9 +100,12 @@ public static class Features
             c => c.ReskinIcons.Enabled, (c, v) => c.ReskinIcons.Enabled = v, "role party finder class"),
 
         new(FeatureId.Profiles, FeatureCategory.System, "Profiles", "Save your settings, load them again, or share them with others.", Words: "backup export import"),
-        // Experimental: always Extra, so nobody gets them without choosing them.
+        // Experimental and Nonsense: always Extra, so nobody gets them without choosing them.
         new(FeatureId.AoeMarkers, FeatureCategory.Experimental, "AoE Markers", "The markers on the ground where an attack will hit fill up in time with the cast, and can have another color.",
             c => c.AoeMarkers.Enabled, (c, v) => c.AoeMarkers.Enabled = v, "telegraph omen ground circle cone", Extra: true),
+
+        new(FeatureId.PopotoScaler, FeatureCategory.Nonsense, "Popoto Scaler", "Makes every Lalafell bigger. Or smaller, if that is possible.",
+            c => c.PopotoScaler.Enabled, (c, v) => c.PopotoScaler.Enabled = v, "size model giant scale", Extra: true),
 
         new(FeatureId.Setup, FeatureCategory.System, "Setup", "Goes through all features step by step, like after installing N'yar'pit.", Words: "first welcome"),
         new(FeatureId.Language, FeatureCategory.System, "Language", "The language of N'yar'pit's own texts.", Words: "sprache langue 言語 german deutsch french français japanese 日本語 translation"),

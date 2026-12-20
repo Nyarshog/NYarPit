@@ -163,6 +163,8 @@ public sealed class Profiles
             or nameof(Configuration.HideResourceCost) or nameof(Configuration.HideShortcutText) or nameof(Configuration.ShortcutText)
             or nameof(Configuration.OutOfRangeOverlay) or nameof(Configuration.OutOfRangeColor) => ProfileParts.Hud,
         nameof(Configuration.ReskinEnabled) or nameof(Configuration.MiscEnabled) => 0, // always on now
+        nameof(Configuration.AoeInspectorOn) => 0,
+        nameof(Configuration.PopotoScaler) => ProfileParts.System,
         _ when setting.StartsWith("Reskin", StringComparison.Ordinal) => ProfileParts.Hud,
         _ => ProfileParts.HotbarRules,
     };

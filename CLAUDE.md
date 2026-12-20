@@ -43,6 +43,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/map.md` | Big map and Aethernet window (minimap: `reskin.md`) |
 | `notes/reskin-misc.md` | Main menu, main scenario, click menus, duty list, XP bar, chat |
 | `notes/aoe-markers.md` | AoE markers on the ground: color and filling (Experimental), how the game makes them, the inspector |
+| `notes/nonsense.md` | Nonsense tab: features only for fun (Popoto Scaler) |
 | `notes/speed.md` | Speed test, speed findings, safety checks |
 | `notes/release.md` | Making a release (`release.ps1`, `repo.json`), what was never tested |
 | `notes/languages.md` | Other game languages: the plan, what is known |

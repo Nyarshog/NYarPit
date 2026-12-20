@@ -370,6 +370,7 @@ public sealed class Theme : IDisposable
         FeatureId.PitButtons => FontAwesomeIcon.Eye,
         FeatureId.ReloadUi => FontAwesomeIcon.SyncAlt,
         FeatureId.AoeMarkers => FontAwesomeIcon.Bullseye,
+        FeatureId.PopotoScaler => FontAwesomeIcon.ExpandArrowsAlt,
         _ => FontAwesomeIcon.Circle,
     };
 }

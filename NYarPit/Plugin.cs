@@ -143,6 +143,7 @@ public sealed class Plugin : IDalamudPlugin
     public WindowRecorder WindowRecorder { get; } = new();
     public WindowCollector? WindowCollector { get; init; } // only in the development copy
     public AoeMarkers AoeMarkers { get; init; }
+    public PopotoScaler PopotoScaler { get; init; }
     public AoeInspector? AoeInspector { get; init; } // only in the development copy
     public HotbarLayout HotbarLayout { get; init; }
 
@@ -231,6 +232,7 @@ public sealed class Plugin : IDalamudPlugin
             GameFramesHider = new GameFramesHider(this); // after UnitFrames, UnitAuraRows, LimitBreakBars, CurrencyDisplay and XpBar, which it asks
             MouseoverCast = new MouseoverCast(this);
             AoeMarkers = new AoeMarkers(this);
+            PopotoScaler = new PopotoScaler(this);
             MeterReader = new MeterReader(this); // before MeterBars, which shows its numbers
             MeterBars = new MeterBars(this);
             StatusInfoInspector = new StatusInfoInspector();
@@ -238,7 +240,7 @@ public sealed class Plugin : IDalamudPlugin
             if (PluginInterface.IsDev)
             {
                 WindowCollector = new WindowCollector(Configuration);
-                AoeInspector = new AoeInspector(AoeMarkers);
+                AoeInspector = new AoeInspector(AoeMarkers, Configuration);
             }
             BagSpeedTest = new BagSpeedTest();
             SpeedTest = new SpeedTest();
@@ -426,6 +428,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(NativeHighlight, "NativeHighlight");
         Clean(AoeInspector, "AoeInspector");
         Clean(AoeMarkers, "AoE markers");
+        Clean(PopotoScaler, "Popoto Scaler");
         Clean(MouseoverCast, "MouseoverCast");
         Clean(MeterReader, "MeterReader");
         Clean(PitAction, "our hotbar button");

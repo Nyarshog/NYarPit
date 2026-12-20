@@ -8,6 +8,7 @@ Owner's wish (2026-12-20): another look and color, never another shape or size; 
 - Which markers, by FILE NAME and not by `CastType` (the file says how a shape can grow): circles and cones `general_1bf`, `general_1bxf`, `general_1f`, `gl_fanXXX_1bf/bxf` grow to all sides; rectangles `general02f`, `general02xf` get longer; crosses and rings (`general_x02f`, `gl_sircle_...`, `gl_fanXXX_...af`, `er_sicle_...`, `gl_circle..._o0g`) only get the color. With and without `er_`. All of those have the same orange in their files. Everything else is left alone: knockback, share, traps, `wf` (more colors), files of one boss (`mXXXX`).
 - The picked color is divided by about the color of the game's picture (1, 0.75, 0.4), so that blue and white have a chance. Guess, only green and red were seen, and those before this.
 - Off in PvP (our choice, not asked by the owner).
+- The inspector may stay on all the time (owner plays with it for a week from 2026-12-20): `Configuration.AoeInspectorOn` goes on after a reload, not part of profiles. It writes to `pluginConfigs\NYarPit\aoe-markers.log` (over 20 MB: to `.old`), because Dalamud's log is cut at 10 MB. Words to search for: CASTER GONE, CASTER DEAD, BROKEN OFF, PLAYER DEAD, `Unknown` (kinds left alone), `at Aoe` (errors). User data, never commit.
 - An error: everything of ours is taken away, the feature is off until the plugin is loaded again, the page says so.
 
 ## What is known (game files, 2026-12-20)
