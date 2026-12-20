@@ -141,6 +141,7 @@ public sealed class Plugin : IDalamudPlugin
     public SpeedTest SpeedTest { get; init; }
     public WindowRecorder WindowRecorder { get; } = new();
     public WindowCollector? WindowCollector { get; init; } // only in the development copy
+    public AoeInspector? AoeInspector { get; init; } // only in the development copy
     public HotbarLayout HotbarLayout { get; init; }
 
     // KamiToolKit (own native pieces) starts in the background. Nothing may use it before this task has finished.
@@ -232,7 +233,10 @@ public sealed class Plugin : IDalamudPlugin
             StatusInfoInspector = new StatusInfoInspector();
             UiSceneRecorder = new UiSceneRecorder();
             if (PluginInterface.IsDev)
+            {
                 WindowCollector = new WindowCollector(Configuration);
+                AoeInspector = new AoeInspector();
+            }
             BagSpeedTest = new BagSpeedTest();
             SpeedTest = new SpeedTest();
             UiReloader = new UiReloader(this);
@@ -499,6 +503,7 @@ public sealed class Plugin : IDalamudPlugin
         Clean(TooltipInspector, "TooltipInspector");
         Clean(UiSceneRecorder, "UiSceneRecorder");
         Clean(WindowCollector, "WindowCollector");
+        Clean(AoeInspector, "AoeInspector");
         Clean(BagSpeedTest, "BagSpeedTest");
         Clean(SpeedTest, "SpeedTest");
         Clean(NameplateInspector, "NameplateInspector");

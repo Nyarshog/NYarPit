@@ -42,6 +42,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/window-list.md` | Each game window by itself (Character, social, company, Duty Finder, Teleport...): search its name |
 | `notes/map.md` | Big map and Aethernet window (minimap: `reskin.md`) |
 | `notes/reskin-misc.md` | Main menu, main scenario, click menus, duty list, XP bar, chat |
+| `notes/aoe-markers.md` | AoE markers on the ground: what they are, the inspector, ways to change them (nothing changed yet) |
 | `notes/speed.md` | Speed test, speed findings, safety checks |
 | `notes/release.md` | Making a release (`release.ps1`, `repo.json`), what was never tested |
 | `notes/languages.md` | Other game languages: the plan, what is known |
@@ -77,7 +78,8 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 
 ## Next (2026-12-20)
 - Released: 0.69.0.6 for everybody, 0.69.0.7 as a testing version (`notes/release.md`). The 69 stays forever. Other people use it: saved settings must survive every update.
-- Waiting: the owner lets two clients run for hours, then updates or switches the plugin off and on there. Look in their logs (`%APPDATA%\XIVLauncher2` and `3`) for "no room" and "made with a signpost" (`notes/speed.md`). Seen working: 0.69.0.7 for everybody.
+- Long running clients (2026-12-20, after 3 h 50 min): plugin off and on in one, update from .6 to .7 in the other, both without errors, but there was room, so no signpost was needed. Next: 0.69.0.7 for everybody, if the owner agrees.
+- Being looked at: another look for AoE markers (`notes/aoe-markers.md`).
 - Then, in this order (owner): the "patch check" button (`notes/patch-day.md`, proposed, not decided), and more features like those of SimpleTweaks and VanillaPlus.
 - Still open: German and Japanese texts not read by a player, a 1920x1080 screen (`notes/release.md`). Controller: much later, the owner has none.
 - Reskin is done. Windows with artwork are not touched (owner). Window recordings are user data, never commit.
