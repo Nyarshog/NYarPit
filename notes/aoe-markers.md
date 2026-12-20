@@ -2,6 +2,14 @@
 
 Owner's wish (2026-12-20): another look and color, never another shape or size; maybe fill the shape in time with the castbar. Only markers the game shows anyway. Written so far, as tests in the development copy (owner agreed, 2026-12-20): the color, and a filling marker of our own. Anything else: discuss first.
 
+## The feature: Experimental > AoE Markers (`NYarPit/Hud/AoeMarkers.cs`, built 2026-12-20, NOT yet verified in game)
+- Setting `Configuration.AoeMarkers` (`AoeMarkerLook`, off at first), page `ExperimentalTab.cs`. Filling (on once the feature is on) and own color (off), each with a color and a brightness in percent.
+- It has the ONLY hook on the function that makes markers, on only while the feature is on or the inspector watches. The inspector (`Labs/AoeInspector.cs`) is read-only again: it gets each marker from `AoeMarkers.Ended`. Its color test and filling test are gone; what is written about them below is how the feature works.
+- Which markers, by FILE NAME and not by `CastType` (the file says how a shape can grow): circles and cones `general_1bf`, `general_1bxf`, `general_1f`, `gl_fanXXX_1bf/bxf` grow to all sides; rectangles `general02f`, `general02xf` get longer; crosses and rings (`general_x02f`, `gl_sircle_...`, `gl_fanXXX_...af`, `er_sicle_...`, `gl_circle..._o0g`) only get the color. With and without `er_`. All of those have the same orange in their files. Everything else is left alone: knockback, share, traps, `wf` (more colors), files of one boss (`mXXXX`).
+- The picked color is divided by about the color of the game's picture (1, 0.75, 0.4), so that blue and white have a chance. Guess, only green and red were seen, and those before this.
+- Off in PvP (our choice, not asked by the owner).
+- An error: everything of ours is taken away, the feature is off until the plugin is loaded again, the page says so.
+
 ## What is known (game files, 2026-12-20)
 - They are no interface but 3D effects: `vfx/omen/eff/<name>.avfx`, name in the sheet `Omen` (`Path`, `PathAlly`), from `Action.Omen` and `OmenAlt`. 771 in the sheet, 706 used by 12,512 actions.
 - A few do most: `general_1bf` (circle, 3426 actions), `general02f` (rectangle, 1503), `gl_fan030` to `gl_fan270..._1bf` (cones), and the same with `er_` in front. Circles and cones share one picture, `vfx/omen/texture/msk_grd1bf.atex`. Special ones (knockback, stack...) have their own: leave those at first.

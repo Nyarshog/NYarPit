@@ -211,10 +211,17 @@ public partial class MainWindow
                 var style = ImGui.GetStyle();
                 var wide = ImGui.CalcTextSize(Lang.Of("All on")).X + ImGui.CalcTextSize(Lang.Of("All off")).X + style.FramePadding.X * 4 + style.ItemSpacing.X;
                 ImGui.SameLine(ImGui.GetContentRegionMax().X - wide);
-                DrawAllSwitch(one, true, "All on");
-                ImGui.SameLine();
-                DrawAllSwitch(one, false, "All off");
+                if (switches.Any(f => !f.Extra)) // not for Experimental: there is nothing that "All on" may switch on
+                {
+                    DrawAllSwitch(one, true, "All on");
+                    ImGui.SameLine();
+                    DrawAllSwitch(one, false, "All off");
+                }
+                else
+                    ImGui.NewLine();
             }
+            if (one == FeatureCategory.Experimental)
+                DrawExperimentalWarning();
             DrawCards(shown, config);
         }
         if (!any)
@@ -333,6 +340,8 @@ public partial class MainWindow
         }
         using (ImRaii.PushColor(ImGuiCol.Text, Theme.Dim))
             ImGui.TextWrapped(Lang.Of(feature.Text));
+        if (feature.Category == FeatureCategory.Experimental)
+            DrawExperimentalWarning();
         if (on && feature.Needs?.Invoke(config) is { } needs)
             ImGui.TextColored(Orange, Lang.Of(needs));
         ImGui.Separator();
@@ -381,6 +390,8 @@ public partial class MainWindow
             case FeatureId.ClickMenus: return DrawClickMenus(config.ReskinClickMenus);
             case FeatureId.Popups: return DrawPopups(config.ReskinPopups);
             case FeatureId.JobIcons: return DrawIcons(config.ReskinIcons);
+
+            case FeatureId.AoeMarkers: return DrawAoeMarkers(config.AoeMarkers);
 
             case FeatureId.Profiles: DrawProfiles(); return false;
             case FeatureId.Setup:

@@ -1327,5 +1327,16 @@
   "Your plate has been updated, but something was in front of it. If you see it on the picture, choose Update plate again.": "プレートを更新しましたが、手前に何かがありました。画像に写っている場合は、もう一度「プレートを更新」を選んでください。",
   "Your plate has been updated.": "プレートを更新しました。",
   "Saving the plate did not work, see /xllog.": "プレートを保存できませんでした。/xllog を確認してください。",
-  "Interruptible Test Cast": "中断できるテスト詠唱"
+  "Interruptible Test Cast": "中断できるテスト詠唱",
+  "A change shows on the next marker.": "変更は次の範囲表示から反映されます。",
+  "AoE Markers": "AoE範囲表示",
+  "Brightness (%)": "明るさ（%）",
+  "Custom marker color": "範囲表示の色を変える",
+  "Experimental": "実験的機能",
+  "Fill during the cast": "詠唱中に満たす",
+  "Only for plain circles, cones, rectangles, crosses and rings. Special markers, such as knockback, keep the game's look. Does nothing in PvP.": "単純な円、扇形、長方形、十字、リングのみが対象です。ノックバックなどの特別な表示はゲームのままです。PvPでは動作しません。",
+  "Replaces the game's orange. The result can look a little different from the color you pick here.": "ゲームのオレンジ色を置き換えます。ここで選んだ色と少し違って見えることがあります。",
+  "The marker fills up from the enemy outwards, and is full when the cast ends. Not for crosses and rings, and not for attacks without a castbar.": "範囲表示が敵から外側へ満ちていき、詠唱が終わると満杯になります。十字とリング、キャストバーのない攻撃は対象外です。",
+  "The markers on the ground where an attack will hit fill up in time with the cast, and can have another color.": "攻撃が当たる場所を示す地面の範囲表示が、詠唱に合わせて満ちていきます。色も変えられます。",
+  "Work in progress: these features are not finished. They can look wrong, change with an update or crash the game.": "開発中：これらの機能は未完成です。正しく表示されない、アップデートで変わる、ゲームがクラッシュする可能性があります。"
 }

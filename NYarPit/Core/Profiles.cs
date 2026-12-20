@@ -153,7 +153,7 @@ public sealed class Profiles
         _ when setting.StartsWith("UnitFrame", StringComparison.Ordinal) => ProfileParts.UnitFrames,
         _ when setting.StartsWith("Aura", StringComparison.Ordinal) => ProfileParts.Auras,
         _ when setting.StartsWith("Meter", StringComparison.Ordinal) => ProfileParts.Combat,
-        nameof(Configuration.MiscBossCasts) or nameof(Configuration.MiscMouseoverCast) => ProfileParts.Combat,
+        nameof(Configuration.MiscBossCasts) or nameof(Configuration.MiscMouseoverCast) or nameof(Configuration.AoeMarkers) => ProfileParts.Combat,
         nameof(Configuration.ReskinBags) or nameof(Configuration.ReskinClickMenus) or nameof(Configuration.ReskinPopups) or nameof(Configuration.ReskinIcons)
             or nameof(Configuration.ShowActionIdInTooltip) or nameof(Configuration.MiscLoot) => ProfileParts.Windows,
         _ when setting.StartsWith("ReskinWindow", StringComparison.Ordinal) => ProfileParts.Windows,

@@ -1327,5 +1327,16 @@
   "Your plate has been updated, but something was in front of it. If you see it on the picture, choose Update plate again.": "Dein Pass wurde aktualisiert, aber etwas war davor. Wenn du es auf dem Bild siehst, wähle noch einmal „Pass aktualisieren“.",
   "Your plate has been updated.": "Dein Pass wurde aktualisiert.",
   "Saving the plate did not work, see /xllog.": "Der Pass konnte nicht gespeichert werden, siehe /xllog.",
-  "Interruptible Test Cast": "Unterbrechbarer Test-Zauber"
+  "Interruptible Test Cast": "Unterbrechbarer Test-Zauber",
+  "A change shows on the next marker.": "Eine Änderung zeigt sich bei der nächsten Markierung.",
+  "AoE Markers": "AoE-Markierungen",
+  "Brightness (%)": "Helligkeit (%)",
+  "Custom marker color": "Eigene Farbe der Markierung",
+  "Experimental": "Experimentell",
+  "Fill during the cast": "Beim Zaubern füllen",
+  "Only for plain circles, cones, rectangles, crosses and rings. Special markers, such as knockback, keep the game's look. Does nothing in PvP.": "Nur für einfache Kreise, Kegel, Rechtecke, Kreuze und Ringe. Besondere Markierungen, zum Beispiel für Rückstoß, behalten das Aussehen des Spiels. Im PvP ohne Wirkung.",
+  "Replaces the game's orange. The result can look a little different from the color you pick here.": "Ersetzt das Orange des Spiels. Das Ergebnis kann etwas anders aussehen als die Farbe, die du hier wählst.",
+  "The marker fills up from the enemy outwards, and is full when the cast ends. Not for crosses and rings, and not for attacks without a castbar.": "Die Markierung füllt sich vom Gegner nach außen und ist voll, wenn der Zauber endet. Nicht für Kreuze und Ringe und nicht für Angriffe ohne Zauberbalken.",
+  "The markers on the ground where an attack will hit fill up in time with the cast, and can have another color.": "Die Markierungen am Boden, wo ein Angriff treffen wird, füllen sich passend zur Zauberzeit und können eine andere Farbe haben.",
+  "Work in progress: these features are not finished. They can look wrong, change with an update or crash the game.": "In Arbeit: Diese Funktionen sind nicht fertig. Sie können falsch aussehen, sich mit einem Update ändern oder das Spiel abstürzen lassen."
 }

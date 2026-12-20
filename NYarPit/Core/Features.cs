@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace NYarPit;
 
-public enum FeatureCategory { Combat, Frames, Hud, Windows, System }
+public enum FeatureCategory { Combat, Frames, Hud, Windows, System, Experimental }
 
 public enum FeatureId
 {
@@ -13,6 +13,7 @@ public enum FeatureId
     Hotbars, Minimap, Chat, DutyList, MainScenario, MainMenu, XpBar, LimitBreak, Currency, HideElements,
     WindowStyle, Tooltips, CharacterWindow, Bags, Map, Duties, Teleport, ClickMenus, Popups, JobIcons,
     Profiles, Setup, Characters, PitButtons, ReloadUi, Language,
+    AoeMarkers,
 }
 
 // One page of the settings window and one card on its Home page. Get and Set null: nothing to switch on or off.
@@ -31,7 +32,8 @@ public static class Features
 {
     public static readonly (FeatureCategory Category, string Name)[] Categories =
     [
-        (FeatureCategory.Combat, "Combat"), (FeatureCategory.Frames, "Frames"), (FeatureCategory.Hud, "HUD"), (FeatureCategory.Windows, "Windows"), (FeatureCategory.System, "System"),
+        (FeatureCategory.Combat, "Combat"), (FeatureCategory.Frames, "Frames"), (FeatureCategory.Hud, "HUD"), (FeatureCategory.Windows, "Windows"), (FeatureCategory.Experimental, "Experimental"),
+        (FeatureCategory.System, "System"),
     ];
 
     public static readonly Feature[] All =
@@ -97,6 +99,10 @@ public static class Features
             c => c.ReskinIcons.Enabled, (c, v) => c.ReskinIcons.Enabled = v, "role party finder class"),
 
         new(FeatureId.Profiles, FeatureCategory.System, "Profiles", "Save your settings, load them again, or share them with others.", Words: "backup export import"),
+        // Experimental: always Extra, so nobody gets them without choosing them.
+        new(FeatureId.AoeMarkers, FeatureCategory.Experimental, "AoE Markers", "The markers on the ground where an attack will hit fill up in time with the cast, and can have another color.",
+            c => c.AoeMarkers.Enabled, (c, v) => c.AoeMarkers.Enabled = v, "telegraph omen ground circle cone", Extra: true),
+
         new(FeatureId.Setup, FeatureCategory.System, "Setup", "Goes through all features step by step, like after installing N'yar'pit.", Words: "first welcome"),
         new(FeatureId.Language, FeatureCategory.System, "Language", "The language of N'yar'pit's own texts.", Words: "sprache langue 言語 german deutsch french français japanese 日本語 translation"),
         new(FeatureId.Characters, FeatureCategory.System, "Character Switcher", "Log in with another character in one click, from the System menu or the title screen.",

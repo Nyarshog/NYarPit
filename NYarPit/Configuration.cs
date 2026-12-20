@@ -270,6 +270,7 @@ public class Configuration : IPluginConfiguration
     public PitButtonLook MiscMinimapButton { get; set; } = new(); // PitButton
     public bool MiscSystemMenuLine { get; set; } = true; // SystemMenuLine
     public CharacterListLook MiscCharacters { get; set; } = new(); // CharacterMenu
+    public AoeMarkerLook AoeMarkers { get; set; } = new(); // Experimental: AoeMarkers
     public bool MiscHideInventoryGrid { get; set; } = false; // GameFramesHider
     public bool MiscHideJobGauges { get; set; } = false;
 

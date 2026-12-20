@@ -369,6 +369,7 @@ public sealed class Theme : IDisposable
         FeatureId.Characters => FontAwesomeIcon.UserFriends,
         FeatureId.PitButtons => FontAwesomeIcon.Eye,
         FeatureId.ReloadUi => FontAwesomeIcon.SyncAlt,
+        FeatureId.AoeMarkers => FontAwesomeIcon.Bullseye,
         _ => FontAwesomeIcon.Circle,
     };
 }

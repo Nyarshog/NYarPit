@@ -14,7 +14,7 @@ Everything keeps the namespace `NYarPit`, whatever its folder: the settings file
 | `UnitFrames` | Frames, castbars, auras, boss castbars, limit break, hiding the game's own |
 | `Map` | Big map, minimap and its button, Aethernet window |
 | `GameWindows` | Frames and insides of the game's windows, bags, tooltips, duty loot |
-| `Hud` | Chat, main menu, System menu line, click menus, scenario, duty list, XP bar, currency |
+| `Hud` | Chat, main menu, System menu line, click menus, scenario, duty list, XP bar, currency, AoE markers |
 | `Characters` | Character list and switcher, title cards, plate portraits |
 | `Labs` | Inspectors, recorders, speed tests: only for development |
 | `Windows` | Our OWN settings window (`Tabs` = its pages) |

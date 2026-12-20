@@ -1327,5 +1327,16 @@
   "Your plate has been updated, but something was in front of it. If you see it on the picture, choose Update plate again.": "Votre carte a été actualisée, mais quelque chose était devant. Si cela se voit sur l'image, choisissez de nouveau « Actualiser la carte ».",
   "Your plate has been updated.": "Votre carte a été actualisée.",
   "Saving the plate did not work, see /xllog.": "L'enregistrement de la carte n'a pas fonctionné, voir /xllog.",
-  "Interruptible Test Cast": "Incantation de test interruptible"
+  "Interruptible Test Cast": "Incantation de test interruptible",
+  "A change shows on the next marker.": "Un changement est visible sur le prochain marqueur.",
+  "AoE Markers": "Marqueurs d'AoE",
+  "Brightness (%)": "Luminosité (%)",
+  "Custom marker color": "Couleur personnalisée du marqueur",
+  "Experimental": "Expérimental",
+  "Fill during the cast": "Remplir pendant l'incantation",
+  "Only for plain circles, cones, rectangles, crosses and rings. Special markers, such as knockback, keep the game's look. Does nothing in PvP.": "Uniquement pour les cercles, cônes, rectangles, croix et anneaux simples. Les marqueurs spéciaux, comme ceux de repoussement, gardent l'apparence du jeu. Sans effet en JcJ.",
+  "Replaces the game's orange. The result can look a little different from the color you pick here.": "Remplace l'orange du jeu. Le résultat peut être un peu différent de la couleur choisie ici.",
+  "The marker fills up from the enemy outwards, and is full when the cast ends. Not for crosses and rings, and not for attacks without a castbar.": "Le marqueur se remplit à partir de l'ennemi vers l'extérieur et est plein à la fin de l'incantation. Pas pour les croix et les anneaux, ni pour les attaques sans barre d'incantation.",
+  "The markers on the ground where an attack will hit fill up in time with the cast, and can have another color.": "Les marqueurs au sol, là où une attaque va frapper, se remplissent au rythme de l'incantation et peuvent avoir une autre couleur.",
+  "Work in progress: these features are not finished. They can look wrong, change with an update or crash the game.": "En cours de développement : ces fonctions ne sont pas terminées. Elles peuvent s'afficher incorrectement, changer avec une mise à jour ou faire planter le jeu."
 }

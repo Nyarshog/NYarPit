@@ -39,6 +39,7 @@ Test in German (launcher setting), then back to English:
 - Values of job gauges ("Soul", "Shroud") stay English: they are names from Dalamud's classes.
 - Not translated on purpose: Inspector, Lab, job letters, names of fonts and other plugins, window names such as AreaMap. A style or copy gets the ending " (copy)" in English.
 - Corner Brackets = Eckklammern / crochets d'angle / コーナーブラケット; Cooldown Swipe = Abkling-Schatten / ombre de recharge / リキャストの影; glow = Leuchten / lueur / 光; a button on a hotbar = Kommando / raccourci / アイコン.
+- AoE Markers = AoE-Markierungen / marqueurs d'AoE / AoE範囲表示.
 - Japanese: the whole window takes Dalamud's font (`Theme.NoJapanese`).
 - Words: German "du", French "vous". Terms from the game's files: Kommandomenü / barre de raccourcis, Minikarte / boussole, Aufgabenliste / liste des objectifs / 目的リスト, Limitrausch / Transcendance, Job-Balken / interface de job / ジョブHUD, Arsenal, Gehilfe / servant, Inhaltssuche / outil de mission, Fokusziel / cible focalisée, HUD-Layout / ATH.
 
