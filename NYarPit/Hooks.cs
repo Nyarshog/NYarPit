@@ -12,7 +12,7 @@ public static class Hooks
 {
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(10);
 
-    // For testing: every hook gets a signpost, also when there is room. Must be off in a release.
+    // In a development build every hook gets a signpost, so that they are tested all the time. A release only uses them when there is no room.
 #if DEBUG
     private static readonly bool AlwaysSignposts = true;
 #else
@@ -43,7 +43,8 @@ public static class Hooks
         throw new TimeoutException($"The game did not answer while making the hook for {typeof(T).Name}.");
     }
 
-    private static Hook<T> Make<T>(nint address, T detour) where T : Delegate
+    // Only on the game's main thread. Also for KamiToolKit (KamiHooks).
+    internal static Hook<T> Make<T>(nint address, T detour) where T : Delegate
     {
         if (!AlwaysSignposts)
         {

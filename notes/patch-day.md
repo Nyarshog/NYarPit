@@ -21,7 +21,7 @@ Written 2026-12-20, not gone through yet: no game update since the plugin exists
 1. Other clients: leave our plugin off until the dev client is fine.
 2. Build. Errors are renamed things in ClientStructs: fix those first.
 3. Check the 8 places by number, before playing with the map or the duty list.
-4. Start, read the log: every hook made, no "could not".
+4. Start, read the log: every hook made, no "could not", no warning of "KamiHooks" (after a new KamiToolKit).
 5. Look at what is always there: hotbars, minimap, chat, duty list, unit frames, nameplates. Then map, bags, Character, Duty Finder, tooltips, a shop.
 6. A duty: meter, auras, trackers, rules. Then the character switcher and `/nyprl`.
 7. New version as a testing version first, then for everyone.

@@ -21,7 +21,7 @@ internal static unsafe class HookSignposts
     private static nint piece;
     private static int used;
 
-    // The same function by way of a signpost. The memory is never given back, 64 KB per load at most: the game could just be passing through.
+    // The same function by way of a signpost. The memory is never given back (64 KB for every 16 hooks): the game could just be passing through.
     public static T To<T>(T detour) where T : Delegate
     {
         if (piece == 0 || used == PieceSize / PageSize)

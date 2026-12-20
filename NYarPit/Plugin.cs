@@ -251,6 +251,7 @@ public sealed class Plugin : IDalamudPlugin
 
             try
             {
+                KamiHooks.PutIn();
                 KamiInit = KamiToolKitLibrary.InitializeAsync(PluginInterface, "N'yar'pit");
                 KamiInit.ContinueWith(t =>
                 {
