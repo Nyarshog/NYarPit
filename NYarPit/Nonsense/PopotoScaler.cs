@@ -23,7 +23,8 @@ public class PopotoLook
 public sealed unsafe class PopotoScaler : IDisposable
 {
     private const byte Lalafell = 3;    // row in the sheet Race, checked in the game's files
-    private const int FirstPreview = 440; // from here: the models in windows (character, try on, portraits). From memory of Penumbra's list, not verified.
+    // The models in windows (character, try on, portraits). The end is from Dalamud's own description of its list, the start from memory of Penumbra's.
+    private const int FirstPreview = 440, LastPreview = 448;
     public const int Smallest = 50, Largest = 400;
 
     private readonly Plugin plugin;
@@ -87,7 +88,7 @@ public sealed unsafe class PopotoScaler : IDisposable
         next.Clear();
         foreach (var one in Plugin.ObjectTable)
         {
-            if (one.ObjectIndex >= FirstPreview || one.Address == 0)
+            if (one.ObjectIndex is >= FirstPreview and <= LastPreview || one.Address == 0)
                 continue;
             var character = (GameObject*)one.Address;
             var model = character->DrawObject;
