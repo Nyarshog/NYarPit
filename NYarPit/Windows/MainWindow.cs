@@ -119,7 +119,7 @@ public partial class MainWindow : Window, IDisposable
                 plugin.WindowRecorder.Draw();
             if (plugin.WindowCollector != null && Theme.Fold("Windows found while playing"))
                 plugin.WindowCollector.Draw();
-            if (plugin.AoeInspector != null && Theme.Fold("AoE markers (read-only)"))
+            if (plugin.AoeInspector != null && Theme.Fold("AoE markers"))
                 plugin.AoeInspector.Draw();
             if (Theme.Fold("Speed test"))
                 plugin.SpeedTest.Draw();

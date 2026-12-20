@@ -16,10 +16,12 @@ using NYarPit.Windows;
 
 namespace NYarPit;
 
-// READ-ONLY, only in the development copy. Inspector > "AoE markers": the effects the game draws on the ground where an attack will hit
+// Only in the development copy. Inspector > "AoE markers": the effects the game draws on the ground where an attack will hit
 // (vfx/omen/..., sheet Omen). Step 1 of a reskin of them: can we find them, and what do size, color and time do while a cast runs?
 // One HOOK that only listens, and only while the inspector is switched on: on the function that makes such an effect. It gets everything
 // unchanged. After that the marker is read once per frame, by way of Windows, which answers "no" for freed memory instead of crashing the game.
+// Reads only, except for the COLOR TEST (owner agreed, 2026-12-20; off at first): the color of a marker the game has just made, before it starts.
+// The game reads it once at the start. Nothing to put back: a marker goes away with its attack, and the next one is made new.
 public sealed unsafe class AoeInspector : IDisposable
 {
     private const int MostHistory = 200;
@@ -32,7 +34,7 @@ public sealed unsafe class AoeInspector : IDisposable
 
     private delegate nint MakeEffect(byte* path, nint start, byte a3, byte a4, float x, float y, float z, float wide, float high, float deep, float angle, float duration, int a13);
 
-    private sealed record Made(nint Address, string Path, DateTime When, Vector3 Position, Vector3 Size, float Angle, float Duration, int Kinds);
+    private sealed record Made(nint Address, string Path, DateTime When, Vector3 Position, Vector3 Size, float Angle, float Duration, int Kinds, bool Colored);
 
     // One marker, from the moment it was made to the last frame it was there.
     private sealed class Marker
@@ -53,7 +55,9 @@ public sealed unsafe class AoeInspector : IDisposable
     private readonly List<string> history = [];
     private readonly Dictionary<string, int> others = []; // effects made by the same function that are no AoE markers
     private readonly List<nint> gone = [];
-    private bool running;
+    private bool running, coloring;
+    private Vector4 color = new(0.2f, 1f, 0.2f, 1f);
+    private float strength = 2f;
     private int calls;
     private string problem = "";
 
@@ -85,7 +89,13 @@ public sealed unsafe class AoeInspector : IDisposable
         {
             Interlocked.Increment(ref calls);
             if (address != 0 && Marshal.PtrToStringUTF8((nint)path) is { } name)
-                made.Enqueue(new Made(address, name, DateTime.Now, new Vector3(x, y, z), new Vector3(wide, high, deep), angle, duration, a13));
+            {
+                var instance = *(nint*)(address + InstanceAt);
+                var ours = coloring && instance != 0 && name.Contains("vfx/omen/", StringComparison.Ordinal);
+                if (ours)
+                    *(Vector4*)(instance + ColorAt) = new Vector4(color.X * strength, color.Y * strength, color.Z * strength, color.W);
+                made.Enqueue(new Made(address, name, DateTime.Now, new Vector3(x, y, z), new Vector3(wide, high, deep), angle, duration, a13, ours));
+            }
         }
         catch
         {
@@ -126,8 +136,8 @@ public sealed unsafe class AoeInspector : IDisposable
                 End(one.Address); // the same memory, used again
                 if (!one.Path.Contains("vfx/omen/", StringComparison.Ordinal))
                     others[one.Path] = others.GetValueOrDefault(one.Path) + 1;
-                else if (Read(one.Address + InstanceAt, out nint instance) && instance != 0 && Read(instance + ColorAt, out Vector4 color))
-                    now[one.Address] = new Marker { Made = one, Instance = instance, Last = DateTime.Now, StartColor = color, Color = color };
+                else if (Read(one.Address + InstanceAt, out nint instance) && instance != 0 && Read(instance + ColorAt, out Vector4 start))
+                    now[one.Address] = new Marker { Made = one, Instance = instance, Last = DateTime.Now, StartColor = start, Color = start };
             }
 
             gone.Clear();
@@ -219,7 +229,7 @@ public sealed unsafe class AoeInspector : IDisposable
 
     private static string Describe(Marker m)
         => Text($"{m.Made.Path.Split('/')[^1]} | there {(m.Last - m.Made.When).TotalSeconds:0.00} s, asked for {m.Made.Duration:0.00}, times {m.Times.X:0.00} {m.Times.Y:0.00}, kinds {m.Made.Kinds} | at {Of(m.Made.Position)} size {Of(m.Made.Size)} turned {m.Made.Angle * 180 / MathF.PI:0}")
-           + Text($" | color {Of(m.StartColor)} > {Of(m.Color)}, changed {m.Changes}x, most alpha {m.MostAlpha:0.00} | ")
+           + Text($" | color{(m.Made.Colored ? " (ours)" : "")} {Of(m.StartColor)} > {Of(m.Color)}, changed {m.Changes}x, most alpha {m.MostAlpha:0.00} | ")
            + (m.Cast == "" ? "no cast found" : Text($"{m.Cast}, cast {m.CastAtStart:0.00} > {m.CastAtEnd:0.00} of {m.CastTotal:0.00} s"));
 
     private static string Of(Vector3 v) => Text($"{v.X:0.0} {v.Y:0.0} {v.Z:0.0}");
@@ -243,7 +253,7 @@ public sealed unsafe class AoeInspector : IDisposable
 
     public void Draw()
     {
-        ImGui.TextWrapped("Read-only. Start it, close or minimize this window if you like, and stand near enemies that show AoE markers. " +
+        ImGui.TextWrapped("Start it, close or minimize this window if you like, and stand near enemies that show AoE markers. " +
                           "Every marker that disappears is added to the list below and to the log.");
         if (hook != null && ImGui.Button(running ? "Stop##aoe" : "Start##aoe"))
         {
@@ -258,6 +268,14 @@ public sealed unsafe class AoeInspector : IDisposable
         ImGui.SameLine();
         if (ImGui.Button("Clear##aoe"))
             history.Clear();
+
+        Theme.Check("Color test: give new AoE markers this color (only after Start)##aoe", ref coloring);
+        if (coloring)
+        {
+            ImGui.ColorEdit4("Color##aoe", ref color);
+            ImGui.SliderFloat("Strength##aoe", ref strength, 0.5f, 5f, "%.1f");
+            ImGui.TextWrapped("It tints the game's own orange picture, so the result can look different from the color here. More strength: brighter.");
+        }
 
         if (problem != "")
             ImGui.TextWrapped(problem);
