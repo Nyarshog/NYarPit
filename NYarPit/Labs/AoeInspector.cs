@@ -27,7 +27,8 @@ public sealed unsafe class AoeInspector : IDisposable
     // From the library Pictomancy (Splatoon, BossMod), checked in the game's code (notes/aoe-markers.md).
     private const string MakeSignature = "E8 ?? ?? ?? ?? 48 8B D8 48 8D 95";
     private const int InstanceAt = 0x1B8; // in what the function gives back
-    private const int TimesAt = 0x70, ColorAt = 0xA0, StateAt = 0xC4; // in the instance. State, lowest bit: in use
+    // In the instance. State, lowest bit: still has to start. Running: the number of the effect while it is there, 0 after the game took it away.
+    private const int RunningAt = 0x60, TimesAt = 0x70, ColorAt = 0xA0, StateAt = 0xC4;
 
     private delegate nint MakeEffect(byte* path, nint start, byte a3, byte a4, float x, float y, float z, float wide, float high, float deep, float angle, float duration, int a13);
 
@@ -148,7 +149,7 @@ public sealed unsafe class AoeInspector : IDisposable
     // False: it is gone.
     private static bool Look(nint address, Marker marker)
     {
-        if (!Read(address + InstanceAt, out nint instance) || instance != marker.Instance || !Read(instance + StateAt, out byte state) || (state & 1) == 0
+        if (!Read(address + InstanceAt, out nint instance) || instance != marker.Instance || !Read(instance + StateAt, out byte state) || !Read(instance + RunningAt, out long number) || (state & 1) == 0 && number == 0
             || !Read(instance + ColorAt, out Vector4 color) || !Read(instance + TimesAt, out Vector2 times))
             return false;
         if (color != marker.Color)
