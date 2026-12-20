@@ -12,7 +12,14 @@ public static class Hooks
 {
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(10);
 
-    // The game had no room left for a hook (notes/speed.md). Only a game restart helps.
+    // For testing: every hook gets a signpost, also when there is room. Must be off in a release.
+#if DEBUG
+    private static readonly bool AlwaysSignposts = true;
+#else
+    private static readonly bool AlwaysSignposts = false;
+#endif
+
+    // The game had no room left for a hook, not even with a signpost (HookSignposts, notes/speed.md). Only a game restart helps.
     public static bool NoRoom { get; private set; }
 
     // By name: the exception is of a library of Dalamud's that we do not use ourselves.
@@ -28,20 +35,38 @@ public static class Hooks
     {
         if (address == 0)
             throw new InvalidOperationException($"No address for {typeof(T).Name}.");
-        var making = Plugin.Framework.RunOnFrameworkThread(() => Plugin.GameInterop.HookFromAddress(address, detour));
+        var making = Plugin.Framework.RunOnFrameworkThread(() => Make(address, detour));
+        if (making.Wait(LongestWait))
+            return making.Result;
+        // Made later after all: nobody has it, so it goes away again.
+        making.ContinueWith(late => late.Result.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion);
+        throw new TimeoutException($"The game did not answer while making the hook for {typeof(T).Name}.");
+    }
+
+    private static Hook<T> Make<T>(nint address, T detour) where T : Delegate
+    {
+        if (!AlwaysSignposts)
+        {
+            try
+            {
+                return Plugin.GameInterop.HookFromAddress(address, detour);
+            }
+            catch (Exception ex) when (IsNoRoom(ex)) // before anything of the game was changed
+            {
+                Plugin.Log.Warning($"Hooks: no room for {typeof(T).Name}, trying again with a signpost.");
+            }
+        }
         try
         {
-            if (making.Wait(LongestWait))
-                return making.Result;
+            var hook = Plugin.GameInterop.HookFromAddress(address, HookSignposts.To(detour));
+            Plugin.Log.Information($"Hooks: {typeof(T).Name} made with a signpost.");
+            return hook;
         }
-        catch (Exception ex) when (IsNoRoom(ex))
+        catch
         {
             NoRoom = true;
             throw;
         }
-        // Made later after all: nobody has it, so it goes away again.
-        making.ContinueWith(late => late.Result.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion);
-        throw new TimeoutException($"The game did not answer while making the hook for {typeof(T).Name}.");
     }
 
     // Looking for the function takes longest, and can be done beside the game.
