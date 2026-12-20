@@ -1,55 +1,116 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Hooking;
 using Dalamud.Plugin.Services;
-using FFXIVClientStructs.FFXIV.Client.Graphics.Scene;
 using NYarPit.Windows;
-using World = FFXIVClientStructs.FFXIV.Client.Graphics.Scene.World;
 
 namespace NYarPit;
 
 // READ-ONLY, only in the development copy. Inspector > "AoE markers": the effects the game draws on the ground where an attack will hit
 // (vfx/omen/..., sheet Omen). Step 1 of a reskin of them: can we find them, and what do size, color and time do while a cast runs?
-// Goes through the game's scene (World and what hangs in it) once per frame, only while it is switched on. No hook.
-// Memory is read by way of Windows, which answers "no" for freed memory instead of crashing the game.
+// One HOOK that only listens, and only while the inspector is switched on: on the function that makes such an effect. It gets everything
+// unchanged. After that the marker is read once per frame, by way of Windows, which answers "no" for freed memory instead of crashing the game.
 public sealed unsafe class AoeInspector : IDisposable
 {
-    private const int MostObjects = 20000, MostDepth = 8, MostHistory = 200;
+    private const int MostHistory = 200;
 
-    // One marker, from the first frame it was seen to the last.
+    // From the library Pictomancy (Splatoon, BossMod), checked in the game's code (notes/aoe-markers.md).
+    private const string MakeSignature = "E8 ?? ?? ?? ?? 48 8B D8 48 8D 95";
+    private const int InstanceAt = 0x1B8; // in what the function gives back
+    private const int TimesAt = 0x70, ColorAt = 0xA0, StateAt = 0xC4; // in the instance. State, lowest bit: in use
+
+    private delegate nint MakeEffect(byte* path, nint start, byte a3, byte a4, float x, float y, float z, float wide, float high, float deep, float angle, float duration, int a13);
+
+    private sealed record Made(nint Address, string Path, DateTime When, Vector3 Position, Vector3 Size, float Angle, float Duration, int Kinds);
+
+    // One marker, from the moment it was made to the last frame it was there.
     private sealed class Marker
     {
-        public string Path = "", Cast = "";
-        public DateTime First, Last;
-        public Vector3 Position, StartScale, Scale;
-        public Vector4 StartColor, Color, InnerColor;
-        public float Speed, Turn, MostAlpha, CastAtStart = -1, CastAtEnd = -1, CastTotal;
+        public required Made Made;
+        public nint Instance;
+        public string Cast = "";
+        public DateTime Last;
+        public Vector4 StartColor, Color;
+        public Vector2 Times;
+        public float MostAlpha, CastAtStart = -1, CastAtEnd = -1, CastTotal;
         public int Changes; // how often the color changed while it was there
-        public bool Visible;
     }
 
+    private readonly Hook<MakeEffect>? hook;
+    private readonly ConcurrentQueue<Made> made = [];
     private readonly Dictionary<nint, Marker> now = [];
     private readonly List<string> history = [];
-    private readonly Dictionary<nint, bool> effectKinds = []; // by the address of an object's function table: is it an effect?
-    private readonly HashSet<nint> seen = [];
+    private readonly Dictionary<string, int> others = []; // effects made by the same function that are no AoE markers
     private readonly List<nint> gone = [];
-    private bool running, everything;
-    private int objects, effects;
+    private bool running;
+    private int calls;
     private string problem = "";
 
-    public AoeInspector() => Plugin.Framework.Update += OnUpdate;
+    public AoeInspector()
+    {
+        try
+        {
+            hook = Hooks.Find<MakeEffect>(MakeSignature, OnMake); // switched on by Start
+        }
+        catch (Exception ex)
+        {
+            problem = "The game's function was not found, see /xllog.";
+            Plugin.Log.Error(ex, "AoeInspector: no hook.");
+        }
+        Plugin.Framework.Update += OnUpdate;
+    }
 
     public void Dispose()
     {
+        hook?.Dispose();
         Plugin.Framework.Update -= OnUpdate;
         running = false;
+    }
+
+    private nint OnMake(byte* path, nint start, byte a3, byte a4, float x, float y, float z, float wide, float high, float deep, float angle, float duration, int a13)
+    {
+        var address = hook!.Original(path, start, a3, a4, x, y, z, wide, high, deep, angle, duration, a13);
+        try
+        {
+            Interlocked.Increment(ref calls);
+            if (address != 0 && Marshal.PtrToStringUTF8((nint)path) is { } name)
+                made.Enqueue(new Made(address, name, DateTime.Now, new Vector3(x, y, z), new Vector3(wide, high, deep), angle, duration, a13));
+        }
+        catch
+        {
+            // Only listening: the game goes on.
+        }
+        return address;
+    }
+
+    private void Start()
+    {
+        now.Clear();
+        others.Clear();
+        made.Clear();
+        calls = 0;
+        hook?.Enable();
+        running = hook != null;
+        Plugin.Log.Information($"AoeInspector: {(running ? "started" : "cannot start")}.");
+    }
+
+    private void Stop()
+    {
+        running = false;
+        hook?.Disable();
+        foreach (var address in now.Keys.ToArray())
+            End(address);
+        Plugin.Log.Information($"AoeInspector: stopped. {calls} effects made, others than AoE markers: {string.Join(", ", others.OrderByDescending(o => o.Value).Take(40).Select(o => $"{o.Key} x{o.Value}"))}");
     }
 
     private void OnUpdate(IFramework framework)
@@ -59,122 +120,57 @@ public sealed unsafe class AoeInspector : IDisposable
         using var measured = SpeedTest.Of("AoeInspector.OnUpdate");
         try
         {
-            objects = effects = 0;
-            seen.Clear();
-            var world = World.Instance();
-            if (world != null && Read((nint)world, out World top))
-                Walk((nint)top.ChildObject, 0);
+            while (made.TryDequeue(out var one))
+            {
+                End(one.Address); // the same memory, used again
+                if (!one.Path.Contains("vfx/omen/", StringComparison.Ordinal))
+                    others[one.Path] = others.GetValueOrDefault(one.Path) + 1;
+                else if (Read(one.Address + InstanceAt, out nint instance) && instance != 0 && Read(instance + ColorAt, out Vector4 color))
+                    now[one.Address] = new Marker { Made = one, Instance = instance, Last = DateTime.Now, StartColor = color, Color = color };
+            }
 
             gone.Clear();
-            foreach (var address in now.Keys)
-                if (!seen.Contains(address))
+            foreach (var (address, marker) in now)
+                if (!Look(address, marker))
                     gone.Add(address);
             foreach (var address in gone)
                 End(address);
-            problem = "";
         }
         catch (Exception ex)
         {
-            running = false;
+            Plugin.Log.Error(ex, "AoeInspector: stopped by an error.");
             problem = $"Stopped: {ex.GetType().Name}: {ex.Message}";
-            Plugin.Log.Error(ex, "AoeInspector: stopped.");
+            running = false;
+            hook?.Disable();
         }
     }
 
-    // The objects beside each other form a ring.
-    private void Walk(nint first, int depth)
+    // False: it is gone.
+    private static bool Look(nint address, Marker marker)
     {
-        var at = first;
-        while (at != 0 && objects < MostObjects)
-        {
-            objects++;
-            if (!Read(at, out DrawObject found))
-                return;
-            if (IsEffect(at))
-                Look(at);
-            if (found.ChildObject != null && depth < MostDepth)
-                Walk((nint)found.ChildObject, depth + 1);
-            at = (nint)found.NextSiblingObject;
-            if (at == first)
-                return;
-        }
-    }
-
-    // Asked from the game once per kind of object.
-    private bool IsEffect(nint address)
-    {
-        if (!Read(address, out nint table) || table == 0)
+        if (!Read(address + InstanceAt, out nint instance) || instance != marker.Instance || !Read(instance + StateAt, out byte state) || (state & 1) == 0
+            || !Read(instance + ColorAt, out Vector4 color) || !Read(instance + TimesAt, out Vector2 times))
             return false;
-        if (!effectKinds.TryGetValue(table, out var effect))
-            effectKinds[table] = effect = ((DrawObject*)address)->GetObjectType() == ObjectType.VfxObject;
-        return effect;
-    }
-
-    private void Look(nint address)
-    {
-        effects++;
-        if (!Read(address, out VfxObject effect))
-            return;
-        var path = PathOf(effect, out var innerColor);
-        if (path == "" || !everything && !path.Contains("vfx/omen/", StringComparison.Ordinal))
-            return;
-
-        if (now.TryGetValue(address, out var marker) && marker.Path != path)
-        {
-            End(address); // the same memory, used again for another one
-            marker = null;
-        }
-        seen.Add(address);
-        var isNew = marker == null;
-        if (marker == null)
-            now[address] = marker = new Marker { Path = path, First = DateTime.Now, StartScale = effect.Scale, StartColor = effect.Color, Color = effect.Color };
-
-        if (marker.Color != (Vector4)effect.Color)
+        if (color != marker.Color)
             marker.Changes++;
+        marker.Color = color;
+        marker.Times = times;
+        marker.MostAlpha = Math.Max(marker.MostAlpha, color.W);
         marker.Last = DateTime.Now;
-        marker.Position = effect.Position;
-        marker.Scale = effect.Scale;
-        marker.Color = effect.Color;
-        marker.InnerColor = innerColor;
-        marker.Speed = effect.Speed;
-        marker.MostAlpha = Math.Max(marker.MostAlpha, effect.Color.W);
-        marker.Visible = ((DrawObject*)&effect)->IsVisible;
-        var turn = effect.Rotation;
-        marker.Turn = MathF.Atan2(2 * (turn.W * turn.Y + turn.X * turn.Z), 1 - 2 * (turn.Y * turn.Y + turn.X * turn.X)) * 180 / MathF.PI;
-        FindCast(marker, isNew);
-    }
-
-    private static string PathOf(in VfxObject effect, out Vector4 color)
-    {
-        color = default;
-        var instance = (nint)effect.VfxResourceInstance;
-        if (instance == 0)
-            return "";
-        Read(instance + 0xA0, out color); // not in ClientStructs, the place is from the library Pictomancy
-        if (!Read(instance + 8, out nint resource) || resource == 0 || !Read(resource + 24, out nint handle) || handle == 0)
-            return "";
-
-        // The file name: up to 15 letters right here, longer ones elsewhere.
-        var name = handle + 72;
-        if (!Read(name + 16, out long length) || !Read(name + 24, out long room) || length is <= 0 or > 300 || room < length)
-            return "";
-        var letters = name;
-        if (room > 15 && !Read(name, out letters))
-            return "";
-        var bytes = stackalloc byte[(int)length];
-        return Read(letters, bytes, (int)length) ? Encoding.UTF8.GetString(bytes, (int)length) : "";
+        FindCast(marker);
+        return true;
     }
 
     // Who casts something with this marker, the nearest one if there are more.
-    private static void FindCast(Marker marker, bool isNew)
+    private static void FindCast(Marker marker)
     {
         IBattleChara? nearest = null;
         var distance = float.MaxValue;
         foreach (var one in Plugin.ObjectTable)
         {
-            if (one is not IBattleChara { IsCasting: true } caster || !OmensOf(caster.CastActionId).Any(o => o != "" && marker.Path.Contains($"/{o}.", StringComparison.Ordinal)))
+            if (one is not IBattleChara { IsCasting: true } caster || !OmensOf(caster.CastActionId).Any(o => o != "" && marker.Made.Path.Contains($"/{o}.", StringComparison.Ordinal)))
                 continue;
-            var away = Vector3.Distance(caster.Position, marker.Position);
+            var away = Vector3.Distance(caster.Position, marker.Made.Position);
             if (away >= distance)
                 continue;
             distance = away;
@@ -183,7 +179,7 @@ public sealed unsafe class AoeInspector : IDisposable
         if (nearest == null)
             return;
 
-        if (isNew || marker.CastAtStart < 0)
+        if (marker.CastAtStart < 0)
         {
             marker.CastAtStart = nearest.CurrentCastTime;
             var action = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault(nearest.CastActionId);
@@ -213,24 +209,17 @@ public sealed unsafe class AoeInspector : IDisposable
     {
         if (!now.Remove(address, out var marker))
             return;
-        var line = $"{marker.First:HH:mm:ss} {Describe(marker)}";
+        var line = $"{marker.Made.When:HH:mm:ss.fff} {Describe(marker)}";
         history.Add(line);
         if (history.Count > MostHistory)
             history.RemoveAt(0);
-        if (!everything) // all effects would flood the log
-            Plugin.Log.Information("AoeInspector: " + line);
+        Plugin.Log.Information("AoeInspector: " + line);
     }
 
     private static string Describe(Marker m)
-    {
-        var text = new StringBuilder();
-        text.Append(Text($"{m.Path.Split('/')[^1]} | there {(m.Last - m.First).TotalSeconds:0.00} s | size {Of(m.StartScale)}"));
-        if (m.Scale != m.StartScale)
-            text.Append($" > {Of(m.Scale)}");
-        text.Append(Text($" | at {Of(m.Position)} turned {m.Turn:0} | color {Of(m.StartColor)} > {Of(m.Color)}, changed {m.Changes}x, most alpha {m.MostAlpha:0.00}, inner {Of(m.InnerColor)} | speed {m.Speed:0.00}{(m.Visible ? "" : " | hidden")}"));
-        text.Append(m.Cast == "" ? " | no cast found" : Text($" | {m.Cast}, cast {m.CastAtStart:0.00} > {m.CastAtEnd:0.00} of {m.CastTotal:0.00} s"));
-        return text.ToString();
-    }
+        => Text($"{m.Made.Path.Split('/')[^1]} | there {(m.Last - m.Made.When).TotalSeconds:0.00} s, asked for {m.Made.Duration:0.00}, times {m.Times.X:0.00} {m.Times.Y:0.00}, kinds {m.Made.Kinds} | at {Of(m.Made.Position)} size {Of(m.Made.Size)} turned {m.Made.Angle * 180 / MathF.PI:0}")
+           + Text($" | color {Of(m.StartColor)} > {Of(m.Color)}, changed {m.Changes}x, most alpha {m.MostAlpha:0.00} | ")
+           + (m.Cast == "" ? "no cast found" : Text($"{m.Cast}, cast {m.CastAtStart:0.00} > {m.CastAtEnd:0.00} of {m.CastTotal:0.00} s"));
 
     private static string Of(Vector3 v) => Text($"{v.X:0.0} {v.Y:0.0} {v.Z:0.0}");
     private static string Of(Vector4 v) => Text($"{v.X:0.00} {v.Y:0.00} {v.Z:0.00} {v.W:0.00}");
@@ -253,12 +242,14 @@ public sealed unsafe class AoeInspector : IDisposable
 
     public void Draw()
     {
-        ImGui.TextWrapped("Read-only. Start it, close this window if you like, and stand near enemies that show AoE markers. " +
+        ImGui.TextWrapped("Read-only. Start it, close or minimize this window if you like, and stand near enemies that show AoE markers. " +
                           "Every marker that disappears is added to the list below and to the log.");
-        if (ImGui.Button(running ? "Stop##aoe" : "Start##aoe"))
+        if (hook != null && ImGui.Button(running ? "Stop##aoe" : "Start##aoe"))
         {
-            running = !running;
-            now.Clear();
+            if (running)
+                Stop();
+            else
+                Start();
         }
         ImGui.SameLine();
         if (ImGui.Button("Copy the list##aoe"))
@@ -266,14 +257,11 @@ public sealed unsafe class AoeInspector : IDisposable
         ImGui.SameLine();
         if (ImGui.Button("Clear##aoe"))
             history.Clear();
-        ImGui.SameLine();
-        if (Theme.Check("All effects, not only AoE markers (not in the log)", ref everything))
-            now.Clear();
 
         if (problem != "")
             ImGui.TextWrapped(problem);
         if (running)
-            ImGui.TextDisabled($"{objects} objects in the scene, {effects} effects, {now.Count} shown here.");
+            ImGui.TextDisabled($"{calls} effects made since the start, {others.Count} kinds of them no AoE markers. {now.Count} markers now, {history.Count} in the list.");
 
         foreach (var marker in now.Values.Take(60))
             ImGui.TextWrapped("NOW " + Describe(marker));

@@ -422,6 +422,7 @@ public sealed class Plugin : IDalamudPlugin
 
         // Unregister all actions to not leak anything during disposal of plugin
         Clean(NativeHighlight, "NativeHighlight");
+        Clean(AoeInspector, "AoeInspector");
         Clean(MouseoverCast, "MouseoverCast");
         Clean(MeterReader, "MeterReader");
         Clean(PitAction, "our hotbar button");
@@ -506,7 +507,6 @@ public sealed class Plugin : IDalamudPlugin
         Clean(TooltipInspector, "TooltipInspector");
         Clean(UiSceneRecorder, "UiSceneRecorder");
         Clean(WindowCollector, "WindowCollector");
-        Clean(AoeInspector, "AoeInspector");
         Clean(BagSpeedTest, "BagSpeedTest");
         Clean(SpeedTest, "SpeedTest");
         Clean(NameplateInspector, "NameplateInspector");
