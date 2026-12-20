@@ -1,6 +1,6 @@
 # AoE markers on the ground (telegraphs)
 
-Owner's wish (2026-12-20): another look and color, never another shape or size; maybe fill the shape in time with the castbar. Only markers the game shows anyway. Written so far: only the color, as a test in the development copy (owner agreed, 2026-12-20). Anything else: discuss first.
+Owner's wish (2026-12-20): another look and color, never another shape or size; maybe fill the shape in time with the castbar. Only markers the game shows anyway. Written so far, as tests in the development copy (owner agreed, 2026-12-20): the color, and a filling marker of our own. Anything else: discuss first.
 
 ## What is known (game files, 2026-12-20)
 - They are no interface but 3D effects: `vfx/omen/eff/<name>.avfx`, name in the sheet `Omen` (`Path`, `PathAlly`), from `Action.Omen` and `OmenAlt`. 771 in the sheet, 706 used by 12,512 actions.
@@ -24,4 +24,9 @@ Owner's wish (2026-12-20): another look and color, never another shape or size; 
 - Timing: a marker appears 0.01 to 0.02 s after the cast starts and is gone about 0.1 s after it ends (casts of 2.7, 3.2 and 3.7 s). So the whole length is known from the first frame: filling in time with the cast is possible. Every marker was matched to its cast. Attacks without a castbar, or with a marker that is not the caster's: not seen yet.
 - `general02f` with width 2 belongs to an action with width 4 (`XAxisModifier`): the size is HALF the width, confirmed.
 - The color is a tint: our color x the color in the effect file. Those are (r, g, b): circle and cone 1 0.46 0.12 and 1 0.99 0.47, plus a wave from 1 0.95 0.6 to 1 0.4 0.25; rectangle 1 0.98 0.53 and 0.97 0.04 0.04. So red, yellow and green come out clean, but blue is weak: blue, purple and white need more strength in blue. The parts differ, so one tint cannot make them all the same color. Blue, purple, white and a lower alpha: not tried yet.
-- Idea for filling, not built, not discussed yet: a second marker of the same shape made with the game's own function, growing from the enemy outwards (circle and cone: all sizes, rectangle: only the length). That is a NEW kind of write, and it must be taken away by us.
+
+## Filling test (`AoeInspector`, 2026-12-20, NOT yet verified in game)
+- Right after the game made a marker, our hook calls the same function once more with the same path and start data: a second marker, OURS, with our color and 0.02 of the size. Each frame: the matrix of the game's marker with its sides made shorter by (cast so far / whole cast), given to 391170 (`E8 ?? ?? ?? ?? EB 19 48 8B 0B`: instance, matrix at an address divisible by 16). Circle and cone: both flat sides. Rectangle: only the length. Height stays.
+- By `CastType`: 2, 12, 13 seen in a duty; 3, 4, 5, 7 assumed. Rings, crosses, and markers without a cast within 0.3 s: ours goes away again.
+- Taking it away: 3916F0 (`E8 ?? ?? ?? ?? 4D 89 A4 DE ?? ?? ?? ??`), when the game's marker is gone, at Stop and in Dispose.
+- WHO FREES THE MEMORY (read in the program file): the game keeps every effect in a set (2AA6D40) and deletes each frame those that are not alive any more (394030; 3908C0 = alive). So never free one ourselves, and a pointer is only good while its effect is alive: `StillOurs` (same table, instance, way back at instance +0x10, same number at +0x60) before every use.
