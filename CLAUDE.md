@@ -1,6 +1,6 @@
 # N'yar'pit: Dalamud plugin for FFXIV
 
-Replaces and extends the game's own UI with native pieces: hotbar glows and reskin, nameplates, unit frames, auras, trackers, damage meter, windows, tooltips, map.
+Replaces and extends the game's own UI with native pieces: hotbar glows and reskin, nameplates, unit frames, auras, trackers, damage meter, windows, tooltips, map, AoE markers.
 The owner is NOT a programmer. Explain changes in plain language, work in small steps and build after each.
 
 ## Environment
@@ -13,8 +13,8 @@ The owner is NOT a programmer. Explain changes in plain language, work in small 
 
 ## Rules for working here
 - Reading game memory is fine. WRITING to game memory (pieces, hooks) must always: be wrapped in try/catch, be restored on stop, and be released in Dispose before anything else. Discuss before adding any new kind of write.
-- Hooks can crash the game if wrong: enable behind try/catch, log clearly, never leave a hook alive after Dispose.
-- The owner commits themself, after testing. Every reply after a change says what to test and gives a commit message. Do not commit user data.
+- Hooks can crash the game if wrong: enable behind try/catch, log clearly, never leave a hook alive after Dispose. Make them only with `Hooks.At` or `Hooks.Find`, never with `GameInterop` directly (a half-made hook crashes the game; they also help when there is no room for one), and find functions with `Dependencies.Find` (patch check).
+- The owner commits themself, after testing. Every reply after a change says what to test and gives a commit message. Do not commit user data (window recordings, logs, settings).
 - Never commit `NYarPit/Fonts/Expressway.ttf` (may not be distributed; in .gitignore).
 - Do not hard-code action or status IDs from memory; look them up by name or verify them.
 - Job letters: `JobLetters`, never `ClassJob.Abbreviation` (differs per language). Texts from the screen: `notes/languages.md`.
@@ -30,7 +30,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 | `notes/glow-and-lab.md` | Glow images, own ants, first use of KamiToolKit, pieces inside a slot, the Lab |
 | `notes/nameplates.md` | Nameplates, debuffs, castbars, corners, fonts, positions on screen |
 | `notes/unit-frames.md` | Player, target, party, alliance, enemy list |
-| `notes/auras-trackers.md` | Auras tab and Trackers |
+| `notes/auras-trackers.md` | Auras tab and Trackers, the plan for company buff and chocobo timers |
 | `notes/misc.md` | Mouseover cast, boss castbars, plugin icon, minimap and hotbar button, System menu line, character switcher, duty loot |
 | `notes/meter.md` | Damage and healing meter |
 | `notes/profiles.md` | Profiles, default settings, first-time setup window, one-time upgrade flags |
@@ -53,7 +53,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Every feature has a page whose FIRST option switches it on or off, and a card with the same switch on Home; off = greyed out and the game left alone. A new feature = a line in `Features.cs` and a case in `Pages.cs` (`notes/settings-window.md`).
 - Buttons that add something are green (`AddButton`), buttons that remove something are red (`RemoveButton`).
 - Native pieces in the game's own UI, not ImGui overlays.
-- Reskin look: flat dark background, pixel-perfect thin border, our own font. Goal: no more Material UI and CornerHotbarFrame mods.
+- Reskin look: flat dark background, pixel-perfect thin border, our own font. Windows with artwork are not touched.
 - What Edit HUD can move gets its own position and size in our settings, and Edit HUD has no hold on it while ours is on.
 - Other plugins must keep working, Lifestream above all (map and Aethernet window).
 
@@ -66,7 +66,6 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Never use `NodePosition.BeforeTarget` on a group (Res): its neighbour link may be its own child, then the pieces form a circle and the game crashes. Use `ButtonSkin.FindBehind` and `AfterTarget`.
 - Other plugins count the game's pieces (`NodeList[n]`: AutoRetainer, Lifestream). Ours go after them, at the end of a group, never in between: "Plugins that count" in `notes/windows.md`.
 - Never place a game window far off the screen without checking `WindowPlacer.EditingHud`: the game saves it.
-- Make every hook with `Hooks.At` or `Hooks.Find`, never with `GameInterop` directly (and find functions with `Dependencies.Find`, for the patch check): they keep the game from calling a half-made hook (crash), and help when there is no room for one (`HookSignposts.cs`).
 - Anything a class uses every frame must be created before it in `Plugin.cs`: the game keeps running during loading.
 
 ## Conventions in the code
@@ -78,11 +77,11 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
 ## Next (2026-12-20)
-- Released: 0.69.0.7 for everybody (`notes/release.md`). The 69 stays forever. Other people use it: saved settings must survive every update.
-- The hook signposts never had to help in a real long session yet: a log line "made with a signpost" in a release would be the first.
-- Experimental > AoE Markers (color, filling in time with the cast): built, to be tested in more places (`notes/aoe-markers.md`).
-- Patch check (Inspector): built 2026-12-20, waits for the first real game update (`notes/patch-day.md`).
-- Time left of company buffs and chocobo, with a reminder, in a new tab Misc.: wanted, waits for the test's log (`notes/auras-trackers.md`).
-- Then (owner), in that same tab: more features like those of SimpleTweaks and VanillaPlus.
+- Released: 0.69.0.7. Other people use it: saved settings must survive every update. Since then, for the next one: minimizing the window, Experimental (AoE Markers), Nonsense (Popoto Scaler).
+- The owner is testing this week, read the results first (files in the plugin's folder in game, or `dalamud.log`):
+  - AoE Markers in fights: `aoe-markers.log` (`notes/aoe-markers.md`).
+  - Popoto Scaler on mounts: log lines "PopotoScaler: a rider" (`notes/nonsense.md`).
+  - When the game knows the time of company buffs and chocobo: `times-left.log` (`notes/auras-trackers.md`).
+- Then build: a new tab Misc. with those timers and a reminder. After that, in the same tab, features like those of SimpleTweaks and VanillaPlus (the owner picks).
+- At the first game update: the patch check in the Inspector, never used for real yet (`notes/patch-day.md`).
 - Still open: German and Japanese texts not read by a player, a 1920x1080 screen (`notes/release.md`). Controller: much later, the owner has none.
-- Reskin is done. Windows with artwork are not touched (owner). Window recordings are user data, never commit.
