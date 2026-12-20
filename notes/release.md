@@ -12,6 +12,9 @@ Own repository (owner, 2026-12-18), not Dalamud's official list: that one allows
 - Inspector, Lab, and the "loaded" line in chat only show in a development copy (`IsDev`).
 - `AcceptsFeedback` is off: the feedback button would go to the Dalamud team.
 
+## 0.69.0.6, made 2026-12-20
+Other game languages and our own texts in German, French and Japanese (the patch notes say: German and Japanese unchecked, French partly), title cards. No saved setting was renamed or removed since 0.69.0.5 (checked), two are new: `NamesLanguage`, `TextLanguage`.
+
 ## 0.69.0.5, released 2026-12-20 (download checked: the same file)
 The new settings window (structure, wording, looks). No saved setting was renamed or removed since 0.69.0.4 (checked); `SplitSwitches` turns the two old tab switches into one per feature, once.
 

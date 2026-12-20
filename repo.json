@@ -3,7 +3,7 @@
         "Author":  "N\u0027yar\u0027shog",
         "Name":  "N\u0027yar\u0027pit",
         "InternalName":  "NYarPit",
-        "AssemblyVersion":  "0.69.0.5",
+        "AssemblyVersion":  "0.69.0.6",
         "Description":  "A flat, dark look for the game\u0027s own interface, and a lot of extras on top. Everything is its own module: use one, use all of them, switch off the rest.\n\n- Reskin: hotbars, windows, bags, chat, map, minimap, tooltips and menus\n- Unit frames, buffs and debuffs, nameplates with castbars\n- Glows, bars and countdowns on your hotbar buttons, by your own rules\n- Trackers for cooldowns, buffs and job gauges, anywhere on the screen\n- A damage and healing meter\n\nA short setup helps you choose when you log in for the first time. Later, /nyp opens everything.\n\nThe pit must be fed \\o/\nPS : The 69 stays, forever.",
         "ApplicableVersion":  "any",
         "RepoUrl":  "https://github.com/Nyarshog/NYarPit",
@@ -28,11 +28,11 @@
                       ],
         "IconUrl":  "https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/icon-red.png",
         "Punchline":  "This is where I keep all my stuff ! :\u003e",
-        "Changelog":  "Please restart the game once after this update: updating while it runs can fail to load the plugin.\n\nA new window (/nyp)\n- Home shows a card for every feature, with its own switch. Click a card to open its page.\n- Everything is sorted into Combat, Frames, HUD and Windows. Profiles, setup and the character switcher are behind the cog.\n- Search finds a feature from any page.\n- Clearer names and explanations everywhere. Some things have new names: auras are now trackers, presets and looks are now styles.\n- Our own look, in dark red.\n- Hotbar Rules and Trackers: drag the gap between the list and the settings to resize them.\n\nYour settings are kept, and what was off stays off.\n",
+        "Changelog":  "Please restart the game once after this update: updating while it runs can fail to load the plugin.\n\nOther languages\n- N\u0027yar\u0027pit now works in German, French and Japanese games: jobs, rules and trackers no longer depend on English names.\n- Its own texts are translated too. It follows the language of your game, or pick another one under System \u003e Language.\n- I only play in English, so please read this first: nobody who speaks German or Japanese has checked those texts yet, and the French ones are only partly checked. If something reads wrong, tell me in Issues on GitHub, or switch back to English.\n\nCards on the title screen\n- With more characters than fit: a scrollbar, larger arrows, and you can drag the cards.\n\nCharacter switcher\n- The message after pressing Escape goes away sooner.\n\nYour settings are kept.\n",
         "AcceptsFeedback":  false,
-        "DownloadLinkInstall":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.5/latest.zip",
-        "DownloadLinkUpdate":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.5/latest.zip",
-        "DownloadLinkTesting":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.5/latest.zip",
-        "LastUpdate":  "1797722948"
+        "DownloadLinkInstall":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.6/latest.zip",
+        "DownloadLinkUpdate":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.6/latest.zip",
+        "DownloadLinkTesting":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.6/latest.zip",
+        "LastUpdate":  "1797769128"
     }
 ]

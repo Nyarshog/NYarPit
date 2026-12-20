@@ -31,6 +31,10 @@ A plugin for FINAL FANTASY XIV (with XIVLauncher and Dalamud). It gives the game
 
 After logging in, a short setup lets you choose what you want. Nothing is on before that.
 
+## Languages
+
+English, German, French and Japanese, in the language of your game or the one you pick under System > Language. I only play in English: the German and Japanese texts have not been checked by anyone who speaks them, the French ones only partly. Corrections are welcome in [Issues](https://github.com/Nyarshog/NYarPit/issues).
+
 ## Commands
 
 - `/nyp` opens the window, with a card and a page for each feature
