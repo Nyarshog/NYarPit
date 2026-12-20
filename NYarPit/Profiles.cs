@@ -117,10 +117,11 @@ public sealed class Profiles
         // the switch of a whole tab also counts when only a part of that tab is loaded.
         var saved = profile.Settings.ToObject<Configuration>()!;
         var split = saved.SplitSwitches();
+        GameLanguage.Update(saved);
         var values = new List<(PropertyInfo Property, object Value)>();
         foreach (var property in typeof(Configuration).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (!property.CanWrite || property.Name is nameof(Configuration.Version) or nameof(Configuration.SetupWanted) || !IsIn(property.Name, parts))
+            if (!property.CanWrite || property.Name is nameof(Configuration.Version) or nameof(Configuration.SetupWanted) or nameof(Configuration.NamesLanguage) || !IsIn(property.Name, parts))
                 continue;
             var isThere = profile.Settings[property.Name] is { Type: not JTokenType.Null } || (split && property.Name == nameof(Configuration.HotbarLooksEnabled));
             if (isThere && property.GetValue(saved) is { } value)
@@ -247,7 +248,7 @@ public sealed class Profiles
     // Settings that only exist to carry over older versions.
     private static bool IsOld(string path, string name)
     {
-        if (name is "Version" or "CompanionsSplit" or "BuiltInAntPresetsAdded" || name.EndsWith("Made", StringComparison.Ordinal))
+        if (name is "Version" or nameof(Configuration.NamesLanguage) or "CompanionsSplit" or "BuiltInAntPresetsAdded" || name.EndsWith("Made", StringComparison.Ordinal))
             return true;
         var isStyle = typeof(Configuration).GetProperty(path == "" ? name : path)?.PropertyType == typeof(NameplateStyle);
         if (path == "")

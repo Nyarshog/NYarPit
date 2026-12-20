@@ -8,7 +8,6 @@ using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Client.UI.Arrays;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using LuminaFieldMarker = Lumina.Excel.Sheets.FieldMarker;
-using LuminaClassJob = Lumina.Excel.Sheets.ClassJob;
 
 namespace NYarPit;
 
@@ -186,7 +185,7 @@ public static unsafe class GroupReader
     // Made-up members, to set up the look without a group, every other one with a shield: 8 for the party, 2 x 8 for the alliance.
     public static List<GroupMember> Test(GroupFrame frame, bool alliance)
     {
-        testJobIds ??= TestJobs.Select(job => Plugin.DataManager.GetExcelSheet<LuminaClassJob>().FirstOrDefault(r => r.Abbreviation.ExtractText() == job).RowId).ToArray();
+        testJobIds ??= TestJobs.Select(JobLetters.RowOf).ToArray();
         var made = Enumerable.Range(0, alliance ? 16 : 8)
             .Select(i => (0u, new UnitValues($"Member {i + 1}", 100, testJobIds[i % 8], (uint)(100 - i * 23 % 70) * 1000, 100_000, (uint)(100 - i * 31 % 80) * 100, 10_000, Shield: i % 2 == 0 ? 15 + i * 10 : 0), true)).ToList();
         return alliance ? [.. Lines(made[..8], frame.PerLine), .. Lines(made[8..], frame.PerLine, 1)] : Lines(made, frame.PerLine);

@@ -125,7 +125,7 @@ public partial class MainWindow : Window, IDisposable
             if (row.JobIndex <= 0)
                 continue;
             var name = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(row.NameEnglish.ToString());
-            all.Add((row.JobIndex, row.RowId, row.Abbreviation.ToString(), name));
+            all.Add((row.JobIndex, row.RowId, JobLetters.Of(row.RowId), name));
         }
         all.Sort((a, b) => a.Index.CompareTo(b.Index));
 

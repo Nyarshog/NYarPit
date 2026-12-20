@@ -2026,7 +2026,7 @@ public sealed unsafe class ButtonSkin : IDisposable
         var rest = raw[(icons * TextJobIcons.IconBytes)..];
         if (rest.Length == 0)
             return ("", null, 0);
-        var text = SeString.Parse(rest);
+        var text = SeString.Parse(GameLanguage.WithoutBreaks(rest));
         Vector4? color = null;
         var started = false;
         foreach (var payload in text.Payloads)

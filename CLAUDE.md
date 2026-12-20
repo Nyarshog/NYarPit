@@ -17,6 +17,7 @@ The owner is NOT a programmer. Explain changes in plain language, work in small 
 - The owner commits themself, after testing. Every reply after a change says what to test and gives a commit message. Do not commit user data.
 - Never commit `NYarPit/Fonts/Expressway.ttf` (may not be distributed; in .gitignore).
 - Do not hard-code action or status IDs from memory; look them up by name or verify them.
+- Job letters: `JobLetters`, never `ClassJob.Abbreviation` (differs per language). Texts from the screen: `notes/languages.md`.
 - If unsure about a game structure, say so and add a read-only debug view first (like the Inspector) instead of guessing.
 
 ## Notes: read only what the task needs
@@ -71,7 +72,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
 ## Next (2026-12-20)
-- Next: other game languages, the whole block (`notes/languages.md`). Part 1, the check of the plugin, comes first.
+- Next: other game languages (`notes/languages.md`). Part 1 (the plugin works in a German, French or Japanese game) is built, to be tested in game. Then part 2, our own texts.
 - Features and our own settings window are done. Controller: much later, the owner has none.
 - 0.69.0.5 is released (custom repository, download checked). The 69 stays forever. Other people may use it: saved settings must survive every update.
 - Reskin: every recorded window is done. Windows with artwork are not touched (owner). New recordings in `pluginConfigs\NYarPit\windows\` are user data, never commit.

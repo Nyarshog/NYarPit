@@ -561,7 +561,7 @@ public sealed unsafe class BagSkin : IDisposable
     {
         if (raw.Length == 0)
             return "";
-        var text = SeString.Parse(raw);
+        var text = SeString.Parse(GameLanguage.WithoutBreaks(raw));
         var words = text.TextValue;
         return text.Payloads.Any(p => p.Type == PayloadType.Icon) || words.Contains('\n') || words.Contains('\r') ? "" : words.Trim();
     }

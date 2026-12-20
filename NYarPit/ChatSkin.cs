@@ -604,7 +604,7 @@ public sealed unsafe class ChatSkin : IDisposable
     private static string ChannelWords(AtkTextNode* node)
     {
         var raw = node->NodeText.AsSpan();
-        return raw.Length == 0 ? "" : string.Concat(SeString.Parse(raw.ToArray()).TextValue.Where(c => c is not (>= '' and <= '') && !char.IsControl(c))).Trim();
+        return raw.Length == 0 ? "" : string.Concat(SeString.Parse(GameLanguage.WithoutBreaks(raw.ToArray())).TextValue.Where(c => c is not (>= '' and <= '') && !char.IsControl(c))).Trim();
     }
 
     // The color of the channel in the game's Log Text Color. Null: not known, then the color of the game's own text.

@@ -88,9 +88,8 @@ public static class JobColors
             return null;
         if (!ByAbbreviation.TryGetValue(job, out var color))
         {
-            foreach (var row in Plugin.DataManager.GetExcelSheet<LuminaClassJob>())
-                if (row.Abbreviation.ExtractText() == job && Of(row.RowId, JobColorMode.Job) is { } found)
-                    color = Vector4.Lerp(found, Vector4.One, 0.25f);
+            if (Of(JobLetters.RowOf(job), JobColorMode.Job) is { } found)
+                color = Vector4.Lerp(found, Vector4.One, 0.25f);
             ByAbbreviation[job] = color;
         }
         return color;
@@ -111,7 +110,7 @@ public static class JobColors
             return (null, null);
 
         Vector4? role = RoleColors.TryGetValue(RoleOf(row), out var r) ? r : null;
-        Vector4? job = ByJob.TryGetValue(row.Abbreviation.ExtractText(), out var j) ? j : role;
+        Vector4? job = ByJob.TryGetValue(JobLetters.Of(classJobId), out var j) ? j : role;
         return (role, job);
     }
 

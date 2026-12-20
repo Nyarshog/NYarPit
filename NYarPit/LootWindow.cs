@@ -123,7 +123,7 @@ public sealed unsafe class LootWindow : IDisposable
     private readonly HashSet<string> logged = [];
     private readonly HashSet<int> folded = [];
     private readonly Lazy<ILookup<string, uint>> dutyNames = new(() => Plugin.DataManager.GetExcelSheet<ContentFinderCondition>()
-        .Where(c => !c.Name.IsEmpty).ToLookup(c => c.Name.ExtractText(), c => c.RowId, StringComparer.OrdinalIgnoreCase));
+        .Where(c => !c.Name.IsEmpty).ToLookup(c => GameLanguage.Plain(c.Name.ExtractText()), c => c.RowId, StringComparer.OrdinalIgnoreCase));
     private readonly Dictionary<(uint Job, uint Category), bool> wears = [];
     private LootAddon? window;
     private List<Line> lines = [];
@@ -329,7 +329,7 @@ public sealed unsafe class LootWindow : IDisposable
             var node = page->UldManager.NodeList[i];
             if (node == null || node->Type != NodeType.Text)
                 continue;
-            var text = ((AtkTextNode*)node)->NodeText.ToString().Trim();
+            var text = GameLanguage.Plain(new Lumina.Text.ReadOnly.ReadOnlySeStringSpan(((AtkTextNode*)node)->NodeText.AsSpan()).ExtractText()).Trim();
             if (text.Length is 0 or > 100)
                 continue;
             seen.Add(text);
@@ -397,7 +397,7 @@ public sealed unsafe class LootWindow : IDisposable
     {
         if (wears.TryGetValue((job, category), out var known))
             return known;
-        var letters = Plugin.DataManager.GetExcelSheet<ClassJob>(Dalamud.Game.ClientLanguage.English).GetRowOrDefault(job)?.Abbreviation.ExtractText() ?? "";
+        var letters = JobLetters.Of(job);
         var column = letters == "" ? null : typeof(ClassJobCategory).GetProperty(letters, BindingFlags.Public | BindingFlags.Instance);
         var can = true;
         if (column?.PropertyType != typeof(bool))

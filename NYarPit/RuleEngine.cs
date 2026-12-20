@@ -21,10 +21,11 @@ public unsafe partial class RuleEngine(Configuration config)
 
     // All names in one go, while the plugin loads: one name at a time meant going through the whole list for each, in one frame.
     private readonly ILookup<string, uint> statusesByName = Plugin.DataManager.GetExcelSheet<LuminaStatus>()
-        .Select(row => (row.RowId, Name: row.Name.ToString())).Where(row => row.Name != "").ToLookup(row => row.Name, row => row.RowId, StringComparer.OrdinalIgnoreCase);
+        .Select(row => (row.RowId, Name: row.Name.ToString())).Where(row => row.Name != "").ToLookup(row => GameLanguage.Plain(row.Name), row => row.RowId, StringComparer.OrdinalIgnoreCase);
     private readonly ILookup<string, uint> actionsByName = Plugin.DataManager.GetExcelSheet<LuminaAction>()
-        .Where(row => !row.IsPvP).Select(row => (row.RowId, Name: row.Name.ToString())).Where(row => row.Name != "").ToLookup(row => row.Name, row => row.RowId, StringComparer.OrdinalIgnoreCase);
+        .Where(row => !row.IsPvP).Select(row => (row.RowId, Name: row.Name.ToString())).Where(row => row.Name != "").ToLookup(row => GameLanguage.Plain(row.Name), row => row.RowId, StringComparer.OrdinalIgnoreCase);
 
+    // Its English letters, whatever the language of the game (JobLetters).
     public static string CurrentJob()
     {
         var playerState = Plugin.PlayerState;
@@ -33,7 +34,7 @@ public unsafe partial class RuleEngine(Configuration config)
         // Asked many times per frame: remembered per job.
         var id = playerState.ClassJob.RowId;
         if (!jobNames.TryGetValue(id, out var name))
-            jobNames[id] = name = playerState.ClassJob.Value.Abbreviation.ToString();
+            jobNames[id] = name = JobLetters.Of(id);
         return name;
     }
 
@@ -54,7 +55,7 @@ public unsafe partial class RuleEngine(Configuration config)
         if (statusIds.TryGetValue(name, out var cached))
             return cached;
 
-        var ids = statusesByName[name].ToHashSet();
+        var ids = statusesByName[GameLanguage.Plain(name)].ToHashSet();
         statusIds[name] = ids;
         return ids;
     }
@@ -64,7 +65,7 @@ public unsafe partial class RuleEngine(Configuration config)
         if (actionIds.TryGetValue(name, out var cached))
             return cached;
 
-        var ids = actionsByName[name].ToHashSet();
+        var ids = actionsByName[GameLanguage.Plain(name)].ToHashSet();
         actionIds[name] = ids;
         return ids;
     }

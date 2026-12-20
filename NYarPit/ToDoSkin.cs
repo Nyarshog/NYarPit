@@ -394,7 +394,7 @@ public sealed unsafe class ToDoSkin : IDisposable
 
     private static string[]? LinesOf(AtkTextNode* text)
     {
-        var parsed = SeString.Parse(text->NodeText.AsSpan().ToArray());
+        var parsed = SeString.Parse(GameLanguage.WithoutBreaks(text->NodeText.AsSpan().ToArray()));
         if (parsed.Payloads.Any(p => p.Type is PayloadType.Icon or PayloadType.UIForeground or PayloadType.UIGlow))
             return null;
         var lines = parsed.TextValue.Replace("\r\n", "\n").Split(['\n', '\r']).Select(l => l.Trim()).Where(l => l != "").ToArray();

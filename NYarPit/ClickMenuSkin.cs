@@ -250,7 +250,7 @@ public sealed unsafe class ClickMenuSkin : IDisposable
     {
         if (raw.Length == 0)
             return "";
-        var text = SeString.Parse(raw);
+        var text = SeString.Parse(GameLanguage.WithoutBreaks(raw));
         var words = text.TextValue;
         return text.Payloads.All(p => p.Type == PayloadType.RawText) && words.All(c => c < '⺀' && !char.IsControl(c)) ? words.Trim() : "";
     }

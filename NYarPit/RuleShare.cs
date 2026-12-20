@@ -8,7 +8,6 @@ using System.Numerics;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using LuminaClassJob = Lumina.Excel.Sheets.ClassJob;
 
 namespace NYarPit;
 
@@ -120,9 +119,8 @@ public sealed class RuleShare(Configuration config, RuleEngine engine)
                 return name;
             if (kind == NameKind.Job)
             {
-                foreach (var row in Plugin.DataManager.GetExcelSheet<LuminaClassJob>())
-                    if (row.Abbreviation.ExtractText() == name)
-                        shared.Jobs[name] = row.RowId;
+                if (JobLetters.RowOf(name) is var row and not 0)
+                    shared.Jobs[name] = row;
                 return name;
             }
             if (kind != NameKind.Status && engine.GetActionIds(name) is { Count: > 0 } actions)
@@ -283,12 +281,14 @@ public sealed class RuleShare(Configuration config, RuleEngine engine)
 
     private static void Translate(SharedRules shared)
     {
+        // Always: codes made before 0.69.0.6 have the letters of their language.
+        EachName(shared, (name, kind) => kind == NameKind.Job && shared.Jobs.TryGetValue(name, out var job) && JobLetters.Of(job) is { Length: > 0 } letters ? letters : name);
         if (shared.Language == "" || shared.Language == Plugin.DataManager.Language.ToString())
             return;
         EachName(shared, (name, kind) =>
         {
             if (kind == NameKind.Job)
-                return shared.Jobs.TryGetValue(name, out var job) && Plugin.DataManager.GetExcelSheet<LuminaClassJob>().GetRowOrDefault(job) is { } row ? row.Abbreviation.ExtractText() : name;
+                return name;
             var found = "";
             if (kind != NameKind.Status && shared.Actions.TryGetValue(name, out var actions))
                 found = actions.Select(RuleEngine.ActionNameOf).FirstOrDefault(n => n != "") ?? "";
@@ -296,6 +296,11 @@ public sealed class RuleShare(Configuration config, RuleEngine engine)
                 found = statuses.Select(RuleEngine.StatusNameOf).FirstOrDefault(n => n != "") ?? "";
             return found != "" ? found : name;
         });
+        NamesFromIds(shared);
+    }
+
+    internal static void NamesFromIds(SharedRules shared)
+    {
         // With a chosen ID there is nothing to guess: the rule follows the ID, so the name is the one of that ID.
         foreach (var condition in Conditions(shared))
         {
@@ -493,10 +498,10 @@ public sealed class RuleShare(Configuration config, RuleEngine engine)
 
     // ---------- Small parts ----------
 
-    private enum NameKind { Action, Status, Either, Job }
+    internal enum NameKind { Action, Status, Either, Job }
 
     // Every name and job in it, replaced by what "change" gives back.
-    private static void EachName(SharedRules shared, Func<string, NameKind, string> change)
+    internal static void EachName(SharedRules shared, Func<string, NameKind, string> change)
     {
         string List(string names) => string.Join(", ", RuleEngine.SplitNames(names).Select(n => change(n, NameKind.Action)));
 

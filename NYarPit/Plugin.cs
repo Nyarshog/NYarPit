@@ -152,7 +152,10 @@ public sealed class Plugin : IDalamudPlugin
         try
         {
             Configuration = LoadSettings();
+            GameLanguage.KeepCopy(PluginInterface.ConfigFile.FullName, Configuration.NamesLanguage, PluginInterface.GetPluginConfigDirectory());
             Configuration.EnsureDefaults();
+            if (GameLanguage.Update(Configuration))
+                Configuration.Save();
             Framework.Update += FitPlaces;
             WarmUp.Run(); // first: from here on the game runs our code
             CopiedLines = new CopiedLines(); // before anything puts pieces in the game's windows
