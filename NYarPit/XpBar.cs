@@ -289,7 +289,7 @@ public sealed unsafe class XpBar : IDisposable
                 icon--; // exactly in the middle
         }
         ShowJob(bar, icon == 0 ? 0 : v.JobId, new Vector2(border + look.Text.Inset, ((int)size.Y - icon) / 2 + look.TextY), icon);
-        Write(bar.Left, look.ShowJob ? $"{v.Job} Lv {v.Level}".Trim() : "", UnitTextPlace.Left, icon == 0 ? 0 : icon + 4);
+        Write(bar.Left, look.ShowJob ? Lang.With($"{v.Job} Lv {v.Level}").Trim() : "", UnitTextPlace.Left, icon == 0 ? 0 : icon + 4);
         Write(bar.Middle, look.ShowChain ? v.Chain : "", UnitTextPlace.Center);
         Write(bar.Right, TextOf(look, v), UnitTextPlace.Right);
 
@@ -349,7 +349,7 @@ public sealed unsafe class XpBar : IDisposable
     public static string TextOf(XpBarLook look, XpValues v)
     {
         if (v.Max)
-            return look.ShowPercent || look.ShowAmount ? "Max level" : "";
+            return look.ShowPercent || look.ShowAmount ? Lang.Of("Max level") : "";
         var parts = new List<string>();
         if (look.ShowPercent)
             parts.Add(Percent(v.Now, v.Needed, look.Decimals));

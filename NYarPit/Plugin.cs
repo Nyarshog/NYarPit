@@ -280,11 +280,11 @@ public sealed class Plugin : IDalamudPlugin
 
             CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
             {
-                HelpMessage = "Open the N'yar'pit window. /nyp setup: go through all features again. /nyp loot: what drops in the duty you picked or are in. /nyp speed: measure how fast the plugin is."
+                HelpMessage = Lang.Of("Open the N'yar'pit window. /nyp setup: go through all features again. /nyp loot: what drops in the duty you picked or are in. /nyp speed: measure how fast the plugin is.")
             });
             CommandManager.AddHandler(ReloadCommandName, new CommandInfo((_, _) => UiReloader.Start())
             {
-                HelpMessage = "Reload the game's UI, and the plugins picked on its page Reload UI."
+                HelpMessage = Lang.Of("Reload the game's UI, and the plugins picked on its page Reload UI.")
             });
 
             // Tell the UI system that we want our windows to be drawn through the window system
@@ -303,7 +303,7 @@ public sealed class Plugin : IDalamudPlugin
                     ChatGui.Print(new Dalamud.Game.Text.XivChatEntry
                     {
                         Type = Dalamud.Game.Text.XivChatType.SystemMessage,
-                        Message = $"N'yar'pit loaded (v{PluginInterface.Manifest.AssemblyVersion}). Open it with /nyp.",
+                        Message = Lang.With($"N'yar'pit loaded (v{PluginInterface.Manifest.AssemblyVersion}). Open it with /nyp."),
                     });
             }
             catch (Exception ex)
@@ -325,7 +325,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         try
         {
-            ChatGui.PrintError("N'yar'pit could not start completely, so parts of it are missing. Please restart the game.");
+            ChatGui.PrintError(Lang.Of("N'yar'pit could not start completely, so parts of it are missing. Please restart the game."));
         }
         catch (Exception ex)
         {

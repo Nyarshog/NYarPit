@@ -241,7 +241,7 @@ public partial class MainWindow
 
         if (AddButton("Add style"))
         {
-            config.Presets.Add(new AppearancePreset());
+            config.Presets.Add(new AppearancePreset { Name = Lang.Of("New style") });
             config.Save();
         }
         DeleteUnused("styles", config.Presets, Share.UnusedPresets(), p => p.Name);

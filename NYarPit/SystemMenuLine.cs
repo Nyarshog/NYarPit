@@ -30,7 +30,7 @@ public sealed unsafe class SystemMenuLine : IDisposable
     private readonly Plugin plugin;
     private readonly Hook<AgentHUD.Delegates.OpenSystemMenu>? open;
     private readonly Hook<UIModule.Delegates.ExecuteMainCommand>? run;
-    private readonly byte[] text;
+    private byte[] text;
     private OwnPiece? eye;
     private nint eyeText; // the text it is attached to
     private (int W, int H, Vector4 Color)? shown;
@@ -38,10 +38,12 @@ public sealed unsafe class SystemMenuLine : IDisposable
 
     public bool Failed { get; private set; }
 
+    private static byte[] TextNow() => [.. TextJobIcons.EmptyIcon, .. Encoding.UTF8.GetBytes(" " + Lang.Of(Words))];
+
     public SystemMenuLine(Plugin plugin)
     {
         this.plugin = plugin;
-        text = [.. TextJobIcons.EmptyIcon, .. Encoding.UTF8.GetBytes(" " + Words)];
+        text = TextNow();
         try
         {
             open = Hooks.At<AgentHUD.Delegates.OpenSystemMenu>((nint)AgentHUD.MemberFunctionPointers.OpenSystemMenu, OnOpen);
@@ -92,6 +94,7 @@ public sealed unsafe class SystemMenuLine : IDisposable
             }
             ours[CountPlace].SetInt((int)count + 1);
             ours[FirstLine].SetInt(Command);
+            text = TextNow(); // the language may be another one now
             ours[FirstLine + MostLines].SetManagedString(text);
             ready = true;
         }

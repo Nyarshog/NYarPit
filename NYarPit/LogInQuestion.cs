@@ -111,9 +111,12 @@ public sealed unsafe class LogInQuestion : IDisposable
 
         boxes.Begin(node, NodePosition.AfterTarget);
         var x = corner.X;
-        x += Put("start", "Log in with", color) + Space;
+        // The name stands somewhere else in other languages.
+        var around = Lang.Of("Log in with {0} ?").Split("{0}");
+        if (around[0].Trim() != "")
+            x += Put("start", around[0].Trim(), color) + Space;
         x += Put("name", name, NameColor) + Space;
-        Put("end", "?", color);
+        Put("end", around[^1].Trim(), color);
         boxes.End();
 
         float Put(string id, string part, Vector4 tone)

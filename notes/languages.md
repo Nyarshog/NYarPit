@@ -25,20 +25,24 @@ Test in German (launcher setting), then back to English:
 6. Back in English: the rules have their English names again.
 
 ## 2. The plugin's own texts
-**Built 2026-12-20, languages switch fine in game (owner): the system, and all texts of the settings window (1176 per language). The owner looked at the pages: nothing cut off or overlapping, French reads well (the owner speaks it). German and Japanese: no player of those languages has read them. Texts outside the window are still English.**
+**Built 2026-12-20, languages switch fine in game (owner): the system, and all texts of the settings window and outside of it (1326 per language). The owner looked at the pages: nothing cut off or overlapping, French reads well (the owner speaks it). German and Japanese: no player of those languages has read them. The texts outside the window are not yet seen in game.**
 
 - `Lang.cs`; the translations are in `NYarPit\Languages\German.json`, `French.json`, `Japanese.json` ("English text": "translation", built into the DLL). The English text in the code is the key: change it there, and change it in all three files too.
 - Language: System > Language (`Configuration.TextLanguage`, "" = that of the game). Works at once, not part of profiles.
 - In code: `Lang.Of("...")` for a text, `Lang.With($"... {x} ...")` for one with names or numbers (key: `... {0} ...`), `Lang.Label("...")` for what ImGui knows by its text (keeps the English one as its id), `Lang.List` for a list of choices, `Lang.Choices` for one with \0.
 - The shared helpers translate by themselves: `Checkbox`, `SliderInt`, `Color`, `Choice`, `Dropdown`, `ElementFold`, `SwitchLine`, `PixelField`, `AddButton`, `RemoveButton`, `Tip` and all of `Theme`. Give them the plain English text. Only a text with {x} in it needs `Lang.With` around it.
 - After every change of texts: `dotnet run --project tools/CheckTexts -- NYarPit`.
+- Tooltips of the minimap button, the loot buttons and the plate popup, the loot data and the help of the commands keep the language the plugin started with: another choice shows there after a reload of the plugin.
+- A question with a name in it (`LogInQuestion`): one text with {0}, split there, because the name stands elsewhere in other languages.
+- The progress box of the character switcher is drawn with our fonts (`ScreenTexts`); Windows fills in the Japanese letters (checked outside the game).
+- Values of job gauges ("Soul", "Shroud") stay English: they are names from Dalamud's classes.
 - Not translated on purpose: Inspector, Lab, job letters, names of fonts and other plugins, window names such as AreaMap. A style or copy gets the ending " (copy)" in English.
 - Corner Brackets = Eckklammern / crochets d'angle / コーナーブラケット; Cooldown Swipe = Abkling-Schatten / ombre de recharge / リキャストの影; glow = Leuchten / lueur / 光; a button on a hotbar = Kommando / raccourci / アイコン.
 - Japanese: the whole window takes Dalamud's font (`Theme.NoJapanese`).
 - Words: German "du", French "vous". Terms from the game's files: Kommandomenü / barre de raccourcis, Minikarte / boussole, Aufgabenliste / liste des objectifs / 目的リスト, Limitrausch / Transcendance, Job-Balken / interface de job / ジョブHUD, Arsenal, Gehilfe / servant, Inhaltssuche / outil de mission, Fokusziel / cible focalisée, HUD-Layout / ATH.
 
 Still to do, in this order:
-1. Texts outside the window: loot window, character switcher and its progress box, plate popup, tooltip of the button, chat messages, why a rule shows or not (`RuleEngine`, `BarValues`), what is in a code (`RuleShare`). Never Inspector and Lab.
+1. See the texts outside the window in game: loot window, character switcher with its progress box and question, plate popup, tooltip of the button, chat messages, why a rule shows or not, what is in a pasted code.
 2. A player reads German and Japanese, above all the sentences put together from pieces (`ConditionSummary`).
 
 The plan was:

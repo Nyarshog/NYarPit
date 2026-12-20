@@ -28,7 +28,7 @@ public static class CastReader
         const float Total = 5f;
         var time = (float)((Environment.TickCount64 / 1000.0 + secondsAhead) % (2 * Total));
         return time < Total
-            ? new ShownCast("Test Cast", time, Total, false)
+            ? new ShownCast(Lang.Of("Test Cast"), time, Total, false)
             : new ShownCast("Interruptible Test Cast", time - Total, Total, true);
     }
 

@@ -156,11 +156,11 @@ public sealed class RuleShare(Configuration config, RuleEngine engine)
     public SharedRules? Read(string? text, out string why)
     {
         text = text?.Trim().Trim('`').Trim() ?? "";
-        why = Profiles.IsShared(text) ? "This is a whole profile. Paste it under System > Profiles." : "There is no code for rules or trackers in the clipboard.";
+        why = Profiles.IsShared(text) ? Lang.Of("This is a whole profile. Paste it under System > Profiles.") : Lang.Of("There is no code for rules or trackers in the clipboard.");
         if (!text.StartsWith(Prefix, StringComparison.Ordinal))
             return null;
 
-        why = "This code is damaged or not complete. Copy all of it and try again.";
+        why = Lang.Of("This code is damaged or not complete. Copy all of it and try again.");
         try
         {
             using var zip = new BrotliStream(new MemoryStream(Convert.FromBase64String(text[Prefix.Length..])), CompressionMode.Decompress);
@@ -178,7 +178,7 @@ public sealed class RuleShare(Configuration config, RuleEngine engine)
                 return null;
             if (shared.Version > Version)
             {
-                why = "This code was made by a newer N'yar'pit. Update yours first.";
+                why = Lang.Of("This code was made by a newer N'yar'pit. Update yours first.");
                 return null;
             }
             if (shared.Count > MostRules || (shared.Count == 0 && shared.Group == null && shared.TrackerGroup == null))
@@ -316,29 +316,29 @@ public sealed class RuleShare(Configuration config, RuleEngine engine)
     {
         var lines = new List<string>();
         if (shared.Group is { } group)
-            lines.Add($"Group \"{group.Name}\"{JobNote(group.Job)}");
+            lines.Add(Lang.With($"Group \"{group.Name}\"{JobNote(group.Job)}"));
         if (shared.TrackerGroup is { } place)
-            lines.Add($"Tracker group \"{place.Name}\"{JobNote(place.Job)}");
-        var rules = shared.Glows.Select(r => (r.Order, Line: $"Glow: {r.Name}{JobNote(r.Job)}"))
-            .Concat(shared.Bars.Select(r => (r.Order, Line: $"Bar: {r.Name}{JobNote(r.Job)}")))
-            .Concat(shared.Texts.Select(r => (r.Order, Line: $"Text: {r.Name}{JobNote(r.Job)}")))
+            lines.Add(Lang.With($"Tracker group \"{place.Name}\"{JobNote(place.Job)}"));
+        var rules = shared.Glows.Select(r => (r.Order, Line: Lang.With($"Glow: {r.Name}{JobNote(r.Job)}")))
+            .Concat(shared.Bars.Select(r => (r.Order, Line: Lang.With($"Bar: {r.Name}{JobNote(r.Job)}"))))
+            .Concat(shared.Texts.Select(r => (r.Order, Line: Lang.With($"Text: {r.Name}{JobNote(r.Job)}"))))
             .OrderBy(r => r.Order).Select(r => r.Line)
-            .Concat(shared.Trackers.Select(t => $"Tracker: {t.Name}{JobNote(t.Job)}")).ToList();
+            .Concat(shared.Trackers.Select(t => Lang.With($"Tracker: {t.Name}{JobNote(t.Job)}"))).ToList();
         const int most = 12;
         lines.AddRange(rules.Take(most).Select(r => $"   {r}"));
         if (rules.Count > most)
-            lines.Add($"   and {rules.Count - most} more");
+            lines.Add(Lang.With($"   and {rules.Count - most} more"));
 
         var looks = shared.Presets.Select(p => (p.Name, Own: Same(p, config.Presets)?.Name))
             .Concat(shared.BarPresets.Select(p => (p.Name, Own: Same(p, config.BarPresets)?.Name)))
             .Concat(shared.TextPresets.Select(p => (p.Name, Own: Same(p, config.TextPresets)?.Name))).ToList();
         foreach (var (name, own) in looks)
-            lines.Add(own != null ? $"Style \"{name}\": you already have the same one, yours is used (\"{own}\")" : $"Style \"{name}\": new, will be added");
+            lines.Add(own != null ? Lang.With($"Style \"{name}\": you already have the same one, yours is used (\"{own}\")") : Lang.With($"Style \"{name}\": new, will be added"));
 
         if (shared.LostPicture)
-            lines.Add("One style used its maker's own picture, which cannot be shared: you get our glow instead.");
+            lines.Add(Lang.Of("One style used its maker's own picture, which cannot be shared: you get our glow instead."));
         if (shared.Glows.Exists(r => r.Mode == GlowMode.Overlay))
-            lines.Add("A glow is for one exact button on its maker's hotbars: pick yours under \"Look and button\".");
+            lines.Add(Lang.Of("A glow is for one exact button on its maker's hotbars: pick yours under \"Look and button\"."));
         return lines;
 
         static string JobNote(string job) => job == "" ? "" : $" ({job})";

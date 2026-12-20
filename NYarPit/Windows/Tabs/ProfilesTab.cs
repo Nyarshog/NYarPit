@@ -154,7 +154,7 @@ public partial class MainWindow
         }
 
         ImGui.SameLine();
-        ImGui.Text(profile.Name);
+        ImGui.Text(isDefault ? Lang.Of("Default") : profile.Name);
         ImGui.SameLine();
         ImGui.TextDisabled(isDefault ? Lang.Of("(the default settings, with every feature on)") : $"{profile.SavedAt:yyyy-MM-dd HH:mm}");
     }

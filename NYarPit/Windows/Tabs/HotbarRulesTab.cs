@@ -98,7 +98,7 @@ public partial class MainWindow
         NextButton("Add group");
         if (AddButton("Add group"))
         {
-            var made = new HotbarRuleGroup { Job = ruleJob ?? currentJob };
+            var made = new HotbarRuleGroup { Name = Lang.Of("New group"), Job = ruleJob ?? currentJob };
             config.HotbarGroups.Add(made);
             pickedRule = made.Id;
             config.Save();

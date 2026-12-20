@@ -73,16 +73,16 @@ public sealed unsafe class CharacterSwitcher : IDisposable
                 return null;
             var words = step switch
             {
-                Step.Leaving => "Logging out",
-                Step.Title => "Title screen",
-                Step.Centers => "Choosing the data center",
-                Step.Account when stopWanted => "Stopping as soon as the game is connected",
-                Step.Account => who.Account < 0 ? "Connecting. If the game asks, pick the service account." : "Connecting to the data center",
-                Step.Characters => "Looking for the character",
-                Step.Login => "Confirming",
-                _ => "Entering the game",
+                Step.Leaving => Lang.Of("Logging out"),
+                Step.Title => Lang.Of("Title screen"),
+                Step.Centers => Lang.Of("Choosing the data center"),
+                Step.Account when stopWanted => Lang.Of("Stopping as soon as the game is connected"),
+                Step.Account => who.Account < 0 ? Lang.Of("Connecting. If the game asks, pick the service account.") : Lang.Of("Connecting to the data center"),
+                Step.Characters => Lang.Of("Looking for the character"),
+                Step.Login => Lang.Of("Confirming"),
+                _ => Lang.Of("Entering the game"),
             };
-            return new State(who.Name, CharacterList.WorldOf(who.Home).Name, (int)step, steps, step is Step.Title or Step.Characters or Step.Login ? words + (words.EndsWith('.') ? " " : ".  ") + "Escape stops it." : words, false);
+            return new State(who.Name, CharacterList.WorldOf(who.Home).Name, (int)step, steps, step is Step.Title or Step.Characters or Step.Login ? words + (words.EndsWith('.') ? " " : ".  ") + Lang.Of("Escape stops it.") : words, false);
         }
     }
 
@@ -94,7 +94,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
         var condition = Plugin.Condition;
         if (condition[ConditionFlag.BoundByDuty] || condition[ConditionFlag.BoundByDuty56] || condition[ConditionFlag.BoundByDuty95] || condition[ConditionFlag.InCombat])
         {
-            Plugin.ChatGui.PrintError("You cannot switch characters in a duty or in combat.", "N'yar'pit");
+            Plugin.ChatGui.PrintError(Lang.Of("You cannot switch characters in a duty or in combat."), "N'yar'pit");
             return;
         }
         Aim(character);
@@ -192,6 +192,7 @@ public sealed unsafe class CharacterSwitcher : IDisposable
     private void Stop(string why)
     {
         Plugin.Log.Warning($"CharacterSwitcher: stopped in {step}: {why}");
+        why = Lang.Of(why);
         failed = (target?.Name ?? "", char.ToUpperInvariant(why[0]) + why[1..], Environment.TickCount64 + FailedMs);
         Finish();
     }

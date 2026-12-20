@@ -138,8 +138,8 @@ public sealed unsafe class PitButton : IDisposable
             }
             zone = new CollisionNode { Size = new Vector2(side), IsVisible = true, ShowClickableCursor = true };
             // The tooltip and the zone have to be there before the window gets our node.
-            zone.TextTooltip = new Lumina.Text.SeStringBuilder().Append("N'yar'pit").AppendNewLine().Append("Click: open or close").AppendNewLine().Append("Right click: reload the game's UI")
-                .AppendNewLine().Append("Drag: put it on a hotbar").ToReadOnlySeString();
+            zone.TextTooltip = new Lumina.Text.SeStringBuilder().Append("N'yar'pit").AppendNewLine().Append(Lang.Of("Click: open or close")).AppendNewLine().Append(Lang.Of("Right click: reload the game's UI"))
+                .AppendNewLine().Append(Lang.Of("Drag: put it on a hotbar")).ToReadOnlySeString();
             zone.AddEvent(AtkEventType.MouseOver, () => hovered = true);
             zone.AddEvent(AtkEventType.MouseOut, () => hovered = false);
             zone.AddEvent(AtkEventType.MouseDown, (_, _, _, _, data) =>

@@ -187,7 +187,7 @@ public sealed unsafe class LootButtons : IDisposable
     {
         // The tooltip and the zone have to be there before the window gets our node.
         var zone = new CollisionNode { Size = new Vector2(PageSide), IsVisible = true, ShowClickableCursor = true };
-        zone.TextTooltip = new Lumina.Text.SeStringBuilder().Append("Duty Loot").ToReadOnlySeString();
+        zone.TextTooltip = new Lumina.Text.SeStringBuilder().Append(Lang.Of("Duty Loot")).ToReadOnlySeString();
         zone.AddEvent(AtkEventType.MouseClick, (_, _, _, _, data) => clicked |= data != null && data->MouseData.ButtonId == 0);
         return zone;
     }

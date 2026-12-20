@@ -151,7 +151,7 @@ public partial class MainWindow
             .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase);
         foreach (var other in shown)
         {
-            if (Checkbox($"{other.Name}{(other.Loaded ? "" : " (not loaded)")}##{other.Id}", () => picked.Contains(other.Id),
+            if (Checkbox($"{other.Name}{(other.Loaded ? "" : Lang.Of(" (not loaded)"))}##{other.Id}", () => picked.Contains(other.Id),
                     v => config.MiscReloadPlugins = v ? [.. picked, other.Id] : picked.Where(id => id != other.Id).ToArray()))
                 config.Save();
         }

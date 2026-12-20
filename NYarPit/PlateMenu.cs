@@ -236,7 +236,7 @@ public sealed unsafe class PlateMenu : IDisposable
         var (px, py) = (at.X(left), at.Y(y + 1f + (LineHeight - 1f) / 2f) - h / 2);
         boxes.Picture(at, "eye", new PixelBox(px, py, px + w, py + h), (w, h), () => PluginIcon.DrawEyeAlone(w, h, PitButtonLook.Red), PixelTint.None);
         var begin = left + eye + EyeGap;
-        boxes.Label(at, "words", "Update plate", new PixelBox(at.X(begin), at.Y(y + 1f), at.X(right), at.Y(y + LineHeight)), size, font, bold, color, PixelTint.None, 0f, AlignmentType.Left, outline);
+        boxes.Label(at, "words", Lang.Of("Update plate"), new PixelBox(at.X(begin), at.Y(y + 1f), at.X(right), at.Y(y + LineHeight)), size, font, bold, color, PixelTint.None, 0f, AlignmentType.Left, outline);
         boxes.End();
     }
 

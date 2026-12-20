@@ -21,7 +21,7 @@ public unsafe partial class RuleEngine
     private static GlowResult EvaluateCombat(RuleCondition c)
     {
         var fighting = Plugin.Condition[ConditionFlag.InCombat];
-        return new GlowResult(fighting == (c.CombatState == CombatState.InCombat), fighting ? "You are in combat." : "You are not in combat.");
+        return new GlowResult(fighting == (c.CombatState == CombatState.InCombat), fighting ? Lang.Of("You are in combat.") : Lang.Of("You are not in combat."));
     }
 
     private static GlowResult EvaluateHealth(RuleCondition c)
@@ -29,10 +29,10 @@ public unsafe partial class RuleEngine
         if (WhoOf(c, out var why) is not { } who)
             return new GlowResult(false, why);
         if (who.MaxHp == 0)
-            return new GlowResult(false, "Health not known.");
+            return new GlowResult(false, Lang.Of("Health not known."));
         var percent = 100f * who.CurrentHp / who.MaxHp;
         return new GlowResult(Matches(percent, c.HealthCompare, c.HealthPercent),
-            $"{(c.AuraOn == AuraOwner.Player ? "You have" : "The target has")} {percent:0.#}% HP (wanted {Symbol(c.HealthCompare)} {c.HealthPercent:0.#}%).");
+            Lang.With($"{(c.AuraOn == AuraOwner.Player ? Lang.Of("My HP") : Lang.Of("HP of the target"))}: {percent:0.#}% (wanted {Symbol(c.HealthCompare)} {c.HealthPercent:0.#}%)."));
     }
 
     private GlowResult EvaluateEnemies(RuleCondition c)
@@ -43,7 +43,7 @@ public unsafe partial class RuleEngine
         else if (Plugin.TargetManager.Target is IBattleChara { IsDead: false } target)
             middle = target.Position;
         else
-            return new GlowResult(false, "No living target.");
+            return new GlowResult(false, Lang.Of("No living target."));
 
         ReadEnemies();
         var count = 0;
@@ -55,7 +55,7 @@ public unsafe partial class RuleEngine
                 count++;
         }
         return new GlowResult(Matches(count, c.EnemyCompare, c.EnemyCount),
-            $"{count} {(c.OnlyFighting ? "fighting " : "")}{(count == 1 ? "enemy" : "enemies")} within {c.EnemyRange:0.#} yalms of {(c.EnemiesAround == AuraOwner.Player ? "you" : "the target")} (wanted {Symbol(c.EnemyCompare)} {c.EnemyCount}).");
+            Lang.With($"Enemies within {c.EnemyRange:0.#} yalms of {(c.EnemiesAround == AuraOwner.Player ? Lang.Of("you") : Lang.Of("the target"))}{(c.OnlyFighting ? Lang.Of(", in combat") : "")}: {count} (wanted {Symbol(c.EnemyCompare)} {c.EnemyCount})."));
     }
 
     // Shared by all rules: the list is gone through ten times a second, and only if a rule asks.

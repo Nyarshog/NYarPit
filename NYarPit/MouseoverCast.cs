@@ -92,12 +92,12 @@ public sealed unsafe class MouseoverCast : IDisposable
             hovered = targets->MouseOverNameplateTarget != null ? targets->MouseOverNameplateTarget : targets->MouseOverTarget;
         if (hovered == null)
         {
-            Last = $"{action.Name}: nobody under the mouse, normal target.";
+            Last = Lang.With($"{action.Name}: nobody under the mouse, normal target.");
             return null;
         }
 
         var fits = LifeFits(action.DeadTargetBehaviour, hovered->IsDead()) && ActionManager.CanUseActionOnTarget(actionId, hovered);
-        Last = fits ? $"{action.Name}: on {hovered->NameString}, under the mouse." : $"{action.Name}: cannot be used on {hovered->NameString}, normal target.";
+        Last = fits ? Lang.With($"{action.Name}: on {hovered->NameString}, under the mouse.") : Lang.With($"{action.Name}: cannot be used on {hovered->NameString}, normal target.");
         return fits ? hovered : null;
     }
 

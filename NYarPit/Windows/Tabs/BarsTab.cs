@@ -98,7 +98,7 @@ public partial class MainWindow
         ImGui.Spacing();
         if (AddButton("Add style"))
         {
-            config.BarPresets.Add(new BarPreset());
+            config.BarPresets.Add(new BarPreset { Name = Lang.Of("New bar style") });
             config.Save();
         }
         DeleteUnused("styles", config.BarPresets, Share.UnusedBarPresets(), p => p.Name);
@@ -165,7 +165,7 @@ public partial class MainWindow
         ImGui.Spacing();
         if (AddButton("Add style"))
         {
-            config.TextPresets.Add(new TextPreset());
+            config.TextPresets.Add(new TextPreset { Name = Lang.Of("New number style") });
             config.Save();
         }
         DeleteUnused("styles", config.TextPresets, Share.UnusedTextPresets(), p => p.Name);

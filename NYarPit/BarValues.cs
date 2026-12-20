@@ -22,9 +22,9 @@ public unsafe partial class RuleEngine
     public BarValue Measure(BarRule rule)
     {
         if (Plugin.ObjectTable.LocalPlayer == null)
-            return BarValue.No("Not logged in.");
+            return BarValue.No(Lang.Of("Not logged in."));
         if (!HotbarRules.JobFits(rule, HotbarRules.GroupOf(rule, config), CurrentJob()))
-            return BarValue.No("Not for the job you are on.");
+            return BarValue.No(Lang.Of("Not for the job you are on."));
 
         // Measured first, so a new aura is also noticed while the conditions are false.
         var value = Measure(rule.Source, rule.Full, rule.ShowEmpty, CurrentJob());
@@ -39,7 +39,7 @@ public unsafe partial class RuleEngine
         ConditionType.Aura => MeasureAura(source, full),
         ConditionType.Cooldown => MeasureCooldown(source, full),
         ConditionType.Gauge => MeasureGauge(source, full, showEmpty, job),
-        _ => BarValue.No("Pick what it follows."),
+        _ => BarValue.No(Lang.Of("Pick what it follows.")),
     };
 
     // Trackers: without its conditions and "show when".
@@ -81,8 +81,8 @@ public unsafe partial class RuleEngine
     {
         HashSet<uint> ids = c.StatusId > 0 ? [c.StatusId] : GetStatusIds(c.StatusName);
         if (ids.Count == 0)
-            return BarValue.No(c.StatusName == "" ? "Type the name of the buff or debuff." : $"There is no buff or debuff named \"{c.StatusName}\".");
-        var label = c.StatusName != "" ? c.StatusName : $"status {c.StatusId}";
+            return BarValue.No(c.StatusName == "" ? Lang.Of("Type the name of the buff or debuff.") : Lang.With($"There is no buff or debuff named \"{c.StatusName}\"."));
+        var label = c.StatusName != "" ? c.StatusName : $"{Lang.Of("status")} {c.StatusId}";
 
         var player = Plugin.ObjectTable.LocalPlayer!;
         // How long it usually lasts, for while it is not there: the last time it was seen, or its fixed maximum.
@@ -92,9 +92,9 @@ public unsafe partial class RuleEngine
         if (c.AuraOn == AuraOwner.Target)
         {
             if (Plugin.TargetManager.Target is not IBattleChara target || target.IsDead)
-                return BarValue.No("No living target.") with { Known = true, Full = usual, IsTime = true };
+                return BarValue.No(Lang.Of("No living target.")) with { Known = true, Full = usual, IsTime = true };
             if (!TargetKindMatches(target, c.TargetKind))
-                return BarValue.No("The target is not of the chosen kind.") with { Known = true, Full = usual, IsTime = true };
+                return BarValue.No(Lang.Of("The target is not of the chosen kind.")) with { Known = true, Full = usual, IsTime = true };
             who = target;
         }
 
@@ -120,45 +120,45 @@ public unsafe partial class RuleEngine
         }
 
         if (!found)
-            return BarValue.NotThere($"{label} is missing on {(c.AuraOn == AuraOwner.Player ? "you" : "the target")}.", full: usual);
+            return BarValue.NotThere(Lang.With($"{label} is missing on {(c.AuraOn == AuraOwner.Player ? Lang.Of("you") : Lang.Of("the target"))}."), full: usual);
         if (left <= 0f)
-            return new BarValue(true, 1f, 1f, false, $"{label} has no timer (a bar is full, a text stays empty).", icon, stacks, maxStacks, true);
+            return new BarValue(true, 1f, 1f, false, Lang.With($"{label} has no timer (a bar is full, a text stays empty)."), icon, stacks, maxStacks, true);
 
         var full = wantedFull > 0f ? wantedFull : DebuffReader.FullTimeOf(who.GameObjectId, statusId, source, left, watched);
         if (wantedFull <= 0f)
             lastFull[key] = full;
-        return new BarValue(true, left, full, true, $"{label}: {left:0.0}s of {full:0.#}s.", icon, stacks, maxStacks, true);
+        return new BarValue(true, left, full, true, Lang.With($"{label}: {left:0.0}s of {full:0.#}s."), icon, stacks, maxStacks, true);
     }
 
     private BarValue MeasureCooldown(RuleCondition c, float wantedFull)
     {
         var id = ResolveActionId(c);
         if (id == 0)
-            return BarValue.No(c.ActionName == "" ? "Type the name of the action." : $"No action named \"{c.ActionName}\" found.");
+            return BarValue.No(c.ActionName == "" ? Lang.Of("Type the name of the action.") : Lang.With($"No action named \"{c.ActionName}\" found."));
         var manager = ActionManager.Instance();
         if (manager == null)
-            return BarValue.No("Action manager not available.");
+            return BarValue.No(Lang.Of("Action manager not available."));
         if (c.FollowActionChanges)
             id = manager->GetAdjustedActionId(id);
 
         var (maxCharges, charges, remaining, perCharge) = ReadCooldown(manager, id);
         var stacks = maxCharges > 1 ? (int)MathF.Floor(charges + 0.001f) : 0;
         if (remaining <= 0f)
-            return BarValue.NotThere($"{ActionNameOf(id)} is not on cooldown.", stacks, wantedFull > 0f ? wantedFull : ActionManager.GetAdjustedRecastTime(ActionType.Action, id, true) / 1000f);
+            return BarValue.NotThere(Lang.With($"{ActionNameOf(id)} is not on cooldown."), stacks, wantedFull > 0f ? wantedFull : ActionManager.GetAdjustedRecastTime(ActionType.Action, id, true) / 1000f);
         var full = wantedFull > 0f ? wantedFull : perCharge;
-        return new BarValue(true, remaining, full, true, $"{ActionNameOf(id)}: {remaining:0.0}s of {full:0.#}s.", Stacks: stacks, Known: true);
+        return new BarValue(true, remaining, full, true, Lang.With($"{ActionNameOf(id)}: {remaining:0.0}s of {full:0.#}s."), Stacks: stacks, Known: true);
     }
 
     private static BarValue MeasureGauge(RuleCondition source, float wantedFull, bool showEmpty, string job)
     {
         var field = source.GaugeField;
         if (ReadGauge(job, field, out _) is not { } value)
-            return BarValue.No("This resource cannot be read right now.");
+            return BarValue.No(Lang.Of("This resource cannot be read right now."));
         var full = wantedFull > 0f ? wantedFull : AutomaticFull(field);
         var isTime = GaugeValuesFor(job).Find(v => v.Field == field) is { IsMilliseconds: true };
         if (value <= 0f && !showEmpty)
-            return BarValue.NotThere("The resource is at 0.", full: full, isTime: isTime);
-        return new BarValue(true, value, full, isTime, $"{GaugeLabel(job, field)}: {value:0.#} of {full:0.#}.", Stacks: isTime ? 0 : (int)value, Known: true);
+            return BarValue.NotThere(Lang.Of("The resource is at 0."), full: full, isTime: isTime);
+        return new BarValue(true, value, full, isTime, Lang.With($"{GaugeLabel(job, field)}: {value:0.#} of {full:0.#}."), Stacks: isTime ? 0 : (int)value, Known: true);
     }
 
     // The game data has no maximum for job gauges: most go to 100.

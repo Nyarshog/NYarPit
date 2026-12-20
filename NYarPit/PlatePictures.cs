@@ -147,6 +147,7 @@ public sealed class PlatePictures : IDisposable
 
     private void Say(string text, bool error = false)
     {
+        text = Lang.Of(text);
         Said = text;
         toSay.Enqueue((text, error));
     }
@@ -203,7 +204,7 @@ public sealed class PlatePictures : IDisposable
                 if (waited == 0)
                     Plugin.Log.Information($"PlatePictures: {front} (layer {(window == null ? "?" : window->DepthLayer.ToString())}, the plate {addon->DepthLayer}) is in front of the portrait, waiting.");
                 waitingSince = waited == 0 ? now : waited;
-                Said = "Waiting for the message in front of your plate to go away...";
+                Said = Lang.Of("Waiting for the message in front of your plate to go away...");
                 if (now - waitingSince < MostWaitMs)
                     return;
                 Plugin.Log.Information($"PlatePictures: {front} is still in front, copying anyway.");
@@ -228,7 +229,7 @@ public sealed class PlatePictures : IDisposable
             copied = false;
             frames = 0;
             since = Environment.TickCount64;
-            Said = "Copying...";
+            Said = Lang.Of("Copying...");
             wanted = (CharacterList.Current, new ImGuiViewportTextureArgs { ViewportId = view.ID, AutoUpdate = false, TakeBeforeImGuiRender = true, KeepTransparency = false, Uv0 = from / view.Size, Uv1 = to / view.Size });
         }
         catch (Exception ex)

@@ -212,7 +212,7 @@ public sealed unsafe class LootWindow : IDisposable
             window = new LootAddon
             {
                 InternalName = Name,
-                Title = "Duty Loot",
+                Title = Lang.Of("Duty Loot"),
                 Subtitle = subtitle,
                 Size = new Vector2(Wide, High),
                 Count = ZoneCount,
@@ -309,8 +309,8 @@ public sealed unsafe class LootWindow : IDisposable
         ownedAt = now;
         var parts = data.Of(duty);
         lines = parts == null ? [] : LinesOf(parts, shownFor.Job);
-        message = duty == 0 ? "Pick a duty in the Duty Finder." : parts == null ? "Reading..." : parts.Length == 0 ? "No loot known for this duty."
-            : lines.Count == 0 ? "Nothing left with these filters." : "";
+        message = duty == 0 ? Lang.Of("Pick a duty in the Duty Finder.") : parts == null ? Lang.Of("Reading...") : parts.Length == 0 ? Lang.Of("No loot known for this duty.")
+            : lines.Count == 0 ? Lang.Of("Nothing left with these filters.") : "";
         var title = Plugin.DataManager.GetExcelSheet<ContentFinderCondition>().GetRowOrDefault(duty)?.Name.ExtractText() ?? "";
         title = title == "" ? "" : char.ToUpperInvariant(title[0]) + title[1..];
         if (title != subtitle)
@@ -437,8 +437,8 @@ public sealed unsafe class LootWindow : IDisposable
             return;
         boxes.Begin(holder, true);
         var border = Math.Clamp(look.Border, 0, 4);
-        Filter(MyJobZone, 0, "For my job", Look.MyJob);
-        Filter(OwnedZone, 1, "Hide what I have", Look.HideOwned);
+        Filter(MyJobZone, 0, Lang.Of("For my job"), Look.MyJob);
+        Filter(OwnedZone, 1, Lang.Of("Hide what I have"), Look.HideOwned);
 
         var scrolls = MostFirst > 0;
         var right = Wide - Side - (scrolls ? BarWide + BarGap : 0f);

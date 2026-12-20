@@ -497,7 +497,7 @@ public sealed unsafe class DutyFinderBar : IDisposable
     {
         if (Plugin.Condition[ConditionFlag.InDutyQueue])
         {
-            Plugin.ChatGui.PrintError("These settings cannot be changed while you are registered for a duty.", "N'yar'pit");
+            Plugin.ChatGui.PrintError(Lang.Of("These settings cannot be changed while you are registered for a duty."), "N'yar'pit");
             return;
         }
         var ui = UIModule.Instance();

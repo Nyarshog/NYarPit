@@ -378,7 +378,7 @@ public sealed unsafe class CharacterMenu : IDisposable
         if (over)
             Light(top, right);
         Eye("head", left, top, plugin.Configuration.MiscMinimapButton.Color);
-        var wide = Text("head", "Characters", inside, top, right - inside, size);
+        var wide = Text("head", Lang.Of("Characters"), inside, top, right - inside, size);
         if (wide > 0f)
         {
             var side = Math.Max(6, (int)MathF.Round(9f * at.Scale.Y));

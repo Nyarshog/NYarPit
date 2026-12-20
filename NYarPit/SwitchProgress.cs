@@ -77,7 +77,7 @@ public sealed class SwitchProgress : IDisposable
         // Owner's colors: the name red, the server green, all the rest white.
         const float between = 8f;
         List<ScreenTexts.Text> parts =
-            [texts.Of(progress.Failed ? "Not logged in with" : "Logging in", TitleSize, Vector4.One), texts.Of(progress.Who, TitleSize, LogInQuestion.NameColor)];
+            [texts.Of(progress.Failed ? Lang.Of("Not logged in with") : Lang.Of("Logging in"), TitleSize, Vector4.One), texts.Of(progress.Who, TitleSize, LogInQuestion.NameColor)];
         if (progress.Server != "")
             parts.AddRange([texts.Of("-", TitleSize, Vector4.One), texts.Of(progress.Server, TitleSize, PitButtonLook.Green)]);
         var below = texts.Of(progress.Words, SmallSize, Vector4.One);

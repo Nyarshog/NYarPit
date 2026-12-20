@@ -116,7 +116,7 @@ public sealed unsafe class PlatePopup : IDisposable
             (small = OwnPieces.NewText()).AttachNode(node);
             zone = new CollisionNode { Size = new Vector2(Logo), IsVisible = true, ShowClickableCursor = true };
             // The tooltip and the zone have to be there before the window gets our node.
-            zone.TextTooltip = new Lumina.Text.SeStringBuilder().Append("Click: open your adventurer plate and save its portrait").AppendNewLine().Append("Right click: not now").ToReadOnlySeString();
+            zone.TextTooltip = new Lumina.Text.SeStringBuilder().Append(Lang.Of("Click: open your adventurer plate and save its portrait")).AppendNewLine().Append(Lang.Of("Right click: not now")).ToReadOnlySeString();
             zone.AddEvent(AtkEventType.MouseClick, (_, _, _, _, data) =>
             {
                 if (data == null)
@@ -132,8 +132,8 @@ public sealed unsafe class PlatePopup : IDisposable
         var black = new Vector4(0f, 0f, 0f, 1f);
         texts.NewFrame(2);
         const float room = 1200f, x = Logo + Gap;
-        var wide = texts.Update(title!, new Vector2(x, 8f), new Vector2(room, 28f), 1f, AlignmentType.Left, "Click the pit to update plate", TitleSize, inside.Font, true, LogInQuestion.NameColor, black);
-        var wide2 = texts.Update(small!, new Vector2(x, 38f), new Vector2(room, 18f), 1f, AlignmentType.Left, "It will serve for title screen log in window", SmallSize, inside.Font, inside.Bold, Vector4.One, black);
+        var wide = texts.Update(title!, new Vector2(x, 8f), new Vector2(room, 28f), 1f, AlignmentType.Left, Lang.Of("Click the pit to update plate"), TitleSize, inside.Font, true, LogInQuestion.NameColor, black);
+        var wide2 = texts.Update(small!, new Vector2(x, 38f), new Vector2(room, 18f), 1f, AlignmentType.Left, Lang.Of("It will serve for title screen log in window"), SmallSize, inside.Font, inside.Bold, Vector4.One, black);
         if (wide <= 0f || wide2 <= 0f)
             return; // not drawn yet
         var size = new Vector2(MathF.Round(x + Math.Max(wide, wide2)), Logo);

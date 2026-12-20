@@ -209,7 +209,7 @@ public sealed class LootData : IDisposable
             // A fight with several enemies: the first two names, the line is short.
             var all = bosses.Where(b => b.Duty == duty && b.Fight == fight).Select(b => names.GetRowOrDefault(b.Name)?.Singular.ExtractText() ?? "").Where(n => n != "").Distinct().Take(2)
                 .Select(n => english ? CultureInfo.InvariantCulture.TextInfo.ToTitleCase(n) : char.ToUpperInvariant(n[0]) + n[1..]).ToArray();
-            return all.Length == 0 ? $"Boss {fight + 1}" : string.Join(", ", all);
+            return all.Length == 0 ? Lang.With($"Boss {fight + 1}") : string.Join(", ", all);
         }
 
         var duties = Plugin.DataManager.GetExcelSheet<ContentFinderCondition>();
@@ -241,11 +241,11 @@ public sealed class LootData : IDisposable
             }
             var parts = new List<LootPart>();
             parts.AddRange(fightsHere.Select(f => new LootPart(NameOf(duty, f.Key.Fight), [.. f.Value])));
-            parts.AddRange(coffers.Select((c, i) => new LootPart((coffers.Count > 1 ? $"Group {i + 1}: " : "") + (c.Count == 1 ? "Coffer" : $"Coffers ({c.Count})"), [.. c.Items])));
+            parts.AddRange(coffers.Select((c, i) => new LootPart((coffers.Count > 1 ? Lang.With($"Group {i + 1}: ") : "") + (c.Count == 1 ? Lang.Of("Coffer") : Lang.With($"Coffers ({c.Count})")), [.. c.Items])));
             var shown = parts.SelectMany(p => p.Items).Select(i => i.Id).ToHashSet();
             var others = rest[duty].Where(i => !shown.Contains(i.Id)).DistinctBy(i => i.Id).ToArray();
             if (others.Length > 0)
-                parts.Add(new LootPart("Elsewhere in this duty", others));
+                parts.Add(new LootPart(Lang.Of("Elsewhere in this duty"), others));
             result[duty] = [.. parts];
         }
         return result;

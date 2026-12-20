@@ -151,7 +151,7 @@ public static unsafe class GroupReader
     }
 
     public static List<GroupMember> TestEnemies(GroupFrame frame)
-        => Lines(Enumerable.Range(0, 8).Select(i => (0u, new UnitValues($"Test Enemy {i + 1}", 100, 0, (uint)(100 - i * 23 % 70) * 1000, 100_000, 0, 0, false, true), true)).ToList(), frame.PerLine).Select((m, i) => m with { Enmity = 3 - i % 4 }).ToList();
+        => Lines(Enumerable.Range(0, 8).Select(i => (0u, new UnitValues(Lang.With($"Test Enemy {i + 1}"), 100, 0, (uint)(100 - i * 23 % 70) * 1000, 100_000, 0, 0, false, true), true)).ToList(), frame.PerLine).Select((m, i) => m with { Enmity = 3 - i % 4 }).ToList();
 
     // The icon with the letter of one of the other alliances, 0 if there is none. The game itself only writes these letters as
     // text, so these are its waymarks A, B, C and D.
@@ -187,7 +187,7 @@ public static unsafe class GroupReader
     {
         testJobIds ??= TestJobs.Select(JobLetters.RowOf).ToArray();
         var made = Enumerable.Range(0, alliance ? 16 : 8)
-            .Select(i => (0u, new UnitValues($"Member {i + 1}", 100, testJobIds[i % 8], (uint)(100 - i * 23 % 70) * 1000, 100_000, (uint)(100 - i * 31 % 80) * 100, 10_000, Shield: i % 2 == 0 ? 15 + i * 10 : 0), true)).ToList();
+            .Select(i => (0u, new UnitValues(Lang.With($"Member {i + 1}"), 100, testJobIds[i % 8], (uint)(100 - i * 23 % 70) * 1000, 100_000, (uint)(100 - i * 31 % 80) * 100, 10_000, Shield: i % 2 == 0 ? 15 + i * 10 : 0), true)).ToList();
         return alliance ? [.. Lines(made[..8], frame.PerLine), .. Lines(made[8..], frame.PerLine, 1)] : Lines(made, frame.PerLine);
     }
 

@@ -216,7 +216,7 @@ public sealed unsafe class MeterBars : IDisposable
         {
             var member = people[i % people.Count].Values;
             var total = (long)((look.Shown == MeterKind.Damage ? 9_876_543 : 1_234_567) * Math.Pow(0.93, i));
-            return new MeterRow((uint)i + 1, new MeterPerson($"Member {i + 1}", member.Job, raid ? GroupReader.IconOfLetter(i % 3) : 0), total, total / MadeUpSeconds);
+            return new MeterRow((uint)i + 1, new MeterPerson(Lang.With($"Member {i + 1}"), member.Job, raid ? GroupReader.IconOfLetter(i % 3) : 0), total, total / MadeUpSeconds);
         }).ToList();
     }
 
@@ -249,7 +249,7 @@ public sealed unsafe class MeterBars : IDisposable
             tab.Zone.Size = size;
         Look(tab.Back, at, size, 1f, look.Shown == (MeterKind)index ? look.PickedTabColor : look.TabColor);
         tab.Back.IsVisible = true;
-        Write(tab.Text, at, size, AlignmentType.Center, TabNames[index], look.Tabs);
+        Write(tab.Text, at, size, AlignmentType.Center, Lang.Of(TabNames[index]), look.Tabs);
     }
 
     // Right above the bars.

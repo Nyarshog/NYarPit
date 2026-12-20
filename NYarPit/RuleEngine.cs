@@ -136,16 +136,16 @@ public unsafe partial class RuleEngine(Configuration config)
     public GlowResult Evaluate(GlowRule rule)
     {
         if (Plugin.ObjectTable.LocalPlayer == null)
-            return new GlowResult(false, "Not logged in.");
+            return new GlowResult(false, Lang.Of("Not logged in."));
 
         if (!HotbarRules.JobFits(rule, HotbarRules.GroupOf(rule, config), CurrentJob()))
-            return new GlowResult(false, "Not for the job you are on.");
+            return new GlowResult(false, Lang.Of("Not for the job you are on."));
 
         if (rule.Conditions.Count == 0)
-            return new GlowResult(false, "No conditions: add one.");
+            return new GlowResult(false, Lang.Of("No conditions: add one."));
 
         if (IsAboveLevel(rule))
-            return new GlowResult(false, $"Blocked: not usable at level {Plugin.PlayerState.EffectiveLevel}.");
+            return new GlowResult(false, Lang.With($"Blocked: not usable at level {Plugin.PlayerState.EffectiveLevel}."));
 
         return EvaluateList(rule.Conditions, "");
     }
@@ -207,7 +207,7 @@ public unsafe partial class RuleEngine(Configuration config)
     public GlowResult EvaluateCondition(RuleCondition condition, string groupPrefix = "")
     {
         if (Plugin.ObjectTable.LocalPlayer == null)
-            return new GlowResult(false, "Not logged in.");
+            return new GlowResult(false, Lang.Of("Not logged in."));
 
         return condition.Type switch
         {
@@ -217,9 +217,9 @@ public unsafe partial class RuleEngine(Configuration config)
             ConditionType.Combat => EvaluateCombat(condition),
             ConditionType.Enemies => EvaluateEnemies(condition),
             ConditionType.Health => EvaluateHealth(condition),
-            ConditionType.Group when condition.Conditions.Count == 0 => new GlowResult(false, "Empty group: add a condition to it."),
+            ConditionType.Group when condition.Conditions.Count == 0 => new GlowResult(false, Lang.Of("Empty group: add a condition to it.")),
             ConditionType.Group => EvaluateList(condition.Conditions, groupPrefix),
-            _ => new GlowResult(false, "Unknown condition."),
+            _ => new GlowResult(false, Lang.Of("Unknown condition.")),
         };
     }
 
@@ -251,8 +251,8 @@ public unsafe partial class RuleEngine(Configuration config)
 
         HashSet<uint> ids = c.StatusId > 0 ? new HashSet<uint> { c.StatusId } : GetStatusIds(c.StatusName);
         if (ids.Count == 0)
-            return new GlowResult(false, $"No status named \"{c.StatusName}\" found (type an ID, or check the name).");
-        var label = c.StatusName != "" ? c.StatusName : $"status {c.StatusId}";
+            return new GlowResult(false, Lang.With($"No status named \"{c.StatusName}\" found (type an ID, or check the name)."));
+        var label = c.StatusName != "" ? c.StatusName : $"{Lang.Of("status")} {c.StatusId}";
 
         if (WhoOf(c, out var why) is not { } who)
             return new GlowResult(false, why);
@@ -268,27 +268,27 @@ public unsafe partial class RuleEngine(Configuration config)
             break;
         }
 
-        var on = c.AuraOn == AuraOwner.Player ? "you" : "the target";
+        var on = c.AuraOn == AuraOwner.Player ? Lang.Of("you") : Lang.Of("the target");
 
         if (c.AuraState == AuraState.Missing)
             return remaining == null
-                ? new GlowResult(true, $"{label} is missing on {on}.")
-                : new GlowResult(false, $"{label} is on {on}.");
+                ? new GlowResult(true, Lang.With($"{label} is missing on {on}."))
+                : new GlowResult(false, Lang.With($"{label} is on {on}."));
 
         // Present
         if (remaining == null)
         {
             if (c.CheckAuraTime && c.MissingCountsAsTrue)
-                return new GlowResult(true, $"{label} is missing on {on} (counts as true).");
-            return new GlowResult(false, $"{label} is missing on {on}.");
+                return new GlowResult(true, Lang.With($"{label} is missing on {on} (counts as true)."));
+            return new GlowResult(false, Lang.With($"{label} is missing on {on}."));
         }
 
         if (!c.CheckAuraTime)
-            return new GlowResult(true, $"{label} is on {on}.");
+            return new GlowResult(true, Lang.With($"{label} is on {on}."));
 
         // Auras without a duration report 0 seconds.
         var ok = Matches(remaining.Value, c.AuraTimeCompare, c.AuraSeconds);
-        return new GlowResult(ok, $"{label} has {remaining:0.0}s left (wanted {Symbol(c.AuraTimeCompare)} {c.AuraSeconds:0.#}s).");
+        return new GlowResult(ok, Lang.With($"{label} has {remaining:0.0}s left (wanted {Symbol(c.AuraTimeCompare)} {c.AuraSeconds:0.#}s)."));
     }
 
     // You, or your target. Null: "why" says it.
@@ -298,9 +298,9 @@ public unsafe partial class RuleEngine(Configuration config)
         if (c.AuraOn == AuraOwner.Player)
             return Plugin.ObjectTable.LocalPlayer;
         if (Plugin.TargetManager.Target is not IBattleChara target || target.IsDead)
-            why = "No living target.";
+            why = Lang.Of("No living target.");
         else if (!TargetKindMatches(target, c.TargetKind))
-            why = c.TargetKind == TargetKind.Hostile ? "Target is not hostile." : "Target is not friendly.";
+            why = c.TargetKind == TargetKind.Hostile ? Lang.Of("Target is not hostile.") : Lang.Of("Target is not friendly.");
         else
             return target;
         return null;
@@ -353,34 +353,34 @@ public unsafe partial class RuleEngine(Configuration config)
     {
         var id = ResolveActionId(c);
         if (id == 0)
-            return new GlowResult(false, $"No action named \"{c.ActionName}\" found (type an ID, or check the name).");
+            return new GlowResult(false, Lang.With($"No action named \"{c.ActionName}\" found (type an ID, or check the name)."));
 
         var manager = ActionManager.Instance();
         if (manager == null)
-            return new GlowResult(false, "Action manager not available.");
+            return new GlowResult(false, Lang.Of("Action manager not available."));
 
         if (c.FollowActionChanges)
             id = manager->GetAdjustedActionId(id);
         var label = ActionNameOf(id);
         if (label == "")
-            label = $"action {id}";
+            label = $"{Lang.Of("action")} {id}";
 
         var (maxCharges, charges, remaining, _) = ReadCooldown(manager, id);
 
         var ready = charges >= 0.999f;
         var stateOk = c.CooldownState == CooldownState.OffCooldown ? ready : !ready;
-        var text = ready ? $"{label} is off cooldown" : $"{label} is on cooldown ({remaining:0.0}s left)";
+        var text = ready ? Lang.With($"{label} is off cooldown") : Lang.With($"{label} is on cooldown ({remaining:0.0}s left)");
         if (maxCharges > 1)
-            text += $", {charges:0.00}/{maxCharges} charges";
+            text += Lang.With($", {charges:0.00}/{maxCharges} charges");
 
         if (!stateOk)
             return new GlowResult(false, text + ".");
 
         if (c.CheckRemaining && !Matches(remaining, c.RemainingCompare, c.RemainingSeconds))
-            return new GlowResult(false, $"{text}; wanted time left {Symbol(c.RemainingCompare)} {c.RemainingSeconds:0.#}s.");
+            return new GlowResult(false, Lang.With($"{text}; wanted time left {Symbol(c.RemainingCompare)} {c.RemainingSeconds:0.#}s."));
 
         if (c.CheckCharges && !Matches(charges, c.ChargesCompare, c.Charges))
-            return new GlowResult(false, $"{text}; wanted charges {Symbol(c.ChargesCompare)} {c.Charges:0.##}.");
+            return new GlowResult(false, Lang.With($"{text}; wanted charges {Symbol(c.ChargesCompare)} {c.Charges:0.##}."));
 
         return new GlowResult(true, text + ".");
     }
@@ -517,13 +517,13 @@ public unsafe partial class RuleEngine(Configuration config)
         catch (Exception ex)
         {
             Plugin.Log.Warning(ex, $"Could not read gauge {job}.{c.GaugeField}.");
-            return new GlowResult(false, "Could not read this gauge (see /xllog).");
+            return new GlowResult(false, Lang.Of("Could not read this gauge (see /xllog)."));
         }
 
         if (value == null)
-            return new GlowResult(false, c.GaugeField == "" ? "Pick a gauge value." : $"No gauge value \"{c.GaugeField}\" for {job}.");
+            return new GlowResult(false, c.GaugeField == "" ? Lang.Of("Pick a gauge value.") : Lang.With($"No gauge value \"{c.GaugeField}\" for {job}."));
 
         var ok = Matches(value.Value, c.GaugeCompare, c.GaugeAmount);
-        return new GlowResult(ok, $"{GaugeLabel(job, c.GaugeField)} is {shown} (wanted {Symbol(c.GaugeCompare)} {c.GaugeAmount:0.#}).");
+        return new GlowResult(ok, Lang.With($"{GaugeLabel(job, c.GaugeField)} is {shown} (wanted {Symbol(c.GaugeCompare)} {c.GaugeAmount:0.#})."));
     }
 }

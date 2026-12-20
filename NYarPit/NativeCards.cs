@@ -128,8 +128,6 @@ public sealed unsafe class NativeCards : IDisposable
         var (mouse, down, wheel) = Mouse();
         // Not through a window of Dalamud that lies over the cards.
         var clicked = slide.Update(row, characters.Length, mouse, !ImGui.GetIO().WantCaptureMouse, down, wheel);
-        if (down != wasDown)
-            Plugin.Log.Information($"NativeCards: mouse {(down ? "down" : "up")} at {mouse.X:0},{mouse.Y:0}, {slide}{(down ? "" : $", moved {moved}, pushed {pushed}")}.");
         wasDown = down;
         Hand(slide.IsBusy);
 

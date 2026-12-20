@@ -86,7 +86,7 @@ public partial class MainWindow
             var into = pickedGroup ?? config.TrackerGroups.Find(g => g.Id == picked?.GroupId);
             if (into != null && !InTrackerList(into, currentJob))
                 into = null;
-            var made = new Tracker { GroupId = into?.Id ?? "", Job = into is { Job: not "" } ? into.Job : trackerJob ?? currentJob };
+            var made = new Tracker { Name = Lang.Of("New tracker"), GroupId = into?.Id ?? "", Job = into is { Job: not "" } ? into.Job : trackerJob ?? currentJob };
             config.Trackers.Add(made);
             pickedTracker = made.Id;
             if (into != null)
@@ -96,7 +96,7 @@ public partial class MainWindow
         NextButton("Add group");
         if (AddButton("Add group"))
         {
-            var made = new TrackerGroup { Job = trackerJob ?? currentJob };
+            var made = new TrackerGroup { Name = Lang.Of("New group"), Job = trackerJob ?? currentJob };
             config.TrackerGroups.Add(made);
             pickedTracker = made.Id;
             config.Save();

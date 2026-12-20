@@ -80,9 +80,9 @@ public sealed unsafe class UiReloader : IDisposable
     public string? Blocked()
     {
         if (Busy)
-            return "a reload is already running";
+            return Lang.Of("a reload is already running");
         if (plugin.QolBarSkin.Busy)
-            return "QoL Bar is being restarted, try again in a few seconds";
+            return Lang.Of("QoL Bar is being restarted, try again in a few seconds");
         return GameBlocked();
     }
 
@@ -91,21 +91,21 @@ public sealed unsafe class UiReloader : IDisposable
         try
         {
             if (!Plugin.ClientState.IsLoggedIn || Plugin.ObjectTable.LocalPlayer == null)
-                return "no character is logged in";
+                return Lang.Of("no character is logged in");
             foreach (var flag in Plugin.Condition.AsReadOnlySet())
                 if (!Harmless.Contains(flag))
-                    return $"your character is busy ({flag})";
+                    return Lang.With($"your character is busy ({flag})");
             var module = RaptureAtkModule.Instance();
             if (module == null || module->UIScene != GameUIScene.GameMain || !module->IsUIReady(true))
-                return "the game's interface is not ready";
+                return Lang.Of("the game's interface is not ready");
             if (DropScene(module) == null || RaptureAtkModule.MemberFunctionPointers.ChangeUIScene == null)
-                return "the game was updated and this has to be looked at again";
+                return Lang.Of("the game was updated and this has to be looked at again");
             return null;
         }
         catch (Exception ex)
         {
             Plugin.Log.Error(ex, "UiReloader: checking failed.");
-            return "checking failed, see /xllog";
+            return Lang.Of("checking failed, see /xllog");
         }
     }
 
@@ -114,10 +114,10 @@ public sealed unsafe class UiReloader : IDisposable
     {
         if (Blocked() is { } why)
         {
-            Say($"The UI was not reloaded: {why}.");
+            Say(Lang.With($"The UI was not reloaded: {why}."));
             return;
         }
-        Last = "Reloading...";
+        Last = Lang.Of("Reloading...");
         stopped.Clear();
         allStoppedSince = 0;
         Go(Step.StoppingPlugins);
@@ -148,14 +148,14 @@ public sealed unsafe class UiReloader : IDisposable
                     // Stopping plugins takes a moment: a fight or a cutscene can have started.
                     if (GameBlocked() is { } why)
                     {
-                        Finish($"The UI was not reloaded: {why}.");
+                        Finish(Lang.With($"The UI was not reloaded: {why}."));
                         return;
                     }
                     // Also on when only half of it worked: then the interface is gone and has to come back.
                     if (TrySwitch(GameUIScene.LobbyMain) || RaptureAtkModule.Instance()->UIScene != GameUIScene.GameMain)
                         Go(Step.Away);
                     else
-                        Finish("The UI was not reloaded, see /xllog.");
+                        Finish(Lang.Of("The UI was not reloaded, see /xllog."));
                     return;
 
                 case Step.Away:
@@ -183,7 +183,7 @@ public sealed unsafe class UiReloader : IDisposable
                     var ready = back != null && back->UIScene == GameUIScene.GameMain && back->IsUIReady(true) && back->AtkModule.IsHudInitialized;
                     if (!ready && waited < SceneReadyMs)
                         return;
-                    Finish(ready ? "The UI was reloaded." : "The UI came back, but the game does not call it ready. See /xllog.");
+                    Finish(ready ? Lang.Of("The UI was reloaded.") : Lang.Of("The UI came back, but the game does not call it ready. See /xllog."));
                     return;
             }
         }
@@ -194,7 +194,7 @@ public sealed unsafe class UiReloader : IDisposable
             if (step == Step.Away)
                 stepSince = Environment.TickCount64 - SceneReadyMs + 1000;
             else
-                Finish("Reloading the UI failed, see /xllog.");
+                Finish(Lang.Of("Reloading the UI failed, see /xllog."));
         }
     }
 
@@ -208,7 +208,7 @@ public sealed unsafe class UiReloader : IDisposable
             allStoppedSince = 0;
             if (waited < PluginsStopMs)
                 return false;
-            Say($"Could not stop: {string.Join(", ", running)}. Reloading the UI without it.");
+            Say(Lang.With($"Could not stop: {string.Join(", ", running)}. Reloading the UI without it."));
             return true;
         }
         if (allStoppedSince == 0)

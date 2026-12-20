@@ -77,7 +77,7 @@ public sealed unsafe class CharacterList : IDisposable
     public static string Line(KnownCharacter character)
     {
         var (world, center, _) = WorldOf(character.Home);
-        var gender = character.Race == 0 ? "" : $" - {(character.Sex == 1 ? "Female" : "Male")} {RaceOf(character)}";
+        var gender = character.Race == 0 ? "" : $" - {(character.Sex == 1 ? Lang.Of("Female") : Lang.Of("Male"))} {RaceOf(character)}";
         return $"{character.Name} - {world} ({center}){gender}";
     }
 

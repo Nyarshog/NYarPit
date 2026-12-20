@@ -130,7 +130,7 @@ public sealed unsafe class ScenarioWindow : IDisposable
     }
 
     // What the main menu shows under the mouse.
-    public string Tooltip => Current() is { } now ? $"Main Scenario ({now.Percent}%)" : "Main Scenario";
+    public string Tooltip => Current() is { } now ? $"{Lang.Of("Main Scenario")} ({now.Percent}%)" : Lang.Of("Main Scenario");
 
     public void Toggle()
     {
@@ -154,7 +154,7 @@ public sealed unsafe class ScenarioWindow : IDisposable
             window = new ScenarioAddon
             {
                 InternalName = Name,
-                Title = "Main Scenario",
+                Title = Lang.Of("Main Scenario"),
                 Subtitle = subtitle,
                 Size = new Vector2(Wide, height),
                 Expansions = now.Expansions.Length,
