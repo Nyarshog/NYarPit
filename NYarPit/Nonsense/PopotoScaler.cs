@@ -19,7 +19,8 @@ public class PopotoLook
 
 // Makes every Lalafell bigger or smaller, players and NPCs (owner, 2026-12-20). Only the size of the drawn model on this PC: where somebody stands,
 // the hitbox and everything the server knows stay the same.
-// On a mount the game does not use the size of the rider's model (seen by the owner): there the mount grows, and who sits on it with it.
+// On a mount the game draws a rider in: the size of the rider's model x the size of the mount (read in its code: attaching at 4244C0, the sum at 43DA30).
+// So everybody keeps the size of their own race there (owner): a Lalafell's mount grows with it, and a passenger of another race is made smaller by as much.
 // Written: DrawObject.Scale, and the extra height of the nameplate (GameObject.NameplateOffsetScaleMultiplier), only when they are not what we want.
 // The game puts a nameplate at: feet + NameplateOffset (measured at the model's OWN size, never ours) + that extra x GameObject.Scale. Put back when off and in Dispose, only on models that are still in the game's list:
 // a pointer from an earlier frame is never used for anything but comparing.
@@ -34,10 +35,11 @@ public sealed unsafe class PopotoScaler : IDisposable
     private Dictionary<nint, (Vector3 Own, Vector3 Ours)> sized = []; // by model
     private Dictionary<nint, (Vector3 Own, Vector3 Ours)> next = [];
     private readonly Dictionary<nint, (float Own, float Ours)> plates = []; // by character. Kept when one leaves: the next one can get the same memory
-    private readonly HashSet<nint> listed = [], mounts = []; // of this frame
-    private readonly HashSet<uint> riders = [];
-    private long logRiderAt; // once, for who sits on a mount that grew
-    private bool loggedRider;
+    private readonly Dictionary<nint, float> seats = []; // by character: how high they sit, smoothed, or the nameplate would jump with every step of the mount
+    private readonly HashSet<nint> listed = [], mounts = [], drivers = []; // of this frame
+    private readonly HashSet<uint> passengers = [];
+    private readonly Dictionary<nint, long> riderSeen = []; // for LogRider
+    private int loggedRiders;
     private int fought; // how often the game wrote its own size back
 
     public bool Failed { get; private set; }
@@ -97,6 +99,7 @@ public sealed unsafe class PopotoScaler : IDisposable
         }
         sized.Clear();
         plates.Clear();
+        seats.Clear();
     }
 
     // null: back to their own size.
@@ -111,44 +114,53 @@ public sealed unsafe class PopotoScaler : IDisposable
             var character = (GameObject*)one.Address;
             var model = character->DrawObject;
             var isMount = mounts.Contains(one.Address);
-            var rides = !isMount && riders.Contains(character->EntityId);
-            var popoto = isMount || (model != null && IsLalafell(model) && !IsRiding(character));
-            PlacePlate(character, (popoto && !isMount) || rides ? times : null);
+            var popoto = !isMount && model != null && IsLalafell(model);
+            var riding = !isMount && model != null && times != null && IsRiding(character);
+            // How much bigger than in the game this one has to look, and how much bigger its mount is already.
+            var wish = popoto || isMount ? times ?? 1f : 1f;
+            var mount = riding && times != null && (drivers.Contains(one.Address) || passengers.Contains(character->EntityId)) ? times.Value : 1f;
+            var ours = times != null && (popoto || isMount || mount != 1f);
+            if (!isMount)
+                PlacePlate(character, ours ? wish : null, mount, riding ? model : null);
             if (model == null)
                 continue;
-            if (rides && !loggedRider)
-                LogRider(character, model);
+            if (riding && ours)
+                LogRider(character, model, wish, mount);
 
             var key = (nint)model;
             var known = sized.TryGetValue(key, out var was);
-            if (!popoto && !known)
+            if (!ours && !known)
                 continue;
             Vector3 now = model->Object.Scale;
             // Not what we wrote: a new model in the same memory, or the game gave it its own size again.
             var own = known && now == was.Ours ? was.Own : now;
             if (known && now != was.Ours && ++fought is 1 or 1000)
                 Plugin.Log.Information($"PopotoScaler: the game changed a size itself, {fought}x so far: {was.Ours.X:0.00} > {now.X:0.00}.");
-            var wanted = popoto ? own * (times ?? 1f) : own;
+            var wanted = ours ? own * (wish / mount) : own;
             if (now != wanted)
             {
                 model->Object.Scale = wanted;
                 model->NotifyTransformChanged();
                 Writes++;
             }
-            if (popoto && times != null)
+            if (ours)
                 next[key] = (own, wanted);
         }
         (sized, next) = (next, sized);
         if (times == null)
+        {
             plates.Clear();
+            seats.Clear();
+        }
     }
 
-    // Mounts with a Lalafell in the saddle, and everybody who sits on them. A Lalafell on the back of somebody else's mount stays as the game has it.
+    // Mounts with a Lalafell in the saddle, and who sits on them. On somebody else's mount a Lalafell is only big itself.
     private void FindMounts(bool on)
     {
         listed.Clear();
         mounts.Clear();
-        riders.Clear();
+        drivers.Clear();
+        passengers.Clear();
         if (!on)
             return;
         foreach (var one in Plugin.ObjectTable)
@@ -158,37 +170,43 @@ public sealed unsafe class PopotoScaler : IDisposable
             if (one.ObjectIndex is >= FirstPreview and <= LastPreview || one.Address == 0)
                 continue;
             var rider = (GameObject*)one.Address;
-            if (rider->DrawObject == null || !IsLalafell(rider->DrawObject) || !IsRiding(rider))
+            if (rider->DrawObject == null || !IsLalafell(rider->DrawObject) || !rider->IsCharacter() || ((Character*)rider)->Mode != CharacterModes.Mounted)
                 continue;
             ref var mount = ref ((Character*)rider)->Mount;
             var animal = (nint)mount.MountObject;
             if (animal == 0 || !listed.Contains(animal) || ((GameObject*)animal)->DrawObject == null)
                 continue;
             mounts.Add(animal);
-            riders.Add(rider->EntityId);
+            drivers.Add(one.Address);
             foreach (var id in mount.MountedEntityIds)
                 if (id is not (0 or 0xE0000000))
-                    riders.Add(id);
+                    passengers.Add(id);
         }
     }
 
     private static bool IsRiding(GameObject* one) => one->IsCharacter() && ((Character*)one)->Mode is CharacterModes.Mounted or CharacterModes.RidingPillion;
 
-    // Whether the game really draws a rider in the size of the mount: to check without seeing it. Only reads.
-    private void LogRider(GameObject* rider, DrawObject* model)
+    // To check the sums without seeing it: the first few riders, two seconds after they came in sight. Only reads.
+    private void LogRider(GameObject* rider, DrawObject* model, float wish, float mount)
     {
-        if (logRiderAt == 0)
-            logRiderAt = Environment.TickCount64 + 2000;
-        if (Environment.TickCount64 < logRiderAt || model->Object.GetObjectType() != ObjectType.CharacterBase)
+        if (loggedRiders >= 6)
             return;
-        loggedRider = true;
+        var now = Environment.TickCount64;
+        if (!riderSeen.TryGetValue((nint)rider, out var seen))
+            riderSeen[(nint)rider] = seen = now;
+        if (seen < 0 || now < seen + 2000 || model->Object.GetObjectType() != ObjectType.CharacterBase)
+            return;
+        riderSeen[(nint)rider] = -1;
+        loggedRiders++;
         var bones = ((CharacterBase*)model)->Skeleton;
-        Plugin.Log.Information($"PopotoScaler: a rider, model {model->Object.Scale.Y:0.00}, bones {(bones == null ? -1f : bones->Transform.Scale.Y):0.00}, "
-            + $"bones at {(bones == null ? 0f : bones->Transform.Position.Y - rider->Position.Y):0.00} above the ground, nameplate {rider->NameplateOffset.Y:0.00} + {rider->NameplateOffsetScaleMultiplier:0.00} x {rider->Scale:0.00}.");
+        var plate = plates.GetValueOrDefault((nint)rider);
+        Plugin.Log.Information($"PopotoScaler: a rider, {((Character*)rider)->Mode}, wanted x{wish:0.00} on a mount x{mount:0.00}. Model {model->Object.Scale.Y:0.00}, drawn {(bones == null ? -1f : bones->Transform.Scale.Y):0.00}, "
+            + $"sits {model->Object.Position.Y - rider->Position.Y:0.00} high. Nameplate {rider->NameplateOffset.Y:0.00} + {plate.Own:0.00} (ours {plate.Ours:0.00}) x {rider->Scale:0.00}.");
     }
 
-    // Above the bigger head: everything between feet and nameplate grows along. null: as the game has it.
-    private void PlacePlate(GameObject* character, float? times)
+    // Above the head in its new size. times null: as the game has it.
+    // The game's height = how high they sit (0 on foot) + the rest, up from there. The first grows with the mount, the rest with the character.
+    private void PlacePlate(GameObject* character, float? times, float mount, DrawObject* rider)
     {
         var key = (nint)character;
         var known = plates.TryGetValue(key, out var was);
@@ -198,11 +216,30 @@ public sealed unsafe class PopotoScaler : IDisposable
         var own = known && now == was.Ours ? was.Own : now;
         var wanted = own;
         if (times is { } t && character->Scale > 0.01f)
-            wanted = own + (t - 1f) * (character->NameplateOffset.Y / character->Scale + own);
+        {
+            var seat = 0f;
+            if (rider != null)
+            {
+                seat = Math.Max(0f, rider->Object.Position.Y - character->Position.Y);
+                if (seats.TryGetValue(key, out var before))
+                    seat = before + (seat - before) * 0.05f;
+                seats[key] = seat;
+            }
+            else
+                seats.Remove(key);
+            var height = character->NameplateOffset.Y + own * character->Scale;
+            wanted = (seat + (height - seat / mount) * t - character->NameplateOffset.Y) / character->Scale;
+        }
+        // On a mount it moves a little all the time: not for less than anybody sees.
+        if (times != null && known && now == was.Ours && Math.Abs(now - wanted) < 0.005f)
+            wanted = now;
         if (now != wanted)
             character->NameplateOffsetScaleMultiplier = wanted;
         if (times == null)
+        {
             plates.Remove(key);
+            seats.Remove(key);
+        }
         else
             plates[key] = (own, wanted);
     }
