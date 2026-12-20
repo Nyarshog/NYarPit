@@ -104,7 +104,7 @@ public static class Features
         new(FeatureId.AoeMarkers, FeatureCategory.Experimental, "AoE Markers", "The markers on the ground where an attack will hit fill up in time with the cast, and can have another color.",
             c => c.AoeMarkers.Enabled, (c, v) => c.AoeMarkers.Enabled = v, "telegraph omen ground circle cone", Extra: true),
 
-        new(FeatureId.PopotoScaler, FeatureCategory.Nonsense, "Popoto Scaler", "Makes every Lalafell bigger. Or smaller, if that is possible.",
+        new(FeatureId.PopotoScaler, FeatureCategory.Nonsense, "Popoto Scaler", "Makes every Lalafell bigger... OR SMALLER ! :>",
             c => c.PopotoScaler.Enabled, (c, v) => c.PopotoScaler.Enabled = v, "size model giant scale", Extra: true),
 
         new(FeatureId.Setup, FeatureCategory.System, "Setup", "Goes through all features step by step, like after installing N'yar'pit.", Words: "first welcome"),

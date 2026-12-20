@@ -1339,7 +1339,7 @@
   "The marker fills up from the enemy outwards, and is full when the cast ends. Not for crosses and rings, and not for attacks without a castbar.": "範囲表示が敵から外側へ満ちていき、詠唱が終わると満杯になります。十字とリング、キャストバーのない攻撃は対象外です。",
   "The markers on the ground where an attack will hit fill up in time with the cast, and can have another color.": "攻撃が当たる場所を示す地面の範囲表示が、詠唱に合わせて満ちていきます。色も変えられます。",
   "Work in progress: these features are not finished. They can look wrong, change with an update or crash the game.": "開発中：これらの機能は未完成です。正しく表示されない、アップデートで変わる、ゲームがクラッシュする可能性があります。",
-  "Makes every Lalafell bigger. Or smaller, if that is possible.": "すべてのララフェルを大きくします。小さくもできます、可能ならば。",
+  "Makes every Lalafell bigger... OR SMALLER ! :>": "すべてのララフェルを大きくします…小さくもできます！ :>",
   "Nonsense": "おふざけ",
   "Players and NPCs, also yourself. Only you see it. Does nothing in PvP.": "プレイヤーとNPC、自分も対象です。自分の画面でだけ見えます。PvPでは動作しません。",
   "Popoto Scaler": "ポポトスケーラー"

@@ -17,7 +17,8 @@ public class PopotoLook
 
 // Makes every Lalafell bigger or smaller, players and NPCs (owner, 2026-12-20). Only the size of the drawn model on this PC: where somebody stands,
 // the hitbox and everything the server knows stay the same.
-// Written: DrawObject.Scale, only when it is not what we want. Put back when off and in Dispose, only on models that are still in the game's list:
+// Written: DrawObject.Scale, and the extra height of the nameplate (GameObject.NameplateOffsetScaleMultiplier), only when they are not what we want.
+// The game puts a nameplate at: feet + NameplateOffset (measured at the model's OWN size, never ours) + that extra x GameObject.Scale. Put back when off and in Dispose, only on models that are still in the game's list:
 // a pointer from an earlier frame is never used for anything but comparing.
 public sealed unsafe class PopotoScaler : IDisposable
 {
@@ -28,6 +29,7 @@ public sealed unsafe class PopotoScaler : IDisposable
     private readonly Plugin plugin;
     private Dictionary<nint, (Vector3 Own, Vector3 Ours)> sized = []; // by model
     private Dictionary<nint, (Vector3 Own, Vector3 Ours)> next = [];
+    private readonly Dictionary<nint, (float Own, float Ours)> plates = []; // by character. Kept when one leaves: the next one can get the same memory
     private int fought; // how often the game wrote its own size back
 
     public bool Failed { get; private set; }
@@ -49,7 +51,7 @@ public sealed unsafe class PopotoScaler : IDisposable
     {
         var look = plugin.Configuration.PopotoScaler;
         var on = look.Enabled && !Failed && !Plugin.ClientState.IsPvP;
-        if (!on && sized.Count == 0)
+        if (!on && sized.Count == 0 && plates.Count == 0)
             return;
         using var measured = SpeedTest.Of("PopotoScaler.OnUpdate");
         try
@@ -68,7 +70,7 @@ public sealed unsafe class PopotoScaler : IDisposable
     {
         try
         {
-            if (sized.Count > 0)
+            if (sized.Count > 0 || plates.Count > 0)
                 Size(null);
         }
         catch (Exception ex)
@@ -76,6 +78,7 @@ public sealed unsafe class PopotoScaler : IDisposable
             Plugin.Log.Error(ex, "PopotoScaler: could not put all sizes back.");
         }
         sized.Clear();
+        plates.Clear();
     }
 
     // null: back to their own size.
@@ -86,8 +89,11 @@ public sealed unsafe class PopotoScaler : IDisposable
         {
             if (one.ObjectIndex >= FirstPreview || one.Address == 0)
                 continue;
-            var model = ((GameObject*)one.Address)->DrawObject;
-            if (model == null || !IsLalafell(model))
+            var character = (GameObject*)one.Address;
+            var model = character->DrawObject;
+            var popoto = model != null && IsLalafell(model);
+            PlacePlate(character, popoto ? times : null);
+            if (!popoto)
                 continue;
 
             var key = (nint)model;
@@ -107,6 +113,28 @@ public sealed unsafe class PopotoScaler : IDisposable
                 next[key] = (own, wanted);
         }
         (sized, next) = (next, sized);
+        if (times == null)
+            plates.Clear();
+    }
+
+    // Above the bigger head: everything between feet and nameplate grows along. null: as the game has it.
+    private void PlacePlate(GameObject* character, float? times)
+    {
+        var key = (nint)character;
+        var known = plates.TryGetValue(key, out var was);
+        if (!known && times == null)
+            return;
+        var now = character->NameplateOffsetScaleMultiplier;
+        var own = known && now == was.Ours ? was.Own : now;
+        var wanted = own;
+        if (times is { } t && character->Scale > 0.01f)
+            wanted = own + (t - 1f) * (character->NameplateOffset.Y / character->Scale + own);
+        if (now != wanted)
+            character->NameplateOffsetScaleMultiplier = wanted;
+        if (times == null)
+            plates.Remove(key);
+        else
+            plates[key] = (own, wanted);
     }
 
     // The model that is drawn, not the character: with a glamour plugin that can be another race.
