@@ -77,7 +77,7 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
 ## Next (2026-12-23)
-- Built for release: 0.69.0.8 (`notes/release.md` says whether it is out). Other people use it: saved settings must survive every update.
+- Released: 0.69.0.8. Other people use it: saved settings must survive every update.
 - The owner is testing, read the results first (files in the plugin's folder in game, or `dalamud.log`):
   - AoE Markers in fights: `aoe-markers.log`, no errors up to 2026-12-23, details not studied (`notes/aoe-markers.md`).
   - Popoto Scaler on mounts: log lines "PopotoScaler: a rider", none seen up to 2026-12-23 (`notes/nonsense.md`).

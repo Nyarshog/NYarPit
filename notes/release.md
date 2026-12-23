@@ -13,7 +13,7 @@ Own repository (owner, 2026-12-18), not Dalamud's official list: that one allows
 - Inspector, Lab, and the "loaded" line in chat only show in a development copy (`IsDev`).
 - `AcceptsFeedback` is off: the feedback button would go to the Dalamud team.
 
-## 0.69.0.8, built 2026-12-23, for everybody (upload and push: owner)
+## 0.69.0.8, released 2026-12-23 (download checked: the same file)
 New: AoE Markers (Experimental), Popoto Scaler (Nonsense), minimizing the settings window. No saved setting was renamed or removed since 0.69.0.7 (checked), three are new: `AoeMarkers`, `AoeInspectorOn`, `PopotoScaler`. Before it: the development copy ran from 2026-12-20 to 23, no errors of ours in the logs that were left. Popoto Scaler on mounts: no "a rider" line in those logs, so still not verified. SHA-256 of the download: `9fa469a132b6ce0897436a0fa7abdcdfa7fbc2c2a37b3d6a1a4f376286c7178a`.
 
 ## 0.69.0.7, released 2026-12-20 as a testing version, the same day for everybody with `-Tested` (download checked: the same file)
