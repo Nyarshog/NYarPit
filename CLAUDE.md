@@ -76,11 +76,11 @@ Everything learned so far is in `notes/`, one file per topic. Before working on 
 - Saved settings: never rename setting classes, never reorder enums; arrays instead of lists; one-time upgrade flags end in "Made". `DefaultSettings.json` wins over the defaults in the code on a fresh install.
 - Unloading runs on the main thread through `RunOnMainThread` in `Plugin.Dispose`; order matters (hooks first, `CopiedLines` last).
 
-## Next (2026-12-20)
-- Released: 0.69.0.7. Other people use it: saved settings must survive every update. Since then, for the next one: minimizing the window, Experimental (AoE Markers), Nonsense (Popoto Scaler).
-- The owner is testing this week, read the results first (files in the plugin's folder in game, or `dalamud.log`):
-  - AoE Markers in fights: `aoe-markers.log` (`notes/aoe-markers.md`).
-  - Popoto Scaler on mounts: log lines "PopotoScaler: a rider" (`notes/nonsense.md`).
+## Next (2026-12-23)
+- Built for release: 0.69.0.8 (`notes/release.md` says whether it is out). Other people use it: saved settings must survive every update.
+- The owner is testing, read the results first (files in the plugin's folder in game, or `dalamud.log`):
+  - AoE Markers in fights: `aoe-markers.log`, no errors up to 2026-12-23, details not studied (`notes/aoe-markers.md`).
+  - Popoto Scaler on mounts: log lines "PopotoScaler: a rider", none seen up to 2026-12-23 (`notes/nonsense.md`).
   - When the game knows the time of company buffs and chocobo: `times-left.log` (`notes/auras-trackers.md`).
 - Then build: a new tab Misc. with those timers and a reminder. After that, in the same tab, features like those of SimpleTweaks and VanillaPlus (the owner picks).
 - At the first game update: the patch check in the Inspector, never used for real yet (`notes/patch-day.md`).

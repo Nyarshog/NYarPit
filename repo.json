@@ -3,7 +3,7 @@
         "Author":  "N\u0027yar\u0027shog",
         "Name":  "N\u0027yar\u0027pit",
         "InternalName":  "NYarPit",
-        "AssemblyVersion":  "0.69.0.7",
+        "AssemblyVersion":  "0.69.0.8",
         "Description":  "A flat, dark look for the game\u0027s own interface, and a lot of extras on top. Everything is its own module: use one, use all of them, switch off the rest.\n\n- Reskin: hotbars, windows, bags, chat, map, minimap, tooltips and menus\n- Unit frames, buffs and debuffs, nameplates with castbars\n- Glows, bars and countdowns on your hotbar buttons, by your own rules\n- Trackers for cooldowns, buffs and job gauges, anywhere on the screen\n- A damage and healing meter\n\nA short setup helps you choose when you log in for the first time. Later, /nyp opens everything.\n\nThe pit must be fed \\o/\nPS : The 69 stays, forever.",
         "ApplicableVersion":  "any",
         "RepoUrl":  "https://github.com/Nyarshog/NYarPit",
@@ -28,11 +28,11 @@
                       ],
         "IconUrl":  "https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/icon-red.png",
         "Punchline":  "This is where I keep all my stuff ! :\u003e",
-        "Changelog":  "Fixed: updating the plugin while the game had been running for a while could fail, with a message to restart the game. When there is no room near our code, the plugin now finds another place by itself.\n\nIf you still see that message after an update, please tell me in Issues on GitHub.\n\nYour settings are kept.\n",
+        "Changelog":  "Two new features, both off until you switch them on, and a settings window that can be minimized.\n\nExperimental \u003e AoE Markers\n- The markers on the ground where an attack will hit can fill up in time with the cast, and can have another color.\n- Experimental is for features that are not finished: they can look wrong, change with an update or crash the game.\n\nNonsense \u003e Popoto Scaler\n- Makes every Lalafell bigger... OR SMALLER ! :\u003e Only you see it. Mounts are not fully checked yet.\n\nSettings window\n- Click the icon in the upper left corner to minimize the window to a small square. Drag the square to move it, click it to open the window again.\n\nYour settings are kept.\n",
         "AcceptsFeedback":  false,
-        "DownloadLinkInstall":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.7/latest.zip",
-        "DownloadLinkUpdate":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.7/latest.zip",
-        "DownloadLinkTesting":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.7/latest.zip",
-        "LastUpdate":  "1797787116"
+        "DownloadLinkInstall":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.8/latest.zip",
+        "DownloadLinkUpdate":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.8/latest.zip",
+        "DownloadLinkTesting":  "https://github.com/Nyarshog/NYarPit/releases/download/v0.69.0.8/latest.zip",
+        "LastUpdate":  "1798045675"
     }
 ]

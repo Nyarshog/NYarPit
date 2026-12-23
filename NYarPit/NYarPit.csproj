@@ -2,7 +2,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
     <PropertyGroup>
         <!-- The 69 stays forever (owner), only the rest changes. -->
-        <Version>0.69.0.7</Version>
+        <Version>0.69.0.8</Version>
         <!-- Manifest fields (see https://github.com/goatcorp/DalamudPackager/blob/827d88dc/DalamudPackager/DalamudPackager.cs#L420) -->
         <Author>N'yar'shog</Author>
         <Name>N'yar'pit</Name>
@@ -24,9 +24,17 @@ PS : The 69 stays, forever.</Description>
         <!-- At most 5, at most 730x380. -->
         <ImageUrls>https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/maps.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/nameplates.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/hotbars.png;https://raw.githubusercontent.com/Nyarshog/NYarPit/master/Data/images/npcs.png</ImageUrls>
         <AcceptsFeedback>false</AcceptsFeedback>
-        <Changelog>Fixed: updating the plugin while the game had been running for a while could fail, with a message to restart the game. When there is no room near our code, the plugin now finds another place by itself.
+        <Changelog>Two new features, both off until you switch them on, and a settings window that can be minimized.
 
-If you still see that message after an update, please tell me in Issues on GitHub.
+Experimental &gt; AoE Markers
+- The markers on the ground where an attack will hit can fill up in time with the cast, and can have another color.
+- Experimental is for features that are not finished: they can look wrong, change with an update or crash the game.
+
+Nonsense &gt; Popoto Scaler
+- Makes every Lalafell bigger... OR SMALLER ! :&gt; Only you see it. Mounts are not fully checked yet.
+
+Settings window
+- Click the icon in the upper left corner to minimize the window to a small square. Drag the square to move it, click it to open the window again.
 
 Your settings are kept.
 </Changelog>
